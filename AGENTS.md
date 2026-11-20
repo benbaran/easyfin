@@ -18,6 +18,8 @@ Suggested branch prefixes are `feature/`, `fix/`, `chore/`, and `docs/`.
 
 When all required checks pass and review conversations are resolved, agents may enable GitHub auto-merge or merge the pull request automatically. Automatic completion must still use the GitHub pull request and must not bypass branch protection.
 
+Dependabot pull requests may be automatically rebase-requested when stale and may have squash auto-merge enabled. Their required validation checks and all branch protection requirements must still pass before GitHub merges them.
+
 ## Implementation requirements
 
 - The main product goal is an application that is simple and intuitive for non-technical users.

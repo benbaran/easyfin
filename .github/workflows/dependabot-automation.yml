@@ -1,0 +1,71 @@
+name: Dependabot automation
+
+on:
+  pull_request_target:
+    types:
+      - opened
+      - reopened
+      - synchronize
+  push:
+    branches:
+      - main
+  schedule:
+    - cron: "0 12 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  automate:
+    name: Enable protected Dependabot completion
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Automate eligible pull requests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+
+          if [[ -n "${PR_NUMBER:-}" ]]; then
+            author="$(gh pr view "$PR_NUMBER" --json author --jq '.author.login')"
+            if [[ "$author" != "dependabot[bot]" ]]; then
+              echo "Skipping non-Dependabot pull request."
+              exit 0
+            fi
+            pull_requests="$PR_NUMBER"
+          else
+            pull_requests="$(
+              gh pr list \
+                --author app/dependabot \
+                --state open \
+                --json number \
+                --jq '.[].number'
+            )"
+          fi
+
+          for pull_request in $pull_requests; do
+            merge_state="$(
+              gh pr view "$pull_request" \
+                --json mergeStateStatus \
+                --jq '.mergeStateStatus'
+            )"
+            has_auto_merge="$(
+              gh pr view "$pull_request" \
+                --json autoMergeRequest \
+                --jq '.autoMergeRequest != null'
+            )"
+
+            if [[ "$has_auto_merge" == "false" ]]; then
+              gh pr merge "$pull_request" --auto --squash
+            fi
+
+            if [[ "$merge_state" == "BEHIND" ]]; then
+              gh pr comment "$pull_request" --body "@dependabot rebase"
+            fi
+          done
