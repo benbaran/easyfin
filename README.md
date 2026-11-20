@@ -26,25 +26,25 @@ The sign-in screen accepts a hostname, IP address with port, or full URL. Scheme
 
 ## Verify
 
-Run the shared core tests:
+Install the pinned local development tools:
 
 ```sh
-swift test
+brew bundle
 ```
 
-Build both application targets without signing:
+Install the local pre-push gate once per clone:
 
 ```sh
-xcodebuild -project EasyFin.xcodeproj -scheme EasyFin \
-  -configuration Debug \
-  -destination 'generic/platform=iOS Simulator' \
-  build CODE_SIGNING_ALLOWED=NO
-
-xcodebuild -project EasyFin.xcodeproj -scheme EasyFinTV \
-  -configuration Debug \
-  -destination 'generic/platform=tvOS Simulator' \
-  build CODE_SIGNING_ALLOWED=NO
+make install-hooks
 ```
+
+Every push will then run the same validation used by GitHub Actions. Run it manually at any time:
+
+```sh
+make validate
+```
+
+The validation gate checks patch whitespace, runs SwiftLint, enforces at least 85% line coverage for the testable `EasyFinCore` sources, and builds the iOS and tvOS applications without signing. The platform-specific Keychain adapter is excluded from the coverage calculation because it requires device Keychain integration rather than unit-testable logic. `main` requires the `Validate iOS and Apple TV` GitHub Actions check to pass before merge.
 
 ## Project structure
 
@@ -52,6 +52,8 @@ xcodebuild -project EasyFin.xcodeproj -scheme EasyFinTV \
 - `Sources/EasyFinCore/` — Jellyfin API models, client, and Keychain storage
 - `Tests/EasyFinCoreTests/` — URL, model, and decoding tests
 - `EasyFin.xcodeproj/` — iOS and tvOS application targets
+
+Dependency automation and security reporting are documented in [.github/dependabot.yml](.github/dependabot.yml) and [.github/SECURITY.md](.github/SECURITY.md).
 
 ## Scope
 

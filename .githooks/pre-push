@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+branch="$(git symbolic-ref --quiet --short HEAD || true)"
+if [[ "$branch" == "main" ]]; then
+    echo "Push blocked: changes must be pushed from a feature branch and submitted by pull request." >&2
+    exit 1
+fi
+
+repo_root="$(git rev-parse --show-toplevel)"
+"$repo_root/Scripts/validate.sh"

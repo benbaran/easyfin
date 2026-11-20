@@ -1,0 +1,31 @@
+included:
+  - EasyFin
+  - Sources
+  - Tests
+
+excluded:
+  - .build
+
+disabled_rules:
+  - file_length
+  - function_body_length
+  - line_length
+  - type_body_length
+
+identifier_name:
+  min_length: 2
+  excluded:
+    - id
+
+opt_in_rules:
+  - empty_count
+  - explicit_init
+  - fatal_error_message
+  - first_where
+  - force_unwrapping
+  - implicit_return
+  - overridden_super_call
+  - private_outlet
+  - sorted_imports
+
+force_unwrapping: error

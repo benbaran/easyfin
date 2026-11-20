@@ -15,20 +15,19 @@ Direct pushes and force pushes to `main` are not permitted. Do not merge a pull 
 
 ## Before opening a pull request
 
-Run the checks relevant to the files changed. For the EasyFin app, the baseline checks are:
+Install the shared local validation gate once per clone:
 
 ```sh
-swift test
-
-xcodebuild -project EasyFin.xcodeproj -scheme EasyFin \
-  -configuration Debug \
-  -destination 'generic/platform=iOS Simulator' \
-  build CODE_SIGNING_ALLOWED=NO
-
-xcodebuild -project EasyFin.xcodeproj -scheme EasyFinTV \
-  -configuration Debug \
-  -destination 'generic/platform=tvOS Simulator' \
-  build CODE_SIGNING_ALLOWED=NO
+brew bundle
+make install-hooks
 ```
+
+Run the full validation suite before opening a pull request:
+
+```sh
+make validate
+```
+
+This is the same command invoked by GitHub Actions and the local pre-push hook. It runs SwiftLint, enforces 85% line coverage for testable `EasyFinCore` sources, and builds iOS and tvOS. GitHub requires the `Validate iOS and Apple TV` check to pass before a pull request can be merged.
 
 Keep pull requests focused and describe both the reason for the change and how it was verified.
