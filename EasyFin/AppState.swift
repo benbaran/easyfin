@@ -72,13 +72,22 @@ final class AppState {
     }
 
     func resolveServer(_ value: String) async throws -> DiscoveredServer {
-        guard let serverURL = JellyfinURL.normalizedServerURL(from: value) else {
+        let candidates = JellyfinURL.serverCandidates(from: value)
+        guard !candidates.isEmpty else {
             throw JellyfinClientError.invalidServerURL
         }
-        let server = try await JellyfinClient.validateServer(at: serverURL)
-        discoveredServers = merge([server], into: discoveredServers)
-        errorMessage = nil
-        return server
+        var lastError: Error = JellyfinClientError.invalidServerURL
+        for candidate in candidates {
+            do {
+                let server = try await JellyfinClient.validateServer(at: candidate)
+                discoveredServers = merge([server], into: discoveredServers)
+                errorMessage = nil
+                return server
+            } catch {
+                lastError = error
+            }
+        }
+        throw lastError
     }
 
     func beginQuickConnect(at serverURL: URL) async throws -> QuickConnectRequest {
