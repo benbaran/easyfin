@@ -50,8 +50,10 @@ public final class ServerDiscovery: @unchecked Sendable {
         guard !candidates.isEmpty else { return [] }
 
         var servers: [String: DiscoveredServer] = [:]
+        var iterator = candidates.makeIterator()
         await withTaskGroup(of: DiscoveredServer?.self) { group in
-            for candidate in candidates {
+            func addCandidate(_ candidate: URL?) {
+                guard let candidate else { return }
                 group.addTask {
                     try? await JellyfinClient.validateServer(
                         at: candidate,
@@ -59,10 +61,15 @@ public final class ServerDiscovery: @unchecked Sendable {
                     )
                 }
             }
+
+            for _ in 0..<24 {
+                addCandidate(iterator.next())
+            }
             for await server in group {
                 if let server {
                     servers[server.id] = server
                 }
+                addCandidate(iterator.next())
             }
         }
         return Array(servers.values)
@@ -71,8 +78,8 @@ public final class ServerDiscovery: @unchecked Sendable {
     private func shortTimeoutSession() -> URLSession {
         let configuration = urlSession.configuration
         configuration.httpCookieAcceptPolicy = .never
-        configuration.timeoutIntervalForRequest = 0.75
-        configuration.timeoutIntervalForResource = 1.5
+        configuration.timeoutIntervalForRequest = 3
+        configuration.timeoutIntervalForResource = 4
         return URLSession(configuration: configuration)
     }
 }

@@ -28,8 +28,10 @@ struct SignInView: View {
             ScrollView {
                 VStack(spacing: 24) {
                     branding
-                    if let discoveredServer = appState.automaticDiscoveryServer,
-                       !isShowingServerOptions {
+                    if appState.isDiscoveringServers, !isShowingServerOptions {
+                        initialDiscoveryProgress
+                    } else if let discoveredServer = appState.automaticDiscoveryServer,
+                              !isShowingServerOptions {
                         automaticDiscoveryConfirmation(discoveredServer)
                     } else {
                         discoveryOptions
@@ -96,6 +98,8 @@ struct SignInView: View {
                         if let resolvedServer {
                             selectedServer(resolvedServer)
                             authenticationOptions
+                        } else if appState.isDiscoveringServers, !isShowingServerOptions {
+                            initialDiscoveryProgress
                         } else if let discoveredServer = appState.automaticDiscoveryServer,
                                   !isShowingServerOptions {
                             automaticDiscoveryConfirmation(discoveredServer)
@@ -148,6 +152,34 @@ struct SignInView: View {
         }
     }
 
+    private var initialDiscoveryProgress: some View {
+#if os(tvOS)
+        VStack(spacing: 26) {
+            ProgressView()
+                .controlSize(.large)
+                .scaleEffect(1.3)
+            Text("Looking for your media server…")
+                .font(.title2.weight(.semibold))
+            Text("This should only take a moment.")
+                .font(.title3)
+                .foregroundStyle(.white.opacity(0.6))
+        }
+        .frame(width: 620)
+        .foregroundStyle(.white)
+#else
+        VStack(spacing: 18) {
+            ProgressView()
+                .controlSize(.large)
+            Text("Looking for your media server…")
+                .font(.title3.weight(.semibold))
+            Text("This should only take a moment.")
+                .foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 48)
+        .frame(maxWidth: 560)
+#endif
+    }
+
     private var tvOSBranding: some View {
         VStack(alignment: .leading, spacing: 24) {
             Image(systemName: "play.circle.fill")
@@ -172,6 +204,21 @@ struct SignInView: View {
                 .padding(.top, 8)
         }
         .foregroundStyle(.white)
+    }
+#endif
+
+#if os(iOS)
+    private var initialDiscoveryProgress: some View {
+        VStack(spacing: 18) {
+            ProgressView()
+                .controlSize(.large)
+            Text("Looking for your media server…")
+                .font(.title3.weight(.semibold))
+            Text("This should only take a moment.")
+                .foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 48)
+        .frame(maxWidth: 560)
     }
 #endif
 
