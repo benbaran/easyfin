@@ -90,6 +90,26 @@ final class ConnectionUITests: XCTestCase {
     }
 
     @MainActor
+    func testNativeBackNavigationReturnsToServerSetup() throws {
+        let app = launchApp()
+        let rejectButton = app.buttons["rejectDiscoveredServerButton"]
+        XCTAssertTrue(rejectButton.waitForExistence(timeout: 5))
+        rejectButton.tap()
+
+        let serverAddress = app.textFields["serverAddressField"]
+        XCTAssertTrue(serverAddress.waitForExistence(timeout: 5))
+        typeText("jellyfin.test", into: serverAddress, app: app)
+        app.buttons["continueButton"].tap()
+        XCTAssertTrue(app.staticTexts["Sign in to continue"].waitForExistence(timeout: 5))
+
+        let backButton = app.navigationBars.buttons["Connect"]
+        XCTAssertTrue(backButton.waitForExistence(timeout: 5))
+        backButton.tap()
+
+        XCTAssertTrue(app.textFields["serverAddressField"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     private func launchApp(failingLogin: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         var arguments = [

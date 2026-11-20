@@ -1,6 +1,10 @@
 import SwiftUI
 
 struct SignInView: View {
+    private enum SetupRoute: Hashable {
+        case signIn
+    }
+
     @Environment(AppState.self) private var appState
     @State private var server = ""
     @State private var username = ""
@@ -13,27 +17,22 @@ struct SignInView: View {
     @State private var isShowingPasswordSignIn = false
     @State private var localError: String?
     @State private var quickConnectTask: Task<Void, Never>?
+    @State private var setupPath: [SetupRoute] = []
 
     var body: some View {
 #if os(tvOS)
         tvOSBody
 #else
-        NavigationStack {
+        NavigationStack(path: $setupPath) {
             ScrollView {
                 VStack(spacing: 24) {
-                    if let resolvedServer {
-                        signInStepHeading
-                        selectedServer(resolvedServer)
-                        authenticationOptions
+                    branding
+                    if let discoveredServer = appState.automaticDiscoveryServer,
+                       !isShowingServerOptions {
+                        automaticDiscoveryConfirmation(discoveredServer)
                     } else {
-                        branding
-                        if let discoveredServer = appState.automaticDiscoveryServer,
-                           !isShowingServerOptions {
-                            automaticDiscoveryConfirmation(discoveredServer)
-                        } else {
-                            discoveryOptions
-                            manualServerEntry
-                        }
+                        discoveryOptions
+                        manualServerEntry
                     }
 
                     if let message = localError ?? appState.errorMessage {
@@ -43,10 +42,15 @@ struct SignInView: View {
                 .padding()
             }
             .navigationTitle("Connect")
-#if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
-#endif
+            .navigationDestination(for: SetupRoute.self) { route in
+                switch route {
+                case .signIn:
+                    signInStep
+                }
+            }
         }
+
         .onDisappear {
             quickConnectTask?.cancel()
         }
@@ -55,6 +59,29 @@ struct SignInView: View {
         }
 #endif
     }
+
+#if os(iOS)
+    private var signInStep: some View {
+        ScrollView {
+            VStack(spacing: 24) {
+                signInStepHeading
+                if let resolvedServer {
+                    selectedServer(resolvedServer)
+                    authenticationOptions
+                }
+                if let message = localError ?? appState.errorMessage {
+                    connectionError(message)
+                }
+            }
+            .padding()
+        }
+        .navigationTitle("Sign In")
+        .navigationBarTitleDisplayMode(.inline)
+        .onDisappear {
+            quickConnectTask?.cancel()
+        }
+    }
+#endif
 
 #if os(tvOS)
     private var tvOSBody: some View {
@@ -378,6 +405,11 @@ struct SignInView: View {
             Button("Change") {
                 cancelQuickConnect()
                 resolvedServer = nil
+#if os(iOS)
+                if !setupPath.isEmpty {
+                    setupPath.removeLast()
+                }
+#endif
             }
             .buttonStyle(.plain)
             .foregroundStyle(.secondary)
@@ -566,6 +598,9 @@ struct SignInView: View {
         do {
             resolvedServer = try await appState.resolveServer(candidate.address.absoluteString)
             server = candidate.address.absoluteString
+#if os(iOS)
+            setupPath.append(.signIn)
+#endif
 #if os(tvOS)
             if appState.session == nil {
                 await beginQuickConnect()
@@ -583,6 +618,9 @@ struct SignInView: View {
         do {
             resolvedServer = try await appState.resolveServer(server)
             server = resolvedServer?.address.absoluteString ?? server
+#if os(iOS)
+            setupPath.append(.signIn)
+#endif
         } catch {
             localError = error.localizedDescription
         }
