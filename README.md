@@ -29,6 +29,14 @@ The sign-in screen accepts a hostname, IP address with port, or full URL. Scheme
 
 ## Verify
 
+For a live, credential-free walkthrough of the latest features, run:
+
+```sh
+make demo
+```
+
+Demo Mode resets a dedicated simulator and uses local fixture data for server confirmation, sign-in, home rails, and playback controls. It is available only through a development launch argument and is not shown in production UI.
+
 Install the pinned local development tools:
 
 ```sh

@@ -35,6 +35,8 @@ Dependabot pull requests may be automatically rebase-requested when stale and ma
 - Make precise, complete changes that address the requested behavior.
 - Add focused automated tests alongside every behavior change, bug fix, and testable integration change.
 - Add or update automated UI tests for applicable user-interface and interaction changes.
+- Keep Demo Mode and `make demo` current with every user-visible feature so the live walkthrough represents the latest app capabilities.
+- When a feature cannot be represented in Demo Mode, document the limitation and the manual preview path in the pull request.
 - When a change cannot be practically automated (for example, device-only UI or Apple entitlement behavior), document the manual verification and reason in the pull request.
 - Preserve existing behavior unless the requested change intentionally alters it.
 - Reuse shared code and existing project patterns instead of duplicating logic.

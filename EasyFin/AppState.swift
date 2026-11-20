@@ -6,6 +6,8 @@ import SwiftUI
 @Observable
 final class AppState {
     static let isUITesting = ProcessInfo.processInfo.arguments.contains("-ui-testing")
+    static let isDemoMode = ProcessInfo.processInfo.arguments.contains("-demo-mode")
+    static let isFixtureMode = isUITesting || isDemoMode
     static let isUITestingLoginFailure = ProcessInfo.processInfo.arguments.contains("-ui-testing-login-failure")
 
     private(set) var session: JellyfinSession?
@@ -24,7 +26,7 @@ final class AppState {
     private let serverDiscovery = ServerDiscovery()
 
     init() {
-        if Self.isUITesting {
+        if Self.isFixtureMode {
             discoveredServers = [Self.uiTestServer]
         } else {
             do {
@@ -42,7 +44,7 @@ final class AppState {
     }
 
     func signIn(server: String, username: String, password: String) async throws {
-        if Self.isUITesting {
+        if Self.isFixtureMode {
             if Self.isUITestingLoginFailure {
                 throw JellyfinClientError.unauthorized
             }
@@ -69,7 +71,7 @@ final class AppState {
     }
 
     func discoverServers(automatic: Bool = false) async {
-        if Self.isUITesting {
+        if Self.isFixtureMode {
             discoveredServers = [Self.uiTestServer]
             automaticDiscoveryServer = automatic ? Self.uiTestServer : nil
             return
@@ -116,7 +118,7 @@ final class AppState {
     }
 
     func resolveServer(_ value: String) async throws -> DiscoveredServer {
-        if Self.isUITesting {
+        if Self.isFixtureMode {
             return Self.uiTestServer
         }
         let candidates = JellyfinURL.serverCandidates(from: value)
@@ -138,7 +140,7 @@ final class AppState {
     }
 
     func beginQuickConnect(at serverURL: URL) async throws -> QuickConnectRequest {
-        if Self.isUITesting {
+        if Self.isFixtureMode {
             return QuickConnectRequest(code: "123456", secret: "ui-test-secret")
         }
         let isEnabled = try await JellyfinClient.isQuickConnectEnabled(
@@ -159,7 +161,7 @@ final class AppState {
         secret: String,
         timeout: TimeInterval = 300
     ) async throws {
-        if Self.isUITesting {
+        if Self.isFixtureMode {
             try await Task.sleep(for: .seconds(1))
             session = JellyfinSession(
                 serverURL: serverURL,
@@ -192,7 +194,7 @@ final class AppState {
     }
 
     func loadLibraries() async {
-        if Self.isUITesting {
+        if Self.isFixtureMode {
             libraries = [Self.uiTestLibrary]
             return
         }
@@ -207,7 +209,7 @@ final class AppState {
     }
 
     func loadResumeItems() async {
-        if Self.isUITesting {
+        if Self.isFixtureMode {
             resumeItems = [Self.uiTestResumeItem]
             return
         }
@@ -230,7 +232,7 @@ final class AppState {
     }
 
     func loadNextUpItems() async {
-        if Self.isUITesting {
+        if Self.isFixtureMode {
             nextUpItems = [Self.uiTestNextUpItem]
             return
         }
@@ -302,8 +304,8 @@ final class AppState {
     }
 
     private static let uiTestServer = DiscoveredServer(
-        id: "ui-test-server",
-        name: "UI Test Jellyfin",
+        id: "demo-server",
+        name: "Home Theater",
         address: {
             guard let url = URL(string: "http://jellyfin.test:8096") else {
                 preconditionFailure("The UI test server URL must be valid.")
@@ -314,7 +316,7 @@ final class AppState {
     )
 
     private static let uiTestResumeItem = JellyfinItem(
-        id: "ui-test-movie",
+        id: "demo-movie",
         name: "The Great Adventure",
         type: "Movie",
         overview: "A sample movie for UI verification.",
@@ -333,7 +335,7 @@ final class AppState {
     )
 
     private static let uiTestLibrary = JellyfinItem(
-        id: "ui-test-library",
+        id: "demo-library",
         name: "Movies",
         type: "CollectionFolder",
         overview: nil,
@@ -345,7 +347,7 @@ final class AppState {
     )
 
     private static let uiTestNextUpItem = JellyfinItem(
-        id: "ui-test-episode",
+        id: "demo-episode",
         name: "A New Beginning",
         type: "Episode",
         overview: "The next episode is ready.",
