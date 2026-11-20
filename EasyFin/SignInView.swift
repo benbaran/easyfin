@@ -42,6 +42,9 @@ struct SignInView: View {
         .onDisappear {
             quickConnectTask?.cancel()
         }
+        .task {
+            await appState.discoverServers(automatic: true)
+        }
     }
 
     private var branding: some View {
