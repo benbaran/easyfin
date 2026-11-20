@@ -23,6 +23,9 @@ Dependabot pull requests may be automatically rebase-requested when stale and ma
 ## Implementation requirements
 
 - The main product goal is an application that is simple and intuitive for non-technical users.
+- All UI must be "grandma-friendly": understandable at a glance by someone with no networking, server, or media-platform knowledge.
+- Default UI must avoid unexplained terms such as Jellyfin, server address, IP address, port, protocol, codec, URL, container, transcode, or token.
+- Hide technical values behind an explicit Details or Advanced action; never require a non-technical user to read them to continue.
 - Prefer familiar Apple patterns, plain language, sensible defaults, and one clear primary action per screen.
 - Hide protocol, codec, networking, and server-administration complexity unless advanced users explicitly request it.
 - Use progressive disclosure: solve the common path immediately and place uncommon configuration in secondary settings.
