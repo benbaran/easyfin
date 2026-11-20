@@ -56,6 +56,40 @@ struct HomeView: View {
                                 .padding(.horizontal)
                             }
 
+                            if !appState.nextUpItems.isEmpty {
+                                VStack(alignment: .leading, spacing: 16) {
+                                    Text("Next Up")
+                                        .font(.title2.bold())
+                                        .padding(.horizontal)
+                                    ScrollView(.horizontal, showsIndicators: false) {
+                                        LazyHStack(spacing: railSpacing) {
+                                            ForEach(appState.nextUpItems) { item in
+                                                Button {
+                                                    itemToResume = item
+                                                } label: {
+                                                    ResumeItemCard(
+                                                        item: item,
+                                                        client: appState.client,
+                                                        isNextUp: true
+                                                    )
+                                                }
+                                                .buttonStyle(.plain)
+                                                .accessibilityIdentifier("next-up-\(item.id)")
+                                            }
+                                        }
+                                        .padding(.horizontal)
+                                    }
+                                }
+                            } else {
+                                VStack(alignment: .leading, spacing: 8) {
+                                    Text("Next Up")
+                                        .font(.title2.bold())
+                                    Text("New episodes will appear here after you watch a series.")
+                                        .foregroundStyle(.secondary)
+                                }
+                                .padding(.horizontal)
+                            }
+
                             VStack(alignment: .leading, spacing: 16) {
                                 Text("Your Libraries")
                                     .font(.title2.bold())
@@ -88,7 +122,7 @@ struct HomeView: View {
             }
         }
         .task {
-            if appState.libraries.isEmpty || appState.resumeItems.isEmpty {
+            if appState.libraries.isEmpty || appState.resumeItems.isEmpty || appState.nextUpItems.isEmpty {
                 await appState.loadHome()
             }
         }
@@ -100,6 +134,7 @@ struct HomeView: View {
         .onChange(of: itemToResume) { _, newValue in
             if newValue == nil {
                 Task { await appState.loadResumeItems() }
+                Task { await appState.loadNextUpItems() }
             }
         }
     }
@@ -132,6 +167,7 @@ struct HomeView: View {
 private struct ResumeItemCard: View {
     let item: JellyfinItem
     let client: JellyfinClient?
+    var isNextUp = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -153,7 +189,17 @@ private struct ResumeItemCard: View {
                     .foregroundStyle(.white)
                     .padding(playIconPadding)
 
-                progressBar
+                if !isNextUp {
+                    progressBar
+                } else {
+                    Text(item.userData?.played == true ? "Watched" : "Next episode")
+                        .font(.caption.bold())
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 7)
+                        .background(.thinMaterial, in: Capsule())
+                        .padding(14)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                }
             }
             .clipShape(RoundedRectangle(cornerRadius: 16))
 
@@ -167,7 +213,7 @@ private struct ResumeItemCard: View {
                 Text(item.name)
                     .font(.headline)
                     .lineLimit(2)
-                if let remainingDuration = item.remainingDuration {
+                if let remainingDuration = isNextUp ? item.duration : item.remainingDuration {
                     Text(remainingDuration)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)

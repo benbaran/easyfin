@@ -11,6 +11,7 @@ final class AppState {
     private(set) var isRestoringSession = true
     private(set) var libraries: [JellyfinItem] = []
     private(set) var resumeItems: [JellyfinItem] = []
+    private(set) var nextUpItems: [JellyfinItem] = []
     private(set) var savedServers: [SavedServer] = []
     private(set) var discoveredServers: [DiscoveredServer] = []
     private(set) var isDiscoveringServers = false
@@ -218,8 +219,24 @@ final class AppState {
     func loadHome() async {
         async let libraries: Void = loadLibraries()
         async let resume: Void = loadResumeItems()
+        async let nextUp: Void = loadNextUpItems()
         await libraries
         await resume
+        await nextUp
+    }
+
+    func loadNextUpItems() async {
+        if Self.isUITesting {
+            nextUpItems = [Self.uiTestNextUpItem]
+            return
+        }
+        guard let client else { return }
+        do {
+            nextUpItems = try await client.nextUpItems()
+            errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription
+        }
     }
 
     func signOut() {
@@ -228,6 +245,7 @@ final class AppState {
             session = nil
             libraries = []
             resumeItems = []
+            nextUpItems = []
             errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription
@@ -320,5 +338,24 @@ final class AppState {
         imageTags: nil,
         backdropImageTags: nil,
         userData: nil
+    )
+
+    private static let uiTestNextUpItem = JellyfinItem(
+        id: "ui-test-episode",
+        name: "A New Beginning",
+        type: "Episode",
+        overview: "The next episode is ready.",
+        productionYear: 2025,
+        seriesName: "The Great Story",
+        parentIndexNumber: 2,
+        indexNumber: 4,
+        runTimeTicks: 27_000_000_000,
+        imageTags: nil,
+        backdropImageTags: nil,
+        userData: UserData(
+            playbackPositionTicks: 0,
+            played: false,
+            playedPercentage: 0
+        )
     )
 }

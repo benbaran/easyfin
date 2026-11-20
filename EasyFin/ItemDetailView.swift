@@ -73,6 +73,7 @@ struct ItemDetailView: View {
         .onChange(of: isShowingPlayer) { _, isShowing in
             if !isShowing {
                 Task { await appState.loadResumeItems() }
+                Task { await appState.loadNextUpItems() }
             }
         }
     }
