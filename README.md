@@ -5,7 +5,7 @@ A native SwiftUI Jellyfin client for iPhone, iPad, and Apple TV.
 ## Features
 
 - Configurable Jellyfin server address
-- Local Jellyfin server discovery, including a bounded IPv4 port-8096 fallback, and remembered servers
+- First-open local Jellyfin server discovery, including a bounded IPv4 port-8096 fallback, and remembered servers
 - Server validation and Quick Connect
 - Username/password sign-in
 - Keychain-backed session storage

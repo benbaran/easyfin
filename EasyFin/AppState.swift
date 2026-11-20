@@ -45,7 +45,12 @@ final class AppState {
         try completeSignIn(newSession, server: discoveredServer)
     }
 
-    func discoverServers() async {
+    func discoverServers(automatic: Bool = false) async {
+        if isDiscoveringServers { return }
+        if automatic {
+            guard savedServerStore.shouldAttemptInitialDiscovery() else { return }
+            savedServerStore.markInitialDiscoveryAttempted()
+        }
         isDiscoveringServers = true
         defer { isDiscoveringServers = false }
 
@@ -61,13 +66,19 @@ final class AppState {
         do {
             let localServers = try await serverDiscovery.discover()
             discoveredServers = merge(localServers, into: discoveredServers)
-            errorMessage = discoveredServers.isEmpty
-                ? "No Jellyfin server answered. Confirm the server and this device are on the same Wi-Fi. " +
-                    "You can still enter the server address manually."
-                : nil
+            if discoveredServers.isEmpty {
+                errorMessage = automatic
+                    ? nil
+                    : "No Jellyfin server answered. Confirm the server and this device are on the same Wi-Fi. " +
+                        "You can still enter the server address manually."
+            } else {
+                errorMessage = nil
+            }
         } catch {
-            errorMessage = "Automatic discovery isn't available here. \(error.localizedDescription) " +
-                "Enter the server address manually to continue."
+            errorMessage = automatic
+                ? nil
+                : "Automatic discovery isn't available here. \(error.localizedDescription) " +
+                    "Enter the server address manually to continue."
         }
     }
 

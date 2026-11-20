@@ -55,6 +55,16 @@ struct SavedServerStoreTests {
         #expect(store.load().isEmpty)
     }
 
+    @Test
+    func attemptsInitialDiscoveryOnlyOnce() {
+        let (store, suiteName) = makeStore()
+        defer { UserDefaults.standard.removePersistentDomain(forName: suiteName) }
+
+        #expect(store.shouldAttemptInitialDiscovery())
+        store.markInitialDiscoveryAttempted()
+        #expect(!store.shouldAttemptInitialDiscovery())
+    }
+
     private func makeStore() -> (SavedServerStore, String) {
         let suiteName = "EasyFinTests.\(UUID().uuidString)"
         guard let defaults = UserDefaults(suiteName: suiteName) else {
