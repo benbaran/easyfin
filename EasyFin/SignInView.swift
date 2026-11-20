@@ -15,6 +15,7 @@ struct SignInView: View {
     @State private var isShowingServerOptions = false
     @State private var isShowingServerDetails = false
     @State private var isShowingPasswordSignIn = false
+    @State private var isShowingMoreSignInOptions = false
     @State private var localError: String?
     @State private var quickConnectTask: Task<Void, Never>?
     @State private var setupPath: [SetupRoute] = []
@@ -64,9 +65,8 @@ struct SignInView: View {
     private var signInStep: some View {
         ScrollView {
             VStack(spacing: 24) {
-                signInStepHeading
                 if let resolvedServer {
-                    selectedServer(resolvedServer)
+                    signInStepHeading(resolvedServer)
                     authenticationOptions
                 }
                 if let message = localError ?? appState.errorMessage {
@@ -246,15 +246,17 @@ struct SignInView: View {
         .padding(.top, 20)
     }
 
-    private var signInStepHeading: some View {
+    private func signInStepHeading(_ server: DiscoveredServer) -> some View {
         VStack(spacing: 8) {
             Image(systemName: "person.crop.circle.badge.checkmark")
                 .font(.system(size: 58))
                 .foregroundStyle(.purple)
-            Text("Sign in to continue")
+            Text("Sign in to \(server.name)")
                 .font(.largeTitle.bold())
-            Text("Choose the easiest way for you.")
+                .multilineTextAlignment(.center)
+            Text("Enter the name and password you use for this media server.")
                 .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
         }
         .padding(.top, 24)
     }
@@ -497,18 +499,26 @@ struct SignInView: View {
             .disabled(username.isEmpty || password.isEmpty || isWorking)
             .accessibilityIdentifier("signInButton")
 
-            Text("or")
-                .foregroundStyle(.secondary)
-
-            Button {
-                Task { await beginQuickConnect() }
-            } label: {
-                Label("Use Quick Connect", systemImage: "qrcode")
-                    .frame(maxWidth: .infinity)
+            Button(isShowingMoreSignInOptions ? "Hide other options" : "More sign-in options") {
+                withAnimation {
+                    isShowingMoreSignInOptions.toggle()
+                }
             }
-            .buttonStyle(.bordered)
-            .disabled(isWorking)
-            .accessibilityIdentifier("quickConnectButton")
+            .buttonStyle(.plain)
+            .foregroundStyle(.secondary)
+            .accessibilityIdentifier("moreSignInOptionsButton")
+
+            if isShowingMoreSignInOptions {
+                Button {
+                    Task { await beginQuickConnect() }
+                } label: {
+                    Label("Use a code instead", systemImage: "qrcode")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .disabled(isWorking)
+                .accessibilityIdentifier("quickConnectButton")
+            }
         }
 #if os(iOS)
         .textFieldStyle(.roundedBorder)

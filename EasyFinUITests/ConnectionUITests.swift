@@ -35,11 +35,13 @@ final class ConnectionUITests: XCTestCase {
         typeText("jellyfin.test", into: serverAddress, app: app)
         app.buttons["continueButton"].tap()
 
-        XCTAssertTrue(app.otherElements["selectedServerRow"].waitForExistence(timeout: 5)
-            || app.staticTexts["Continue with Home Theater"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["changeServerButton"].exists)
-        XCTAssertTrue(app.staticTexts["Sign in to continue"].exists)
-        XCTAssertFalse(app.staticTexts["Your sign-in method is next."].exists)
+        XCTAssertTrue(app.staticTexts["Sign in to Home Theater"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["moreSignInOptionsButton"].exists)
+        XCTAssertFalse(app.buttons["quickConnectButton"].exists)
+        XCTAssertFalse(app.buttons["changeServerButton"].exists)
+        XCTAssertTrue(app.navigationBars.buttons["Connect"].exists)
+        app.buttons["moreSignInOptionsButton"].tap()
+        XCTAssertTrue(app.buttons["quickConnectButton"].exists)
         let username = app.textFields["usernameField"]
         XCTAssertTrue(username.waitForExistence(timeout: 5))
         typeText("Viewer", into: username, app: app)
@@ -100,7 +102,7 @@ final class ConnectionUITests: XCTestCase {
         XCTAssertTrue(serverAddress.waitForExistence(timeout: 5))
         typeText("jellyfin.test", into: serverAddress, app: app)
         app.buttons["continueButton"].tap()
-        XCTAssertTrue(app.staticTexts["Sign in to continue"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Sign in to Home Theater"].waitForExistence(timeout: 5))
 
         let backButton = app.navigationBars.buttons["Connect"]
         XCTAssertTrue(backButton.waitForExistence(timeout: 5))
