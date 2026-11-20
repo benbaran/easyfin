@@ -18,6 +18,7 @@
 		10000000000000000000000A /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000000A /* Models.swift */; };
 		10000000000000000000000B /* JellyfinClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000000B /* JellyfinClient.swift */; };
 		10000000000000000000000C /* CredentialStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000000C /* CredentialStore.swift */; };
+		10000000000000000000000D /* KeychainCredentialDataStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000010 /* KeychainCredentialDataStore.swift */; };
 		110000000000000000000001 /* EasyFinApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000001 /* EasyFinApp.swift */; };
 		110000000000000000000002 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000002 /* AppState.swift */; };
 		110000000000000000000003 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000003 /* ContentView.swift */; };
@@ -30,6 +31,7 @@
 		11000000000000000000000A /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000000A /* Models.swift */; };
 		11000000000000000000000B /* JellyfinClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000000B /* JellyfinClient.swift */; };
 		11000000000000000000000C /* CredentialStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000000C /* CredentialStore.swift */; };
+		11000000000000000000000D /* KeychainCredentialDataStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000010 /* KeychainCredentialDataStore.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -48,6 +50,7 @@
 		20000000000000000000000D /* EasyFin.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = EasyFin.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		20000000000000000000000E /* EasyFinTV.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = EasyFinTV.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		20000000000000000000000F /* Package.swift */ = {isa = PBXFileReference; lastKnownFileType = text; path = Package.swift; sourceTree = SOURCE_ROOT; };
+		200000000000000000000010 /* KeychainCredentialDataStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/EasyFinCore/KeychainCredentialDataStore.swift; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -88,6 +91,7 @@
 				20000000000000000000000A /* Models.swift */,
 				20000000000000000000000B /* JellyfinClient.swift */,
 				20000000000000000000000C /* CredentialStore.swift */,
+				200000000000000000000010 /* KeychainCredentialDataStore.swift */,
 			);
 			name = EasyFinCore;
 			sourceTree = "<group>";
@@ -171,6 +175,7 @@
 				10000000000000000000000A /* Models.swift in Sources */,
 				10000000000000000000000B /* JellyfinClient.swift in Sources */,
 				10000000000000000000000C /* CredentialStore.swift in Sources */,
+				10000000000000000000000D /* KeychainCredentialDataStore.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -190,6 +195,7 @@
 				11000000000000000000000A /* Models.swift in Sources */,
 				11000000000000000000000B /* JellyfinClient.swift in Sources */,
 				11000000000000000000000C /* CredentialStore.swift in Sources */,
+				11000000000000000000000D /* KeychainCredentialDataStore.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

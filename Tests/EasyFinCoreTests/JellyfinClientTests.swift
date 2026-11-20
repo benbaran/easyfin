@@ -1,50 +1,299 @@
-import Foundation
-import Testing
 @testable import EasyFinCore
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+import Testing
 
-@Test
-func normalizesServerAddresses() throws {
-    #expect(JellyfinURL.normalizedServerURL(from: " media.local:8096/ ") == URL(string: "http://media.local:8096"))
-    #expect(JellyfinURL.normalizedServerURL(from: "https://jellyfin.example/base/") == URL(string: "https://jellyfin.example/base"))
-    #expect(JellyfinURL.normalizedServerURL(from: "ftp://jellyfin.example") == nil)
-    #expect(JellyfinURL.normalizedServerURL(from: "") == nil)
+@Suite(.serialized)
+struct JellyfinClientTests {
+    private let serverURL: URL = {
+        guard let url = URL(string: "https://jellyfin.example") else {
+            fatalError("The test server URL must be valid.")
+        }
+        return url
+    }()
+
+    @Test
+    func normalizesServerAddresses() {
+        #expect(JellyfinURL.normalizedServerURL(from: " media.local:8096/ ") == URL(string: "http://media.local:8096"))
+        #expect(JellyfinURL.normalizedServerURL(from: "https://jellyfin.example/base/") == URL(string: "https://jellyfin.example/base"))
+        #expect(JellyfinURL.normalizedServerURL(from: "ftp://jellyfin.example") == nil)
+        #expect(JellyfinURL.normalizedServerURL(from: "") == nil)
+        #expect(JellyfinURL.normalizedServerURL(from: "://missing") == nil)
+    }
+
+    @Test
+    func signsInAndSendsClientIdentity() async throws {
+        URLProtocolStub.handler = { request in
+            #expect(request.url?.path == "/Users/AuthenticateByName")
+            #expect(request.httpMethod == "POST")
+            #expect(request.value(forHTTPHeaderField: "X-Emby-Authorization")?.contains("Client=\"EasyFin\"") == true)
+            #expect(request.value(forHTTPHeaderField: "Content-Type") == "application/json")
+            let body = try #require(request.bodyData())
+            let credentials = try #require(JSONSerialization.jsonObject(with: body) as? [String: String])
+            #expect(credentials == ["Pw": "secret", "Username": "viewer"])
+            return response(
+                to: request,
+                json: #"{"AccessToken":"token","User":{"Id":"user-id","Name":"Viewer"}}"#
+            )
+        }
+        defer { URLProtocolStub.handler = nil }
+
+        let session = try await JellyfinClient.signIn(
+            serverURL: serverURL,
+            username: "viewer",
+            password: "secret",
+            deviceID: "device-id",
+            urlSession: stubbedURLSession()
+        )
+
+        #expect(session == JellyfinSession(
+            serverURL: serverURL,
+            accessToken: "token",
+            userID: "user-id",
+            username: "Viewer"
+        ))
+    }
+
+    @Test
+    func loadsLibrariesItemsAndDetails() async throws {
+        URLProtocolStub.handler = { request in
+            #expect(request.value(forHTTPHeaderField: "X-MediaBrowser-Token") == "secret token")
+            #expect(request.value(forHTTPHeaderField: "X-Emby-Authorization")?.contains("Token=\"secret token\"") == true)
+
+            switch request.url?.path {
+            case "/UserViews":
+                #expect(request.url?.query()?.contains("userId=user-id") == true)
+                return response(to: request, json: itemsJSON)
+            case "/Items":
+                let query = request.url?.query() ?? ""
+                #expect(query.contains("userId=user-id"))
+                #expect(query.contains("sortBy=SortName"))
+                if query.contains("parentId=library-id") {
+                    #expect(query.contains("recursive=false"))
+                } else if query.contains("searchTerm=matrix") {
+                    #expect(query.contains("searchTerm=matrix"))
+                    #expect(query.contains("recursive=true"))
+                } else {
+                    #expect(query.contains("recursive=false"))
+                }
+                return response(to: request, json: itemsJSON)
+            case "/Items/movie-id":
+                #expect(request.url?.query()?.contains("userId=user-id") == true)
+                return response(
+                    to: request,
+                    json: #"{"Id":"movie-id","Name":"Movie","Type":"Movie","RunTimeTicks":7200000000}"#
+                )
+            default:
+                Issue.record("Unexpected request: \(request.url?.absoluteString ?? "")")
+                return response(to: request, status: 404)
+            }
+        }
+        defer { URLProtocolStub.handler = nil }
+
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+        #expect(try await client.libraries().map(\.id) == ["movie-id"])
+        #expect(try await client.items().map(\.name) == ["Movie"])
+        #expect(try await client.items(parentID: "library-id").map(\.name) == ["Movie"])
+        #expect(try await client.items(searchTerm: "matrix").map(\.name) == ["Movie"])
+        #expect(try await client.item(id: "movie-id").duration == "12m")
+    }
+
+    @Test
+    func buildsAuthenticatedImageAndPlaybackURLs() throws {
+        let client = JellyfinClient(session: session())
+        let movie = JellyfinItem(
+            id: "movie",
+            name: "Movie",
+            type: "Movie",
+            overview: nil,
+            productionYear: nil,
+            runTimeTicks: nil,
+            imageTags: nil,
+            backdropImageTags: nil,
+            userData: nil
+        )
+
+        let playback = try #require(client.playbackURL(for: movie))
+        let image = try #require(client.imageURL(for: movie))
+
+        #expect(playback.path == "/Videos/movie/stream")
+        #expect(playback.query()?.contains("Static=true") == true)
+        #expect(playback.query()?.contains("api_key=secret%20token") == true)
+        #expect(image.path == "/Items/movie/Images/Primary")
+        #expect(image.query()?.contains("maxWidth=600") == true)
+        #expect(image.query()?.contains("quality=90") == true)
+    }
+
+    @Test
+    func mapsHTTPDecodeAndTransportErrors() async {
+        do {
+            URLProtocolStub.handler = { request in
+                response(to: request, status: 401)
+            }
+            let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+            await #expect(throws: JellyfinClientError.unauthorized) {
+                try await client.libraries()
+            }
+        }
+        defer { URLProtocolStub.handler = nil }
+
+        URLProtocolStub.handler = { request in
+            response(to: request, status: 503)
+        }
+        let requestFailureClient = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+        await #expect(throws: JellyfinClientError.requestFailed(503)) {
+            try await requestFailureClient.libraries()
+        }
+
+        URLProtocolStub.handler = { request in
+            response(to: request, json: "not-json")
+        }
+        let decodeFailureClient = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+        await #expect(throws: JellyfinClientError.decodingFailed) {
+            try await decodeFailureClient.libraries()
+        }
+
+        URLProtocolStub.handler = { _ in
+            throw URLError(.cannotConnectToHost)
+        }
+        let transportFailureClient = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+        await #expect(throws: JellyfinClientError.self) {
+            try await transportFailureClient.libraries()
+        }
+    }
+
+    @Test
+    func describesClientErrors() {
+        #expect(JellyfinClientError.invalidServerURL.errorDescription == "Enter a valid HTTP or HTTPS server URL.")
+        #expect(JellyfinClientError.invalidResponse.errorDescription == "The server returned an invalid response.")
+        #expect(JellyfinClientError.unauthorized.errorDescription == "The username or password was not accepted.")
+        #expect(JellyfinClientError.requestFailed(500).errorDescription == "The server returned an error (HTTP 500).")
+        #expect(JellyfinClientError.decodingFailed.errorDescription == "The server response could not be read.")
+        #expect(JellyfinClientError.transport("Offline").errorDescription == "Offline")
+    }
+
+    private func session() -> JellyfinSession {
+        JellyfinSession(
+            serverURL: serverURL,
+            accessToken: "secret token",
+            userID: "user-id",
+            username: "viewer"
+        )
+    }
+
+    private func stubbedURLSession() -> URLSession {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [URLProtocolStub.self]
+        return URLSession(configuration: configuration)
+    }
+
+    private func response(
+        to request: URLRequest,
+        status: Int = 200,
+        json: String = "{}"
+    ) -> (HTTPURLResponse, Data) {
+        guard let requestURL = request.url else {
+            fatalError("The stubbed request must contain a URL.")
+        }
+        let response = HTTPURLResponse(
+            url: requestURL,
+            statusCode: status,
+            httpVersion: nil,
+            headerFields: ["Content-Type": "application/json"]
+        )
+        guard let response else {
+            fatalError("The stubbed HTTP response must be valid.")
+        }
+        return (response, Data(json.utf8))
+    }
+
+    private var itemsJSON: String {
+        #"{"Items":[{"Id":"movie-id","Name":"Movie","Type":"Movie","RunTimeTicks":7200000000}],"TotalRecordCount":1}"#
+    }
 }
 
-@Test
-func identifiesPlayableItems() throws {
-    let decoder = JSONDecoder()
-    let movie = try decoder.decode(JellyfinItem.self, from: #"{"Id":"1","Name":"Film","Type":"Movie"}"#.data(using: .utf8)!)
-    let series = try decoder.decode(JellyfinItem.self, from: #"{"Id":"2","Name":"Show","Type":"Series"}"#.data(using: .utf8)!)
+@Suite
+struct ModelTests {
+    @Test
+    func identifiesPlayableItems() throws {
+        let decoder = JSONDecoder()
+        let movie = try decoder.decode(JellyfinItem.self, from: Data(#"{"Id":"1","Name":"Film","Type":"Movie"}"#.utf8))
+        let episode = try decoder.decode(JellyfinItem.self, from: Data(#"{"Id":"2","Name":"Episode","Type":"Episode"}"#.utf8))
+        let series = try decoder.decode(JellyfinItem.self, from: Data(#"{"Id":"3","Name":"Show","Type":"Series"}"#.utf8))
 
-    #expect(movie.isPlayable)
-    #expect(!series.isPlayable)
+        #expect(movie.isPlayable)
+        #expect(episode.isPlayable)
+        #expect(!series.isPlayable)
+    }
+
+    @Test
+    func formatsDurations() throws {
+        let decoder = JSONDecoder()
+        let short = try decoder.decode(JellyfinItem.self, from: Data(#"{"Id":"1","Name":"Short","RunTimeTicks":1500000000}"#.utf8))
+        let feature = try decoder.decode(JellyfinItem.self, from: Data(#"{"Id":"2","Name":"Feature","RunTimeTicks":78000000000}"#.utf8))
+        let unknown = try decoder.decode(JellyfinItem.self, from: Data(#"{"Id":"3","Name":"Unknown"}"#.utf8))
+
+        #expect(short.duration == "2m")
+        #expect(feature.duration == "2h 10m")
+        #expect(unknown.duration == nil)
+    }
 }
 
-@Test
-func buildsAuthenticatedMediaURLs() throws {
-    let session = JellyfinSession(
-        serverURL: try #require(URL(string: "https://jellyfin.example")),
-        accessToken: "secret token",
-        userID: "user",
-        username: "viewer"
-    )
-    let client = JellyfinClient(session: session)
-    let item = JellyfinItem(
-        id: "movie",
-        name: "Movie",
-        type: "Movie",
-        overview: nil,
-        productionYear: nil,
-        runTimeTicks: nil,
-        imageTags: nil,
-        backdropImageTags: nil,
-        userData: nil
-    )
+final class URLProtocolStub: URLProtocol, @unchecked Sendable {
+    typealias Handler = @Sendable (URLRequest) throws -> (HTTPURLResponse, Data)
 
-    let playback = try #require(client.playbackURL(for: item))
-    let image = try #require(client.imageURL(for: item))
+    nonisolated(unsafe) static var handler: Handler?
 
-    #expect(playback.absoluteString.contains("Static=true"))
-    #expect(playback.absoluteString.contains("api_key=secret%20token"))
-    #expect(image.path == "/Items/movie/Images/Primary")
+    override static func canInit(with request: URLRequest) -> Bool {
+        true
+    }
+
+    override static func canonicalRequest(for request: URLRequest) -> URLRequest {
+        request
+    }
+
+    override func startLoading() {
+        guard let handler = Self.handler else {
+            client?.urlProtocol(self, didFailWithError: URLError(.unknown))
+            return
+        }
+        do {
+            let (response, data) = try handler(request)
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: data)
+            client?.urlProtocolDidFinishLoading(self)
+        } catch {
+            client?.urlProtocol(self, didFailWithError: error)
+        }
+    }
+
+    override func stopLoading() {}
+}
+
+private extension URL {
+    func query() -> String? {
+        URLComponents(url: self, resolvingAgainstBaseURL: false)?.percentEncodedQuery
+    }
+}
+
+private extension URLRequest {
+    func bodyData() -> Data? {
+        if let httpBody {
+            return httpBody
+        }
+        guard let stream = httpBodyStream else { return nil }
+        stream.open()
+        defer { stream.close() }
+
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 1024)
+        while stream.hasBytesAvailable {
+            let count = stream.read(&buffer, maxLength: buffer.count)
+            if count <= 0 { break }
+            data.append(contentsOf: buffer.prefix(count))
+        }
+        return data
+    }
 }

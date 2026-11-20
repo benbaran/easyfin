@@ -25,6 +25,9 @@ When all required checks pass and review conversations are resolved, agents may 
 - Reuse shared code and existing project patterns instead of duplicating logic.
 - Keep changes type-safe and avoid broad exception handling or silent failures.
 - Do not commit credentials, tokens, private server URLs, or generated build artifacts.
+- Keep third-party GitHub Actions pinned to immutable commit SHAs; Dependabot may update them through pull requests.
+- Do not add dependencies with known critical or high-severity vulnerabilities.
+- Route suspected security vulnerabilities through private vulnerability reporting, never public issues.
 - Update directly related documentation when behavior or setup changes.
 - Avoid unrelated refactors, dependency additions, and formatting-only changes.
 
@@ -37,23 +40,13 @@ When all required checks pass and review conversations are resolved, agents may 
 
 ## Required validation
 
-Run the smallest checks that cover the change. For source or project-structure changes, run the full baseline:
+Run the smallest checks that cover the change. For all development work, use the repository's canonical local validation gate:
 
 ```sh
-swift test
-
-xcodebuild -project EasyFin.xcodeproj -scheme EasyFin \
-  -configuration Debug \
-  -destination 'generic/platform=iOS Simulator' \
-  build CODE_SIGNING_ALLOWED=NO
-
-xcodebuild -project EasyFin.xcodeproj -scheme EasyFinTV \
-  -configuration Debug \
-  -destination 'generic/platform=tvOS Simulator' \
-  build CODE_SIGNING_ALLOWED=NO
+make validate
 ```
 
-Also run `git diff --check` before committing.
+This checks patch whitespace, runs SwiftLint, enforces at least 85% line coverage for the testable `EasyFinCore` sources, and builds both iOS and tvOS. The platform-specific Keychain adapter is excluded from coverage because it requires device Keychain integration. Install development tools with `brew bundle` and the matching pre-push gate with `make install-hooks` in each clone. Do not bypass a failing local or GitHub validation gate.
 
 ## Pull request requirements
 
@@ -62,5 +55,7 @@ Every pull request must:
 - Explain what changed and why.
 - List the validation performed.
 - Use the repository pull request template.
+- Meet the required 85% `EasyFinCore` line coverage threshold.
+- Pass the required `Validate iOS and Apple TV` GitHub Actions check.
 - Remain open until all applicable checks pass and conversations are resolved.
 
