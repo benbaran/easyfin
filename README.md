@@ -58,6 +58,7 @@ The validation gate checks patch whitespace, runs SwiftLint, enforces at least 8
 - [`docs/client-feature-checklist.md`](docs/client-feature-checklist.md) — Product and implementation roadmap
 
 Dependency automation and security reporting are documented in [.github/dependabot.yml](.github/dependabot.yml) and [.github/SECURITY.md](.github/SECURITY.md).
+Open Dependabot pull requests are automatically configured for squash auto-merge. Stale Dependabot branches are asked to rebase so a fresh required validation run is performed before merge.
 
 ## Scope
 
