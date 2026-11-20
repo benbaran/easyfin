@@ -156,7 +156,6 @@ struct SignInView: View {
 #if os(tvOS)
         VStack(spacing: 26) {
             ProgressView()
-                .controlSize(.large)
                 .scaleEffect(1.3)
             Text("Looking for your media server…")
                 .font(.title2.weight(.semibold))
