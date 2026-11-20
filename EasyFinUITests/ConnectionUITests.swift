@@ -32,17 +32,19 @@ final class ConnectionUITests: XCTestCase {
         rejectButton.tap()
         let serverAddress = app.textFields["serverAddressField"]
         XCTAssertTrue(serverAddress.waitForExistence(timeout: 5))
-        serverAddress.tap()
-        serverAddress.typeText("jellyfin.test")
+        typeText("jellyfin.test", into: serverAddress, app: app)
         app.buttons["continueButton"].tap()
 
+        XCTAssertTrue(app.otherElements["selectedServerRow"].waitForExistence(timeout: 5)
+            || app.staticTexts["Continue with Home Theater"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["changeServerButton"].exists)
+        XCTAssertTrue(app.staticTexts["Sign in to continue"].exists)
+        XCTAssertFalse(app.staticTexts["Your sign-in method is next."].exists)
         let username = app.textFields["usernameField"]
         XCTAssertTrue(username.waitForExistence(timeout: 5))
-        username.tap()
-        username.typeText("Viewer")
+        typeText("Viewer", into: username, app: app)
         let password = app.secureTextFields["passwordField"]
-        password.tap()
-        password.typeText("test-password")
+        typeText("test-password", into: password, app: app)
         app.buttons["signInButton"].tap()
 
         XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 5))
@@ -68,17 +70,14 @@ final class ConnectionUITests: XCTestCase {
 
         let serverAddress = app.textFields["serverAddressField"]
         XCTAssertTrue(serverAddress.waitForExistence(timeout: 5))
-        serverAddress.tap()
-        serverAddress.typeText("jellyfin.test")
+        typeText("jellyfin.test", into: serverAddress, app: app)
         app.buttons["continueButton"].tap()
 
         let username = app.textFields["usernameField"]
         XCTAssertTrue(username.waitForExistence(timeout: 5))
-        username.tap()
-        username.typeText("Viewer")
+        typeText("Viewer", into: username, app: app)
         let password = app.secureTextFields["passwordField"]
-        password.tap()
-        password.typeText("wrong-password")
+        typeText("wrong-password", into: password, app: app)
         app.buttons["signInButton"].tap()
 
         XCTAssertTrue(app.staticTexts["We couldn't sign you in"].waitForExistence(timeout: 5))
@@ -104,5 +103,19 @@ final class ConnectionUITests: XCTestCase {
         app.launchArguments = arguments
         app.launch()
         return app
+    }
+
+    @MainActor
+    private func typeText(
+        _ text: String,
+        into element: XCUIElement,
+        app: XCUIApplication
+    ) {
+        element.tap()
+        if !app.keyboards.firstMatch.waitForExistence(timeout: 2) {
+            element.tap()
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 2))
+        }
+        element.typeText(text)
     }
 }
