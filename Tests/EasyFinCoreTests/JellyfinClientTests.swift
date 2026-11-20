@@ -319,6 +319,8 @@ struct JellyfinClientTests {
             let payload = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
             #expect(payload["UserId"] as? String == "user-id")
             #expect(payload["StartTimeTicks"] as? Int64 == 123_456)
+            #expect(payload["AudioStreamIndex"] as? Int == 2)
+            #expect(payload["SubtitleStreamIndex"] as? Int == 4)
             #expect((payload["DeviceProfile"] as? [String: Any])?["Name"] as? String == "Apple AVPlayer")
             return response(
                 to: request,
@@ -329,10 +331,19 @@ struct JellyfinClientTests {
                     {
                       "Id": "source-id",
                       "Container": "mp4",
+                      "DefaultAudioStreamIndex": 1,
+                      "DefaultSubtitleStreamIndex": 3,
                       "SupportsDirectPlay": true,
                       "SupportsDirectStream": false,
                       "SupportsTranscoding": true,
-                      "TranscodingUrl": "/Videos/movie-id/master.m3u8"
+                      "TranscodingUrl": "/Videos/movie-id/master.m3u8",
+                      "MediaStreams": [
+                        {"Type":"Video","Index":0},
+                        {"Type":"Audio","Index":1,"LocalizedLanguage":"English","IsDefault":true},
+                        {"Type":"Audio","Index":2,"Title":"Director's commentary","Language":"eng"},
+                        {"Type":"Subtitle","Index":3,"LocalizedLanguage":"English","IsDefault":true},
+                        {"Type":"Subtitle","Index":4,"Language":"spa"}
+                      ]
                     }
                   ]
                 }
@@ -346,7 +357,9 @@ struct JellyfinClientTests {
             urlSession: stubbedURLSession()
         ).playbackPlan(
             for: playbackItem(),
-            startTimeTicks: 123_456
+            startTimeTicks: 123_456,
+            audioStreamIndex: 2,
+            subtitleStreamIndex: 4
         )
 
         #expect(plan.itemID == "movie-id")
@@ -354,6 +367,10 @@ struct JellyfinClientTests {
         #expect(plan.playSessionID == "session-id")
         #expect(plan.playMethod == "DirectPlay")
         #expect(plan.startTimeTicks == 123_456)
+        #expect(plan.audioTracks.map(\.name) == ["English", "Director's commentary"])
+        #expect(plan.subtitleTracks.map(\.name) == ["English", "spa"])
+        #expect(plan.selectedAudioIndex == 2)
+        #expect(plan.selectedSubtitleIndex == 4)
         #expect(plan.url.path == "/Videos/movie-id/stream")
         #expect(plan.url.query()?.contains("static=true") == true)
         #expect(plan.url.query()?.contains("mediaSourceId=source-id") == true)
@@ -410,6 +427,8 @@ struct JellyfinClientTests {
             if request.url?.path == "/Sessions/Playing/Progress" {
                 #expect((json?["PositionTicks"] as? NSNumber)?.int64Value == 90_000_000)
                 #expect((json?["IsPaused"] as? NSNumber)?.boolValue == false)
+                #expect((json?["AudioStreamIndex"] as? NSNumber)?.intValue == 2)
+                #expect((json?["SubtitleStreamIndex"] as? NSNumber)?.intValue == 4)
             }
             return response(to: request, status: 204)
         }
@@ -422,7 +441,9 @@ struct JellyfinClientTests {
             mediaSourceID: "source-id",
             playSessionID: "session-id",
             playMethod: "DirectPlay",
-            startTimeTicks: 0
+            startTimeTicks: 0,
+            selectedAudioIndex: 2,
+            selectedSubtitleIndex: 4
         )
         try await client.reportPlaybackStarted(plan)
         try await client.reportPlaybackProgress(

@@ -27,8 +27,8 @@ This checklist defines the intended EasyFin feature roadmap for iPhone, iPad, an
 - [x] Resume playback from Jellyfin's saved position.
 - [x] Report playback start, progress, and stop events.
 - [x] Show a clear retry/close screen when playback preparation fails.
-- [ ] Add audio track selection.
-- [ ] Add subtitle track selection, including external and embedded subtitles.
+- [x] Add audio track selection.
+- [x] Add subtitle track selection, including external and embedded subtitles.
 - [ ] Offer bitrate and network-quality preferences.
 - [ ] Add playback-focused unit tests and integration fixtures.
 

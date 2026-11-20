@@ -18,8 +18,8 @@ This document is the short, prioritized product roadmap for EasyFin. For detaile
 
 ## Next: Playback controls
 
-- [ ] Audio-track selection
-- [ ] Subtitle-track selection
+- [x] Audio-track selection
+- [x] Subtitle-track selection
 - [ ] Subtitle appearance settings
 - [ ] Playback speed
 - [ ] Chapters and Trickplay thumbnail scrubbing

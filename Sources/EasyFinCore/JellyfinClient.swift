@@ -35,6 +35,7 @@ public enum JellyfinClientError: LocalizedError, Equatable, Sendable {
         case .transport(let message):
             return message
         }
+
     }
 }
 
@@ -248,13 +249,17 @@ public final class JellyfinClient: @unchecked Sendable {
 
     public func playbackPlan(
         for item: JellyfinItem,
-        startTimeTicks: Int64? = nil
+        startTimeTicks: Int64? = nil,
+        audioStreamIndex: Int? = nil,
+        subtitleStreamIndex: Int? = nil
     ) async throws -> PlaybackPlan {
         let requestBody = PlaybackInfoRequest(
             userID: session.userID,
             startTimeTicks: startTimeTicks ?? item.userData?.playbackPositionTicks ?? 0,
             maxStreamingBitrate: 120_000_000,
             maxAudioChannels: 8,
+            audioStreamIndex: audioStreamIndex,
+            subtitleStreamIndex: subtitleStreamIndex,
             deviceProfile: DeviceProfile()
         )
         var urlRequest = authenticatedRequest(
@@ -277,25 +282,33 @@ public final class JellyfinClient: @unchecked Sendable {
                    playSessionID: response.playSessionId,
                    startTimeTicks: requestBody.startTimeTicks
                ) {
-                return PlaybackPlan(
+                return playbackPlan(
                     itemID: item.id,
                     url: url,
-                    mediaSourceID: source.id,
-                    playSessionID: response.playSessionId,
+                    source: source,
                     playMethod: "DirectPlay",
-                    startTimeTicks: requestBody.startTimeTicks
+                    context: PlaybackPlanContext(
+                        playSessionID: response.playSessionId,
+                        startTimeTicks: requestBody.startTimeTicks,
+                        audioIndex: audioStreamIndex,
+                        subtitleIndex: subtitleStreamIndex
+                    )
                 )
             }
             if source.supportsTranscoding == true,
                let transcodingURL = source.transcodingUrl,
                let url = resolvedMediaURL(transcodingURL) {
-                return PlaybackPlan(
+                return playbackPlan(
                     itemID: item.id,
                     url: url,
-                    mediaSourceID: source.id,
-                    playSessionID: response.playSessionId,
+                    source: source,
                     playMethod: "Transcode",
-                    startTimeTicks: requestBody.startTimeTicks
+                    context: PlaybackPlanContext(
+                        playSessionID: response.playSessionId,
+                        startTimeTicks: requestBody.startTimeTicks,
+                        audioIndex: audioStreamIndex,
+                        subtitleIndex: subtitleStreamIndex
+                    )
                 )
             }
             if source.supportsDirectStream == true,
@@ -306,13 +319,17 @@ public final class JellyfinClient: @unchecked Sendable {
                    startTimeTicks: requestBody.startTimeTicks,
                    static: false
                ) {
-                return PlaybackPlan(
+                return playbackPlan(
                     itemID: item.id,
                     url: url,
-                    mediaSourceID: source.id,
-                    playSessionID: response.playSessionId,
+                    source: source,
                     playMethod: "DirectStream",
-                    startTimeTicks: requestBody.startTimeTicks
+                    context: PlaybackPlanContext(
+                        playSessionID: response.playSessionId,
+                        startTimeTicks: requestBody.startTimeTicks,
+                        audioIndex: audioStreamIndex,
+                        subtitleIndex: subtitleStreamIndex
+                    )
                 )
             }
         }
@@ -409,7 +426,9 @@ public final class JellyfinClient: @unchecked Sendable {
             playSessionID: plan.playSessionID,
             playMethod: plan.playMethod,
             positionTicks: positionTicks,
-            isPaused: isPaused
+            isPaused: isPaused,
+            audioStreamIndex: plan.selectedAudioIndex,
+            subtitleStreamIndex: plan.selectedSubtitleIndex
         ))
         try await Self.performRequest(request, with: urlSession)
     }
@@ -436,10 +455,52 @@ public final class JellyfinClient: @unchecked Sendable {
         return components?.url
     }
 
+    private func playbackPlan(
+        itemID: String,
+        url: URL,
+        source: MediaSourceInfo,
+        playMethod: String,
+        context: PlaybackPlanContext
+    ) -> PlaybackPlan {
+        let tracks = source.mediaStreams ?? []
+        let audioTracks = tracks
+            .filter { $0.type == "Audio" }
+            .map(playbackTrack)
+        let subtitleTracks = tracks
+            .filter { $0.type == "Subtitle" }
+            .map(playbackTrack)
+        return PlaybackPlan(
+            itemID: itemID,
+            url: url,
+            mediaSourceID: source.id,
+            playSessionID: context.playSessionID,
+            playMethod: playMethod,
+            startTimeTicks: context.startTimeTicks,
+            audioTracks: audioTracks,
+            subtitleTracks: subtitleTracks,
+            selectedAudioIndex: context.audioIndex ?? source.defaultAudioStreamIndex,
+            selectedSubtitleIndex: context.subtitleIndex ?? source.defaultSubtitleStreamIndex
+        )
+    }
+
+    private func playbackTrack(_ stream: MediaStream) -> PlaybackTrack {
+        let language = stream.localizedLanguage ?? stream.language
+        let name = stream.title
+            ?? language
+            ?? stream.displayTitle
+            ?? "Track \(stream.index)"
+        return PlaybackTrack(
+            index: stream.index,
+            name: name,
+            isDefault: stream.isDefault == true
+        )
+    }
+
     private func resolvedMediaURL(_ value: String) -> URL? {
         if let absoluteURL = URL(string: value), absoluteURL.scheme != nil {
             return absoluteURL
         }
+
         var components = URLComponents(url: session.serverURL, resolvingAgainstBaseURL: false)
         guard let relativeComponents = URLComponents(string: value) else { return nil }
         if value.hasPrefix("/") {
@@ -476,6 +537,13 @@ public final class JellyfinClient: @unchecked Sendable {
         guard (200...299).contains(httpResponse.statusCode) else {
             throw JellyfinClientError.requestFailed(httpResponse.statusCode)
         }
+    }
+
+    private struct PlaybackPlanContext {
+        let playSessionID: String?
+        let startTimeTicks: Int64
+        let audioIndex: Int?
+        let subtitleIndex: Int?
     }
 
     private static func stableDeviceID() -> String {
