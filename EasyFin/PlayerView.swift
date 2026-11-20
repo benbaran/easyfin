@@ -108,15 +108,16 @@ struct PlayerView: View {
     }
 
     private func installProgressObserver(on player: AVPlayer) {
+        let playerPlan = playbackPlan
         progressObserver = player.addPeriodicTimeObserver(
             forInterval: CMTime(seconds: 10, preferredTimescale: 1),
             queue: .main
         ) { time in
-            guard let playbackPlan else { return }
+            guard let playerPlan else { return }
             let positionTicks = Int64(time.seconds * 10_000_000)
             Task {
                 try? await client.reportPlaybackProgress(
-                    playbackPlan,
+                    playerPlan,
                     positionTicks: positionTicks,
                     isPaused: player.timeControlStatus == .paused
                 )
