@@ -20,10 +20,41 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
     public let type: String?
     public let overview: String?
     public let productionYear: Int?
+    public let seriesName: String?
+    public let parentIndexNumber: Int?
+    public let indexNumber: Int?
     public let runTimeTicks: Int64?
     public let imageTags: [String: String]?
     public let backdropImageTags: [String]?
     public let userData: UserData?
+
+    public init(
+        id: String,
+        name: String,
+        type: String?,
+        overview: String?,
+        productionYear: Int?,
+        seriesName: String? = nil,
+        parentIndexNumber: Int? = nil,
+        indexNumber: Int? = nil,
+        runTimeTicks: Int64?,
+        imageTags: [String: String]?,
+        backdropImageTags: [String]?,
+        userData: UserData?
+    ) {
+        self.id = id
+        self.name = name
+        self.type = type
+        self.overview = overview
+        self.productionYear = productionYear
+        self.seriesName = seriesName
+        self.parentIndexNumber = parentIndexNumber
+        self.indexNumber = indexNumber
+        self.runTimeTicks = runTimeTicks
+        self.imageTags = imageTags
+        self.backdropImageTags = backdropImageTags
+        self.userData = userData
+    }
 
     public enum CodingKeys: String, CodingKey {
         case id = "Id"
@@ -31,6 +62,9 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
         case type = "Type"
         case overview = "Overview"
         case productionYear = "ProductionYear"
+        case seriesName = "SeriesName"
+        case parentIndexNumber = "ParentIndexNumber"
+        case indexNumber = "IndexNumber"
         case runTimeTicks = "RunTimeTicks"
         case imageTags = "ImageTags"
         case backdropImageTags = "BackdropImageTags"
@@ -51,15 +85,47 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
         let minutes = Int(runTimeTicks / 600_000_000)
         return minutes >= 60 ? "\(minutes / 60)h \(minutes % 60)m" : "\(minutes)m"
     }
+
+    public var remainingDuration: String? {
+        guard let runTimeTicks,
+              let playbackPositionTicks = userData?.playbackPositionTicks else {
+            return nil
+        }
+        let remainingMinutes = max(0, Int((runTimeTicks - playbackPositionTicks) / 600_000_000))
+        return remainingMinutes >= 60
+            ? "\(remainingMinutes / 60)h \(remainingMinutes % 60)m left"
+            : "\(remainingMinutes)m left"
+    }
+
+    public var episodeLabel: String? {
+        if let seriesName,
+           let parentIndexNumber,
+           let indexNumber {
+            return "\(seriesName) · S\(parentIndexNumber) E\(indexNumber)"
+        }
+        return seriesName
+    }
 }
 
 public struct UserData: Codable, Equatable, Hashable, Sendable {
     public let playbackPositionTicks: Int64?
     public let played: Bool?
+    public let playedPercentage: Double?
+
+    public init(
+        playbackPositionTicks: Int64?,
+        played: Bool?,
+        playedPercentage: Double? = nil
+    ) {
+        self.playbackPositionTicks = playbackPositionTicks
+        self.played = played
+        self.playedPercentage = playedPercentage
+    }
 
     public enum CodingKeys: String, CodingKey {
         case playbackPositionTicks = "PlaybackPositionTicks"
         case played = "Played"
+        case playedPercentage = "PlayedPercentage"
     }
 }
 

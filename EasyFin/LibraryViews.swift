@@ -2,6 +2,7 @@ import SwiftUI
 
 struct HomeView: View {
     @Environment(AppState.self) private var appState
+    @State private var itemToResume: JellyfinItem?
 
     var body: some View {
         NavigationStack {
@@ -24,19 +25,57 @@ struct HomeView: View {
                     ProgressView("Loading libraries...")
                 } else {
                     ScrollView {
-                        LazyVGrid(columns: columns, spacing: 24) {
-                            ForEach(appState.libraries) { item in
-                                NavigationLink(value: item) {
-                                    ItemCard(item: item, client: appState.client)
+                        VStack(alignment: .leading, spacing: homeSectionSpacing) {
+                            if !appState.resumeItems.isEmpty {
+                                VStack(alignment: .leading, spacing: 16) {
+                                    Text("Continue Watching")
+                                        .font(.title2.bold())
+                                        .padding(.horizontal)
+                                    ScrollView(.horizontal, showsIndicators: false) {
+                                        LazyHStack(spacing: railSpacing) {
+                                            ForEach(appState.resumeItems) { item in
+                                                Button {
+                                                    itemToResume = item
+                                                } label: {
+                                                    ResumeItemCard(item: item, client: appState.client)
+                                                }
+                                                .buttonStyle(.plain)
+                                                .accessibilityIdentifier("continue-watching-\(item.id)")
+                                            }
+                                        }
+                                        .padding(.horizontal)
+                                    }
                                 }
-                                .buttonStyle(.plain)
+                            } else {
+                                VStack(alignment: .leading, spacing: 8) {
+                                    Text("Continue Watching")
+                                        .font(.title2.bold())
+                                    Text("Start something, and you can pick up here.")
+                                        .foregroundStyle(.secondary)
+                                }
+                                .padding(.horizontal)
+                            }
+
+                            VStack(alignment: .leading, spacing: 16) {
+                                Text("Your Libraries")
+                                    .font(.title2.bold())
+                                    .padding(.horizontal)
+                                LazyVGrid(columns: columns, spacing: 24) {
+                                    ForEach(appState.libraries) { item in
+                                        NavigationLink(value: item) {
+                                            ItemCard(item: item, client: appState.client)
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                                .padding(.horizontal)
                             }
                         }
-                        .padding()
+                        .padding(.vertical)
                     }
                 }
             }
-            .navigationTitle("Your Libraries")
+            .navigationTitle("Home")
             .navigationDestination(for: JellyfinItem.self) { item in
                 if item.isPlayable {
                     ItemDetailView(item: item)
@@ -45,12 +84,22 @@ struct HomeView: View {
                 }
             }
             .refreshable {
-                await appState.loadLibraries()
+                await appState.loadHome()
             }
         }
         .task {
-            if appState.libraries.isEmpty {
-                await appState.loadLibraries()
+            if appState.libraries.isEmpty || appState.resumeItems.isEmpty {
+                await appState.loadHome()
+            }
+        }
+        .fullScreenCover(item: $itemToResume) { item in
+            if let client = appState.client {
+                PlayerView(client: client, item: item)
+            }
+        }
+        .onChange(of: itemToResume) { _, newValue in
+            if newValue == nil {
+                Task { await appState.loadResumeItems() }
             }
         }
     }
@@ -60,6 +109,124 @@ struct HomeView: View {
         [GridItem(.adaptive(minimum: 320), spacing: 32)]
 #else
         [GridItem(.adaptive(minimum: 150), spacing: 18)]
+#endif
+    }
+
+    private var railSpacing: CGFloat {
+#if os(tvOS)
+        36
+#else
+        16
+#endif
+    }
+
+    private var homeSectionSpacing: CGFloat {
+#if os(tvOS)
+        64
+#else
+        32
+#endif
+    }
+}
+
+private struct ResumeItemCard: View {
+    let item: JellyfinItem
+    let client: JellyfinClient?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ZStack(alignment: .bottomLeading) {
+                AsyncImage(url: client?.imageURL(for: item, type: "Backdrop", maxWidth: backdropWidth)) { image in
+                    image.resizable().scaledToFill()
+                } placeholder: {
+                    LinearGradient(colors: [.purple.opacity(0.45), .black], startPoint: .top, endPoint: .bottom)
+                }
+                .frame(width: cardWidth, height: cardHeight)
+                .clipped()
+
+                LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .center, endPoint: .bottom)
+                    .frame(width: cardWidth, height: cardHeight)
+
+                Image(systemName: "play.circle.fill")
+                    .font(.system(size: playIconSize))
+                    .symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(.white)
+                    .padding(playIconPadding)
+
+                progressBar
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 16))
+
+            VStack(alignment: .leading, spacing: 4) {
+                if let episodeLabel = item.episodeLabel {
+                    Text(episodeLabel)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Text(item.name)
+                    .font(.headline)
+                    .lineLimit(2)
+                if let remainingDuration = item.remainingDuration {
+                    Text(remainingDuration)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .frame(width: cardWidth, alignment: .leading)
+    }
+
+    private var progressBar: some View {
+        GeometryReader { geometry in
+            Rectangle()
+                .fill(.white.opacity(0.28))
+                .frame(height: 5)
+                .overlay(alignment: .leading) {
+                    Rectangle()
+                        .fill(.purple)
+                        .frame(
+                            width: geometry.size.width * progress,
+                            height: 5
+                        )
+                }
+        }
+        .frame(height: 5)
+    }
+
+    private var progress: CGFloat {
+        CGFloat(min(max(item.userData?.playedPercentage ?? 0, 0), 100) / 100)
+    }
+
+    private var cardWidth: CGFloat {
+#if os(tvOS)
+        420
+#else
+        300
+#endif
+    }
+
+    private var cardHeight: CGFloat {
+        cardWidth * 9 / 16
+    }
+
+    private var backdropWidth: Int {
+        Int(cardWidth * 2)
+    }
+
+    private var playIconSize: CGFloat {
+#if os(tvOS)
+        44
+#else
+        34
+#endif
+    }
+
+    private var playIconPadding: CGFloat {
+#if os(tvOS)
+        24
+#else
+        14
 #endif
     }
 }

@@ -48,6 +48,9 @@ final class ConnectionUITests: XCTestCase {
         XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.tabBars.buttons["Search"].exists)
         XCTAssertTrue(app.tabBars.buttons["Account"].exists)
+        XCTAssertTrue(app.staticTexts["Continue Watching"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["continue-watching-ui-test-movie"].exists)
+        XCTAssertTrue(app.staticTexts["12m left"].exists)
     }
 
     @MainActor

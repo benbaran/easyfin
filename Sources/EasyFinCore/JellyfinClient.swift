@@ -224,6 +224,20 @@ public final class JellyfinClient: @unchecked Sendable {
         return result.items
     }
 
+    public func resumeItems(limit: Int = 20) async throws -> [JellyfinItem] {
+        let result: ItemsResponse = try await request(
+            path: "UserItems/Resume",
+            query: [
+                "userId": session.userID,
+                "limit": String(limit),
+                "fields": "Overview,ProductionYear,ImageTags,BackdropImageTags,SeriesName,ParentIndexNumber,IndexNumber",
+                "enableUserData": "true",
+                "mediaTypes": "Video"
+            ]
+        )
+        return result.items
+    }
+
     public func items(parentID: String? = nil, searchTerm: String? = nil) async throws -> [JellyfinItem] {
         var query = [
             "userId": session.userID,
