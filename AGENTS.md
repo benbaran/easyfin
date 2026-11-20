@@ -20,6 +20,12 @@ When all required checks pass and review conversations are resolved, agents may 
 
 ## Implementation requirements
 
+- The main product goal is an application that is simple and intuitive for non-technical users.
+- Prefer familiar Apple patterns, plain language, sensible defaults, and one clear primary action per screen.
+- Hide protocol, codec, networking, and server-administration complexity unless advanced users explicitly request it.
+- Use progressive disclosure: solve the common path immediately and place uncommon configuration in secondary settings.
+- Never make users interpret raw technical errors; explain what happened, what they can try, and how to recover.
+- Favor automatic discovery, Quick Connect, and guided choices over manual entry while always retaining an accessible fallback.
 - Make precise, complete changes that address the requested behavior.
 - Preserve existing behavior unless the requested change intentionally alters it.
 - Reuse shared code and existing project patterns instead of duplicating logic.
