@@ -71,7 +71,7 @@ struct SignInView: View {
 
             if serverChoices.isEmpty {
                 Text("Scan this network for a Jellyfin server, or enter its address below. " +
-                     "Automatic discovery requires the same Wi-Fi and may be unavailable in a simulator or on isolated networks.")
+                     "EasyFin checks local network addresses on Jellyfin's standard port if UDP discovery is unavailable.")
                     .foregroundStyle(.secondary)
             } else {
                 ForEach(serverChoices) { candidate in

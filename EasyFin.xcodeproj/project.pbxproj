@@ -23,6 +23,7 @@
 		10000000000000000000000F /* SavedServerStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000012 /* SavedServerStore.swift */; };
 		100000000000000000000010 /* ServerDiscovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000013 /* ServerDiscovery.swift */; };
 		100000000000000000000011 /* JellyfinUDPDiscoveryTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000014 /* JellyfinUDPDiscoveryTransport.swift */; };
+		100000000000000000000012 /* LocalNetworkCandidateProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000015 /* LocalNetworkCandidateProvider.swift */; };
 		110000000000000000000001 /* EasyFinApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000001 /* EasyFinApp.swift */; };
 		110000000000000000000002 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000002 /* AppState.swift */; };
 		110000000000000000000003 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000003 /* ContentView.swift */; };
@@ -40,6 +41,7 @@
 		11000000000000000000000F /* SavedServerStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000012 /* SavedServerStore.swift */; };
 		110000000000000000000010 /* ServerDiscovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000013 /* ServerDiscovery.swift */; };
 		110000000000000000000011 /* JellyfinUDPDiscoveryTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000014 /* JellyfinUDPDiscoveryTransport.swift */; };
+		110000000000000000000012 /* LocalNetworkCandidateProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000015 /* LocalNetworkCandidateProvider.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -63,6 +65,7 @@
 		200000000000000000000012 /* SavedServerStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/EasyFinCore/SavedServerStore.swift; sourceTree = SOURCE_ROOT; };
 		200000000000000000000013 /* ServerDiscovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/EasyFinCore/ServerDiscovery.swift; sourceTree = SOURCE_ROOT; };
 		200000000000000000000014 /* JellyfinUDPDiscoveryTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/EasyFinCore/JellyfinUDPDiscoveryTransport.swift; sourceTree = SOURCE_ROOT; };
+		200000000000000000000015 /* LocalNetworkCandidateProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/EasyFinCore/LocalNetworkCandidateProvider.swift; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -108,6 +111,7 @@
 				200000000000000000000012 /* SavedServerStore.swift */,
 				200000000000000000000013 /* ServerDiscovery.swift */,
 				200000000000000000000014 /* JellyfinUDPDiscoveryTransport.swift */,
+				200000000000000000000015 /* LocalNetworkCandidateProvider.swift */,
 			);
 			name = EasyFinCore;
 			sourceTree = "<group>";
@@ -196,6 +200,7 @@
 				10000000000000000000000F /* SavedServerStore.swift in Sources */,
 				100000000000000000000010 /* ServerDiscovery.swift in Sources */,
 				100000000000000000000011 /* JellyfinUDPDiscoveryTransport.swift in Sources */,
+				100000000000000000000012 /* LocalNetworkCandidateProvider.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -220,6 +225,7 @@
 				11000000000000000000000F /* SavedServerStore.swift in Sources */,
 				110000000000000000000010 /* ServerDiscovery.swift in Sources */,
 				110000000000000000000011 /* JellyfinUDPDiscoveryTransport.swift in Sources */,
+				110000000000000000000012 /* LocalNetworkCandidateProvider.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
