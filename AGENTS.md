@@ -46,7 +46,7 @@ Run the smallest checks that cover the change. For all development work, use the
 make validate
 ```
 
-This checks patch whitespace, runs SwiftLint, enforces at least 85% line coverage for the testable `EasyFinCore` sources, and builds both iOS and tvOS. The platform-specific Keychain adapter is excluded from coverage because it requires device Keychain integration. Install development tools with `brew bundle` and the matching pre-push gate with `make install-hooks` in each clone. Do not bypass a failing local or GitHub validation gate.
+This checks patch whitespace, runs SwiftLint, enforces at least 85% line coverage for the testable `EasyFinCore` sources, and builds both iOS and tvOS. Platform-specific Keychain and UDP adapters are excluded from coverage because they require device integration. Install development tools with `brew bundle` and the matching pre-push gate with `make install-hooks` in each clone. Do not bypass a failing local or GitHub validation gate.
 
 ## Pull request requirements
 

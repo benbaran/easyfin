@@ -19,6 +19,11 @@ struct KeychainCredentialDataStore: CredentialDataStoring {
     func load() throws -> Data? {
         var item: CFTypeRef?
         let status = SecItemCopyMatching(Self.baseQuery(returningData: true) as CFDictionary, &item)
+#if targetEnvironment(simulator)
+        if status == errSecMissingEntitlement {
+            return SimulatorCredentialCache.shared.value
+        }
+#endif
         if status == errSecItemNotFound {
             return nil
         }
@@ -37,15 +42,33 @@ struct KeychainCredentialDataStore: CredentialDataStoring {
         let status = SecItemCopyMatching(baseQuery as CFDictionary, nil)
         if status == errSecItemNotFound {
             let addStatus = SecItemAdd(baseQuery.merging(values) { _, new in new } as CFDictionary, nil)
+#if targetEnvironment(simulator)
+            if addStatus == errSecMissingEntitlement {
+                SimulatorCredentialCache.shared.value = data
+                return
+            }
+#endif
             guard addStatus == errSecSuccess else {
                 throw CredentialStoreError.keychain(addStatus)
             }
             return
         }
+#if targetEnvironment(simulator)
+        if status == errSecMissingEntitlement {
+            SimulatorCredentialCache.shared.value = data
+            return
+        }
+#endif
         guard status == errSecSuccess else {
             throw CredentialStoreError.keychain(status)
         }
         let updateStatus = SecItemUpdate(baseQuery as CFDictionary, values as CFDictionary)
+#if targetEnvironment(simulator)
+        if updateStatus == errSecMissingEntitlement {
+            SimulatorCredentialCache.shared.value = data
+            return
+        }
+#endif
         guard updateStatus == errSecSuccess else {
             throw CredentialStoreError.keychain(updateStatus)
         }
@@ -53,10 +76,36 @@ struct KeychainCredentialDataStore: CredentialDataStoring {
 
     func delete() throws {
         let status = SecItemDelete(Self.baseQuery() as CFDictionary)
+#if targetEnvironment(simulator)
+        if status == errSecMissingEntitlement {
+            SimulatorCredentialCache.shared.value = nil
+            return
+        }
+#endif
         guard status == errSecSuccess || status == errSecItemNotFound else {
             throw CredentialStoreError.keychain(status)
         }
     }
+
+    #if targetEnvironment(simulator)
+    private final class SimulatorCredentialCache: @unchecked Sendable {
+        static let shared = SimulatorCredentialCache()
+
+        private let lock = NSLock()
+        private var storedValue: Data?
+
+        var value: Data? {
+            get {
+                lock.withLock { storedValue }
+            }
+            set {
+                lock.withLock {
+                    storedValue = newValue
+                }
+            }
+        }
+    }
+    #endif
 
     private static func baseQuery(returningData: Bool = false) -> [String: Any] {
         var query: [String: Any] = [

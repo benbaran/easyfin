@@ -1,0 +1,107 @@
+import Foundation
+#if canImport(Darwin)
+import Darwin
+#elseif canImport(Glibc)
+import Glibc
+#endif
+
+public struct JellyfinUDPDiscoveryTransport: ServerDiscoveryTransport {
+    public init() {}
+
+    public func responses(timeout: TimeInterval) async throws -> [Data] {
+        try await withCheckedThrowingContinuation { continuation in
+            DispatchQueue.global(qos: .utility).async {
+                do {
+                    continuation.resume(returning: try scan(timeout: timeout))
+                } catch {
+                    continuation.resume(throwing: error)
+                }
+            }
+        }
+    }
+
+    private func scan(timeout: TimeInterval) throws -> [Data] {
+        let descriptor = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
+        guard descriptor >= 0 else {
+            throw JellyfinClientError.transport("Unable to open local network discovery.")
+        }
+        defer { close(descriptor) }
+
+        var broadcast = 1
+        guard setsockopt(
+            descriptor,
+            SOL_SOCKET,
+            SO_BROADCAST,
+            &broadcast,
+            socklen_t(MemoryLayout<Int>.size)
+        ) == 0 else {
+            throw JellyfinClientError.transport("Local network discovery is not available.")
+        }
+
+        let flags = fcntl(descriptor, F_GETFL, 0)
+        guard flags >= 0, fcntl(descriptor, F_SETFL, flags | O_NONBLOCK) >= 0 else {
+            throw JellyfinClientError.transport("Unable to configure local network discovery.")
+        }
+
+        var localAddress = sockaddr_in()
+        localAddress.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        localAddress.sin_family = sa_family_t(AF_INET)
+        localAddress.sin_port = 0
+        localAddress.sin_addr = in_addr(s_addr: 0)
+        let bound = withUnsafePointer(to: &localAddress) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                bind(descriptor, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+            }
+        }
+        guard bound == 0 else {
+            throw JellyfinClientError.transport("Unable to access the local network.")
+        }
+
+        var serverAddress = sockaddr_in()
+        serverAddress.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        serverAddress.sin_family = sa_family_t(AF_INET)
+        serverAddress.sin_port = UInt16(7359).bigEndian
+        serverAddress.sin_addr.s_addr = INADDR_BROADCAST
+        let message = Data("who is JellyfinServer?".utf8)
+
+        for _ in 0..<3 {
+            message.withUnsafeBytes { bytes in
+                withUnsafePointer(to: &serverAddress) {
+                    $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                        _ = sendto(
+                            descriptor,
+                            bytes.baseAddress,
+                            bytes.count,
+                            0,
+                            $0,
+                            socklen_t(MemoryLayout<sockaddr_in>.size)
+                        )
+                    }
+                }
+            }
+            usleep(500_000)
+        }
+
+        let deadline = Date().addingTimeInterval(timeout)
+        var responses: [Data] = []
+        var buffer = [UInt8](repeating: 0, count: 16_384)
+        while Date() < deadline {
+            let count = recvfrom(
+                descriptor,
+                &buffer,
+                buffer.count,
+                0,
+                nil,
+                nil
+            )
+            if count > 0 {
+                responses.append(Data(buffer.prefix(count)))
+            } else if errno != EAGAIN, errno != EWOULDBLOCK {
+                throw JellyfinClientError.transport("Local server discovery was interrupted.")
+            } else {
+                usleep(100_000)
+            }
+        }
+        return responses
+    }
+}
