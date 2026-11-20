@@ -13,6 +13,7 @@ These requirements apply to every automated or human-led change in this reposito
 7. Resolve all review conversations before merging.
 8. Merge only through GitHub pull requests; do not bypass branch protection.
 9. Never force-push or delete `main`.
+10. Delete the feature branch locally and on GitHub after its pull request is merged or closed, unless it is intentionally retained for active follow-up work.
 
 Suggested branch prefixes are `feature/`, `fix/`, `chore/`, and `docs/`.
 
