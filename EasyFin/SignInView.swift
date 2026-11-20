@@ -70,7 +70,8 @@ struct SignInView: View {
             }
 
             if serverChoices.isEmpty {
-                Text("Scan this network for a Jellyfin server, or enter its address below.")
+                Text("Scan this network for a Jellyfin server, or enter its address below. " +
+                     "Automatic discovery requires the same Wi-Fi and may be unavailable in a simulator or on isolated networks.")
                     .foregroundStyle(.secondary)
             } else {
                 ForEach(serverChoices) { candidate in

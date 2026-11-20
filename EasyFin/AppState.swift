@@ -61,9 +61,13 @@ final class AppState {
         do {
             let localServers = try await serverDiscovery.discover()
             discoveredServers = merge(localServers, into: discoveredServers)
-            errorMessage = nil
+            errorMessage = discoveredServers.isEmpty
+                ? "No Jellyfin server answered. Confirm the server and this device are on the same Wi-Fi, " +
+                    "and that Jellyfin auto-discovery is enabled. You can still enter the server address manually."
+                : nil
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = "Automatic discovery isn't available here. \(error.localizedDescription) " +
+                "Enter the server address manually to continue."
         }
     }
 

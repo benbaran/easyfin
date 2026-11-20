@@ -57,27 +57,12 @@ public struct JellyfinUDPDiscoveryTransport: ServerDiscoveryTransport {
             throw JellyfinClientError.transport("Unable to access the local network.")
         }
 
-        var serverAddress = sockaddr_in()
-        serverAddress.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
-        serverAddress.sin_family = sa_family_t(AF_INET)
-        serverAddress.sin_port = UInt16(7359).bigEndian
-        serverAddress.sin_addr.s_addr = INADDR_BROADCAST
         let message = Data("who is JellyfinServer?".utf8)
+        let destinations = Self.broadcastAddresses()
 
         for _ in 0..<3 {
-            message.withUnsafeBytes { bytes in
-                withUnsafePointer(to: &serverAddress) {
-                    $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                        _ = sendto(
-                            descriptor,
-                            bytes.baseAddress,
-                            bytes.count,
-                            0,
-                            $0,
-                            socklen_t(MemoryLayout<sockaddr_in>.size)
-                        )
-                    }
-                }
+            for destination in destinations {
+                Self.send(message, to: destination, descriptor: descriptor)
             }
             usleep(500_000)
         }
@@ -103,5 +88,63 @@ public struct JellyfinUDPDiscoveryTransport: ServerDiscoveryTransport {
             }
         }
         return responses
+    }
+
+    private static func broadcastAddresses() -> [in_addr] {
+        var addresses = [in_addr(s_addr: INADDR_BROADCAST)]
+        var interfaces: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&interfaces) == 0, let firstInterface = interfaces else {
+            return addresses
+        }
+        defer { freeifaddrs(interfaces) }
+
+        var interface = firstInterface
+        while true {
+            let data = interface.pointee
+            if let addressPointer = data.ifa_addr,
+               let netmaskPointer = data.ifa_netmask,
+               Int32(data.ifa_flags) & IFF_UP != 0,
+               Int32(data.ifa_flags) & IFF_BROADCAST != 0,
+               Int32(addressPointer.pointee.sa_family) == AF_INET {
+                let address = UnsafeRawPointer(addressPointer)
+                    .assumingMemoryBound(to: sockaddr_in.self)
+                    .pointee
+                let netmask = UnsafeRawPointer(netmaskPointer)
+                    .assumingMemoryBound(to: sockaddr_in.self)
+                    .pointee
+                let hostAddress = address.sin_addr.s_addr
+                let networkMask = netmask.sin_addr.s_addr
+                let broadcastAddress = hostAddress | ~networkMask
+                if hostAddress != in_addr(s_addr: INADDR_LOOPBACK).s_addr,
+                   !addresses.contains(where: { $0.s_addr == broadcastAddress }) {
+                    addresses.append(in_addr(s_addr: broadcastAddress))
+                }
+            }
+            guard let next = data.ifa_next else { break }
+            interface = next
+        }
+        return addresses
+    }
+
+    private static func send(_ data: Data, to address: in_addr, descriptor: Int32) {
+        var serverAddress = sockaddr_in()
+        serverAddress.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        serverAddress.sin_family = sa_family_t(AF_INET)
+        serverAddress.sin_port = UInt16(7359).bigEndian
+        serverAddress.sin_addr = address
+        data.withUnsafeBytes { bytes in
+            withUnsafePointer(to: &serverAddress) {
+                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                    _ = sendto(
+                        descriptor,
+                        bytes.baseAddress,
+                        bytes.count,
+                        0,
+                        $0,
+                        socklen_t(MemoryLayout<sockaddr_in>.size)
+                    )
+                }
+            }
+        }
     }
 }
