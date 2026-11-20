@@ -46,7 +46,7 @@ struct ItemDetailView: View {
                     }
                     .foregroundStyle(.secondary)
 
-                    if item.isPlayable, let playbackURL = appState.client?.playbackURL(for: item) {
+                    if item.isPlayable, let client = appState.client {
                         Button {
                             isShowingPlayer = true
                         } label: {
@@ -56,7 +56,7 @@ struct ItemDetailView: View {
                         }
                         .buttonStyle(.borderedProminent)
                         .fullScreenCover(isPresented: $isShowingPlayer) {
-                            PlayerView(url: playbackURL)
+                            PlayerView(client: client, item: item)
                         }
                     }
 

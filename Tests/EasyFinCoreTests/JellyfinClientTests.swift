@@ -289,7 +289,7 @@ struct JellyfinClientTests {
     }
 
     @Test
-    func buildsAuthenticatedImageAndPlaybackURLs() throws {
+    func buildsAuthenticatedImageURLs() throws {
         let client = JellyfinClient(session: session())
         let movie = JellyfinItem(
             id: "movie",
@@ -303,15 +303,140 @@ struct JellyfinClientTests {
             userData: nil
         )
 
-        let playback = try #require(client.playbackURL(for: movie))
         let image = try #require(client.imageURL(for: movie))
 
-        #expect(playback.path == "/Videos/movie/stream")
-        #expect(playback.query()?.contains("Static=true") == true)
-        #expect(playback.query()?.contains("api_key=secret%20token") == true)
         #expect(image.path == "/Items/movie/Images/Primary")
         #expect(image.query()?.contains("maxWidth=600") == true)
         #expect(image.query()?.contains("quality=90") == true)
+    }
+
+    @Test
+    func negotiatesDirectPlayBeforeTranscoding() async throws {
+        URLProtocolStub.handler = { request in
+            #expect(request.url?.path == "/Items/movie-id/PlaybackInfo")
+            #expect(request.httpMethod == "POST")
+            let body = try #require(request.bodyData())
+            let payload = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
+            #expect(payload["UserId"] as? String == "user-id")
+            #expect(payload["StartTimeTicks"] as? Int64 == 123_456)
+            #expect((payload["DeviceProfile"] as? [String: Any])?["Name"] as? String == "Apple AVPlayer")
+            return response(
+                to: request,
+                json: """
+                {
+                  "PlaySessionId": "session-id",
+                  "MediaSources": [
+                    {
+                      "Id": "source-id",
+                      "Container": "mp4",
+                      "SupportsDirectPlay": true,
+                      "SupportsDirectStream": false,
+                      "SupportsTranscoding": true,
+                      "TranscodingUrl": "/Videos/movie-id/master.m3u8"
+                    }
+                  ]
+                }
+                """
+            )
+        }
+        defer { URLProtocolStub.handler = nil }
+
+        let plan = try await JellyfinClient(
+            session: session(),
+            urlSession: stubbedURLSession()
+        ).playbackPlan(
+            for: playbackItem(),
+            startTimeTicks: 123_456
+        )
+
+        #expect(plan.itemID == "movie-id")
+        #expect(plan.mediaSourceID == "source-id")
+        #expect(plan.playSessionID == "session-id")
+        #expect(plan.playMethod == "DirectPlay")
+        #expect(plan.startTimeTicks == 123_456)
+        #expect(plan.url.path == "/Videos/movie-id/stream")
+        #expect(plan.url.query()?.contains("static=true") == true)
+        #expect(plan.url.query()?.contains("mediaSourceId=source-id") == true)
+        #expect(plan.url.query()?.contains("api_key=") == false)
+    }
+
+    @Test
+    func resolvesTranscodedPlaybackUnderServerBasePath() async throws {
+        URLProtocolStub.handler = { request in
+            response(
+                to: request,
+                json: """
+                {
+                  "PlaySessionId": "session-id",
+                  "MediaSources": [
+                    {
+                      "Id": "source-id",
+                      "SupportsDirectPlay": false,
+                      "SupportsDirectStream": false,
+                      "SupportsTranscoding": true,
+                      "TranscodingUrl": "/Videos/movie-id/master.m3u8?playSessionId=session-id"
+                    }
+                  ]
+                }
+                """
+            )
+        }
+        defer { URLProtocolStub.handler = nil }
+
+        let baseURL = try #require(URL(string: "https://jellyfin.example/media"))
+        let client = JellyfinClient(
+            session: JellyfinSession(
+                serverURL: baseURL,
+                accessToken: "token",
+                userID: "user-id",
+                username: "viewer"
+            ),
+            urlSession: stubbedURLSession()
+        )
+        let plan = try await client.playbackPlan(for: playbackItem())
+
+        #expect(plan.playMethod == "Transcode")
+        #expect(plan.url.absoluteString == "https://jellyfin.example/media/Videos/movie-id/master.m3u8?playSessionId=session-id")
+    }
+
+    @Test
+    func reportsPlaybackLifecycle() async throws {
+        let observedPaths = LockedValue<[String]>([])
+        URLProtocolStub.handler = { request in
+            observedPaths.mutate { $0.append(request.url?.path ?? "") }
+            let json = request.bodyData().flatMap {
+                try? JSONSerialization.jsonObject(with: $0) as? [String: Any]
+            }
+            if request.url?.path == "/Sessions/Playing/Progress" {
+                #expect((json?["PositionTicks"] as? NSNumber)?.int64Value == 90_000_000)
+                #expect((json?["IsPaused"] as? NSNumber)?.boolValue == false)
+            }
+            return response(to: request, status: 204)
+        }
+        defer { URLProtocolStub.handler = nil }
+
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+        let plan = PlaybackPlan(
+            itemID: "movie-id",
+            url: serverURL,
+            mediaSourceID: "source-id",
+            playSessionID: "session-id",
+            playMethod: "DirectPlay",
+            startTimeTicks: 0
+        )
+        try await client.reportPlaybackStarted(plan)
+        try await client.reportPlaybackProgress(
+            plan,
+            positionTicks: 90_000_000,
+            isPaused: false
+        )
+        try await client.reportPlaybackStopped(plan, positionTicks: 90_000_000)
+
+        #expect(observedPaths.value == [
+            "/Sessions/Playing",
+            "/Sessions/Playing/Progress",
+            "/Sessions/Playing/Stopped"
+        ])
     }
 
     @Test
@@ -373,10 +498,43 @@ struct JellyfinClientTests {
         )
     }
 
+    private func playbackItem() -> JellyfinItem {
+        JellyfinItem(
+            id: "movie-id",
+            name: "Movie",
+            type: "Movie",
+            overview: nil,
+            productionYear: nil,
+            runTimeTicks: nil,
+            imageTags: nil,
+            backdropImageTags: nil,
+            userData: UserData(playbackPositionTicks: 123_456, played: false)
+        )
+    }
+
     private func stubbedURLSession() -> URLSession {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [URLProtocolStub.self]
         return URLSession(configuration: configuration)
+    }
+
+    private final class LockedValue<Value>: @unchecked Sendable {
+        private let lock = NSLock()
+        private var storedValue: Value
+
+        init(_ value: Value) {
+            storedValue = value
+        }
+
+        var value: Value {
+            lock.withLock { storedValue }
+        }
+
+        func mutate(_ update: (inout Value) -> Void) {
+            lock.withLock {
+                update(&storedValue)
+            }
+        }
     }
 
     private func response(
