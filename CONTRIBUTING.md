@@ -1,6 +1,6 @@
 # Contributing
 
-All repository changes must follow the branch and pull request workflow.
+All repository changes must follow the branch and pull request workflow. Automated agents must also follow the consolidated requirements in [AGENTS.md](AGENTS.md).
 
 ## Workflow
 
