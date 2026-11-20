@@ -44,6 +44,8 @@ Dependabot pull requests may be automatically rebase-requested when stale and ma
 - Do not add dependencies with known critical or high-severity vulnerabilities.
 - Route suspected security vulnerabilities through private vulnerability reporting, never public issues.
 - Update directly related documentation when behavior or setup changes.
+- Keep `docs/recommended-features.md` and `docs/client-feature-checklist.md` current in the same pull request as any feature, product-scope, or roadmap change.
+- Mark completed checklist items only after implementation is verified, and add newly discovered requirements or constraints instead of leaving the roadmap stale.
 - Avoid unrelated refactors, dependency additions, and formatting-only changes.
 
 ## iOS and tvOS requirements
