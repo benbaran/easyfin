@@ -16,6 +16,8 @@ These requirements apply to every automated or human-led change in this reposito
 
 Suggested branch prefixes are `feature/`, `fix/`, `chore/`, and `docs/`.
 
+When all required checks pass and review conversations are resolved, agents may enable GitHub auto-merge or merge the pull request automatically. Automatic completion must still use the GitHub pull request and must not bypass branch protection.
+
 ## Implementation requirements
 
 - Make precise, complete changes that address the requested behavior.
