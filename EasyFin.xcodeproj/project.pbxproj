@@ -42,7 +42,18 @@
 		110000000000000000000010 /* ServerDiscovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000013 /* ServerDiscovery.swift */; };
 		110000000000000000000011 /* JellyfinUDPDiscoveryTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000014 /* JellyfinUDPDiscoveryTransport.swift */; };
 		110000000000000000000012 /* LocalNetworkCandidateProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000015 /* LocalNetworkCandidateProvider.swift */; };
+		120000000000000000000001 /* ConnectionUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000016 /* ConnectionUITests.swift */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		A00000000000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 800000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 500000000000000000000001;
+			remoteInfo = EasyFin;
+		};
+/* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		200000000000000000000001 /* EasyFinApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EasyFin/EasyFinApp.swift; sourceTree = SOURCE_ROOT; };
@@ -66,11 +77,14 @@
 		200000000000000000000013 /* ServerDiscovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/EasyFinCore/ServerDiscovery.swift; sourceTree = SOURCE_ROOT; };
 		200000000000000000000014 /* JellyfinUDPDiscoveryTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/EasyFinCore/JellyfinUDPDiscoveryTransport.swift; sourceTree = SOURCE_ROOT; };
 		200000000000000000000015 /* LocalNetworkCandidateProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/EasyFinCore/LocalNetworkCandidateProvider.swift; sourceTree = SOURCE_ROOT; };
+		200000000000000000000016 /* ConnectionUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EasyFinUITests/ConnectionUITests.swift; sourceTree = SOURCE_ROOT; };
+		200000000000000000000017 /* EasyFinUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = EasyFinUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		300000000000000000000001 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		300000000000000000000002 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		300000000000000000000003 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -79,6 +93,7 @@
 			children = (
 				400000000000000000000002 /* EasyFin */,
 				400000000000000000000003 /* EasyFinCore */,
+				400000000000000000000005 /* EasyFinUITests */,
 				20000000000000000000000F /* Package.swift */,
 				400000000000000000000004 /* Products */,
 			);
@@ -121,8 +136,17 @@
 			children = (
 				20000000000000000000000D /* EasyFin.app */,
 				20000000000000000000000E /* EasyFinTV.app */,
+				200000000000000000000017 /* EasyFinUITests.xctest */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		400000000000000000000005 /* EasyFinUITests */ = {
+			isa = PBXGroup;
+			children = (
+				200000000000000000000016 /* ConnectionUITests.swift */,
+			);
+			name = EasyFinUITests;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -156,6 +180,22 @@
 			productReference = 20000000000000000000000E /* EasyFinTV.app */;
 			productType = "com.apple.product-type.application";
 		};
+		500000000000000000000003 /* EasyFinUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 600000000000000000000004 /* Build configuration list for PBXNativeTarget "EasyFinUITests" */;
+			buildPhases = (
+				300000000000000000000003 /* Frameworks */,
+				700000000000000000000003 /* Sources */,
+			);
+			buildRules = ();
+			dependencies = (
+				B00000000000000000000001 /* PBXTargetDependency */,
+			);
+			name = EasyFinUITests;
+			productName = EasyFinUITests;
+			productReference = 200000000000000000000017 /* EasyFinUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -174,6 +214,7 @@
 			targets = (
 				500000000000000000000001 /* EasyFin */,
 				500000000000000000000002 /* EasyFinTV */,
+				500000000000000000000003 /* EasyFinUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -229,7 +270,23 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		700000000000000000000003 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				120000000000000000000001 /* ConnectionUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		B00000000000000000000001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 500000000000000000000001 /* EasyFin */;
+			targetProxy = A00000000000000000000001 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		900000000000000000000001 /* Debug */ = {
@@ -307,6 +364,38 @@
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 3;
 				TVOS_DEPLOYMENT_TARGET = 17.0;
+			};
+			name = Release;
+		};
+		900000000000000000000007 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.benbaran.easyfin.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = EasyFin;
+			};
+			name = Debug;
+		};
+		900000000000000000000008 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.benbaran.easyfin.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = EasyFin;
 			};
 			name = Release;
 		};
@@ -415,6 +504,15 @@
 			buildConfigurations = (
 				900000000000000000000005 /* Debug */,
 				900000000000000000000006 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		600000000000000000000004 /* Build configuration list for PBXNativeTarget "EasyFinUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				900000000000000000000007 /* Debug */,
+				900000000000000000000008 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

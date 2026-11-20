@@ -47,7 +47,7 @@ Every push will then run the same validation used by GitHub Actions. Run it manu
 make validate
 ```
 
-The validation gate checks patch whitespace, runs SwiftLint, enforces at least 85% line coverage for the testable `EasyFinCore` sources, and builds the iOS and tvOS applications without signing. The platform-specific Keychain and UDP adapters are excluded from the coverage calculation because they require device integration rather than unit-testable logic. `main` requires the `Validate iOS and Apple TV` GitHub Actions check to pass before merge.
+The validation gate checks patch whitespace, runs SwiftLint, enforces at least 85% line coverage for the testable `EasyFinCore` sources, runs the automated iOS connection UI tests, and builds the tvOS application without signing. The platform-specific Keychain and UDP adapters are excluded from the coverage calculation because they require device integration rather than unit-testable logic. `main` requires the `Validate iOS and Apple TV` GitHub Actions check to pass before merge.
 
 ## Project structure
 

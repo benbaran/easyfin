@@ -97,6 +97,7 @@ struct SignInView: View {
                         .padding()
                     }
                     .buttonStyle(.bordered)
+                    .accessibilityIdentifier("server-\(candidate.id)")
                 }
             }
 
@@ -108,6 +109,7 @@ struct SignInView: View {
             }
             .buttonStyle(.borderedProminent)
             .disabled(appState.isDiscoveringServers)
+            .accessibilityIdentifier("findServerButton")
         }
         .frame(maxWidth: 560)
     }
@@ -117,6 +119,7 @@ struct SignInView: View {
             Label("Enter an address manually", systemImage: "link")
                 .font(.headline)
             TextField("Server address", text: $server)
+                .accessibilityIdentifier("serverAddressField")
 #if os(iOS)
                 .keyboardType(.URL)
                 .textInputAutocapitalization(.never)
@@ -143,6 +146,7 @@ struct SignInView: View {
             }
             .buttonStyle(.borderedProminent)
             .disabled(server.isEmpty || isWorking)
+            .accessibilityIdentifier("continueButton")
 
             Text("HTTP is supported for local Jellyfin servers.")
                 .font(.footnote)
@@ -186,12 +190,14 @@ struct SignInView: View {
     private var passwordSignIn: some View {
         VStack(spacing: 16) {
             TextField("Username", text: $username)
+                .accessibilityIdentifier("usernameField")
 #if os(iOS)
                 .textInputAutocapitalization(.never)
 #endif
                 .textContentType(.username)
 
             SecureField("Password", text: $password)
+                .accessibilityIdentifier("passwordField")
                 .textContentType(.password)
 
             Button {
@@ -208,6 +214,7 @@ struct SignInView: View {
             }
             .buttonStyle(.borderedProminent)
             .disabled(username.isEmpty || password.isEmpty || isWorking)
+            .accessibilityIdentifier("signInButton")
 
             Text("or")
                 .foregroundStyle(.secondary)
@@ -220,6 +227,7 @@ struct SignInView: View {
             }
             .buttonStyle(.bordered)
             .disabled(isWorking)
+            .accessibilityIdentifier("quickConnectButton")
         }
 #if os(iOS)
         .textFieldStyle(.roundedBorder)

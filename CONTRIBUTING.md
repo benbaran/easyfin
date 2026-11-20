@@ -28,6 +28,6 @@ Run the full validation suite before opening a pull request:
 make validate
 ```
 
-This is the same command invoked by GitHub Actions and the local pre-push hook. It runs SwiftLint, enforces 85% line coverage for testable `EasyFinCore` sources, and builds iOS and tvOS. GitHub requires the `Validate iOS and Apple TV` check to pass before a pull request can be merged.
+This is the same command invoked by GitHub Actions and the local pre-push hook. It runs SwiftLint, enforces 85% line coverage for testable `EasyFinCore` sources, executes the automated iOS UI tests, and builds tvOS. GitHub requires the `Validate iOS and Apple TV` check to pass before a pull request can be merged.
 
 Keep pull requests focused and describe both the reason for the change and how it was verified.

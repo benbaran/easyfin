@@ -5,6 +5,8 @@ import SwiftUI
 @MainActor
 @Observable
 final class AppState {
+    static let isUITesting = ProcessInfo.processInfo.arguments.contains("-ui-testing")
+
     private(set) var session: JellyfinSession?
     private(set) var isRestoringSession = true
     private(set) var libraries: [JellyfinItem] = []
@@ -18,10 +20,14 @@ final class AppState {
     private let serverDiscovery = ServerDiscovery()
 
     init() {
-        do {
-            session = try credentialStore.load()
-        } catch {
-            errorMessage = error.localizedDescription
+        if Self.isUITesting {
+            discoveredServers = [Self.uiTestServer]
+        } else {
+            do {
+                session = try credentialStore.load()
+            } catch {
+                errorMessage = error.localizedDescription
+            }
         }
         savedServers = savedServerStore.load()
         isRestoringSession = false
@@ -32,6 +38,16 @@ final class AppState {
     }
 
     func signIn(server: String, username: String, password: String) async throws {
+        if Self.isUITesting {
+            session = JellyfinSession(
+                serverURL: Self.uiTestServer.address,
+                accessToken: "ui-test-token",
+                userID: "ui-test-user",
+                username: username
+            )
+            errorMessage = nil
+            return
+        }
         guard let serverURL = JellyfinURL.normalizedServerURL(from: server) else {
             throw JellyfinClientError.invalidServerURL
         }
@@ -46,6 +62,10 @@ final class AppState {
     }
 
     func discoverServers(automatic: Bool = false) async {
+        if Self.isUITesting {
+            discoveredServers = [Self.uiTestServer]
+            return
+        }
         if isDiscoveringServers { return }
         if automatic {
             guard savedServerStore.shouldAttemptInitialDiscovery() else { return }
@@ -83,6 +103,9 @@ final class AppState {
     }
 
     func resolveServer(_ value: String) async throws -> DiscoveredServer {
+        if Self.isUITesting {
+            return Self.uiTestServer
+        }
         let candidates = JellyfinURL.serverCandidates(from: value)
         guard !candidates.isEmpty else {
             throw JellyfinClientError.invalidServerURL
@@ -102,6 +125,9 @@ final class AppState {
     }
 
     func beginQuickConnect(at serverURL: URL) async throws -> QuickConnectRequest {
+        if Self.isUITesting {
+            return QuickConnectRequest(code: "123456", secret: "ui-test-secret")
+        }
         let isEnabled = try await JellyfinClient.isQuickConnectEnabled(
             at: serverURL,
             deviceID: deviceIdentifier()
@@ -120,6 +146,16 @@ final class AppState {
         secret: String,
         timeout: TimeInterval = 300
     ) async throws {
+        if Self.isUITesting {
+            try await Task.sleep(for: .seconds(1))
+            session = JellyfinSession(
+                serverURL: serverURL,
+                accessToken: "ui-test-token",
+                userID: "ui-test-user",
+                username: "Quick Connect User"
+            )
+            return
+        }
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
             try Task.checkCancellation()
@@ -207,4 +243,16 @@ final class AppState {
             return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
         }
     }
+
+    private static let uiTestServer = DiscoveredServer(
+        id: "ui-test-server",
+        name: "UI Test Jellyfin",
+        address: {
+            guard let url = URL(string: "http://jellyfin.test:8096") else {
+                preconditionFailure("The UI test server URL must be valid.")
+            }
+            return url
+        }(),
+        version: "12.4.0"
+    )
 }
