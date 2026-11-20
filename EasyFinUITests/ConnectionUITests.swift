@@ -5,14 +5,31 @@ final class ConnectionUITests: XCTestCase {
     func testFirstOpenShowsDeterministicDiscoveredServer() throws {
         let app = launchApp()
 
-        XCTAssertTrue(app.buttons["findServerButton"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.textFields["serverAddressField"].exists)
-        XCTAssertTrue(app.buttons["server-ui-test-server"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["confirmDiscoveredServerButton"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.textFields["serverAddressField"].exists)
+        XCTAssertTrue(app.buttons["rejectDiscoveredServerButton"].exists)
+        XCTAssertFalse(app.staticTexts["http://jellyfin.test:8096"].exists)
+        app.buttons["showServerDetailsButton"].tap()
+        XCTAssertTrue(app.alerts["Connection details"].staticTexts["http://jellyfin.test:8096"].exists)
+    }
+
+    @MainActor
+    func testRejectingDiscoveredServerShowsAdvancedConnectionOptions() throws {
+        let app = launchApp()
+        let rejectButton = app.buttons["rejectDiscoveredServerButton"]
+        XCTAssertTrue(rejectButton.waitForExistence(timeout: 5))
+        rejectButton.tap()
+
+        XCTAssertTrue(app.textFields["serverAddressField"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["findServerButton"].exists)
     }
 
     @MainActor
     func testManualAddressLoginCompletes() throws {
         let app = launchApp()
+        let rejectButton = app.buttons["rejectDiscoveredServerButton"]
+        XCTAssertTrue(rejectButton.waitForExistence(timeout: 5))
+        rejectButton.tap()
         let serverAddress = app.textFields["serverAddressField"]
         XCTAssertTrue(serverAddress.waitForExistence(timeout: 5))
         serverAddress.tap()

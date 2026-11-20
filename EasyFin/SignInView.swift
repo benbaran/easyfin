@@ -8,6 +8,8 @@ struct SignInView: View {
     @State private var resolvedServer: DiscoveredServer?
     @State private var quickConnectCode: String?
     @State private var isWorking = false
+    @State private var isShowingServerOptions = false
+    @State private var isShowingServerDetails = false
     @State private var localError: String?
     @State private var quickConnectTask: Task<Void, Never>?
 
@@ -20,6 +22,9 @@ struct SignInView: View {
                     if let resolvedServer {
                         selectedServer(resolvedServer)
                         authenticationOptions
+                    } else if let discoveredServer = appState.automaticDiscoveryServer,
+                              !isShowingServerOptions {
+                        automaticDiscoveryConfirmation(discoveredServer)
                     } else {
                         discoveryOptions
                         manualServerEntry
@@ -47,6 +52,52 @@ struct SignInView: View {
         }
     }
 
+    private func automaticDiscoveryConfirmation(_ server: DiscoveredServer) -> some View {
+        VStack(spacing: 20) {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: 64))
+                .foregroundStyle(.green)
+            Text("We found your media server")
+                .font(.title2.bold())
+            VStack(spacing: 6) {
+                Text(server.name)
+                    .font(.headline)
+                Button("Connection details") {
+                    isShowingServerDetails = true
+                }
+                .font(.subheadline)
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("showServerDetailsButton")
+            }
+
+            Button {
+                Task { await select(server) }
+            } label: {
+                Text("Use This Server")
+                    .bold()
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .accessibilityIdentifier("confirmDiscoveredServerButton")
+
+            Button("Not my server") {
+                isShowingServerOptions = true
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.secondary)
+            .accessibilityIdentifier("rejectDiscoveredServerButton")
+        }
+        .frame(maxWidth: 560)
+        .padding()
+        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 18))
+        .alert("Connection details", isPresented: $isShowingServerDetails) {
+            Button("Done", role: .cancel) {}
+        } message: {
+            Text(server.address.absoluteString)
+        }
+    }
+
     private var branding: some View {
         VStack(spacing: 10) {
             Image(systemName: "play.circle.fill")
@@ -54,7 +105,7 @@ struct SignInView: View {
                 .foregroundStyle(.purple)
             Text("EasyFin")
                 .font(.largeTitle.bold())
-            Text("Your Jellyfin library, on iOS and Apple TV.")
+            Text("Your movies, shows, and music on every screen.")
                 .foregroundStyle(.secondary)
         }
         .padding(.top, 20)
@@ -73,8 +124,8 @@ struct SignInView: View {
             }
 
             if serverChoices.isEmpty {
-                Text("Scan this network for a Jellyfin server, or enter its address below. " +
-                     "EasyFin checks local network addresses on Jellyfin's standard port if UDP discovery is unavailable.")
+                Text("Look for a media server on this Wi-Fi network, or enter one manually. " +
+                     "You can keep typing while we search.")
                     .foregroundStyle(.secondary)
             } else {
                 ForEach(serverChoices) { candidate in
@@ -104,7 +155,7 @@ struct SignInView: View {
             Button {
                 Task { await appState.discoverServers() }
             } label: {
-                Label("Find a Jellyfin Server", systemImage: "dot.radiowaves.left.and.right")
+                Label("Find My Server", systemImage: "dot.radiowaves.left.and.right")
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
@@ -116,7 +167,7 @@ struct SignInView: View {
 
     private var manualServerEntry: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("Enter an address manually", systemImage: "link")
+            Label("Enter a server manually", systemImage: "link")
                 .font(.headline)
             TextField("Server address", text: $server)
                 .accessibilityIdentifier("serverAddressField")
@@ -148,7 +199,7 @@ struct SignInView: View {
             .disabled(server.isEmpty || isWorking)
             .accessibilityIdentifier("continueButton")
 
-            Text("HTTP is supported for local Jellyfin servers.")
+            Text("If your server wasn't found, paste the address from the person who set it up.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
@@ -248,7 +299,7 @@ struct SignInView: View {
 #if os(iOS)
                 .textSelection(.enabled)
 #endif
-            Text("In a signed-in Jellyfin web session, open Quick Connect and enter this code.")
+            Text("On a device already signed in to your media server, open Quick Connect and enter this code.")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
             ProgressView("Waiting for approval...")

@@ -13,6 +13,7 @@ final class AppState {
     private(set) var savedServers: [SavedServer] = []
     private(set) var discoveredServers: [DiscoveredServer] = []
     private(set) var isDiscoveringServers = false
+    private(set) var automaticDiscoveryServer: DiscoveredServer?
     var errorMessage: String?
 
     private let credentialStore = CredentialStore()
@@ -64,6 +65,7 @@ final class AppState {
     func discoverServers(automatic: Bool = false) async {
         if Self.isUITesting {
             discoveredServers = [Self.uiTestServer]
+            automaticDiscoveryServer = automatic ? Self.uiTestServer : nil
             return
         }
         if isDiscoveringServers { return }
@@ -87,14 +89,19 @@ final class AppState {
             let localServers = try await serverDiscovery.discover()
             discoveredServers = merge(localServers, into: discoveredServers)
             if discoveredServers.isEmpty {
+                automaticDiscoveryServer = nil
                 errorMessage = automatic
                     ? nil
-                    : "No Jellyfin server answered. Confirm the server and this device are on the same Wi-Fi. " +
+                    : "No media server answered. Confirm the server and this device are on the same Wi-Fi. " +
                         "You can still enter the server address manually."
             } else {
+                automaticDiscoveryServer = automatic && discoveredServers.count == 1
+                    ? discoveredServers.first
+                    : nil
                 errorMessage = nil
             }
         } catch {
+            automaticDiscoveryServer = nil
             errorMessage = automatic
                 ? nil
                 : "Automatic discovery isn't available here. \(error.localizedDescription) " +
