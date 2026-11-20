@@ -36,6 +36,11 @@ final class ConnectionUITests: XCTestCase {
         serverAddress.typeText("jellyfin.test")
         app.buttons["continueButton"].tap()
 
+        XCTAssertTrue(app.otherElements["selectedServerRow"].waitForExistence(timeout: 5)
+            || app.staticTexts["Continue with Home Theater"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["changeServerButton"].exists)
+        XCTAssertTrue(app.staticTexts["Sign in to continue"].exists)
+        XCTAssertFalse(app.staticTexts["Your sign-in method is next."].exists)
         let username = app.textFields["usernameField"]
         XCTAssertTrue(username.waitForExistence(timeout: 5))
         username.tap()

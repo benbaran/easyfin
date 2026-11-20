@@ -21,17 +21,19 @@ struct SignInView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 24) {
-                    branding
-
                     if let resolvedServer {
+                        signInStepHeading
                         selectedServer(resolvedServer)
                         authenticationOptions
-                    } else if let discoveredServer = appState.automaticDiscoveryServer,
-                              !isShowingServerOptions {
-                        automaticDiscoveryConfirmation(discoveredServer)
                     } else {
-                        discoveryOptions
-                        manualServerEntry
+                        branding
+                        if let discoveredServer = appState.automaticDiscoveryServer,
+                           !isShowingServerOptions {
+                            automaticDiscoveryConfirmation(discoveredServer)
+                        } else {
+                            discoveryOptions
+                            manualServerEntry
+                        }
                     }
 
                     if let message = localError ?? appState.errorMessage {
@@ -217,6 +219,19 @@ struct SignInView: View {
         .padding(.top, 20)
     }
 
+    private var signInStepHeading: some View {
+        VStack(spacing: 8) {
+            Image(systemName: "person.crop.circle.badge.checkmark")
+                .font(.system(size: 58))
+                .foregroundStyle(.purple)
+            Text("Sign in to continue")
+                .font(.largeTitle.bold())
+            Text("Choose the easiest way for you.")
+                .foregroundStyle(.secondary)
+        }
+        .padding(.top, 24)
+    }
+
     private func connectionError(_ message: String) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: "exclamationmark.circle.fill")
@@ -348,32 +363,25 @@ struct SignInView: View {
     }
 
     private func selectedServer(_ candidate: DiscoveredServer) -> some View {
-        VStack(spacing: 8) {
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    Label("Continue with \(candidate.name)", systemImage: "checkmark.circle.fill")
+        VStack(spacing: 14) {
+            Label("Continue with \(candidate.name)", systemImage: "checkmark.circle.fill")
 #if os(tvOS)
-                        .font(.title2.weight(.semibold))
+                .font(.title2.weight(.semibold))
 #else
-                        .font(.headline)
+                .font(.headline)
 #endif
-                    Text("Your sign-in method is next.")
-#if os(tvOS)
-                        .font(.title3)
-#else
-                        .font(.caption)
-#endif
-                        .foregroundStyle(.secondary)
-                }
-                Spacer()
-                Button("Change") {
-                    cancelQuickConnect()
-                    resolvedServer = nil
-                }
-                .buttonStyle(.bordered)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding()
+                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
+                .accessibilityIdentifier("selectedServerRow")
+
+            Button("Change") {
+                cancelQuickConnect()
+                resolvedServer = nil
             }
-            .padding()
-            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
+            .buttonStyle(.plain)
+            .foregroundStyle(.secondary)
+            .accessibilityIdentifier("changeServerButton")
         }
 #if os(tvOS)
         .frame(width: 620)
