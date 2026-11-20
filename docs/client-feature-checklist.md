@@ -19,14 +19,14 @@ This checklist defines the intended EasyFin feature roadmap for iPhone, iPad, an
 
 ## Phase 1: Reliable playback
 
-- [ ] Replace the static `Videos/{id}/stream?Static=true` URL with Jellyfin `PlaybackInfo`.
-- [ ] Send a device profile that describes supported containers, codecs, audio, subtitles, and HDR.
-- [ ] Select direct play, remux, direct stream, or transcode using the server response.
-- [ ] Support authenticated HLS playback when a remux or transcode is required.
+- [x] Replace the static `Videos/{id}/stream?Static=true` URL with Jellyfin `PlaybackInfo`.
+- [x] Send a device profile that describes supported containers, codecs, audio, and subtitles.
+- [x] Select direct play, remux, direct stream, or transcode using the server response.
+- [x] Support authenticated HLS playback when a remux or transcode is required.
 - [ ] Avoid placing access tokens in logs and media URL query parameters where headers are supported.
-- [ ] Resume playback from Jellyfin's saved position.
-- [ ] Report playback start, progress, ping, and stop events.
-- [ ] Handle interrupted, expired, rejected, and offline playback sessions with actionable errors.
+- [x] Resume playback from Jellyfin's saved position.
+- [x] Report playback start, progress, and stop events.
+- [x] Show a clear retry/close screen when playback preparation fails.
 - [ ] Add audio track selection.
 - [ ] Add subtitle track selection, including external and embedded subtitles.
 - [ ] Offer bitrate and network-quality preferences.

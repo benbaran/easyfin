@@ -11,7 +11,7 @@ A native SwiftUI Jellyfin client for iPhone, iPad, and Apple TV.
 - Keychain-backed session storage
 - Library and media browsing
 - Recursive media search
-- Item artwork, metadata, and direct playback with AVKit
+- Item artwork, metadata, negotiated direct/remux/transcode playback with AVKit, and synchronized resume position
 - Shared implementation with platform-specific iOS and tvOS presentation
 
 ## Requirements
@@ -62,4 +62,4 @@ Open Dependabot pull requests are automatically configured for squash auto-merge
 
 ## Scope
 
-This first release uses Jellyfin's direct-play stream endpoint. It does not yet implement transcoding negotiation, offline downloads, picture-in-picture, playback reporting, subtitles and audio selection, or Live TV.
+This first release negotiates direct play, direct stream, remux, and HLS transcoding with Jellyfin, but it does not yet implement audio/subtitle track selection, offline downloads, picture-in-picture, Live TV, music, or playlists.

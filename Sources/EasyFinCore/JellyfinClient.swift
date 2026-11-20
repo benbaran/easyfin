@@ -9,6 +9,7 @@ public enum JellyfinClientError: LocalizedError, Equatable, Sendable {
     case unauthorized
     case quickConnectDisabled
     case quickConnectExpired
+    case noCompatiblePlayback
     case requestFailed(Int)
     case decodingFailed
     case transport(String)
@@ -25,6 +26,8 @@ public enum JellyfinClientError: LocalizedError, Equatable, Sendable {
             return "Quick Connect is not enabled on this server."
         case .quickConnectExpired:
             return "The Quick Connect code expired. Generate a new code and try again."
+        case .noCompatiblePlayback:
+            return "This item could not be prepared for playback. Try again, or choose another version."
         case .requestFailed(let status):
             return "The server returned an error (HTTP \(status))."
         case .decodingFailed:
@@ -243,6 +246,119 @@ public final class JellyfinClient: @unchecked Sendable {
         try await request(path: "Items/\(id)", query: ["userId": session.userID])
     }
 
+    public func playbackPlan(
+        for item: JellyfinItem,
+        startTimeTicks: Int64? = nil
+    ) async throws -> PlaybackPlan {
+        let requestBody = PlaybackInfoRequest(
+            userID: session.userID,
+            startTimeTicks: startTimeTicks ?? item.userData?.playbackPositionTicks ?? 0,
+            maxStreamingBitrate: 120_000_000,
+            maxAudioChannels: 8,
+            deviceProfile: DeviceProfile()
+        )
+        var urlRequest = authenticatedRequest(
+            path: "Items/\(item.id)/PlaybackInfo",
+            query: [:]
+        )
+        urlRequest.httpMethod = "POST"
+        urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        urlRequest.httpBody = try JSONEncoder().encode(requestBody)
+        let response: PlaybackInfoResponse = try await Self.perform(urlRequest, with: urlSession)
+        guard response.errorCode == nil else {
+            throw JellyfinClientError.noCompatiblePlayback
+        }
+
+        for source in response.mediaSources {
+            if source.supportsDirectPlay == true,
+               let url = directPlayURL(
+                   itemID: item.id,
+                   source: source,
+                   playSessionID: response.playSessionId,
+                   startTimeTicks: requestBody.startTimeTicks
+               ) {
+                return PlaybackPlan(
+                    itemID: item.id,
+                    url: url,
+                    mediaSourceID: source.id,
+                    playSessionID: response.playSessionId,
+                    playMethod: "DirectPlay",
+                    startTimeTicks: requestBody.startTimeTicks
+                )
+            }
+            if source.supportsTranscoding == true,
+               let transcodingURL = source.transcodingUrl,
+               let url = resolvedMediaURL(transcodingURL) {
+                return PlaybackPlan(
+                    itemID: item.id,
+                    url: url,
+                    mediaSourceID: source.id,
+                    playSessionID: response.playSessionId,
+                    playMethod: "Transcode",
+                    startTimeTicks: requestBody.startTimeTicks
+                )
+            }
+            if source.supportsDirectStream == true,
+               let url = directPlayURL(
+                   itemID: item.id,
+                   source: source,
+                   playSessionID: response.playSessionId,
+                   startTimeTicks: requestBody.startTimeTicks,
+                   static: false
+               ) {
+                return PlaybackPlan(
+                    itemID: item.id,
+                    url: url,
+                    mediaSourceID: source.id,
+                    playSessionID: response.playSessionId,
+                    playMethod: "DirectStream",
+                    startTimeTicks: requestBody.startTimeTicks
+                )
+            }
+        }
+        throw JellyfinClientError.noCompatiblePlayback
+    }
+
+    public func reportPlaybackStarted(_ plan: PlaybackPlan) async throws {
+        try await reportPlayback(
+            path: "Sessions/Playing",
+            plan: plan,
+            positionTicks: plan.startTimeTicks,
+            isPaused: false
+        )
+    }
+
+    public func reportPlaybackProgress(
+        _ plan: PlaybackPlan,
+        positionTicks: Int64,
+        isPaused: Bool
+    ) async throws {
+        try await reportPlayback(
+            path: "Sessions/Playing/Progress",
+            plan: plan,
+            positionTicks: positionTicks,
+            isPaused: isPaused
+        )
+    }
+
+    public func reportPlaybackStopped(
+        _ plan: PlaybackPlan,
+        positionTicks: Int64,
+        failed: Bool = false
+    ) async throws {
+        var request = authenticatedRequest(path: "Sessions/Playing/Stopped", query: [:])
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(PlaybackStopRequest(
+            itemID: plan.itemID,
+            mediaSourceID: plan.mediaSourceID,
+            playSessionID: plan.playSessionID,
+            positionTicks: positionTicks,
+            failed: failed
+        ))
+        try await Self.performRequest(request, with: urlSession)
+    }
+
     public func imageURL(for item: JellyfinItem, type: String = "Primary", maxWidth: Int = 600) -> URL? {
         var components = URLComponents(
             url: session.serverURL.appendingPathComponent("Items/\(item.id)/Images/\(type)"),
@@ -256,29 +372,18 @@ public final class JellyfinClient: @unchecked Sendable {
         return components?.url
     }
 
-    public func playbackURL(for item: JellyfinItem) -> URL? {
-        var components = URLComponents(
-            url: session.serverURL.appendingPathComponent("Videos/\(item.id)/stream"),
-            resolvingAgainstBaseURL: false
-        )
-        components?.queryItems = [
-            URLQueryItem(name: "Static", value: "true"),
-            URLQueryItem(name: "api_key", value: session.accessToken)
-        ]
-        return components?.url
+    private func request<T: Decodable>(path: String, query: [String: String]) async throws -> T {
+        try await Self.perform(authenticatedRequest(path: path, query: query), with: urlSession)
     }
 
-    private func request<T: Decodable>(path: String, query: [String: String]) async throws -> T {
-        guard var components = URLComponents(
+    private func authenticatedRequest(path: String, query: [String: String]) -> URLRequest {
+        var components = URLComponents(
             url: session.serverURL.appendingPathComponent(path),
             resolvingAgainstBaseURL: false
-        ) else {
-            throw JellyfinClientError.invalidServerURL
-        }
-        components.queryItems = query.map(URLQueryItem.init)
-
-        guard let url = components.url else {
-            throw JellyfinClientError.invalidServerURL
+        )
+        components?.queryItems = query.map(URLQueryItem.init)
+        guard let url = components?.url else {
+            preconditionFailure("A validated Jellyfin session must contain a valid server URL.")
         }
         var request = URLRequest(url: url)
         request.setValue(
@@ -286,7 +391,91 @@ public final class JellyfinClient: @unchecked Sendable {
             forHTTPHeaderField: "X-Emby-Authorization"
         )
         request.setValue(session.accessToken, forHTTPHeaderField: "X-MediaBrowser-Token")
-        return try await Self.perform(request, with: urlSession)
+        return request
+    }
+
+    private func reportPlayback(
+        path: String,
+        plan: PlaybackPlan,
+        positionTicks: Int64,
+        isPaused: Bool
+    ) async throws {
+        var request = authenticatedRequest(path: path, query: [:])
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(PlaybackStateInfo(
+            itemID: plan.itemID,
+            mediaSourceID: plan.mediaSourceID,
+            playSessionID: plan.playSessionID,
+            playMethod: plan.playMethod,
+            positionTicks: positionTicks,
+            isPaused: isPaused
+        ))
+        try await Self.performRequest(request, with: urlSession)
+    }
+
+    private func directPlayURL(
+        itemID: String,
+        source: MediaSourceInfo,
+        playSessionID: String?,
+        startTimeTicks: Int64,
+        static isStatic: Bool = true
+    ) -> URL? {
+        var components = URLComponents(
+            url: session.serverURL.appendingPathComponent("Videos/\(itemID)/stream"),
+            resolvingAgainstBaseURL: false
+        )
+        components?.queryItems = [
+            URLQueryItem(name: "static", value: String(isStatic)),
+            URLQueryItem(name: "mediaSourceId", value: source.id),
+            URLQueryItem(name: "playSessionId", value: playSessionID),
+            URLQueryItem(name: "deviceId", value: Self.stableDeviceID()),
+            URLQueryItem(name: "startTimeTicks", value: String(startTimeTicks)),
+            URLQueryItem(name: "container", value: source.container)
+        ].filter { $0.value != nil }
+        return components?.url
+    }
+
+    private func resolvedMediaURL(_ value: String) -> URL? {
+        if let absoluteURL = URL(string: value), absoluteURL.scheme != nil {
+            return absoluteURL
+        }
+        var components = URLComponents(url: session.serverURL, resolvingAgainstBaseURL: false)
+        guard let relativeComponents = URLComponents(string: value) else { return nil }
+        if value.hasPrefix("/") {
+            let basePath = session.serverURL.path
+            if !basePath.isEmpty, !relativeComponents.path.hasPrefix("\(basePath)/") {
+                components?.path = "\(basePath)\(relativeComponents.path)"
+            } else {
+                components?.path = relativeComponents.path
+            }
+        } else {
+            components?.path += "/\(relativeComponents.path)"
+        }
+        components?.query = relativeComponents.percentEncodedQuery
+        components?.fragment = nil
+        return components?.url
+    }
+
+    private static func performRequest(
+        _ request: URLRequest,
+        with urlSession: URLSession
+    ) async throws {
+        let response: URLResponse
+        do {
+            (_, response) = try await urlSession.data(for: request)
+        } catch {
+            throw JellyfinClientError.transport(error.localizedDescription)
+        }
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw JellyfinClientError.invalidResponse
+        }
+        if httpResponse.statusCode == 401 {
+            throw JellyfinClientError.unauthorized
+        }
+        guard (200...299).contains(httpResponse.statusCode) else {
+            throw JellyfinClientError.requestFailed(httpResponse.statusCode)
+        }
     }
 
     private static func stableDeviceID() -> String {
