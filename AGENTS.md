@@ -23,6 +23,9 @@ Dependabot pull requests may be automatically rebase-requested when stale and ma
 ## Implementation requirements
 
 - The main product goal is an application that is simple and intuitive for non-technical users.
+- All UI must be "grandma-friendly": understandable at a glance by someone with no networking, server, or media-platform knowledge.
+- Default UI must avoid unexplained terms such as Jellyfin, server address, IP address, port, protocol, codec, URL, container, transcode, or token.
+- Hide technical values behind an explicit Details or Advanced action; never require a non-technical user to read them to continue.
 - Prefer familiar Apple patterns, plain language, sensible defaults, and one clear primary action per screen.
 - Hide protocol, codec, networking, and server-administration complexity unless advanced users explicitly request it.
 - Use progressive disclosure: solve the common path immediately and place uncommon configuration in secondary settings.
@@ -30,6 +33,7 @@ Dependabot pull requests may be automatically rebase-requested when stale and ma
 - Favor automatic discovery, Quick Connect, and guided choices over manual entry while always retaining an accessible fallback.
 - Make precise, complete changes that address the requested behavior.
 - Add focused automated tests alongside every behavior change, bug fix, and testable integration change.
+- Add or update automated UI tests for applicable user-interface and interaction changes.
 - When a change cannot be practically automated (for example, device-only UI or Apple entitlement behavior), document the manual verification and reason in the pull request.
 - Preserve existing behavior unless the requested change intentionally alters it.
 - Reuse shared code and existing project patterns instead of duplicating logic.
@@ -56,7 +60,7 @@ Run the smallest checks that cover the change. For all development work, use the
 make validate
 ```
 
-This checks patch whitespace, runs SwiftLint, enforces at least 85% line coverage for the testable `EasyFinCore` sources, and builds both iOS and tvOS. Platform-specific Keychain and UDP adapters are excluded from coverage because they require device integration. Install development tools with `brew bundle` and the matching pre-push gate with `make install-hooks` in each clone. Do not bypass a failing local or GitHub validation gate.
+This checks patch whitespace, runs SwiftLint, enforces at least 85% line coverage for the testable `EasyFinCore` sources, executes the iOS UI tests, and builds tvOS. Platform-specific Keychain and UDP adapters are excluded from coverage because they require device integration. Install development tools with `brew bundle` and the matching pre-push gate with `make install-hooks` in each clone. Do not bypass a failing local or GitHub validation gate.
 
 ## Pull request requirements
 

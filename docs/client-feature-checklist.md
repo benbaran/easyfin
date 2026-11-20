@@ -121,6 +121,7 @@ This checklist defines the intended EasyFin feature roadmap for iPhone, iPad, an
 
 - [ ] Maintain at least 85% line coverage for testable `EasyFinCore` code.
 - [ ] Keep SwiftLint clean in strict mode.
+- [ ] Keep automated iOS UI tests for connection and critical user journeys passing in CI.
 - [ ] Build both iOS and tvOS targets in every required CI validation.
 - [ ] Never log credentials, access tokens, private server URLs, or playback URLs containing secrets.
 - [ ] Preserve keyboard, VoiceOver, Dynamic Type, focus, and contrast accessibility.

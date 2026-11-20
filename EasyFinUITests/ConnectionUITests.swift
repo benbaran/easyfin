@@ -1,0 +1,64 @@
+import XCTest
+
+final class ConnectionUITests: XCTestCase {
+    @MainActor
+    func testFirstOpenShowsDeterministicDiscoveredServer() throws {
+        let app = launchApp()
+
+        XCTAssertTrue(app.buttons["confirmDiscoveredServerButton"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.textFields["serverAddressField"].exists)
+        XCTAssertTrue(app.buttons["rejectDiscoveredServerButton"].exists)
+        XCTAssertFalse(app.staticTexts["http://jellyfin.test:8096"].exists)
+        app.buttons["showServerDetailsButton"].tap()
+        XCTAssertTrue(app.alerts["Connection details"].staticTexts["http://jellyfin.test:8096"].exists)
+    }
+
+    @MainActor
+    func testRejectingDiscoveredServerShowsAdvancedConnectionOptions() throws {
+        let app = launchApp()
+        let rejectButton = app.buttons["rejectDiscoveredServerButton"]
+        XCTAssertTrue(rejectButton.waitForExistence(timeout: 5))
+        rejectButton.tap()
+
+        XCTAssertTrue(app.textFields["serverAddressField"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["findServerButton"].exists)
+    }
+
+    @MainActor
+    func testManualAddressLoginCompletes() throws {
+        let app = launchApp()
+        let rejectButton = app.buttons["rejectDiscoveredServerButton"]
+        XCTAssertTrue(rejectButton.waitForExistence(timeout: 5))
+        rejectButton.tap()
+        let serverAddress = app.textFields["serverAddressField"]
+        XCTAssertTrue(serverAddress.waitForExistence(timeout: 5))
+        serverAddress.tap()
+        serverAddress.typeText("jellyfin.test")
+        app.buttons["continueButton"].tap()
+
+        let username = app.textFields["usernameField"]
+        XCTAssertTrue(username.waitForExistence(timeout: 5))
+        username.tap()
+        username.typeText("Viewer")
+        let password = app.secureTextFields["passwordField"]
+        password.tap()
+        password.typeText("test-password")
+        app.buttons["signInButton"].tap()
+
+        XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.tabBars.buttons["Search"].exists)
+        XCTAssertTrue(app.tabBars.buttons["Account"].exists)
+    }
+
+    @MainActor
+    private func launchApp() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-ui-testing",
+            "-ApplePersistenceIgnoreState",
+            "YES"
+        ]
+        app.launch()
+        return app
+    }
+}

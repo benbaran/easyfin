@@ -33,14 +33,24 @@ echo "==> Testing EasyFinCore with coverage"
 swift test --enable-code-coverage
 "$repo_root/Scripts/check-coverage.sh"
 
-echo "==> Building iOS"
+echo "==> Testing iOS UI"
+simulator="$(
+    xcrun simctl list devices available -j |
+        jq -r '[.devices[][] | select(.isAvailable and (.name | startswith("iPhone")))] | .[0].name'
+)"
+if [[ -z "$simulator" || "$simulator" == "null" ]]; then
+    echo "No iPhone simulator is available for UI tests." >&2
+    exit 1
+fi
+
 xcodebuild \
     -project EasyFin.xcodeproj \
     -scheme EasyFin \
     -configuration Debug \
-    -destination "generic/platform=iOS Simulator" \
+    -destination "platform=iOS Simulator,name=$simulator" \
     -derivedDataPath "$derived_data/ios" \
-    build \
+    test \
+    -only-testing:EasyFinUITests \
     CODE_SIGNING_ALLOWED=NO \
     COMPILER_INDEX_STORE_ENABLE=NO
 
