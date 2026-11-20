@@ -35,10 +35,7 @@ struct SignInView: View {
                     }
 
                     if let message = localError ?? appState.errorMessage {
-                        Text(message)
-                            .foregroundStyle(.red)
-                            .multilineTextAlignment(.center)
-                            .frame(maxWidth: 560)
+                        connectionError(message)
                     }
                 }
                 .padding()
@@ -218,6 +215,27 @@ struct SignInView: View {
                 .foregroundStyle(.secondary)
         }
         .padding(.top, 20)
+    }
+
+    private func connectionError(_ message: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: "exclamationmark.circle.fill")
+                .foregroundStyle(.red)
+                .font(.title3)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("We couldn't sign you in")
+                    .font(.headline)
+                Text(message)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer()
+        }
+        .padding()
+        .frame(maxWidth: 620)
+        .background(Color.red.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
+        .accessibilityIdentifier("connectionErrorMessage")
     }
 
     @ViewBuilder

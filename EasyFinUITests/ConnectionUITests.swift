@@ -57,13 +57,47 @@ final class ConnectionUITests: XCTestCase {
     }
 
     @MainActor
-    private func launchApp() -> XCUIApplication {
+    func testRejectedLoginShowsActionableError() throws {
+        let app = launchApp(failingLogin: true)
+        XCTAssertTrue(app.buttons["rejectDiscoveredServerButton"].waitForExistence(timeout: 5))
+        app.buttons["rejectDiscoveredServerButton"].tap()
+
+        let serverAddress = app.textFields["serverAddressField"]
+        XCTAssertTrue(serverAddress.waitForExistence(timeout: 5))
+        serverAddress.tap()
+        serverAddress.typeText("jellyfin.test")
+        app.buttons["continueButton"].tap()
+
+        let username = app.textFields["usernameField"]
+        XCTAssertTrue(username.waitForExistence(timeout: 5))
+        username.tap()
+        username.typeText("Viewer")
+        let password = app.secureTextFields["passwordField"]
+        password.tap()
+        password.typeText("wrong-password")
+        app.buttons["signInButton"].tap()
+
+        XCTAssertTrue(app.staticTexts["We couldn't sign you in"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.matching(
+            NSPredicate(format: "label CONTAINS 'Check your username'")
+        ).firstMatch.exists)
+        XCTAssertTrue(app.staticTexts.matching(
+            NSPredicate(format: "label CONTAINS 'Quick Connect'")
+        ).firstMatch.exists)
+    }
+
+    @MainActor
+    private func launchApp(failingLogin: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = [
+        var arguments = [
             "-ui-testing",
             "-ApplePersistenceIgnoreState",
             "YES"
         ]
+        if failingLogin {
+            arguments.append("-ui-testing-login-failure")
+        }
+        app.launchArguments = arguments
         app.launch()
         return app
     }

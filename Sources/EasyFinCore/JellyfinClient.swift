@@ -21,7 +21,7 @@ public enum JellyfinClientError: LocalizedError, Equatable, Sendable {
         case .invalidResponse:
             return "The server returned an invalid response."
         case .unauthorized:
-            return "The username or password was not accepted."
+            return "That sign-in didn't work. Check your username and password, or use Quick Connect."
         case .quickConnectDisabled:
             return "Quick Connect is not enabled on this server."
         case .quickConnectExpired:
@@ -101,7 +101,12 @@ public final class JellyfinClient: @unchecked Sendable {
             ["Username": username, "Pw": password]
         )
 
-        let response: AuthenticationResult = try await perform(request, with: urlSession)
+        let response: AuthenticationResult
+        do {
+            response = try await perform(request, with: urlSession)
+        } catch JellyfinClientError.requestFailed(400) {
+            throw JellyfinClientError.unauthorized
+        }
         return JellyfinSession(
             serverURL: serverURL,
             accessToken: response.accessToken,

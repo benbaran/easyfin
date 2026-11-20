@@ -6,6 +6,7 @@ import SwiftUI
 @Observable
 final class AppState {
     static let isUITesting = ProcessInfo.processInfo.arguments.contains("-ui-testing")
+    static let isUITestingLoginFailure = ProcessInfo.processInfo.arguments.contains("-ui-testing-login-failure")
 
     private(set) var session: JellyfinSession?
     private(set) var isRestoringSession = true
@@ -42,6 +43,9 @@ final class AppState {
 
     func signIn(server: String, username: String, password: String) async throws {
         if Self.isUITesting {
+            if Self.isUITestingLoginFailure {
+                throw JellyfinClientError.unauthorized
+            }
             session = JellyfinSession(
                 serverURL: Self.uiTestServer.address,
                 accessToken: "ui-test-token",

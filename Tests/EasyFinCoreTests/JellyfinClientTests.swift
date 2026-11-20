@@ -62,6 +62,7 @@ struct JellyfinClientTests {
                 json: #"{"AccessToken":"token","User":{"Id":"user-id","Name":"Viewer"}}"#
             )
         }
+
         defer { URLProtocolStub.handler = nil }
 
         let session = try await JellyfinClient.signIn(
@@ -78,6 +79,24 @@ struct JellyfinClientTests {
             userID: "user-id",
             username: "Viewer"
         ))
+    }
+
+    @Test
+    func mapsRejectedCredentialsToActionableSignInError() async {
+        URLProtocolStub.handler = { request in
+            response(to: request, status: 400)
+        }
+        defer { URLProtocolStub.handler = nil }
+
+        await #expect(throws: JellyfinClientError.unauthorized) {
+            try await JellyfinClient.signIn(
+                serverURL: serverURL,
+                username: "viewer",
+                password: "wrong",
+                deviceID: "device-id",
+                urlSession: stubbedURLSession()
+            )
+        }
     }
 
     @Test
@@ -523,7 +542,7 @@ struct JellyfinClientTests {
     func describesClientErrors() {
         #expect(JellyfinClientError.invalidServerURL.errorDescription == "Enter a valid HTTP or HTTPS server URL.")
         #expect(JellyfinClientError.invalidResponse.errorDescription == "The server returned an invalid response.")
-        #expect(JellyfinClientError.unauthorized.errorDescription == "The username or password was not accepted.")
+        #expect(JellyfinClientError.unauthorized.errorDescription?.contains("Quick Connect") == true)
         #expect(JellyfinClientError.quickConnectDisabled.errorDescription == "Quick Connect is not enabled on this server.")
         #expect(JellyfinClientError.quickConnectExpired.errorDescription?.contains("expired") == true)
         #expect(JellyfinClientError.requestFailed(500).errorDescription == "The server returned an error (HTTP 500).")
