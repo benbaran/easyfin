@@ -25,6 +25,29 @@ struct JellyfinClientTests {
     }
 
     @Test
+    func suggestsStandardJellyfinPortsOnlyWhenPortAndPathAreOmitted() throws {
+        let httpURLs = JellyfinURL.serverCandidates(from: "10.175.7.34")
+        #expect(httpURLs.map(\.absoluteString) == [
+            "http://10.175.7.34",
+            "http://10.175.7.34:8096"
+        ])
+
+        let httpsURLs = JellyfinURL.serverCandidates(from: "https://jellyfin.example")
+        #expect(httpsURLs.map(\.absoluteString) == [
+            "https://jellyfin.example",
+            "https://jellyfin.example:8920"
+        ])
+
+        #expect(JellyfinURL.serverCandidates(from: "http://jellyfin.example:9000") == [
+            try #require(URL(string: "http://jellyfin.example:9000"))
+        ])
+        #expect(JellyfinURL.serverCandidates(from: "https://jellyfin.example/base") == [
+            try #require(URL(string: "https://jellyfin.example/base"))
+        ])
+        #expect(JellyfinURL.serverCandidates(from: "ftp://jellyfin.example").isEmpty)
+    }
+
+    @Test
     func signsInAndSendsClientIdentity() async throws {
         URLProtocolStub.handler = { request in
             #expect(request.url?.path == "/Users/AuthenticateByName")

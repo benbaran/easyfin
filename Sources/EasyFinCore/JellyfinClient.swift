@@ -58,6 +58,16 @@ public enum JellyfinURL {
         components.fragment = nil
         return components.url
     }
+
+    public static func serverCandidates(from value: String) -> [URL] {
+        guard let normalized = normalizedServerURL(from: value) else { return [] }
+        guard normalized.port == nil, normalized.path.isEmpty else { return [normalized] }
+        let base = normalized.absoluteString
+        let defaultPortURL = normalized.scheme == "https"
+            ? URL(string: "\(base):8920")
+            : URL(string: "\(base):8096")
+        return [normalized, defaultPortURL].compactMap { $0 }
+    }
 }
 
 public final class JellyfinClient: @unchecked Sendable {

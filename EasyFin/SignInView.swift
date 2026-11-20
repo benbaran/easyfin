@@ -281,6 +281,7 @@ struct SignInView: View {
         defer { isWorking = false }
         do {
             resolvedServer = try await appState.resolveServer(server)
+            server = resolvedServer?.address.absoluteString ?? server
         } catch {
             localError = error.localizedDescription
         }
@@ -291,6 +292,10 @@ struct SignInView: View {
         localError = nil
         defer { isWorking = false }
         do {
+            guard let resolvedServer else {
+                throw JellyfinClientError.invalidServerURL
+            }
+            server = resolvedServer.address.absoluteString
             try await appState.signIn(server: server, username: username, password: password)
             password = ""
         } catch {
