@@ -29,7 +29,7 @@ This document is the short, prioritized product roadmap for EasyFin. For detaile
 
 ## Home and discovery
 
-- [ ] Continue Watching
+- [x] Continue Watching
 - [ ] Next Up
 - [ ] Latest and recommended content
 - [ ] Watched/unwatched and favorite controls

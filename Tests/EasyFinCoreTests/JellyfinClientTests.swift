@@ -267,6 +267,13 @@ struct JellyfinClientTests {
                     #expect(query.contains("recursive=false"))
                 }
                 return response(to: request, json: itemsJSON)
+            case "/UserItems/Resume":
+                #expect(request.url?.query()?.contains("mediaTypes=Video") == true)
+                #expect(request.url?.query()?.contains("enableUserData=true") == true)
+                return response(
+                    to: request,
+                    json: #"{"Items":[{"Id":"resume-id","Name":"Episode","Type":"Episode","SeriesName":"Show","ParentIndexNumber":2,"IndexNumber":5,"RunTimeTicks":3600000000,"UserData":{"PlaybackPositionTicks":600000000,"PlayedPercentage":16.7,"Played":false}}],"TotalRecordCount":1}"#
+                )
             case "/Items/movie-id":
                 #expect(request.url?.query()?.contains("userId=user-id") == true)
                 return response(
@@ -285,6 +292,9 @@ struct JellyfinClientTests {
         #expect(try await client.items().map(\.name) == ["Movie"])
         #expect(try await client.items(parentID: "library-id").map(\.name) == ["Movie"])
         #expect(try await client.items(searchTerm: "matrix").map(\.name) == ["Movie"])
+        let resumeItem = try #require(await client.resumeItems().first)
+        #expect(resumeItem.episodeLabel == "Show · S2 E5")
+        #expect(resumeItem.remainingDuration == "5m left")
         #expect(try await client.item(id: "movie-id").duration == "12m")
     }
 

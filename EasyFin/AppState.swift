@@ -10,6 +10,7 @@ final class AppState {
     private(set) var session: JellyfinSession?
     private(set) var isRestoringSession = true
     private(set) var libraries: [JellyfinItem] = []
+    private(set) var resumeItems: [JellyfinItem] = []
     private(set) var savedServers: [SavedServer] = []
     private(set) var discoveredServers: [DiscoveredServer] = []
     private(set) var isDiscoveringServers = false
@@ -186,6 +187,10 @@ final class AppState {
     }
 
     func loadLibraries() async {
+        if Self.isUITesting {
+            libraries = [Self.uiTestLibrary]
+            return
+        }
         guard let client else { return }
         do {
             libraries = try await client.libraries()
@@ -193,6 +198,28 @@ final class AppState {
         } catch {
             errorMessage = error.localizedDescription
         }
+
+    }
+
+    func loadResumeItems() async {
+        if Self.isUITesting {
+            resumeItems = [Self.uiTestResumeItem]
+            return
+        }
+        guard let client else { return }
+        do {
+            resumeItems = try await client.resumeItems()
+            errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func loadHome() async {
+        async let libraries: Void = loadLibraries()
+        async let resume: Void = loadResumeItems()
+        await libraries
+        await resume
     }
 
     func signOut() {
@@ -200,6 +227,7 @@ final class AppState {
             try credentialStore.delete()
             session = nil
             libraries = []
+            resumeItems = []
             errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription
@@ -261,5 +289,36 @@ final class AppState {
             return url
         }(),
         version: "12.4.0"
+    )
+
+    private static let uiTestResumeItem = JellyfinItem(
+        id: "ui-test-movie",
+        name: "The Great Adventure",
+        type: "Movie",
+        overview: "A sample movie for UI verification.",
+        productionYear: 2025,
+        seriesName: nil,
+        parentIndexNumber: nil,
+        indexNumber: nil,
+        runTimeTicks: 10_800_000_000,
+        imageTags: nil,
+        backdropImageTags: nil,
+        userData: UserData(
+            playbackPositionTicks: 3_600_000_000,
+            played: false,
+            playedPercentage: 33.3
+        )
+    )
+
+    private static let uiTestLibrary = JellyfinItem(
+        id: "ui-test-library",
+        name: "Movies",
+        type: "CollectionFolder",
+        overview: nil,
+        productionYear: nil,
+        runTimeTicks: nil,
+        imageTags: nil,
+        backdropImageTags: nil,
+        userData: nil
     )
 }

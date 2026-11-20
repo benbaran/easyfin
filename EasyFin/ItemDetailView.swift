@@ -50,7 +50,7 @@ struct ItemDetailView: View {
                         Button {
                             isShowingPlayer = true
                         } label: {
-                            Label("Play", systemImage: "play.fill")
+                            Label(hasProgress ? "Resume" : "Play", systemImage: "play.fill")
                                 .font(.headline)
                                 .frame(maxWidth: 320)
                         }
@@ -70,6 +70,15 @@ struct ItemDetailView: View {
             }
         }
         .ignoresSafeArea(edges: .top)
+        .onChange(of: isShowingPlayer) { _, isShowing in
+            if !isShowing {
+                Task { await appState.loadResumeItems() }
+            }
+        }
+    }
+
+    private var hasProgress: Bool {
+        (item.userData?.playbackPositionTicks ?? 0) > 0
     }
 
     private var artworkHeight: CGFloat {

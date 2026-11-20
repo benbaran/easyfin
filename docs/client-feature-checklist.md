@@ -50,7 +50,7 @@ This checklist defines the intended EasyFin feature roadmap for iPhone, iPad, an
 
 ## Phase 3: Complete home and library experience
 
-- [ ] Add Continue Watching.
+- [x] Add Continue Watching with progress, remaining time, one-tap resume, and refresh after playback.
 - [ ] Add Next Up.
 - [ ] Add Latest and recommended content.
 - [ ] Add watched/unwatched controls.
