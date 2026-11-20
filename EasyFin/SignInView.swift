@@ -10,10 +10,14 @@ struct SignInView: View {
     @State private var isWorking = false
     @State private var isShowingServerOptions = false
     @State private var isShowingServerDetails = false
+    @State private var isShowingPasswordSignIn = false
     @State private var localError: String?
     @State private var quickConnectTask: Task<Void, Never>?
 
     var body: some View {
+#if os(tvOS)
+        tvOSBody
+#else
         NavigationStack {
             ScrollView {
                 VStack(spacing: 24) {
@@ -50,7 +54,100 @@ struct SignInView: View {
         .task {
             await appState.discoverServers(automatic: true)
         }
+#endif
     }
+
+#if os(tvOS)
+    private var tvOSBody: some View {
+        ZStack {
+            cinematicBackground
+            HStack(spacing: 88) {
+                tvOSBranding
+                    .frame(width: 540, alignment: .leading)
+
+                ScrollView {
+                    VStack(spacing: 28) {
+                        if let resolvedServer {
+                            selectedServer(resolvedServer)
+                            authenticationOptions
+                        } else if let discoveredServer = appState.automaticDiscoveryServer,
+                                  !isShowingServerOptions {
+                            automaticDiscoveryConfirmation(discoveredServer)
+                        } else {
+                            discoveryOptions
+                            manualServerEntry
+                        }
+
+                        if let message = localError ?? appState.errorMessage {
+                            Text(message)
+                                .foregroundStyle(.red)
+                                .multilineTextAlignment(.center)
+                                .frame(maxWidth: 620)
+                        }
+                    }
+                    .padding(.vertical, 80)
+                }
+                .frame(width: 640)
+                .scrollClipDisabled()
+            }
+            .frame(maxWidth: 1600)
+            .padding(.horizontal, 120)
+        }
+        .ignoresSafeArea()
+        .onDisappear {
+            quickConnectTask?.cancel()
+        }
+        .task {
+            await appState.discoverServers(automatic: true)
+        }
+    }
+
+    private var cinematicBackground: some View {
+        ZStack {
+            LinearGradient(
+                colors: [.black, Color(red: 0.06, green: 0.02, blue: 0.09), .black],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            Circle()
+                .fill(Color.purple.opacity(0.24))
+                .blur(radius: 120)
+                .frame(width: 700, height: 700)
+                .offset(x: -620, y: -300)
+            Circle()
+                .fill(Color.blue.opacity(0.12))
+                .blur(radius: 120)
+                .frame(width: 900, height: 900)
+                .offset(x: 700, y: 360)
+        }
+    }
+
+    private var tvOSBranding: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            Image(systemName: "play.circle.fill")
+                .font(.system(size: 112))
+                .foregroundStyle(
+                    LinearGradient(
+                        colors: [.pink, .purple],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+                .symbolRenderingMode(.multicolor)
+            Text("EasyFin")
+                .font(.system(size: 88, weight: .bold, design: .rounded))
+            Text("Everything you love.\nOne simple screen.")
+                .font(.system(size: 44, weight: .medium))
+                .foregroundStyle(.white.opacity(0.82))
+                .lineSpacing(5)
+            Text("Your movies, shows, and music are ready to play.")
+                .font(.title2)
+                .foregroundStyle(.white.opacity(0.55))
+                .padding(.top, 8)
+        }
+        .foregroundStyle(.white)
+    }
+#endif
 
     private func automaticDiscoveryConfirmation(_ server: DiscoveredServer) -> some View {
         VStack(spacing: 20) {
@@ -58,10 +155,14 @@ struct SignInView: View {
                 .font(.system(size: 64))
                 .foregroundStyle(.green)
             Text("We found your media server")
+#if os(tvOS)
+                .font(.system(size: 48, weight: .bold))
+#else
                 .font(.title2.bold())
+#endif
             VStack(spacing: 6) {
                 Text(server.name)
-                    .font(.headline)
+                    .font(.title3.weight(.semibold))
                 Button("Connection details") {
                     isShowingServerDetails = true
                 }
@@ -79,6 +180,8 @@ struct SignInView: View {
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
+            .tint(.white)
+            .foregroundStyle(.black)
             .accessibilityIdentifier("confirmDiscoveredServerButton")
 
             Button("Not my server") {
@@ -88,9 +191,15 @@ struct SignInView: View {
             .foregroundStyle(.secondary)
             .accessibilityIdentifier("rejectDiscoveredServerButton")
         }
+#if os(tvOS)
+        .frame(width: 580)
+        .padding(42)
+        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 28))
+#else
         .frame(maxWidth: 560)
         .padding()
         .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 18))
+#endif
         .alert("Connection details", isPresented: $isShowingServerDetails) {
             Button("Done", role: .cancel) {}
         } message: {
@@ -162,7 +271,14 @@ struct SignInView: View {
             .disabled(appState.isDiscoveringServers)
             .accessibilityIdentifier("findServerButton")
         }
+#if os(tvOS)
+        .frame(width: 620)
+        .padding(36)
+        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 28))
+        .foregroundStyle(.white)
+#else
         .frame(maxWidth: 560)
+#endif
     }
 
     private var manualServerEntry: some View {
@@ -203,17 +319,32 @@ struct SignInView: View {
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
+#if os(tvOS)
+        .frame(width: 620)
+        .padding(36)
+        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 28))
+        .foregroundStyle(.white)
+#else
         .frame(maxWidth: 560)
+#endif
     }
 
     private func selectedServer(_ candidate: DiscoveredServer) -> some View {
         VStack(spacing: 8) {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
-                    Label(candidate.name, systemImage: "server.rack")
+                    Label("Continue with \(candidate.name)", systemImage: "checkmark.circle.fill")
+#if os(tvOS)
+                        .font(.title2.weight(.semibold))
+#else
                         .font(.headline)
-                    Text(candidate.address.absoluteString)
+#endif
+                    Text("Your sign-in method is next.")
+#if os(tvOS)
+                        .font(.title3)
+#else
                         .font(.caption)
+#endif
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -226,7 +357,12 @@ struct SignInView: View {
             .padding()
             .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
         }
+#if os(tvOS)
+        .frame(width: 620)
+        .foregroundStyle(.white)
+#else
         .frame(maxWidth: 560)
+#endif
     }
 
     @ViewBuilder
@@ -239,6 +375,42 @@ struct SignInView: View {
     }
 
     private var passwordSignIn: some View {
+#if os(tvOS)
+        VStack(spacing: 24) {
+            if isShowingPasswordSignIn {
+                usernamePasswordFields
+            } else {
+                Text("Sign in with another device")
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(.white)
+                Text("No typing needed. We'll show a short code for your phone or computer.")
+                    .font(.title3)
+                    .foregroundStyle(.white.opacity(0.65))
+                    .multilineTextAlignment(.center)
+
+                Button {
+                    Task { await beginQuickConnect() }
+                } label: {
+                    Label("Use Quick Connect", systemImage: "qrcode")
+                        .font(.title3.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.white)
+                .foregroundStyle(.black)
+                .disabled(isWorking)
+                .accessibilityIdentifier("quickConnectButton")
+
+                Button("Use a username instead") {
+                    isShowingPasswordSignIn = true
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.white.opacity(0.7))
+            }
+        }
+        .frame(width: 620)
+#else
         VStack(spacing: 16) {
             TextField("Username", text: $username)
                 .accessibilityIdentifier("usernameField")
@@ -284,14 +456,42 @@ struct SignInView: View {
         .textFieldStyle(.roundedBorder)
 #endif
         .frame(maxWidth: 560)
+#endif
+    }
+
+    private var usernamePasswordFields: some View {
+        VStack(spacing: 20) {
+            TextField("Username", text: $username)
+                .accessibilityIdentifier("usernameField")
+            SecureField("Password", text: $password)
+                .accessibilityIdentifier("passwordField")
+            Button {
+                Task { await signIn() }
+            } label: {
+                Text("Sign In")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(username.isEmpty || password.isEmpty || isWorking)
+            .accessibilityIdentifier("signInButton")
+            Button("Use Quick Connect instead") {
+                isShowingPasswordSignIn = false
+            }
+            .buttonStyle(.plain)
+        }
+        .foregroundStyle(.white)
     }
 
     private func quickConnectView(code: String) -> some View {
         VStack(spacing: 18) {
-            Text("Quick Connect")
+            Text("Enter this code on another device")
+#if os(tvOS)
+                .font(.system(size: 42, weight: .bold))
+#else
                 .font(.title2.bold())
+#endif
             Text(code)
-                .font(.system(size: 42, weight: .bold, design: .rounded))
+                .font(.system(size: codeSize, weight: .bold, design: .rounded))
                 .monospaced()
                 .padding(.horizontal, 24)
                 .padding(.vertical, 16)
@@ -299,7 +499,7 @@ struct SignInView: View {
 #if os(iOS)
                 .textSelection(.enabled)
 #endif
-            Text("On a device already signed in to your media server, open Quick Connect and enter this code.")
+            Text("On your phone or computer, sign in to your media server, open Quick Connect, and enter this code.")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
             ProgressView("Waiting for approval...")
@@ -308,8 +508,16 @@ struct SignInView: View {
             }
             .buttonStyle(.bordered)
         }
-        .frame(maxWidth: 560)
+        .frame(maxWidth: tvOSWidth)
     }
+
+#if os(tvOS)
+    private var tvOSWidth: CGFloat { 620 }
+    private var codeSize: CGFloat { 72 }
+#else
+    private var tvOSWidth: CGFloat { 560 }
+    private var codeSize: CGFloat { 42 }
+#endif
 
     private var serverChoices: [DiscoveredServer] {
         var choices = Dictionary(
@@ -332,6 +540,11 @@ struct SignInView: View {
         do {
             resolvedServer = try await appState.resolveServer(candidate.address.absoluteString)
             server = candidate.address.absoluteString
+#if os(tvOS)
+            if appState.session == nil {
+                await beginQuickConnect()
+            }
+#endif
         } catch {
             localError = error.localizedDescription
         }
