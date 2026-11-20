@@ -49,11 +49,15 @@ final class ConnectionUITests: XCTestCase {
         XCTAssertTrue(app.tabBars.buttons["Search"].exists)
         XCTAssertTrue(app.tabBars.buttons["Account"].exists)
         XCTAssertTrue(app.staticTexts["Continue Watching"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["continue-watching-ui-test-movie"].exists)
+        XCTAssertTrue(app.buttons["continue-watching-demo-movie"].exists)
         XCTAssertTrue(app.staticTexts["12m left"].exists)
         XCTAssertTrue(app.staticTexts["Next Up"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["next-up-ui-test-episode"].exists)
+        XCTAssertTrue(app.buttons["next-up-demo-episode"].exists)
         XCTAssertTrue(app.staticTexts["The Great Story · S2 E4"].exists)
+
+        app.buttons["continue-watching-demo-movie"].tap()
+        XCTAssertTrue(app.staticTexts["Demo playback"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["trackMenuButton"].exists)
     }
 
     @MainActor

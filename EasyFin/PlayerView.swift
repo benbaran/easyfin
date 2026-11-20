@@ -22,8 +22,13 @@ struct PlayerView: View {
         ZStack {
             Color.black.ignoresSafeArea()
             if let player {
-                VideoPlayer(player: player)
-                    .ignoresSafeArea()
+                ZStack {
+                    VideoPlayer(player: player)
+                        .ignoresSafeArea()
+                    if AppState.isFixtureMode {
+                        demoPlaybackOverlay
+                    }
+                }
             } else if let errorMessage {
                 playbackError(errorMessage)
             } else {
@@ -100,6 +105,19 @@ struct PlayerView: View {
         stopPlayback()
         errorMessage = nil
         do {
+            if AppState.isFixtureMode {
+                let plan = demoPlan(
+                    audioStreamIndex: audioStreamIndex,
+                    subtitleStreamIndex: subtitleStreamIndex,
+                    startTimeTicks: startTimeTicks ?? item.userData?.playbackPositionTicks ?? 0
+                )
+                let nextPlayer = AVPlayer()
+                player = nextPlayer
+                playbackPlan = plan
+                selectedAudioIndex = plan.selectedAudioIndex
+                selectedSubtitleIndex = plan.selectedSubtitleIndex
+                return
+            }
             let plan = try await client.playbackPlan(
                 for: item,
                 startTimeTicks: startTimeTicks,
@@ -134,6 +152,52 @@ struct PlayerView: View {
         }
     }
 
+    private var demoPlaybackOverlay: some View {
+        VStack(spacing: 20) {
+            Image(systemName: "play.rectangle.on.rectangle.fill")
+                .font(.system(size: 72))
+                .foregroundStyle(.white.opacity(0.85))
+            Text(item.episodeLabel ?? item.name)
+                .font(.title2.bold())
+            Text("Demo playback")
+                .foregroundStyle(.white.opacity(0.65))
+        }
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(
+            LinearGradient(
+                colors: [.purple.opacity(0.4), .black],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        )
+    }
+
+    private func demoPlan(
+        audioStreamIndex: Int?,
+        subtitleStreamIndex: Int?,
+        startTimeTicks: Int64
+    ) -> PlaybackPlan {
+        PlaybackPlan(
+            itemID: item.id,
+            url: URL(fileURLWithPath: "/"),
+            mediaSourceID: "demo-source",
+            playSessionID: "demo-session",
+            playMethod: "DirectPlay",
+            startTimeTicks: startTimeTicks,
+            audioTracks: [
+                PlaybackTrack(index: 1, name: "English", isDefault: true),
+                PlaybackTrack(index: 2, name: "Director's commentary", isDefault: false)
+            ],
+            subtitleTracks: [
+                PlaybackTrack(index: 3, name: "English", isDefault: true),
+                PlaybackTrack(index: 4, name: "Spanish", isDefault: false)
+            ],
+            selectedAudioIndex: audioStreamIndex ?? 1,
+            selectedSubtitleIndex: subtitleStreamIndex ?? 3
+        )
+    }
+
     private var trackMenu: some View {
         Menu {
                 if let playbackPlan, !playbackPlan.audioTracks.isEmpty {
@@ -146,6 +210,7 @@ struct PlayerView: View {
                                         subtitleIndex: selectedSubtitleIndex
                                     )
                                 }
+
                             } label: {
                                 if selectedAudioIndex == track.index {
                                     Label(track.name, systemImage: "checkmark")
@@ -209,7 +274,9 @@ struct PlayerView: View {
     private func switchTracks(audioIndex: Int?, subtitleIndex: Int?) async {
         guard let plan = playbackPlan, let player else { return }
         let currentTicks = Int64(player.currentTime().seconds * 10_000_000)
-        try? await client.reportPlaybackStopped(plan, positionTicks: currentTicks)
+        if !AppState.isFixtureMode {
+            try? await client.reportPlaybackStopped(plan, positionTicks: currentTicks)
+        }
         selectedAudioIndex = audioIndex
         selectedSubtitleIndex = subtitleIndex
         playbackPlan = nil
@@ -249,11 +316,13 @@ struct PlayerView: View {
             return
         }
         let positionTicks = Int64((player?.currentTime().seconds ?? 0) * 10_000_000)
-        Task {
-            try? await client.reportPlaybackStopped(
-                playbackPlan,
-                positionTicks: positionTicks
-            )
+        if !AppState.isFixtureMode {
+            Task {
+                try? await client.reportPlaybackStopped(
+                    playbackPlan,
+                    positionTicks: positionTicks
+                )
+            }
         }
         self.playbackPlan = nil
         self.player = nil
