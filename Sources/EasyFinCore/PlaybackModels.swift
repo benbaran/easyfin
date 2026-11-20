@@ -7,6 +7,10 @@ public struct PlaybackPlan: Equatable, Sendable {
     public let playSessionID: String?
     public let playMethod: String
     public let startTimeTicks: Int64
+    public let audioTracks: [PlaybackTrack]
+    public let subtitleTracks: [PlaybackTrack]
+    public let selectedAudioIndex: Int?
+    public let selectedSubtitleIndex: Int?
 
     public init(
         itemID: String,
@@ -14,7 +18,11 @@ public struct PlaybackPlan: Equatable, Sendable {
         mediaSourceID: String?,
         playSessionID: String?,
         playMethod: String,
-        startTimeTicks: Int64
+        startTimeTicks: Int64,
+        audioTracks: [PlaybackTrack] = [],
+        subtitleTracks: [PlaybackTrack] = [],
+        selectedAudioIndex: Int? = nil,
+        selectedSubtitleIndex: Int? = nil
     ) {
         self.itemID = itemID
         self.url = url
@@ -22,6 +30,24 @@ public struct PlaybackPlan: Equatable, Sendable {
         self.playSessionID = playSessionID
         self.playMethod = playMethod
         self.startTimeTicks = startTimeTicks
+        self.audioTracks = audioTracks
+        self.subtitleTracks = subtitleTracks
+        self.selectedAudioIndex = selectedAudioIndex
+        self.selectedSubtitleIndex = selectedSubtitleIndex
+    }
+}
+
+public struct PlaybackTrack: Equatable, Hashable, Identifiable, Sendable {
+    public let index: Int
+    public let name: String
+    public let isDefault: Bool
+
+    public var id: Int { index }
+
+    public init(index: Int, name: String, isDefault: Bool) {
+        self.index = index
+        self.name = name
+        self.isDefault = isDefault
     }
 }
 
@@ -46,6 +72,7 @@ struct MediaSourceInfo: Decodable {
     let transcodingUrl: String?
     let defaultAudioStreamIndex: Int?
     let defaultSubtitleStreamIndex: Int?
+    let mediaStreams: [MediaStream]?
 
     enum CodingKeys: String, CodingKey {
         case id = "Id"
@@ -56,6 +83,27 @@ struct MediaSourceInfo: Decodable {
         case transcodingUrl = "TranscodingUrl"
         case defaultAudioStreamIndex = "DefaultAudioStreamIndex"
         case defaultSubtitleStreamIndex = "DefaultSubtitleStreamIndex"
+        case mediaStreams = "MediaStreams"
+    }
+}
+
+struct MediaStream: Decodable {
+    let type: String
+    let index: Int
+    let language: String?
+    let title: String?
+    let displayTitle: String?
+    let localizedLanguage: String?
+    let isDefault: Bool?
+
+    enum CodingKeys: String, CodingKey {
+        case type = "Type"
+        case index = "Index"
+        case language = "Language"
+        case title = "Title"
+        case displayTitle = "DisplayTitle"
+        case localizedLanguage = "LocalizedLanguage"
+        case isDefault = "IsDefault"
     }
 }
 
@@ -64,6 +112,8 @@ struct PlaybackInfoRequest: Encodable {
     let startTimeTicks: Int64
     let maxStreamingBitrate: Int
     let maxAudioChannels: Int
+    let audioStreamIndex: Int?
+    let subtitleStreamIndex: Int?
     let deviceProfile: DeviceProfile
     let enableDirectPlay = true
     let enableDirectStream = true
@@ -77,6 +127,8 @@ struct PlaybackInfoRequest: Encodable {
         case startTimeTicks = "StartTimeTicks"
         case maxStreamingBitrate = "MaxStreamingBitrate"
         case maxAudioChannels = "MaxAudioChannels"
+        case audioStreamIndex = "AudioStreamIndex"
+        case subtitleStreamIndex = "SubtitleStreamIndex"
         case deviceProfile = "DeviceProfile"
         case enableDirectPlay = "EnableDirectPlay"
         case enableDirectStream = "EnableDirectStream"
@@ -175,6 +227,8 @@ struct PlaybackStateInfo: Encodable {
     let playMethod: String
     let positionTicks: Int64
     let isPaused: Bool?
+    let audioStreamIndex: Int?
+    let subtitleStreamIndex: Int?
     let canSeek = true
 
     enum CodingKeys: String, CodingKey {
@@ -184,6 +238,8 @@ struct PlaybackStateInfo: Encodable {
         case playMethod = "PlayMethod"
         case positionTicks = "PositionTicks"
         case isPaused = "IsPaused"
+        case audioStreamIndex = "AudioStreamIndex"
+        case subtitleStreamIndex = "SubtitleStreamIndex"
         case canSeek = "CanSeek"
     }
 

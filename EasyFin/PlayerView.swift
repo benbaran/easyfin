@@ -8,6 +8,8 @@ struct PlayerView: View {
     @State private var playbackPlan: PlaybackPlan?
     @State private var errorMessage: String?
     @State private var progressObserver: Any?
+    @State private var selectedAudioIndex: Int?
+    @State private var selectedSubtitleIndex: Int?
     private let client: JellyfinClient
     private let item: JellyfinItem
 
@@ -51,6 +53,12 @@ struct PlayerView: View {
             .accessibilityLabel("Close player")
         }
 #endif
+        .overlay(alignment: .topTrailing) {
+            if let playbackPlan, !playbackPlan.audioTracks.isEmpty || !playbackPlan.subtitleTracks.isEmpty {
+                trackMenu
+                    .padding(24)
+            }
+        }
     }
 
     private func playbackError(_ message: String) -> some View {
@@ -77,10 +85,27 @@ struct PlayerView: View {
     }
 
     private func preparePlayback() async {
+        await preparePlayback(
+            audioStreamIndex: selectedAudioIndex,
+            subtitleStreamIndex: selectedSubtitleIndex,
+            startTimeTicks: playbackPlan?.startTimeTicks
+        )
+    }
+
+    private func preparePlayback(
+        audioStreamIndex: Int?,
+        subtitleStreamIndex: Int?,
+        startTimeTicks: Int64? = nil
+    ) async {
         stopPlayback()
         errorMessage = nil
         do {
-            let plan = try await client.playbackPlan(for: item)
+            let plan = try await client.playbackPlan(
+                for: item,
+                startTimeTicks: startTimeTicks,
+                audioStreamIndex: audioStreamIndex,
+                subtitleStreamIndex: subtitleStreamIndex
+            )
             let asset = AVURLAsset(
                 url: plan.url,
                 options: [
@@ -99,12 +124,100 @@ struct PlayerView: View {
             }
             player = nextPlayer
             playbackPlan = plan
+            selectedAudioIndex = plan.selectedAudioIndex
+            selectedSubtitleIndex = plan.selectedSubtitleIndex
             installProgressObserver(on: nextPlayer)
             try? await client.reportPlaybackStarted(plan)
             nextPlayer.play()
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+
+    private var trackMenu: some View {
+        Menu {
+                if let playbackPlan, !playbackPlan.audioTracks.isEmpty {
+                    Menu("Audio") {
+                        ForEach(playbackPlan.audioTracks) { track in
+                            Button {
+                                Task {
+                                    await switchTracks(
+                                        audioIndex: track.index,
+                                        subtitleIndex: selectedSubtitleIndex
+                                    )
+                                }
+                            } label: {
+                                if selectedAudioIndex == track.index {
+                                    Label(track.name, systemImage: "checkmark")
+                                } else {
+                                    Text(track.name)
+                                }
+                            }
+                            .accessibilityIdentifier("audio-track-\(track.index)")
+                        }
+                    }
+                }
+
+                if let playbackPlan, !playbackPlan.subtitleTracks.isEmpty {
+                    Menu("Subtitles") {
+                        Button {
+                            Task {
+                                await switchTracks(
+                                    audioIndex: selectedAudioIndex,
+                                    subtitleIndex: -1
+                                )
+                            }
+                        } label: {
+                            if selectedSubtitleIndex == -1 || selectedSubtitleIndex == nil {
+                                Label("Off", systemImage: "checkmark")
+                            } else {
+                                Text("Off")
+                            }
+                        }
+                        .accessibilityIdentifier("subtitle-track-off")
+
+                        ForEach(playbackPlan.subtitleTracks) { track in
+                            Button {
+                                Task {
+                                    await switchTracks(
+                                        audioIndex: selectedAudioIndex,
+                                        subtitleIndex: track.index
+                                    )
+                                }
+                            } label: {
+                                if selectedSubtitleIndex == track.index {
+                                    Label(track.name, systemImage: "checkmark")
+                                } else {
+                                    Text(track.name)
+                                }
+                            }
+                            .accessibilityIdentifier("subtitle-track-\(track.index)")
+                        }
+                    }
+                }
+        } label: {
+            Label("Audio & Subtitles", systemImage: "text.bubble")
+                .font(.headline)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 12)
+                .background(.thinMaterial, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("trackMenuButton")
+    }
+
+    private func switchTracks(audioIndex: Int?, subtitleIndex: Int?) async {
+        guard let plan = playbackPlan, let player else { return }
+        let currentTicks = Int64(player.currentTime().seconds * 10_000_000)
+        try? await client.reportPlaybackStopped(plan, positionTicks: currentTicks)
+        selectedAudioIndex = audioIndex
+        selectedSubtitleIndex = subtitleIndex
+        playbackPlan = nil
+        await preparePlayback(
+            audioStreamIndex: audioIndex,
+            subtitleStreamIndex: subtitleIndex,
+            startTimeTicks: currentTicks
+        )
     }
 
     private func installProgressObserver(on player: AVPlayer) {
