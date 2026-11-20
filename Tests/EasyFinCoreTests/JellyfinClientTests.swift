@@ -274,6 +274,13 @@ struct JellyfinClientTests {
                     to: request,
                     json: #"{"Items":[{"Id":"resume-id","Name":"Episode","Type":"Episode","SeriesName":"Show","ParentIndexNumber":2,"IndexNumber":5,"RunTimeTicks":3600000000,"UserData":{"PlaybackPositionTicks":600000000,"PlayedPercentage":16.7,"Played":false}}],"TotalRecordCount":1}"#
                 )
+            case "/Shows/NextUp":
+                #expect(request.url?.query()?.contains("enableResumable=true") == true)
+                #expect(request.url?.query()?.contains("enableRewatching=false") == true)
+                return response(
+                    to: request,
+                    json: #"{"Items":[{"Id":"next-up-id","Name":"Next Episode","Type":"Episode","SeriesName":"Show","ParentIndexNumber":2,"IndexNumber":6,"RunTimeTicks":27000000000,"UserData":{"PlaybackPositionTicks":0,"PlayedPercentage":0,"Played":false}}],"TotalRecordCount":1}"#
+                )
             case "/Items/movie-id":
                 #expect(request.url?.query()?.contains("userId=user-id") == true)
                 return response(
@@ -295,6 +302,10 @@ struct JellyfinClientTests {
         let resumeItem = try #require(await client.resumeItems().first)
         #expect(resumeItem.episodeLabel == "Show · S2 E5")
         #expect(resumeItem.remainingDuration == "5m left")
+        let nextUpItem = try #require(await client.nextUpItems().first)
+        #expect(nextUpItem.episodeLabel == "Show · S2 E6")
+        #expect(nextUpItem.duration == "45m")
+        #expect(nextUpItem.userData?.played == false)
         #expect(try await client.item(id: "movie-id").duration == "12m")
     }
 

@@ -30,7 +30,7 @@ This document is the short, prioritized product roadmap for EasyFin. For detaile
 ## Home and discovery
 
 - [x] Continue Watching
-- [ ] Next Up
+- [x] Next Up
 - [ ] Latest and recommended content
 - [ ] Watched/unwatched and favorite controls
 - [ ] First-class seasons and episodes navigation
