@@ -3,7 +3,7 @@ import Foundation
 public final class SavedServerStore: @unchecked Sendable {
     private let defaults: UserDefaults
     private let key = "easyfin.savedServers"
-    private let firstDiscoveryKey = "easyfin.initialDiscoveryAttempted"
+    private let firstDiscoveryKey = "easyfin.initialDiscoveryAttempted.v2"
 
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
