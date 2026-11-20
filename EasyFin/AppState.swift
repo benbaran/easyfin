@@ -8,9 +8,14 @@ final class AppState {
     private(set) var session: JellyfinSession?
     private(set) var isRestoringSession = true
     private(set) var libraries: [JellyfinItem] = []
+    private(set) var savedServers: [SavedServer] = []
+    private(set) var discoveredServers: [DiscoveredServer] = []
+    private(set) var isDiscoveringServers = false
     var errorMessage: String?
 
     private let credentialStore = CredentialStore()
+    private let savedServerStore = SavedServerStore()
+    private let serverDiscovery = ServerDiscovery()
 
     init() {
         do {
@@ -18,6 +23,7 @@ final class AppState {
         } catch {
             errorMessage = error.localizedDescription
         }
+        savedServers = savedServerStore.load()
         isRestoringSession = false
     }
 
@@ -29,17 +35,87 @@ final class AppState {
         guard let serverURL = JellyfinURL.normalizedServerURL(from: server) else {
             throw JellyfinClientError.invalidServerURL
         }
-        let deviceID = UserDefaults.standard.string(forKey: "easyfin.deviceIdentifier") ?? UUID().uuidString
-        UserDefaults.standard.set(deviceID, forKey: "easyfin.deviceIdentifier")
+        let discoveredServer = try await JellyfinClient.validateServer(at: serverURL)
         let newSession = try await JellyfinClient.signIn(
-            serverURL: serverURL,
+            serverURL: discoveredServer.address,
             username: username,
             password: password,
-            deviceID: deviceID
+            deviceID: deviceIdentifier()
         )
-        try credentialStore.save(newSession)
-        session = newSession
+        try completeSignIn(newSession, server: discoveredServer)
+    }
+
+    func discoverServers() async {
+        isDiscoveringServers = true
+        defer { isDiscoveringServers = false }
+
+        var candidates: [DiscoveredServer] = []
+        for savedServer in savedServers {
+            if let server = try? await JellyfinClient.validateServer(at: savedServer.address) {
+                candidates.append(server)
+            }
+        }
+
+        discoveredServers = merge(candidates, into: [])
+
+        do {
+            let localServers = try await serverDiscovery.discover()
+            discoveredServers = merge(localServers, into: discoveredServers)
+            errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func resolveServer(_ value: String) async throws -> DiscoveredServer {
+        guard let serverURL = JellyfinURL.normalizedServerURL(from: value) else {
+            throw JellyfinClientError.invalidServerURL
+        }
+        let server = try await JellyfinClient.validateServer(at: serverURL)
+        discoveredServers = merge([server], into: discoveredServers)
         errorMessage = nil
+        return server
+    }
+
+    func beginQuickConnect(at serverURL: URL) async throws -> QuickConnectRequest {
+        let isEnabled = try await JellyfinClient.isQuickConnectEnabled(
+            at: serverURL,
+            deviceID: deviceIdentifier()
+        )
+        guard isEnabled else {
+            throw JellyfinClientError.quickConnectDisabled
+        }
+        return try await JellyfinClient.beginQuickConnect(
+            at: serverURL,
+            deviceID: deviceIdentifier()
+        )
+    }
+
+    func completeQuickConnect(
+        at serverURL: URL,
+        secret: String,
+        timeout: TimeInterval = 300
+    ) async throws {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            try Task.checkCancellation()
+            if try await JellyfinClient.quickConnectIsAuthorized(
+                at: serverURL,
+                secret: secret,
+                deviceID: deviceIdentifier()
+            ) {
+                let newSession = try await JellyfinClient.finishQuickConnect(
+                    at: serverURL,
+                    secret: secret,
+                    deviceID: deviceIdentifier()
+                )
+                let server = try await JellyfinClient.validateServer(at: serverURL)
+                try completeSignIn(newSession, server: server)
+                return
+            }
+            try await Task.sleep(for: .seconds(2))
+        }
+        throw JellyfinClientError.quickConnectExpired
     }
 
     func loadLibraries() async {
@@ -60,6 +136,51 @@ final class AppState {
             errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription
+        }
+    }
+
+    func forget(_ server: SavedServer) {
+        savedServerStore.forget(server)
+        savedServers = savedServerStore.load()
+    }
+
+    private func completeSignIn(
+        _ newSession: JellyfinSession,
+        server: DiscoveredServer
+    ) throws {
+        try credentialStore.save(newSession)
+        session = newSession
+        savedServerStore.remember(server)
+        savedServers = savedServerStore.load()
+        errorMessage = nil
+    }
+
+    private func deviceIdentifier() -> String {
+        if let identifier = UserDefaults.standard.string(forKey: "easyfin.deviceIdentifier") {
+            return identifier
+        }
+        let identifier = UUID().uuidString
+        UserDefaults.standard.set(identifier, forKey: "easyfin.deviceIdentifier")
+        return identifier
+    }
+
+    private func merge(
+        _ newServers: [DiscoveredServer],
+        into existingServers: [DiscoveredServer]
+    ) -> [DiscoveredServer] {
+        var servers = Dictionary(uniqueKeysWithValues: existingServers.map { ($0.id, $0) })
+        for server in newServers {
+            servers[server.id] = server
+        }
+        return servers.values.sorted { lhs, rhs in
+            let lhsIndex = savedServers.firstIndex(where: { $0.id == lhs.id })
+            let rhsIndex = savedServers.firstIndex(where: { $0.id == rhs.id })
+            if let lhsIndex, let rhsIndex {
+                return lhsIndex < rhsIndex
+            }
+            if lhsIndex != nil { return true }
+            if rhsIndex != nil { return false }
+            return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
         }
     }
 }

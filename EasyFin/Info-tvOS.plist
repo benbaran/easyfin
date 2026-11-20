@@ -25,6 +25,8 @@
         <key>NSAllowsArbitraryLoads</key>
         <true/>
     </dict>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>EasyFin searches your local network for your Jellyfin server.</string>
     <key>UILaunchScreen</key>
     <dict/>
 </dict>

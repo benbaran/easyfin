@@ -18,6 +18,7 @@ struct JellyfinClientTests {
     func normalizesServerAddresses() {
         #expect(JellyfinURL.normalizedServerURL(from: " media.local:8096/ ") == URL(string: "http://media.local:8096"))
         #expect(JellyfinURL.normalizedServerURL(from: "https://jellyfin.example/base/") == URL(string: "https://jellyfin.example/base"))
+        #expect(JellyfinURL.normalizedServerURL(from: "fe80::1") == URL(string: "http://[fe80::1]"))
         #expect(JellyfinURL.normalizedServerURL(from: "ftp://jellyfin.example") == nil)
         #expect(JellyfinURL.normalizedServerURL(from: "") == nil)
         #expect(JellyfinURL.normalizedServerURL(from: "://missing") == nil)
@@ -54,6 +55,139 @@ struct JellyfinClientTests {
             userID: "user-id",
             username: "Viewer"
         ))
+    }
+
+    @Test
+    func validatesServerAndCompletesQuickConnect() async throws {
+        URLProtocolStub.handler = { request in
+            switch request.url?.path {
+            case "/System/Info/Public":
+                return response(
+                    to: request,
+                    json: #"{"Id":"server-id","ServerName":"Living Room","Version":"10.10.0","ProductName":"Jellyfin Server"}"#
+                )
+            case "/QuickConnect/Enabled":
+                return response(to: request, json: "true")
+            case "/QuickConnect/Initiate":
+                #expect(request.httpMethod == "POST")
+                return response(
+                    to: request,
+                    json: #"{"Authenticated":false,"Secret":"secret-value","Code":"123456"}"#
+                )
+            case "/QuickConnect/Connect":
+                #expect(request.url?.query()?.contains("secret=secret-value") == true)
+                return response(
+                    to: request,
+                    json: #"{"Authenticated":true,"Secret":"secret-value","Code":"123456"}"#
+                )
+            case "/Users/AuthenticateWithQuickConnect":
+                let body = try #require(request.bodyData())
+                let credentials = try #require(JSONSerialization.jsonObject(with: body) as? [String: String])
+                #expect(credentials == ["Secret": "secret-value"])
+                return response(
+                    to: request,
+                    json: #"{"AccessToken":"token","User":{"Id":"user-id","Name":"Viewer"}}"#
+                )
+            default:
+                Issue.record("Unexpected request: \(request.url?.absoluteString ?? "")")
+                return response(to: request, status: 404)
+            }
+        }
+        defer { URLProtocolStub.handler = nil }
+
+        let urlSession = stubbedURLSession()
+        let server = try await JellyfinClient.validateServer(at: serverURL, urlSession: urlSession)
+        #expect(server.id == "server-id")
+        #expect(server.name == "Living Room")
+        #expect(server.version == "10.10.0")
+
+        #expect(try await JellyfinClient.isQuickConnectEnabled(
+            at: serverURL,
+            deviceID: "device-id",
+            urlSession: urlSession
+        ))
+        let request = try await JellyfinClient.beginQuickConnect(
+            at: serverURL,
+            deviceID: "device-id",
+            urlSession: urlSession
+        )
+        #expect(request == QuickConnectRequest(code: "123456", secret: "secret-value"))
+        #expect(try await JellyfinClient.quickConnectIsAuthorized(
+            at: serverURL,
+            secret: request.secret,
+            deviceID: "device-id",
+            urlSession: urlSession
+        ))
+        let session = try await JellyfinClient.finishQuickConnect(
+            at: serverURL,
+            secret: request.secret,
+            deviceID: "device-id",
+            urlSession: urlSession
+        )
+        #expect(session.userID == "user-id")
+        #expect(session.accessToken == "token")
+    }
+
+    @Test
+    func mapsQuickConnectAndValidationFailures() async {
+        URLProtocolStub.handler = { request in
+            if request.url?.path == "/QuickConnect/Initiate" {
+                return response(to: request, status: 401)
+            }
+            if request.url?.path == "/QuickConnect/Connect" {
+                return response(to: request, status: 404)
+            }
+            return response(to: request, json: #"{"ServerName":"Incomplete"}"#)
+        }
+        defer { URLProtocolStub.handler = nil }
+
+        let urlSession = stubbedURLSession()
+        await #expect(throws: JellyfinClientError.invalidResponse) {
+            try await JellyfinClient.validateServer(at: serverURL, urlSession: urlSession)
+        }
+        await #expect(throws: JellyfinClientError.quickConnectDisabled) {
+            try await JellyfinClient.beginQuickConnect(
+                at: serverURL,
+                deviceID: "device-id",
+                urlSession: urlSession
+            )
+        }
+        await #expect(throws: JellyfinClientError.quickConnectExpired) {
+            try await JellyfinClient.quickConnectIsAuthorized(
+                at: serverURL,
+                secret: "expired",
+                deviceID: "device-id",
+                urlSession: urlSession
+            )
+        }
+    }
+
+    @Test
+    func discoversDeduplicatedReachableServers() async throws {
+        let transport = ServerDiscoveryTransportStub(responses: [
+            Data(#"{"Address":"https://b.example","Id":"b","Name":"B"}"#.utf8),
+            Data(#"{"Address":"https://a.example","Id":"a","Name":"A"}"#.utf8),
+            Data(#"{"Address":"https://a.example","Id":"a","Name":"Duplicate"}"#.utf8),
+            Data(#"{"Address":"ftp://invalid.example","Id":"invalid","Name":"Invalid"}"#.utf8),
+            Data("not-json".utf8)
+        ])
+        URLProtocolStub.handler = { request in
+            let id = request.url?.host == "a.example" ? "a" : "b"
+            return response(
+                to: request,
+                json: #"{"Id":"\#(id)","ServerName":"Server \#(id.uppercased())","Version":"10.10.0"}"#
+            )
+        }
+        defer { URLProtocolStub.handler = nil }
+
+        let discovery = ServerDiscovery(
+            transport: transport,
+            urlSession: stubbedURLSession()
+        )
+        let servers = try await discovery.discover(timeout: 0.1)
+
+        #expect(servers.map(\.id) == ["a", "b"])
+        #expect(servers.first?.name == "Server A")
     }
 
     @Test
@@ -169,6 +303,8 @@ struct JellyfinClientTests {
         #expect(JellyfinClientError.invalidServerURL.errorDescription == "Enter a valid HTTP or HTTPS server URL.")
         #expect(JellyfinClientError.invalidResponse.errorDescription == "The server returned an invalid response.")
         #expect(JellyfinClientError.unauthorized.errorDescription == "The username or password was not accepted.")
+        #expect(JellyfinClientError.quickConnectDisabled.errorDescription == "Quick Connect is not enabled on this server.")
+        #expect(JellyfinClientError.quickConnectExpired.errorDescription?.contains("expired") == true)
         #expect(JellyfinClientError.requestFailed(500).errorDescription == "The server returned an error (HTTP 500).")
         #expect(JellyfinClientError.decodingFailed.errorDescription == "The server response could not be read.")
         #expect(JellyfinClientError.transport("Offline").errorDescription == "Offline")
@@ -270,6 +406,14 @@ final class URLProtocolStub: URLProtocol, @unchecked Sendable {
     }
 
     override func stopLoading() {}
+}
+
+private struct ServerDiscoveryTransportStub: ServerDiscoveryTransport {
+    let responses: [Data]
+
+    func responses(timeout: TimeInterval) async throws -> [Data] {
+        responses
+    }
 }
 
 private extension URL {

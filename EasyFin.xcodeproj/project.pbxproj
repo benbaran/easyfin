@@ -19,6 +19,10 @@
 		10000000000000000000000B /* JellyfinClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000000B /* JellyfinClient.swift */; };
 		10000000000000000000000C /* CredentialStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000000C /* CredentialStore.swift */; };
 		10000000000000000000000D /* KeychainCredentialDataStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000010 /* KeychainCredentialDataStore.swift */; };
+		10000000000000000000000E /* ConnectionModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000011 /* ConnectionModels.swift */; };
+		10000000000000000000000F /* SavedServerStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000012 /* SavedServerStore.swift */; };
+		100000000000000000000010 /* ServerDiscovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000013 /* ServerDiscovery.swift */; };
+		100000000000000000000011 /* JellyfinUDPDiscoveryTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000014 /* JellyfinUDPDiscoveryTransport.swift */; };
 		110000000000000000000001 /* EasyFinApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000001 /* EasyFinApp.swift */; };
 		110000000000000000000002 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000002 /* AppState.swift */; };
 		110000000000000000000003 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000003 /* ContentView.swift */; };
@@ -32,6 +36,10 @@
 		11000000000000000000000B /* JellyfinClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000000B /* JellyfinClient.swift */; };
 		11000000000000000000000C /* CredentialStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000000C /* CredentialStore.swift */; };
 		11000000000000000000000D /* KeychainCredentialDataStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000010 /* KeychainCredentialDataStore.swift */; };
+		11000000000000000000000E /* ConnectionModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000011 /* ConnectionModels.swift */; };
+		11000000000000000000000F /* SavedServerStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000012 /* SavedServerStore.swift */; };
+		110000000000000000000010 /* ServerDiscovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000013 /* ServerDiscovery.swift */; };
+		110000000000000000000011 /* JellyfinUDPDiscoveryTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000014 /* JellyfinUDPDiscoveryTransport.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -51,6 +59,10 @@
 		20000000000000000000000E /* EasyFinTV.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = EasyFinTV.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		20000000000000000000000F /* Package.swift */ = {isa = PBXFileReference; lastKnownFileType = text; path = Package.swift; sourceTree = SOURCE_ROOT; };
 		200000000000000000000010 /* KeychainCredentialDataStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/EasyFinCore/KeychainCredentialDataStore.swift; sourceTree = SOURCE_ROOT; };
+		200000000000000000000011 /* ConnectionModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/EasyFinCore/ConnectionModels.swift; sourceTree = SOURCE_ROOT; };
+		200000000000000000000012 /* SavedServerStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/EasyFinCore/SavedServerStore.swift; sourceTree = SOURCE_ROOT; };
+		200000000000000000000013 /* ServerDiscovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/EasyFinCore/ServerDiscovery.swift; sourceTree = SOURCE_ROOT; };
+		200000000000000000000014 /* JellyfinUDPDiscoveryTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/EasyFinCore/JellyfinUDPDiscoveryTransport.swift; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -92,6 +104,10 @@
 				20000000000000000000000B /* JellyfinClient.swift */,
 				20000000000000000000000C /* CredentialStore.swift */,
 				200000000000000000000010 /* KeychainCredentialDataStore.swift */,
+				200000000000000000000011 /* ConnectionModels.swift */,
+				200000000000000000000012 /* SavedServerStore.swift */,
+				200000000000000000000013 /* ServerDiscovery.swift */,
+				200000000000000000000014 /* JellyfinUDPDiscoveryTransport.swift */,
 			);
 			name = EasyFinCore;
 			sourceTree = "<group>";
@@ -176,6 +192,10 @@
 				10000000000000000000000B /* JellyfinClient.swift in Sources */,
 				10000000000000000000000C /* CredentialStore.swift in Sources */,
 				10000000000000000000000D /* KeychainCredentialDataStore.swift in Sources */,
+				10000000000000000000000E /* ConnectionModels.swift in Sources */,
+				10000000000000000000000F /* SavedServerStore.swift in Sources */,
+				100000000000000000000010 /* ServerDiscovery.swift in Sources */,
+				100000000000000000000011 /* JellyfinUDPDiscoveryTransport.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -196,6 +216,10 @@
 				11000000000000000000000B /* JellyfinClient.swift in Sources */,
 				11000000000000000000000C /* CredentialStore.swift in Sources */,
 				11000000000000000000000D /* KeychainCredentialDataStore.swift in Sources */,
+				11000000000000000000000E /* ConnectionModels.swift in Sources */,
+				11000000000000000000000F /* SavedServerStore.swift in Sources */,
+				110000000000000000000010 /* ServerDiscovery.swift in Sources */,
+				110000000000000000000011 /* JellyfinUDPDiscoveryTransport.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -207,6 +231,7 @@
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = EasyFin/EasyFin.entitlements;
 				DEVELOPMENT_LANGUAGE = en;
 				ENABLE_PREVIEWS = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
@@ -226,6 +251,7 @@
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = EasyFin/EasyFin.entitlements;
 				DEVELOPMENT_LANGUAGE = en;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				INFOPLIST_FILE = EasyFin/Info-iOS.plist;
@@ -244,6 +270,7 @@
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = EasyFin/EasyFin.entitlements;
 				DEVELOPMENT_LANGUAGE = en;
 				ENABLE_PREVIEWS = YES;
 				INFOPLIST_FILE = EasyFin/Info-tvOS.plist;
@@ -263,6 +290,7 @@
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = EasyFin/EasyFin.entitlements;
 				DEVELOPMENT_LANGUAGE = en;
 				INFOPLIST_FILE = EasyFin/Info-tvOS.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";

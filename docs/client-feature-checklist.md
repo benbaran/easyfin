@@ -5,7 +5,11 @@ This checklist defines the intended EasyFin feature roadmap for iPhone, iPad, an
 ## Phase 0: Current baseline
 
 - [x] Configure a Jellyfin server URL.
+- [x] Discover Jellyfin servers on the local network.
+- [x] Validate discovered and manually entered server addresses before authentication.
+- [x] Remember recently connected server addresses.
 - [x] Sign in with a username and password.
+- [x] Sign in with Quick Connect.
 - [x] Store the current session securely in Keychain.
 - [x] Browse top-level libraries and nested items.
 - [x] Search for library media.
@@ -56,7 +60,7 @@ This checklist defines the intended EasyFin feature roadmap for iPhone, iPad, an
 - [ ] Add genre, studio, person, year, and filter browsing.
 - [ ] Add similar-item discovery.
 - [ ] Add sort, pagination, and loading-state improvements.
-- [ ] Add Quick Connect, especially for tvOS sign-in.
+- [x] Add Quick Connect, especially for tvOS sign-in.
 - [ ] Add multiple users, servers, and fast profile switching.
 - [ ] Add clear empty, offline, unauthorized, and unavailable states.
 
