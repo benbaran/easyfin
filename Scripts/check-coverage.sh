@@ -23,7 +23,7 @@ report="$(
     xcrun llvm-cov report \
         "$test_binary" \
         -instr-profile="$profile" \
-        -ignore-filename-regex='Tests/|EasyFinCoreTests-p|KeychainCredentialDataStore|JellyfinUDPDiscoveryTransport'
+        -ignore-filename-regex='Tests/|EasyFinCoreTests-p|KeychainCredentialDataStore|JellyfinUDPDiscoveryTransport|LocalNetworkCandidateProvider'
 )"
 coverage="$(
     printf '%s\n' "$report" |

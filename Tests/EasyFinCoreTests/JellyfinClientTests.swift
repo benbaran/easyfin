@@ -205,12 +205,43 @@ struct JellyfinClientTests {
 
         let discovery = ServerDiscovery(
             transport: transport,
-            urlSession: stubbedURLSession()
+            urlSession: stubbedURLSession(),
+            localCandidates: { [] }
         )
         let servers = try await discovery.discover(timeout: 0.1)
 
         #expect(servers.map(\.id) == ["a", "b"])
         #expect(servers.first?.name == "Server A")
+    }
+
+    @Test
+    func fallsBackToBoundedLocalHTTPDiscovery() async throws {
+        URLProtocolStub.handler = { request in
+            guard request.url?.host == "10.175.7.34" else {
+                throw URLError(.cannotConnectToHost)
+            }
+            return response(
+                to: request,
+                json: #"{"Id":"local-server","ServerName":"Local Jellyfin","Version":"10.10.0"}"#
+            )
+        }
+        defer { URLProtocolStub.handler = nil }
+
+        let discovery = ServerDiscovery(
+            transport: ServerDiscoveryTransportStub(responses: []),
+            urlSession: stubbedURLSession(),
+            localCandidates: {
+                guard let unreachable = URL(string: "http://10.175.7.33:8096"),
+                      let reachable = URL(string: "http://10.175.7.34:8096") else {
+                    return []
+                }
+                return [unreachable, reachable]
+            }
+        )
+        let servers = try await discovery.discover(timeout: 0.1)
+
+        #expect(servers.map(\.id) == ["local-server"])
+        #expect(servers.first?.address == URL(string: "http://10.175.7.34:8096"))
     }
 
     @Test

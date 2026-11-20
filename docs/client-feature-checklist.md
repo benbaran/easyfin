@@ -5,7 +5,7 @@ This checklist defines the intended EasyFin feature roadmap for iPhone, iPad, an
 ## Phase 0: Current baseline
 
 - [x] Configure a Jellyfin server URL.
-- [x] Discover Jellyfin servers on the local network.
+- [x] Discover Jellyfin servers on the local network through UDP 7359, with a bounded HTTP 8096 fallback.
 - [x] Validate discovered and manually entered server addresses before authentication.
 - [x] Remember recently connected server addresses.
 - [x] Sign in with a username and password.
