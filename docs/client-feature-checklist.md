@@ -1,0 +1,140 @@
+# Jellyfin Client Feature Checklist
+
+This checklist defines the intended EasyFin feature roadmap for iPhone, iPad, and Apple TV. Items marked complete are implemented; all other items are planned.
+
+## Phase 0: Current baseline
+
+- [x] Configure a Jellyfin server URL.
+- [x] Discover Jellyfin servers on the local network.
+- [x] Validate discovered and manually entered server addresses before authentication.
+- [x] Remember recently connected server addresses.
+- [x] Sign in with a username and password.
+- [x] Sign in with Quick Connect.
+- [x] Store the current session securely in Keychain.
+- [x] Browse top-level libraries and nested items.
+- [x] Search for library media.
+- [x] Display item artwork and metadata.
+- [x] Start direct playback with AVPlayer.
+- [x] Provide native iOS and tvOS targets.
+
+## Phase 1: Reliable playback
+
+- [ ] Replace the static `Videos/{id}/stream?Static=true` URL with Jellyfin `PlaybackInfo`.
+- [ ] Send a device profile that describes supported containers, codecs, audio, subtitles, and HDR.
+- [ ] Select direct play, remux, direct stream, or transcode using the server response.
+- [ ] Support authenticated HLS playback when a remux or transcode is required.
+- [ ] Avoid placing access tokens in logs and media URL query parameters where headers are supported.
+- [ ] Resume playback from Jellyfin's saved position.
+- [ ] Report playback start, progress, ping, and stop events.
+- [ ] Handle interrupted, expired, rejected, and offline playback sessions with actionable errors.
+- [ ] Add audio track selection.
+- [ ] Add subtitle track selection, including external and embedded subtitles.
+- [ ] Offer bitrate and network-quality preferences.
+- [ ] Add playback-focused unit tests and integration fixtures.
+
+**Exit criteria:** common direct-play, remux, and transcode scenarios play reliably; progress is visible in Jellyfin; and failed playback produces an actionable message.
+
+## Phase 2: Native Apple integration
+
+- [ ] Add AirPlay.
+- [ ] Add Picture-in-Picture on supported iOS and iPadOS devices.
+- [ ] Add Now Playing metadata and lock-screen/Control Center remote commands.
+- [ ] Integrate Siri Remote media controls and focus behavior.
+- [ ] Add tvOS Top Shelf content.
+- [ ] Respect iOS background-audio rules for audio playback.
+- [ ] Polish iPad split view, multitasking, and Stage Manager layouts.
+- [ ] Add localization infrastructure and accessibility review.
+- [ ] Review App Transport Security and local-network permission behavior.
+
+**Exit criteria:** controls work consistently through the player UI, Siri Remote, Control Center, AirPlay, and system PiP where supported.
+
+## Phase 3: Complete home and library experience
+
+- [ ] Add Continue Watching.
+- [ ] Add Next Up.
+- [ ] Add Latest and recommended content.
+- [ ] Add watched/unwatched controls.
+- [ ] Add favorite controls.
+- [ ] Add seasons and episodes as first-class navigation.
+- [ ] Add collections and collection contents.
+- [ ] Add genre, studio, person, year, and filter browsing.
+- [ ] Add similar-item discovery.
+- [ ] Add sort, pagination, and loading-state improvements.
+- [x] Add Quick Connect, especially for tvOS sign-in.
+- [ ] Add multiple users, servers, and fast profile switching.
+- [ ] Add clear empty, offline, unauthorized, and unavailable states.
+
+**Exit criteria:** a user can sign in, resume, discover, browse, mark, and search content without leaving the native app.
+
+## Phase 4: Rich playback
+
+- [ ] Add trickplay thumbnail scrubbing.
+- [ ] Add chapters.
+- [ ] Add skip intro and skip credits using media segments.
+- [ ] Add playback-speed controls.
+- [ ] Add tvOS frame-rate matching.
+- [ ] Add subtitle appearance controls.
+- [ ] Add subtitle and audio timing offsets if supported by the playback engine.
+- [ ] Add explicit HDR, Dolby Vision, HEVC, AV1, and tone-mapping capability handling.
+- [ ] Evaluate server HDR-to-SDR fallback behavior and user preferences.
+
+**Exit criteria:** the player offers reliable seeking and skip controls while correctly communicating Apple-device codec and HDR limitations to Jellyfin.
+
+## Phase 5: Differentiating features
+
+- [ ] Add playlists.
+- [ ] Add a dedicated music player and music library navigation.
+- [ ] Add artists, albums, songs, lyrics, and Instant Mix where practical.
+- [ ] Add SyncPlay group playback.
+- [ ] Add Live TV channel browsing and guide data.
+- [ ] Add Live TV playback and recordings.
+- [ ] Add DVR timer creation and management.
+- [ ] Add remote subtitle search and download.
+- [ ] Add Spotlight, widgets, or Shortcuts where they improve repeat access.
+- [ ] Add multi-server content search.
+
+**Exit criteria:** at least one differentiating workflow—music, playlists, SyncPlay, or Live TV—is complete and usable on iOS and tvOS.
+
+## Phase 6: Offline and large-library support
+
+- [ ] Add explicit offline download controls and storage limits.
+- [ ] Add background transfers, progress, cancellation, retry, and cleanup.
+- [ ] Define offline-safe image and metadata caching.
+- [ ] Support offline playback authorization and resume synchronization.
+- [ ] Add low-bandwidth and metered-network controls.
+- [ ] Add large-library image and response caching.
+- [ ] Add performance tests for large browsing and search responses.
+
+**Exit criteria:** offline items can be downloaded, discovered, played, removed, and reconciled with server state without breaking online use.
+
+## Phase 7: Playback-engine evaluation
+
+- [ ] Measure AVPlayer failures by container, codec, audio, subtitle, and HDR combination.
+- [ ] Evaluate MPV or VLC only when AVPlayer coverage is measurably insufficient.
+- [ ] Review licensing, binary size, maintenance, security update, and App Store implications before adding another engine.
+- [ ] Keep AVPlayer as the low-dependency option where it meets capability requirements.
+- [ ] Add automated capability fixtures for any alternate engine.
+
+**Exit criteria:** a secondary engine is added only with recorded compatibility evidence and an approved dependency review.
+
+## Cross-cutting quality requirements
+
+- [ ] Maintain at least 85% line coverage for testable `EasyFinCore` code.
+- [ ] Keep SwiftLint clean in strict mode.
+- [ ] Build both iOS and tvOS targets in every required CI validation.
+- [ ] Never log credentials, access tokens, private server URLs, or playback URLs containing secrets.
+- [ ] Preserve keyboard, VoiceOver, Dynamic Type, focus, and contrast accessibility.
+- [ ] Add analytics only with a privacy-preserving, opt-in design; do not add it by default.
+- [ ] Document new permissions, background modes, entitlements, and App Store privacy implications.
+- [ ] Test each playback change against representative direct-play, remux, transcode, subtitle, and audio fixtures.
+
+## Verified Jellyfin references
+
+- [Stable Jellyfin OpenAPI specification](https://api.jellyfin.org/openapi/jellyfin-openapi-stable.json)
+- [Jellyfin client codec support](https://jellyfin.org/docs/general/clients/codec-support/)
+- [Jellyfin transcoding documentation](https://jellyfin.org/docs/general/post-install/transcoding/)
+- [Jellyfin client guidance](https://jellyfin.org/docs/general/clients/)
+- [Jellyfin Swiftfin player documentation](https://github.com/jellyfin/Swiftfin/blob/main/Documentation/players.md)
+- [Jellyfin Swiftfin library support](https://github.com/jellyfin/Swiftfin/blob/main/Documentation/libraries.md)
+
+API availability does not imply that EasyFin should implement every endpoint immediately. Phases prioritize reliability and table-stakes usability before differentiating features.

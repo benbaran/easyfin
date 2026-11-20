@@ -5,6 +5,8 @@ A native SwiftUI Jellyfin client for iPhone, iPad, and Apple TV.
 ## Features
 
 - Configurable Jellyfin server address
+- Local Jellyfin server discovery and remembered servers
+- Server validation and Quick Connect
 - Username/password sign-in
 - Keychain-backed session storage
 - Library and media browsing
@@ -17,6 +19,7 @@ A native SwiftUI Jellyfin client for iPhone, iPad, and Apple TV.
 - Xcode 16 or newer
 - A Jellyfin server
 - iOS/iPadOS 17+ or tvOS 17+
+- Apple’s multicast networking entitlement for automatic UDP discovery; manual server entry and Quick Connect remain available if the entitlement is not granted
 
 ## Run
 
@@ -44,7 +47,7 @@ Every push will then run the same validation used by GitHub Actions. Run it manu
 make validate
 ```
 
-The validation gate checks patch whitespace, runs SwiftLint, enforces at least 85% line coverage for the testable `EasyFinCore` sources, and builds the iOS and tvOS applications without signing. The platform-specific Keychain adapter is excluded from the coverage calculation because it requires device Keychain integration rather than unit-testable logic. `main` requires the `Validate iOS and Apple TV` GitHub Actions check to pass before merge.
+The validation gate checks patch whitespace, runs SwiftLint, enforces at least 85% line coverage for the testable `EasyFinCore` sources, and builds the iOS and tvOS applications without signing. The platform-specific Keychain and UDP adapters are excluded from the coverage calculation because they require device integration rather than unit-testable logic. `main` requires the `Validate iOS and Apple TV` GitHub Actions check to pass before merge.
 
 ## Project structure
 
@@ -52,6 +55,7 @@ The validation gate checks patch whitespace, runs SwiftLint, enforces at least 8
 - `Sources/EasyFinCore/` — Jellyfin API models, client, and Keychain storage
 - `Tests/EasyFinCoreTests/` — URL, model, and decoding tests
 - `EasyFin.xcodeproj/` — iOS and tvOS application targets
+- [`docs/client-feature-checklist.md`](docs/client-feature-checklist.md) — Product and implementation roadmap
 
 Dependency automation and security reporting are documented in [.github/dependabot.yml](.github/dependabot.yml) and [.github/SECURITY.md](.github/SECURITY.md).
 

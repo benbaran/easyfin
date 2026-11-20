@@ -7,6 +7,8 @@ public enum JellyfinClientError: LocalizedError, Equatable, Sendable {
     case invalidServerURL
     case invalidResponse
     case unauthorized
+    case quickConnectDisabled
+    case quickConnectExpired
     case requestFailed(Int)
     case decodingFailed
     case transport(String)
@@ -19,6 +21,10 @@ public enum JellyfinClientError: LocalizedError, Equatable, Sendable {
             return "The server returned an invalid response."
         case .unauthorized:
             return "The username or password was not accepted."
+        case .quickConnectDisabled:
+            return "Quick Connect is not enabled on this server."
+        case .quickConnectExpired:
+            return "The Quick Connect code expired. Generate a new code and try again."
         case .requestFailed(let status):
             return "The server returned an error (HTTP \(status))."
         case .decodingFailed:
@@ -33,7 +39,12 @@ public enum JellyfinURL {
     public static func normalizedServerURL(from value: String) -> URL? {
         var input = value.trimmingCharacters(in: .whitespacesAndNewlines)
         if !input.contains("://") {
-            input = "http://\(input)"
+            let hasIPv6Address = input.filter { $0 == ":" }.count > 1
+            if hasIPv6Address, !input.hasPrefix("[") {
+                input = "http://[\(input)]"
+            } else {
+                input = "http://\(input)"
+            }
         }
         guard var components = URLComponents(string: input),
               let scheme = components.scheme?.lowercased(),
@@ -76,6 +87,112 @@ public final class JellyfinClient: @unchecked Sendable {
             ["Username": username, "Pw": password]
         )
 
+        let response: AuthenticationResult = try await perform(request, with: urlSession)
+        return JellyfinSession(
+            serverURL: serverURL,
+            accessToken: response.accessToken,
+            userID: response.user.id,
+            username: response.user.name
+        )
+    }
+
+    public static func validateServer(
+        at serverURL: URL,
+        urlSession: URLSession = .shared
+    ) async throws -> DiscoveredServer {
+        let request = URLRequest(url: serverURL.appendingPathComponent("System/Info/Public"))
+        let info: PublicSystemInfo = try await perform(request, with: urlSession)
+        guard let id = info.id,
+              !id.isEmpty,
+              let name = info.serverName,
+              !name.isEmpty else {
+            throw JellyfinClientError.invalidResponse
+        }
+        return DiscoveredServer(
+            id: id,
+            name: name,
+            address: serverURL,
+            version: info.version
+        )
+    }
+
+    public static func isQuickConnectEnabled(
+        at serverURL: URL,
+        deviceID: String,
+        urlSession: URLSession = .shared
+    ) async throws -> Bool {
+        var request = URLRequest(url: serverURL.appendingPathComponent("QuickConnect/Enabled"))
+        request.setValue(
+            authorizationHeader(token: nil, deviceID: deviceID),
+            forHTTPHeaderField: "X-Emby-Authorization"
+        )
+        return try await perform(request, with: urlSession)
+    }
+
+    public static func beginQuickConnect(
+        at serverURL: URL,
+        deviceID: String,
+        urlSession: URLSession = .shared
+    ) async throws -> QuickConnectRequest {
+        var request = URLRequest(url: serverURL.appendingPathComponent("QuickConnect/Initiate"))
+        request.httpMethod = "POST"
+        request.setValue(
+            authorizationHeader(token: nil, deviceID: deviceID),
+            forHTTPHeaderField: "X-Emby-Authorization"
+        )
+        do {
+            let result: QuickConnectResult = try await perform(request, with: urlSession)
+            return QuickConnectRequest(code: result.code, secret: result.secret)
+        } catch JellyfinClientError.unauthorized {
+            throw JellyfinClientError.quickConnectDisabled
+        }
+    }
+
+    public static func quickConnectIsAuthorized(
+        at serverURL: URL,
+        secret: String,
+        deviceID: String,
+        urlSession: URLSession = .shared
+    ) async throws -> Bool {
+        guard var components = URLComponents(
+            url: serverURL.appendingPathComponent("QuickConnect/Connect"),
+            resolvingAgainstBaseURL: false
+        ) else {
+            throw JellyfinClientError.invalidServerURL
+        }
+        components.queryItems = [URLQueryItem(name: "secret", value: secret)]
+        guard let url = components.url else {
+            throw JellyfinClientError.invalidServerURL
+        }
+        var request = URLRequest(url: url)
+        request.setValue(
+            authorizationHeader(token: nil, deviceID: deviceID),
+            forHTTPHeaderField: "X-Emby-Authorization"
+        )
+        do {
+            let result: QuickConnectResult = try await perform(request, with: urlSession)
+            return result.authenticated
+        } catch JellyfinClientError.requestFailed(404) {
+            throw JellyfinClientError.quickConnectExpired
+        }
+    }
+
+    public static func finishQuickConnect(
+        at serverURL: URL,
+        secret: String,
+        deviceID: String,
+        urlSession: URLSession = .shared
+    ) async throws -> JellyfinSession {
+        var request = URLRequest(
+            url: serverURL.appendingPathComponent("Users/AuthenticateWithQuickConnect")
+        )
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue(
+            authorizationHeader(token: nil, deviceID: deviceID),
+            forHTTPHeaderField: "X-Emby-Authorization"
+        )
+        request.httpBody = try JSONEncoder().encode(["Secret": secret])
         let response: AuthenticationResult = try await perform(request, with: urlSession)
         return JellyfinSession(
             serverURL: serverURL,
