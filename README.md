@@ -52,6 +52,7 @@ The validation gate checks patch whitespace, runs SwiftLint, enforces at least 8
 - `Sources/EasyFinCore/` — Jellyfin API models, client, and Keychain storage
 - `Tests/EasyFinCoreTests/` — URL, model, and decoding tests
 - `EasyFin.xcodeproj/` — iOS and tvOS application targets
+- [`docs/client-feature-checklist.md`](docs/client-feature-checklist.md) — Product and implementation roadmap
 
 Dependency automation and security reporting are documented in [.github/dependabot.yml](.github/dependabot.yml) and [.github/SECURITY.md](.github/SECURITY.md).
 
