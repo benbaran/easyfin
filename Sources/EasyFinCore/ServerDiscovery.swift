@@ -20,7 +20,7 @@ public final class ServerDiscovery: @unchecked Sendable {
     }
 
     public func discover(timeout: TimeInterval = 3) async throws -> [DiscoveredServer] {
-        let responses = try await transport.responses(timeout: timeout)
+        let responses = (try? await transport.responses(timeout: timeout)) ?? []
         var candidates: [String: ServerDiscoveryInfo] = [:]
         for data in responses {
             guard let candidate = try? JSONDecoder().decode(ServerDiscoveryInfo.self, from: data),

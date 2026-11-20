@@ -35,7 +35,9 @@ public struct JellyfinUDPDiscoveryTransport: ServerDiscoveryTransport {
             &broadcast,
             socklen_t(MemoryLayout<Int>.size)
         ) == 0 else {
-            throw JellyfinClientError.transport("Local network discovery is not available.")
+            throw JellyfinClientError.transport(
+                "EasyFin couldn't use automatic broadcast discovery. It will keep looking for Jellyfin on the local network."
+            )
         }
 
         let flags = fcntl(descriptor, F_GETFL, 0)
