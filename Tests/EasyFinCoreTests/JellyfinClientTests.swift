@@ -264,6 +264,32 @@ struct JellyfinClientTests {
     }
 
     @Test
+    func fallsBackToHTTPWhenBroadcastPermissionIsUnavailable() async throws {
+        URLProtocolStub.handler = { request in
+            response(
+                to: request,
+                json: #"{"Id":"local-server","ServerName":"Local Jellyfin","Version":"10.10.0"}"#
+            )
+        }
+        defer { URLProtocolStub.handler = nil }
+
+        let discovery = ServerDiscovery(
+            transport: ServerDiscoveryTransportStub(
+                shouldFail: true
+            ),
+            urlSession: stubbedURLSession(),
+            localCandidates: {
+                guard let address = URL(string: "http://10.175.7.34:8096") else {
+                    return []
+                }
+                return [address]
+            }
+        )
+
+        #expect(try await discovery.discover(timeout: 0.1).map(\.id) == ["local-server"])
+    }
+
+    @Test
     func loadsLibrariesItemsAndDetails() async throws {
         URLProtocolStub.handler = { request in
             #expect(request.value(forHTTPHeaderField: "X-MediaBrowser-Token") == "secret token")
@@ -683,9 +709,18 @@ final class URLProtocolStub: URLProtocol, @unchecked Sendable {
 
 private struct ServerDiscoveryTransportStub: ServerDiscoveryTransport {
     let responses: [Data]
+    let shouldFail: Bool
+
+    init(responses: [Data] = [], shouldFail: Bool = false) {
+        self.responses = responses
+        self.shouldFail = shouldFail
+    }
 
     func responses(timeout: TimeInterval) async throws -> [Data] {
-        responses
+        if shouldFail {
+            throw JellyfinClientError.transport("Broadcast unavailable")
+        }
+        return responses
     }
 }
 

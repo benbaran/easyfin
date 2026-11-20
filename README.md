@@ -19,7 +19,7 @@ A native SwiftUI Jellyfin client for iPhone, iPad, and Apple TV.
 - Xcode 16 or newer
 - A Jellyfin server
 - iOS/iPadOS 17+ or tvOS 17+
-- Apple’s multicast networking entitlement for automatic UDP discovery; manual server entry and Quick Connect remain available if the entitlement is not granted
+- Automatic UDP discovery works only when signed with Apple’s multicast networking entitlement; personal-team builds still support bounded HTTP discovery, manual entry, and Quick Connect
 
 ## Run
 
