@@ -34,7 +34,8 @@ This document is the short, prioritized product roadmap for EasyFin. For detaile
 - [ ] Latest and recommended content
 - [x] Watched/unwatched and favorite controls
 - [x] First-class season and episode navigation
-- [x] Genre, studio, cast, and similar-title details
+- [x] Genre/studio browsing, collections, cast, and similar-title details
+- [x] Sort and watched/favorite/genre/studio/year filters
 - [ ] Multi-user and multi-server switching
 
 ## Apple TV polish

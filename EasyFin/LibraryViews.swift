@@ -282,10 +282,25 @@ private struct ResumeItemCard: View {
 struct ItemListView: View {
     @Environment(AppState.self) private var appState
     let title: String
-    let parentID: String
+    let parentID: String?
+    let initialFilters: LibraryFilters
     @State private var items: [JellyfinItem] = []
     @State private var errorMessage: String?
     @State private var isLoading = true
+    @State private var filters: LibraryFilters
+    @State private var filterOptions = LibraryFilterOptions.empty
+    private let filterStore = LibraryFilterStore()
+
+    init(
+        title: String,
+        parentID: String? = nil,
+        initialFilters: LibraryFilters = .defaults
+    ) {
+        self.title = title
+        self.parentID = parentID
+        self.initialFilters = initialFilters
+        _filters = State(initialValue: initialFilters)
+    }
 
     var body: some View {
         Group {
@@ -315,10 +330,31 @@ struct ItemListView: View {
                     }
                     .padding()
                 }
+                if filters.isActive {
+                    Button("Clear Filters") {
+                        applyFilters(.defaults)
+                    }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("clearFiltersButton")
+                    .padding(.bottom)
+                }
             }
         }
         .navigationTitle(title)
-        .task { await load() }
+        .toolbar {
+            ToolbarItem(placement: .automatic) {
+                filterMenu
+            }
+        }
+        .task {
+            if initialFilters == .defaults {
+                filters = filterStore.load(for: filterStorageID)
+            }
+            async let filterLoad: Void = loadFilterOptions()
+            async let itemLoad: Void = load()
+            await filterLoad
+            await itemLoad
+        }
         .navigationDestination(for: JellyfinItem.self) { item in
             if item.isPlayable {
                 ItemDetailView(item: item)
@@ -333,9 +369,12 @@ struct ItemListView: View {
         defer { isLoading = false }
         do {
             if AppState.isFixtureMode {
-                items = appState.demoLibraryItems()
+                items = filteredDemoItems()
             } else {
-                items = try await appState.client?.items(parentID: parentID) ?? []
+                items = try await appState.client?.items(
+                    parentID: parentID,
+                    filters: filters
+                ) ?? []
             }
             errorMessage = nil
         } catch {
@@ -343,12 +382,187 @@ struct ItemListView: View {
         }
     }
 
+    private func loadFilterOptions() async {
+            guard let client = appState.client else { return }
+            do {
+                if AppState.isFixtureMode {
+                    filterOptions = appState.demoFilterOptions()
+                } else {
+                    filterOptions = try await client.filterOptions(parentID: parentID)
+                }
+            } catch {
+                filterOptions = .empty
+            }
+        }
+
+        private var filterMenu: some View {
+            Menu {
+                Menu("Sort") {
+                    ForEach(LibrarySort.allCases) { sort in
+                        Button {
+                            var next = filters
+                            next.sort = sort
+                            applyFilters(next)
+                        } label: {
+                            if filters.sort == sort {
+                                Label(sort.title, systemImage: "checkmark")
+                            } else {
+                                Text(sort.title)
+                            }
+                        }
+                    }
+                }
+                Menu("Watched") {
+                    ForEach(WatchFilter.allCases) { watch in
+                        Button {
+                            var next = filters
+                            next.watch = watch
+                            applyFilters(next)
+                        } label: {
+                            if filters.watch == watch {
+                                Label(watch.title, systemImage: "checkmark")
+                            } else {
+                                Text(watch.title)
+                            }
+                        }
+                    }
+                }
+                Toggle(
+                    "Favorites Only",
+                    isOn: Binding(
+                        get: { filters.favoritesOnly },
+                        set: { value in
+                            var next = filters
+                            next.favoritesOnly = value
+                            applyFilters(next)
+                        }
+                    )
+                )
+                .accessibilityIdentifier("filter-favorites")
+                Toggle(
+                    "Collections Only",
+                    isOn: Binding(
+                        get: { filters.collectionsOnly },
+                        set: { value in
+                            var next = filters
+                            next.collectionsOnly = value
+                            applyFilters(next)
+                        }
+                    )
+                )
+                .accessibilityIdentifier("filter-collections")
+                optionMenu("Genre", values: filterOptions.genres, selected: filters.genre) { value in
+                    var next = filters
+                    next.genre = value
+                    applyFilters(next)
+                }
+                optionMenu("Studio", values: filterOptions.studios, selected: filters.studio) { value in
+                    var next = filters
+                    next.studio = value
+                    applyFilters(next)
+                }
+                optionMenu(
+                    "Year",
+                    values: filterOptions.years.map(String.init),
+                    selected: filters.year.map(String.init)
+                ) { value in
+                    var next = filters
+                    next.year = value.flatMap(Int.init)
+                    applyFilters(next)
+                }
+                if filters.isActive {
+                    Divider()
+                    Button("Clear Filters", role: .destructive) {
+                        applyFilters(.defaults)
+                    }
+                    .accessibilityIdentifier("clearFiltersMenuButton")
+                }
+            } label: {
+                Label(
+                    filters.isActive ? "Filters On" : "Sort & Filter",
+                    systemImage: "line.3.horizontal.decrease.circle"
+                )
+            }
+            .accessibilityIdentifier("filterMenuButton")
+        }
+
+        private func optionMenu(
+            _ title: String,
+            values: [String],
+            selected: String?,
+            selection: @escaping (String?) -> Void
+        ) -> some View {
+            Menu(title) {
+                Button("Any") {
+                    selection(nil)
+                }
+                ForEach(values, id: \.self) { value in
+                    Button {
+                        selection(value)
+                    } label: {
+                        if selected == value {
+                            Label(value, systemImage: "checkmark")
+                        } else {
+                            Text(value)
+                        }
+                    }
+                }
+            }
+        }
+
+        private func applyFilters(_ filters: LibraryFilters) {
+            self.filters = filters
+            filterStore.save(filters, for: filterStorageID)
+            Task { await load() }
+        }
+
+        private func filteredDemoItems() -> [JellyfinItem] {
+            var result = appState.demoLibraryItems().filter(matchesFilters)
+            result.sort { lhs, rhs in
+                switch filters.sort {
+                case .name:
+                    return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
+                case .year, .recent:
+                    return (lhs.productionYear ?? 0) > (rhs.productionYear ?? 0)
+                case .rating:
+                    return (lhs.communityRating ?? 0) > (rhs.communityRating ?? 0)
+                }
+            }
+            return result
+        }
+
+        private func matchesFilters(_ item: JellyfinItem) -> Bool {
+            (!filters.favoritesOnly || item.userData?.isFavorite == true)
+                && matchesWatchFilter(item)
+                && (!filters.collectionsOnly || item.type == "BoxSet")
+                && (filters.genre.map { item.genres?.contains($0) == true } ?? true)
+                && (filters.studio.map { selectedStudio in
+                    item.studios?.contains(where: { $0.name == selectedStudio }) == true
+                } ?? true)
+                && (filters.year.map { item.productionYear == $0 } ?? true)
+        }
+
+        private func matchesWatchFilter(_ item: JellyfinItem) -> Bool {
+            switch filters.watch {
+            case .any:
+                return true
+            case .watched:
+                return item.userData?.played == true
+            case .unwatched:
+                return item.userData?.played != true
+            }
+        }
+
     private var columns: [GridItem] {
 #if os(tvOS)
         [GridItem(.adaptive(minimum: 260), spacing: 28)]
 #else
         [GridItem(.adaptive(minimum: 140), spacing: 16)]
 #endif
+    }
+
+    private var filterStorageID: String {
+        parentID ?? "all-items"
     }
 }
 

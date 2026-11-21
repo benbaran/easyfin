@@ -232,7 +232,15 @@ final class AppState {
     }
 
     func demoLibraryItems() -> [JellyfinItem] {
-        [Self.uiTestResumeItem, Self.uiTestNextUpItem]
+        [Self.uiTestDetailItem, Self.uiTestNextUpItem, Self.uiTestCollection]
+    }
+
+    func demoFilterOptions() -> LibraryFilterOptions {
+        LibraryFilterOptions(
+            genres: ["Adventure", "Drama", "Family"],
+            studios: ["EasyFin Studios"],
+            years: [2025, 2024]
+        )
     }
 
     static func demoNextUpItem() -> JellyfinItem {
@@ -377,6 +385,24 @@ final class AppState {
             playbackPositionTicks: 0,
             played: false,
             playedPercentage: 0
+        )
+    )
+
+    private static let uiTestCollection = JellyfinItem(
+        id: "demo-collection",
+        name: "Family Favorites",
+        type: "BoxSet",
+        overview: "A demo collection.",
+        productionYear: 2025,
+        genres: ["Family"],
+        runTimeTicks: nil,
+        imageTags: nil,
+        backdropImageTags: nil,
+        userData: UserData(
+            playbackPositionTicks: 0,
+            played: false,
+            playedPercentage: 0,
+            isFavorite: true
         )
     )
 

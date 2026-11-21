@@ -77,6 +77,11 @@ final class ConnectionUITests: XCTestCase {
 
         XCTAssertTrue(app.staticTexts["Movies"].waitForExistence(timeout: 10))
         app.staticTexts["Movies"].tap()
+        XCTAssertTrue(app.buttons["filterMenuButton"].waitForExistence(timeout: 5))
+        app.buttons["filterMenuButton"].tap()
+        XCTAssertTrue(app.buttons["Favorites Only"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Collections Only"].exists)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.8)).tap()
         XCTAssertTrue(app.staticTexts["The Great Adventure"].waitForExistence(timeout: 5))
         app.staticTexts["The Great Adventure"].tap()
         XCTAssertTrue(app.buttons["itemActionsButton"].waitForExistence(timeout: 5))
