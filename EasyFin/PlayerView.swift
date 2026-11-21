@@ -1,6 +1,10 @@
 import AVFoundation
 import AVKit
+import MediaPlayer
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 struct PlayerView: View {
     @Environment(\.dismiss) private var dismiss
@@ -10,6 +14,7 @@ struct PlayerView: View {
     @State private var progressObserver: Any?
     @State private var selectedAudioIndex: Int?
     @State private var selectedSubtitleIndex: Int?
+    @StateObject private var remoteControls = PlaybackRemoteControls()
     private let client: JellyfinClient
     private let item: JellyfinItem
 
@@ -23,8 +28,15 @@ struct PlayerView: View {
             Color.black.ignoresSafeArea()
             if let player {
                 ZStack {
-                    VideoPlayer(player: player)
+#if os(iOS)
+                    NativePlayerView(
+                        player: player
+                    )
+                    .ignoresSafeArea()
+#else
+                    NativePlayerView(player: player)
                         .ignoresSafeArea()
+#endif
                     if AppState.isFixtureMode {
                         demoPlaybackOverlay
                     }
@@ -59,10 +71,18 @@ struct PlayerView: View {
         }
 #endif
         .overlay(alignment: .topTrailing) {
-            if let playbackPlan, !playbackPlan.audioTracks.isEmpty || !playbackPlan.subtitleTracks.isEmpty {
-                trackMenu
-                    .padding(24)
+            HStack(spacing: 12) {
+#if os(iOS)
+                AirPlayButton()
+                    .frame(width: 44, height: 44)
+                    .accessibilityLabel("Choose playback destination")
+                    .accessibilityIdentifier("airPlayButton")
+#endif
+                if let playbackPlan, !playbackPlan.audioTracks.isEmpty || !playbackPlan.subtitleTracks.isEmpty {
+                    trackMenu
+                }
             }
+            .padding(24)
         }
     }
 
@@ -105,6 +125,7 @@ struct PlayerView: View {
         stopPlayback()
         errorMessage = nil
         do {
+            try configureAudioSession()
             if AppState.isFixtureMode {
                 let plan = demoPlan(
                     audioStreamIndex: audioStreamIndex,
@@ -116,6 +137,12 @@ struct PlayerView: View {
                 playbackPlan = plan
                 selectedAudioIndex = plan.selectedAudioIndex
                 selectedSubtitleIndex = plan.selectedSubtitleIndex
+                remoteControls.start(
+                    player: nextPlayer,
+                    item: item,
+                    plan: plan,
+                    artworkURL: client.imageURL(for: item, type: "Primary", maxWidth: 600)
+                )
                 return
             }
             let plan = try await client.playbackPlan(
@@ -145,6 +172,12 @@ struct PlayerView: View {
             selectedAudioIndex = plan.selectedAudioIndex
             selectedSubtitleIndex = plan.selectedSubtitleIndex
             installProgressObserver(on: nextPlayer)
+            remoteControls.start(
+                player: nextPlayer,
+                item: item,
+                plan: plan,
+                artworkURL: client.imageURL(for: item, type: "Primary", maxWidth: 1200)
+            )
             try? await client.reportPlaybackStarted(plan)
             nextPlayer.play()
         } catch {
@@ -295,6 +328,9 @@ struct PlayerView: View {
         ) { time in
             guard let playerPlan else { return }
             let positionTicks = Int64(time.seconds * 10_000_000)
+            Task { @MainActor in
+                remoteControls.update(player: player)
+            }
             Task {
                 try? await client.reportPlaybackProgress(
                     playerPlan,
@@ -306,6 +342,7 @@ struct PlayerView: View {
     }
 
     private func stopPlayback() {
+        remoteControls.stop()
         player?.pause()
         if let progressObserver, let player {
             player.removeTimeObserver(progressObserver)
@@ -326,5 +363,187 @@ struct PlayerView: View {
         }
         self.playbackPlan = nil
         self.player = nil
+    }
+
+    private func configureAudioSession() throws {
+        let session = AVAudioSession.sharedInstance()
+        try session.setCategory(.playback, mode: .moviePlayback, options: [.allowAirPlay, .allowBluetoothA2DP])
+        try session.setActive(true)
+    }
+}
+
+private struct NativePlayerView: UIViewControllerRepresentable {
+    let player: AVPlayer
+
+    func makeUIViewController(context: Context) -> AVPlayerViewController {
+        let controller = AVPlayerViewController()
+        controller.player = player
+        controller.showsPlaybackControls = true
+#if os(iOS)
+        controller.entersFullScreenWhenPlaybackBegins = true
+        controller.allowsPictureInPicturePlayback = true
+        controller.canStartPictureInPictureAutomaticallyFromInline = true
+#endif
+        player.allowsExternalPlayback = true
+        player.usesExternalPlaybackWhileExternalScreenIsActive = true
+        return controller
+    }
+
+    func updateUIViewController(_ controller: AVPlayerViewController, context: Context) {
+        controller.player = player
+    }
+}
+
+#if os(iOS)
+private struct AirPlayButton: UIViewRepresentable {
+    func makeUIView(context: Context) -> AVRoutePickerView {
+        let view = AVRoutePickerView()
+        view.activeTintColor = .systemPurple
+        view.tintColor = .white
+        view.prioritizesVideoDevices = true
+        return view
+    }
+
+    func updateUIView(_ uiView: AVRoutePickerView, context: Context) {}
+}
+#endif
+
+@MainActor
+private final class PlaybackRemoteControls: ObservableObject {
+    private var commandTargets: [(MPRemoteCommand, Any)] = []
+    private weak var player: AVPlayer?
+    private var duration: Double?
+
+    func start(
+        player: AVPlayer,
+        item: JellyfinItem,
+        plan: PlaybackPlan,
+        artworkURL: URL?
+    ) {
+        stop()
+        self.player = player
+        duration = item.runTimeTicks.map { Double($0) / 10_000_000 }
+        configureCommands()
+        update(player: player)
+
+        var info: [String: Any] = [
+            MPMediaItemPropertyTitle: item.name,
+            MPMediaItemPropertyMediaType: MPMediaType.movie.rawValue,
+            MPNowPlayingInfoPropertyDefaultPlaybackRate: 1
+        ]
+        if let episode = item.episodeLabel {
+            info[MPMediaItemPropertyArtist] = episode
+        }
+        if let duration {
+            info[MPMediaItemPropertyPlaybackDuration] = duration
+        }
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+        loadArtwork(from: artworkURL)
+    }
+
+    func update(player: AVPlayer) {
+        let center = MPNowPlayingInfoCenter.default()
+        var info = center.nowPlayingInfo ?? [:]
+        info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = max(player.currentTime().seconds, 0)
+        info[MPNowPlayingInfoPropertyPlaybackRate] = player.timeControlStatus == .playing ? 1 : 0
+        center.nowPlayingInfo = info
+        center.playbackState = player.timeControlStatus == .playing ? .playing : .paused
+    }
+
+    func stop() {
+        for (command, target) in commandTargets {
+            command.removeTarget(target)
+        }
+        commandTargets.removeAll()
+        player = nil
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+        MPNowPlayingInfoCenter.default().playbackState = .stopped
+    }
+
+    private func configureCommands() {
+        let center = MPRemoteCommandCenter.shared()
+        add(center.playCommand) { [weak self] in
+            self?.player?.play()
+        }
+        add(center.pauseCommand) { [weak self] in
+            self?.player?.pause()
+        }
+        add(center.togglePlayPauseCommand) { [weak self] in
+            guard let player = self?.player else { return }
+            if player.timeControlStatus == .playing {
+                player.pause()
+            } else {
+                player.play()
+            }
+        }
+        add(center.skipBackwardCommand, interval: 30) { [weak self] in
+            self?.seek(by: -30)
+        }
+        add(center.skipForwardCommand, interval: 30) { [weak self] in
+            self?.seek(by: 30)
+        }
+        commandTargets.append((
+            center.changePlaybackPositionCommand,
+            center.changePlaybackPositionCommand.addTarget { [weak self] event in
+                guard let event = event as? MPChangePlaybackPositionCommandEvent else {
+                    return .commandFailed
+                }
+                Task { @MainActor in
+                    self?.player?.seek(to: CMTime(seconds: event.positionTime, preferredTimescale: 1_000))
+                }
+                return .success
+            }
+        ))
+        center.changePlaybackPositionCommand.isEnabled = true
+    }
+
+    private func add(_ command: MPRemoteCommand, action: @escaping @MainActor () -> Void) {
+        command.isEnabled = true
+        commandTargets.append((
+            command,
+            command.addTarget { _ in
+                Task { @MainActor in action() }
+                return .success
+            }
+        ))
+    }
+
+    private func add(
+        _ command: MPSkipIntervalCommand,
+        interval: TimeInterval,
+        action: @escaping @MainActor () -> Void
+    ) {
+        command.isEnabled = true
+        command.preferredIntervals = [NSNumber(value: interval)]
+        commandTargets.append((
+            command,
+            command.addTarget { _ in
+                Task { @MainActor in action() }
+                return .success
+            }
+        ))
+    }
+
+    private func seek(by seconds: Double) {
+        guard let player else { return }
+        let current = player.currentTime().seconds
+        player.seek(to: CMTime(
+            seconds: max(0, min(current + seconds, duration ?? Double.infinity)),
+            preferredTimescale: 1_000
+        ))
+    }
+
+    private func loadArtwork(from url: URL?) {
+        guard let url else { return }
+        Task {
+            guard let (data, _) = try? await URLSession.shared.data(from: url),
+                  let image = UIImage(data: data) else {
+                return
+            }
+            let artwork = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
+            var info = MPNowPlayingInfoCenter.default().nowPlayingInfo ?? [:]
+            info[MPMediaItemPropertyArtwork] = artwork
+            MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+        }
     }
 }

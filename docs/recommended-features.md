@@ -24,8 +24,8 @@ This document is the short, prioritized product roadmap for EasyFin. For detaile
 - [ ] Playback speed
 - [ ] Chapters and Trickplay thumbnail scrubbing
 - [ ] Skip intro and skip credits
-- [ ] AirPlay and Picture-in-Picture
-- [ ] Control Center and Now Playing controls
+- [x] AirPlay and Picture-in-Picture
+- [x] Control Center and Now Playing controls
 
 ## Home and discovery
 

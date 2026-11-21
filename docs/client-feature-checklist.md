@@ -36,9 +36,9 @@ This checklist defines the intended EasyFin feature roadmap for iPhone, iPad, an
 
 ## Phase 2: Native Apple integration
 
-- [ ] Add AirPlay.
-- [ ] Add Picture-in-Picture on supported iOS and iPadOS devices.
-- [ ] Add Now Playing metadata and lock-screen/Control Center remote commands.
+- [x] Add AirPlay.
+- [x] Add Picture-in-Picture on supported iOS and iPadOS devices.
+- [x] Add Now Playing metadata and lock-screen/Control Center remote commands.
 - [ ] Integrate Siri Remote media controls and focus behavior.
 - [ ] Add tvOS Top Shelf content.
 - [ ] Respect iOS background-audio rules for audio playback.
