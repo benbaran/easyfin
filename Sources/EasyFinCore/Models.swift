@@ -14,6 +14,28 @@ public struct JellyfinSession: Codable, Equatable, Sendable {
     }
 }
 
+public struct SavedProfile: Codable, Equatable, Identifiable, Sendable {
+    public let id: String
+    public let serverName: String
+    public let session: JellyfinSession
+    public let lastUsed: Date
+
+    public init(
+        serverName: String,
+        session: JellyfinSession,
+        lastUsed: Date = .now
+    ) {
+        self.id = Self.identifier(for: session)
+        self.serverName = serverName
+        self.session = session
+        self.lastUsed = lastUsed
+    }
+
+    public static func identifier(for session: JellyfinSession) -> String {
+        "\(session.serverURL.absoluteString)|\(session.userID)"
+    }
+}
+
 public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable {
     public let id: String
     public let name: String

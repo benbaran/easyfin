@@ -64,7 +64,7 @@ This checklist defines the intended EasyFin feature roadmap for iPhone, iPad, an
 - [x] Remember filters for each library.
 - [ ] Add sort, pagination, and loading-state improvements.
 - [x] Add Quick Connect, especially for tvOS sign-in.
-- [ ] Add multiple users, servers, and fast profile switching.
+- [x] Add multiple users, servers, and fast profile switching.
 - [ ] Add clear empty, offline, unauthorized, and unavailable states.
 
 **Exit criteria:** a user can sign in, resume, discover, browse, mark, and search content without leaving the native app.

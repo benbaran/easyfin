@@ -12,18 +12,82 @@ public struct CredentialStore: Sendable {
     }
 
     public func load() throws -> JellyfinSession? {
-        guard let data = try dataStore.load() else { return nil }
-        return try JSONDecoder().decode(JellyfinSession.self, from: data)
+        let vault = try loadVault()
+        return vault.profiles.first(where: { $0.id == vault.activeID })?.session
+            ?? vault.profiles.first?.session
     }
 
-    public func save(_ session: JellyfinSession) throws {
-        let data = try JSONEncoder().encode(session)
-        try dataStore.save(data)
+    public func loadProfiles() throws -> [SavedProfile] {
+        try loadVault().profiles.sorted { $0.lastUsed > $1.lastUsed }
+    }
+
+    public func save(_ session: JellyfinSession, serverName: String = "Media Server") throws {
+        var vault = try loadVault()
+        let profile = SavedProfile(serverName: serverName, session: session)
+        vault.profiles.removeAll { $0.id == profile.id }
+        vault.profiles.insert(profile, at: 0)
+        vault.activeID = profile.id
+        try save(vault)
+    }
+
+    public func activate(_ profileID: String) throws -> JellyfinSession? {
+        var vault = try loadVault()
+        guard let profile = vault.profiles.first(where: { $0.id == profileID }) else {
+            return nil
+        }
+        vault.activeID = profileID
+        vault.profiles.removeAll { $0.id == profileID }
+        vault.profiles.insert(
+            SavedProfile(serverName: profile.serverName, session: profile.session),
+            at: 0
+        )
+        try save(vault)
+        return profile.session
+    }
+
+    public func remove(_ profileID: String) throws -> JellyfinSession? {
+        var vault = try loadVault()
+        let wasActive = vault.activeID == profileID
+        vault.profiles.removeAll { $0.id == profileID }
+        if wasActive {
+            vault.activeID = vault.profiles.max {
+                $0.lastUsed < $1.lastUsed
+            }?.id
+        }
+        if vault.profiles.isEmpty {
+            try delete()
+            return nil
+        }
+        try save(vault)
+        return vault.profiles.first(where: { $0.id == vault.activeID })?.session
     }
 
     public func delete() throws {
         try dataStore.delete()
     }
+
+    private func loadVault() throws -> CredentialVault {
+        guard let data = try dataStore.load() else {
+            return CredentialVault(activeID: nil, profiles: [])
+        }
+        if let vault = try? JSONDecoder().decode(CredentialVault.self, from: data) {
+            return vault
+        }
+        let legacySession = try JSONDecoder().decode(JellyfinSession.self, from: data)
+        let profile = SavedProfile(serverName: "Media Server", session: legacySession)
+        let vault = CredentialVault(activeID: profile.id, profiles: [profile])
+        try save(vault)
+        return vault
+    }
+
+    private func save(_ vault: CredentialVault) throws {
+        try dataStore.save(JSONEncoder().encode(vault))
+    }
+}
+
+private struct CredentialVault: Codable, Sendable {
+    var activeID: String?
+    var profiles: [SavedProfile]
 }
 
 protocol CredentialDataStoring: Sendable {

@@ -36,14 +36,14 @@ This document is the short, prioritized product roadmap for EasyFin. For detaile
 - [x] First-class season and episode navigation
 - [x] Genre/studio browsing, collections, cast, and similar-title details
 - [x] Sort and watched/favorite/genre/studio/year filters
-- [ ] Multi-user and multi-server switching
+- [x] Multi-user and multi-server switching
 
 ## Apple TV polish
 
 - [ ] Quick Connect as the complete default login flow
 - [ ] tvOS Top Shelf
 - [x] Frame-rate matching, next-episode prompts, and reconnect status
-- [ ] Large profile and server tiles
+- [x] Large profile and server tiles
 - [ ] Poster-wall home screen
 
 ## Differentiating features
@@ -63,4 +63,4 @@ This document is the short, prioritized product roadmap for EasyFin. For detaile
 
 ## Recommended next milestone
 
-Implement **audio/subtitle selection together with a Continue Watching home rail**. This builds on the newly reliable playback core while creating a clear improvement to everyday use.
+Implement **tvOS Top Shelf and complete Siri Remote media controls**. This builds on the existing playback and discovery experience while making EasyFin feel more native on Apple TV.

@@ -23,6 +23,49 @@ struct CredentialStoreTests {
     }
 
     @Test
+    func storesAndSwitchesMultipleProfiles() throws {
+        let store = CredentialStore(dataStore: MemoryCredentialDataStore())
+        let first = JellyfinSession(
+            serverURL: try #require(URL(string: "https://home.example")),
+            accessToken: "home-token",
+            userID: "parent",
+            username: "Parent"
+        )
+        let second = JellyfinSession(
+            serverURL: try #require(URL(string: "https://cabin.example")),
+            accessToken: "cabin-token",
+            userID: "guest",
+            username: "Guest"
+        )
+
+        try store.save(first, serverName: "Home")
+        try store.save(second, serverName: "Cabin")
+        #expect(try store.loadProfiles().count == 2)
+        #expect(try store.load() == second)
+
+        #expect(try store.activate(SavedProfile.identifier(for: first)) == first)
+        #expect(try store.load() == first)
+
+        #expect(try store.remove(SavedProfile.identifier(for: first)) == second)
+        #expect(try store.loadProfiles().map(\.session) == [second])
+    }
+
+    @Test
+    func migratesLegacySessionToProfileVault() throws {
+        let session = JellyfinSession(
+            serverURL: try #require(URL(string: "https://jellyfin.example")),
+            accessToken: "token",
+            userID: "user",
+            username: "viewer"
+        )
+        let dataStore = MemoryCredentialDataStore(data: try JSONEncoder().encode(session))
+        let store = CredentialStore(dataStore: dataStore)
+
+        #expect(try store.load() == session)
+        #expect(try store.loadProfiles().count == 1)
+    }
+
+    @Test
     func propagatesMalformedStoredDataAndStorageErrors() {
         let malformedStore = CredentialStore(dataStore: MemoryCredentialDataStore(data: Data("invalid".utf8)))
         #expect(throws: DecodingError.self) {

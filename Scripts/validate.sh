@@ -36,7 +36,14 @@ swift test --enable-code-coverage
 echo "==> Testing iOS UI"
 simulator="$(
     xcrun simctl list devices available -j |
-        jq -r '[.devices[][] | select(.isAvailable and (.name | startswith("iPhone")))] | .[0].name'
+        jq -r '
+            [.devices[][] | select(
+                .isAvailable and
+                ((.name == "EasyFin Demo") or (.name | startswith("iPhone")))
+            )] |
+            sort_by(.name != "EasyFin Demo") |
+            .[0].udid
+        '
 )"
 if [[ -z "$simulator" || "$simulator" == "null" ]]; then
     echo "No iPhone simulator is available for UI tests." >&2
@@ -47,7 +54,7 @@ xcodebuild \
     -project EasyFin.xcodeproj \
     -scheme EasyFin \
     -configuration Debug \
-    -destination "platform=iOS Simulator,name=$simulator" \
+    -destination "id=$simulator" \
     -derivedDataPath "$derived_data/ios" \
     test \
     -only-testing:EasyFinUITests \
