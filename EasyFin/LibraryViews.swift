@@ -3,7 +3,6 @@ import SwiftUI
 struct HomeView: View {
     @Environment(AppState.self) private var appState
     @State private var itemToResume: JellyfinItem?
-    @State private var isCreatingPlaylist = false
 
     var body: some View {
         NavigationStack {
@@ -159,112 +158,13 @@ struct HomeView: View {
                                 }
                             }
 
-                            if !appState.featuredCollections.isEmpty {
-                                VStack(alignment: .leading, spacing: 16) {
-                                    HStack {
-                                        Text("Collections")
-                                            .font(.title2.bold())
-                                        Spacer()
-                                        NavigationLink {
-                                            ItemListView(
-                                                title: "Collections",
-                                                initialFilters: LibraryFilters(collectionsOnly: true)
-                                            )
-                                        } label: {
-                                            Text("See All")
-                                        }
-                                        .accessibilityIdentifier("see-all-collections")
-                                    }
-                                    .padding(.horizontal)
-                                    ScrollView(.horizontal, showsIndicators: false) {
-                                        LazyHStack(spacing: railSpacing) {
-                                            ForEach(appState.featuredCollections) { collection in
-                                                NavigationLink(value: collection) {
-                                                    ResumeItemCard(
-                                                        item: collection,
-                                                        client: appState.client,
-                                                        showsProgress: false,
-                                                        badgeText: "Collection"
-                                                    )
-                                                }
-                                                .buttonStyle(.plain)
-                                                .accessibilityIdentifier("collection-\(collection.id)")
-                                            }
-                                        }
-
-                                        VStack(alignment: .leading, spacing: 16) {
-                                            HStack {
-                                                Text("Playlists")
-                                                    .font(.title2.bold())
-                                                Spacer()
-                                                Button {
-                                                    isCreatingPlaylist = true
-                                                } label: {
-                                                    Label("New Playlist", systemImage: "plus")
-                                                }
-                                                .accessibilityIdentifier("new-playlist-button")
-                                            }
-                                            .padding(.horizontal)
-
-                                            if appState.playlists.isEmpty {
-                                                Text("Keep favorite videos together in one place.")
-                                                    .foregroundStyle(.secondary)
-                                                    .padding(.horizontal)
-                                            } else {
-                                                ScrollView(.horizontal, showsIndicators: false) {
-                                                    LazyHStack(spacing: railSpacing) {
-                                                        ForEach(appState.playlists) { playlist in
-                                                            NavigationLink(value: playlist) {
-                                                                ResumeItemCard(
-                                                                    item: playlist,
-                                                                    client: appState.client,
-                                                                    showsProgress: false,
-                                                                    badgeText: "Playlist"
-                                                                )
-                                                            }
-                                                            .buttonStyle(.plain)
-                                                            .accessibilityIdentifier("playlist-\(playlist.id)")
-                                                        }
-                                                    }
-                                                    .padding(.horizontal)
-                                                }
-                                            }
-                                        }
-                                        .padding(.horizontal)
-                                    }
-                                }
-                            }
-
-                            VStack(alignment: .leading, spacing: 16) {
-                                Text("Your Libraries")
-                                    .font(.title2.bold())
-                                    .padding(.horizontal)
-                                LazyVGrid(columns: columns, spacing: 24) {
-                                    ForEach(appState.libraries) { item in
-                                        NavigationLink(value: item) {
-                                            ItemCard(item: item, client: appState.client)
-                                        }
-                                        .buttonStyle(.plain)
-                                        .accessibilityIdentifier("library-\(item.id)")
-                                    }
-                                }
-                                .padding(.horizontal)
-                            }
                         }
                         .padding(.vertical)
                     }
                 }
             }
             .navigationTitle("Home")
-            .navigationDestination(for: JellyfinItem.self) { item in
-                if item.isPlaylist {
-                    PlaylistView(playlist: item)
-                } else if item.isPlayable {
-                    ItemDetailView(item: item)
-                } else {
-                    ItemListView(title: item.name, parentID: item.id)
-                }
-            }
+            .easyFinNavigationDestination()
             .refreshable {
                 await appState.loadHome()
             }
@@ -282,28 +182,12 @@ struct HomeView: View {
                 PlayerView(client: client, item: item)
             }
         }
-        .sheet(isPresented: $isCreatingPlaylist) {
-            PlaylistNameView(
-                title: "New Playlist",
-                buttonTitle: "Create"
-            ) { name in
-                try await appState.createPlaylist(named: name)
-            }
-        }
         .onChange(of: itemToResume) { _, newValue in
             if newValue == nil {
                 Task { await appState.loadResumeItems() }
                 Task { await appState.loadNextUpItems() }
             }
         }
-    }
-
-    private var columns: [GridItem] {
-#if os(tvOS)
-        [GridItem(.adaptive(minimum: 320), spacing: 32)]
-#else
-        [GridItem(.adaptive(minimum: 150), spacing: 18)]
-#endif
     }
 
     private var railSpacing: CGFloat {
@@ -526,13 +410,7 @@ struct ItemListView: View {
             await filterLoad
             await itemLoad
         }
-        .navigationDestination(for: JellyfinItem.self) { item in
-            if item.isPlayable {
-                ItemDetailView(item: item)
-            } else {
-                ItemListView(title: item.name, parentID: item.id)
-            }
-        }
+        .easyFinNavigationDestination()
     }
 
     private func load() async {

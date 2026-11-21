@@ -132,7 +132,7 @@ struct ItemDetailView: View {
 
     @ViewBuilder
     private var primaryActions: some View {
-        HStack(spacing: 12) {
+        VStack(alignment: .leading, spacing: 12) {
             if displayedItem.isPlayable, let client = appState.client {
                 Button {
                     isShowingPlayer = true
@@ -147,38 +147,42 @@ struct ItemDetailView: View {
                 }
             }
 
-            Menu {
-                Button {
-                    Task { await updatePlayed() }
-                } label: {
-                    Label(
-                        isPlayed ? "Mark Unwatched" : "Mark Watched",
-                        systemImage: isPlayed ? "eye.slash" : "checkmark.circle"
-                    )
-                }
-                Button {
-                    Task { await updateFavorite() }
-                } label: {
-                    Label(
-                        isFavorite ? "Remove Favorite" : "Add to Favorites",
-                        systemImage: isFavorite ? "heart.fill" : "heart"
-                    )
-                }
-                if displayedItem.isPlayable {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 12) {
                     Button {
-                        isPickingPlaylist = true
+                        Task { await updatePlayed() }
                     } label: {
-                        Label("Add to Playlist", systemImage: "music.note.list")
+                        Label(
+                            isPlayed ? "Mark Unwatched" : "Mark Watched",
+                            systemImage: isPlayed ? "eye.slash" : "checkmark.circle"
+                        )
                     }
-                    .accessibilityIdentifier("addToPlaylistButton")
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("watchedActionButton")
+
+                    Button {
+                        Task { await updateFavorite() }
+                    } label: {
+                        Label(
+                            isFavorite ? "Remove Favorite" : "Add to Favorites",
+                            systemImage: isFavorite ? "heart.fill" : "heart"
+                        )
+                    }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("favoriteActionButton")
+
+                    if displayedItem.isPlayable {
+                        Button {
+                            isPickingPlaylist = true
+                        } label: {
+                            Label("Add to Playlist", systemImage: "music.note.list")
+                        }
+                        .buttonStyle(.bordered)
+                        .accessibilityIdentifier("addToPlaylistButton")
+                    }
                 }
-            } label: {
-                Image(systemName: "ellipsis.circle.fill")
-                    .font(.largeTitle)
             }
-            .buttonStyle(.plain)
             .disabled(isUpdatingState)
-            .accessibilityIdentifier("itemActionsButton")
         }
     }
 

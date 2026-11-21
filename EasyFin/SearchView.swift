@@ -51,13 +51,7 @@ struct SearchView: View {
                     errorMessage = nil
                 }
             }
-            .navigationDestination(for: JellyfinItem.self) { item in
-                if item.isPlayable {
-                    ItemDetailView(item: item)
-                } else {
-                    ItemListView(title: item.name, parentID: item.id)
-                }
-            }
+            .easyFinNavigationDestination()
         }
     }
 

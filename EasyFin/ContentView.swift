@@ -9,28 +9,74 @@ struct ContentView: View {
         } else if appState.session == nil {
             SignInView()
         } else {
-            TabView {
+            authenticatedView
+        }
+    }
+
+    @ViewBuilder
+    private var authenticatedView: some View {
+#if os(iOS)
+        if #available(iOS 18.0, *) {
+            appTabs
+                .tabViewStyle(.sidebarAdaptable)
+        } else {
+            appTabs
+        }
+#else
+        appTabs
+#endif
+    }
+
+    private var appTabs: some View {
+        TabView {
                 HomeView()
                     .tabItem { Label("Home", systemImage: "house.fill") }
+
+                BrowseView()
+                    .tabItem { Label("Browse", systemImage: "square.grid.2x2") }
+
+                MyListsView()
+                    .tabItem { Label("My Lists", systemImage: "list.star") }
 
                 SearchView()
                     .tabItem { Label("Search", systemImage: "magnifyingglass") }
 
                 AccountView()
-                    .tabItem { Label("Account", systemImage: "person.crop.circle") }
+                    .tabItem { Label("Profile", systemImage: "person.crop.circle") }
+        }
+        .tint(.purple)
+        .onOpenURL { url in
+            Task { await appState.open(url) }
+        }
+        .fullScreenCover(item: Binding(
+            get: { appState.pendingPlaybackItem },
+            set: { if $0 == nil { appState.clearPendingPlayback() } }
+        )) { item in
+            if let client = appState.client {
+                PlayerView(client: client, item: item)
             }
-            .tint(.purple)
-            .onOpenURL { url in
-                Task { await appState.open(url) }
-            }
-            .fullScreenCover(item: Binding(
-                get: { appState.pendingPlaybackItem },
-                set: { if $0 == nil { appState.clearPendingPlayback() } }
-            )) { item in
-                if let client = appState.client {
-                    PlayerView(client: client, item: item)
-                }
-            }
+        }
+    }
+}
+
+struct EasyFinItemDestination: View {
+    let item: JellyfinItem
+
+    var body: some View {
+        if item.isPlaylist {
+            PlaylistView(playlist: item)
+        } else if item.isPlayable {
+            ItemDetailView(item: item)
+        } else {
+            ItemListView(title: item.name, parentID: item.id)
+        }
+    }
+}
+
+extension View {
+    func easyFinNavigationDestination() -> some View {
+        navigationDestination(for: JellyfinItem.self) { item in
+            EasyFinItemDestination(item: item)
         }
     }
 }

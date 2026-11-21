@@ -295,27 +295,37 @@ struct PlaylistPickerView: View {
     let onAdded: () -> Void
     @State private var addingPlaylistID: String?
     @State private var errorMessage: String?
+    @State private var isCreatingPlaylist = false
 
     var body: some View {
         NavigationStack {
-            Group {
-                if appState.playlists.isEmpty {
-                    ContentUnavailableView(
-                        "No playlists yet",
-                        systemImage: "music.note.list",
-                        description: Text("Create one from Home first.")
-                    )
-                } else {
-                    List(appState.playlists) { playlist in
-                        Button {
-                            Task { await add(to: playlist) }
-                        } label: {
-                            Label(playlist.name, systemImage: "music.note.list")
+            List {
+                Section {
+                    Button {
+                        isCreatingPlaylist = true
+                    } label: {
+                        Label("New Playlist", systemImage: "plus")
+                    }
+                    .accessibilityIdentifier("new-playlist-from-picker")
+                }
+
+                Section("Choose a Playlist") {
+                    if appState.playlists.isEmpty {
+                        Text("Create your first playlist above.")
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ForEach(appState.playlists) { playlist in
+                            Button {
+                                Task { await add(to: playlist) }
+                            } label: {
+                                Label(playlist.name, systemImage: "music.note.list")
+                            }
+                            .disabled(addingPlaylistID != nil)
+                            .accessibilityIdentifier("pick-playlist-\(playlist.id)")
                         }
-                        .disabled(addingPlaylistID != nil)
-                        .accessibilityIdentifier("pick-playlist-\(playlist.id)")
                     }
                 }
+
                 if let errorMessage {
                     Text(errorMessage)
                         .foregroundStyle(.red)
@@ -325,6 +335,11 @@ struct PlaylistPickerView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
+                }
+            }
+            .sheet(isPresented: $isCreatingPlaylist) {
+                PlaylistNameView(title: "New Playlist", buttonTitle: "Create") { name in
+                    try await appState.createPlaylist(named: name)
                 }
             }
         }
