@@ -405,6 +405,47 @@ struct JellyfinClientTests {
     }
 
     @Test
+    func appliesLibraryFiltersAndLoadsFilterOptions() async throws {
+        URLProtocolStub.handler = { request in
+            if request.url?.path == "/Items" {
+                let query = request.url?.query() ?? ""
+                #expect(query.contains("genres=Adventure"))
+                #expect(query.contains("studios=EasyFin%20Studios"))
+                #expect(query.contains("years=2025"))
+                #expect(query.contains("isFavorite=true"))
+                #expect(query.contains("isPlayed=false"))
+                #expect(query.contains("sortBy=CommunityRating"))
+                #expect(query.contains("sortOrder=Descending"))
+                #expect(query.contains("includeItemTypes=BoxSet"))
+                return response(to: request, json: itemsJSON)
+            }
+            return response(
+                to: request,
+                json: request.url?.path == "/Years"
+                    ? #"{"Items":[{"Id":"2025","Name":"2025"}],"TotalRecordCount":1}"#
+                    : itemsJSON
+            )
+        }
+        defer { URLProtocolStub.handler = nil }
+
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+        let filters = LibraryFilters(
+            sort: .rating,
+            watch: .unwatched,
+            favoritesOnly: true,
+            genre: "Adventure",
+            studio: "EasyFin Studios",
+            year: 2025,
+            collectionsOnly: true
+        )
+        #expect(try await client.items(parentID: "movies", filters: filters).first?.id == "movie-id")
+        let options = try await client.filterOptions(parentID: "movies")
+        #expect(options.genres == ["Movie"])
+        #expect(options.studios == ["Movie"])
+        #expect(options.years == [2025])
+    }
+
+    @Test
     func buildsAuthenticatedImageURLs() throws {
         let client = JellyfinClient(session: session())
         let movie = JellyfinItem(

@@ -1,5 +1,10 @@
 import SwiftUI
 
+private enum DetailLibraryFilter: Hashable {
+    case genre(String)
+    case studio(String)
+}
+
 struct ItemDetailView: View {
     @Environment(AppState.self) private var appState
     let item: JellyfinItem
@@ -39,6 +44,20 @@ struct ItemDetailView: View {
         .ignoresSafeArea(edges: .top)
         .task {
             await loadDetails()
+        }
+        .navigationDestination(for: DetailLibraryFilter.self) { filter in
+            switch filter {
+            case .genre(let genre):
+                ItemListView(
+                    title: genre,
+                    initialFilters: LibraryFilters(genre: genre)
+                )
+            case .studio(let studio):
+                ItemListView(
+                    title: studio,
+                    initialFilters: LibraryFilters(studio: studio)
+                )
+            }
         }
         .onChange(of: isShowingPlayer) { _, isShowing in
             if !isShowing {
@@ -152,15 +171,31 @@ struct ItemDetailView: View {
     @ViewBuilder
     private var metadataSections: some View {
         if let genres = displayedItem.genres, !genres.isEmpty {
-            Text(genres.joined(separator: " · "))
-                .foregroundStyle(.secondary)
+            HStack(spacing: 8) {
+                ForEach(genres, id: \.self) { genre in
+                    NavigationLink(value: DetailLibraryFilter.genre(genre)) {
+                        Text(genre)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 7)
+                            .background(.purple.opacity(0.12), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
         }
         if let studios = displayedItem.studios, !studios.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Studio")
                     .font(.caption.bold())
                     .foregroundStyle(.secondary)
-                Text(studios.compactMap(\.name).joined(separator: ", "))
+                HStack(spacing: 8) {
+                    ForEach(studios) { studio in
+                        NavigationLink(value: DetailLibraryFilter.studio(studio.name)) {
+                            Text(studio.name)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
             }
         }
     }

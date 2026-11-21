@@ -269,11 +269,15 @@ public final class JellyfinClient: @unchecked Sendable {
         return candidates.first { $0.seriesName == seriesName }
     }
 
-    public func items(parentID: String? = nil, searchTerm: String? = nil) async throws -> [JellyfinItem] {
+    public func items(
+        parentID: String? = nil,
+        searchTerm: String? = nil,
+        filters: LibraryFilters = .defaults
+    ) async throws -> [JellyfinItem] {
         var query = [
             "userId": session.userID,
-            "sortBy": "SortName",
-            "sortOrder": "Ascending",
+            "sortBy": filters.sort.rawValue,
+            "sortOrder": filters.sort.order,
             "recursive": parentID == nil ? "false" : "false",
             "fields": "Overview,ProductionYear,ImageTags,BackdropImageTags"
         ]
@@ -284,8 +288,68 @@ public final class JellyfinClient: @unchecked Sendable {
             query["searchTerm"] = searchTerm
             query["recursive"] = "true"
         }
+        if let genre = filters.genre {
+            query["genres"] = genre
+        }
+        if let studio = filters.studio {
+            query["studios"] = studio
+        }
+        if let year = filters.year {
+            query["years"] = String(year)
+        }
+        switch filters.watch {
+        case .any:
+            break
+        case .watched:
+            query["isPlayed"] = "true"
+        case .unwatched:
+            query["isPlayed"] = "false"
+        }
+        if filters.favoritesOnly {
+            query["isFavorite"] = "true"
+        }
+        if filters.collectionsOnly {
+            query["includeItemTypes"] = "BoxSet"
+            query["recursive"] = "true"
+        }
         let result: ItemsResponse = try await request(path: "Items", query: query)
         return result.items
+    }
+
+    public func filterOptions(parentID: String?) async throws -> LibraryFilterOptions {
+        var genreQuery = [
+            "userId": session.userID,
+            "limit": "100",
+            "sortBy": "SortName",
+            "sortOrder": "Ascending",
+            "enableImages": "false"
+        ]
+        var studioQuery = genreQuery
+        var yearQuery = [
+            "limit": "100",
+            "sortOrder": "Descending"
+        ]
+        if let parentID {
+            genreQuery["parentId"] = parentID
+            studioQuery["parentId"] = parentID
+            yearQuery["parentId"] = parentID
+        }
+        async let genreResponse: ItemsResponse = request(
+            path: "Genres",
+            query: genreQuery
+        )
+        async let studioResponse: ItemsResponse = request(
+            path: "Studios",
+            query: studioQuery
+        )
+        async let yearResponse: ItemsResponse = request(
+            path: "Years",
+            query: yearQuery
+        )
+        let genres = try await genreResponse.items.map(\.name)
+        let studios = try await studioResponse.items.map(\.name)
+        let years = try await yearResponse.items.compactMap { Int($0.name) }
+        return LibraryFilterOptions(genres: genres, studios: studios, years: years)
     }
 
     public func item(id: String) async throws -> JellyfinItem {

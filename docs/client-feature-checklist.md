@@ -56,9 +56,11 @@ This checklist defines the intended EasyFin feature roadmap for iPhone, iPad, an
 - [x] Add watched/unwatched controls.
 - [x] Add favorite controls.
 - [x] Add seasons and episodes as first-class navigation.
-- [ ] Add collections and collection contents.
+- [x] Add collections and collection contents.
 - [ ] Add genre, studio, person, year, and filter browsing.
 - [x] Add similar-item discovery.
+- [x] Add library sort, watched/favorite, genre, studio, year, and collection filters.
+- [x] Remember filters for each library.
 - [ ] Add sort, pagination, and loading-state improvements.
 - [x] Add Quick Connect, especially for tvOS sign-in.
 - [ ] Add multiple users, servers, and fast profile switching.
