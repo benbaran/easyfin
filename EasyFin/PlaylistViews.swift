@@ -295,18 +295,25 @@ struct PlaylistPickerView: View {
     let onAdded: () -> Void
     @State private var addingPlaylistID: String?
     @State private var errorMessage: String?
+    @State private var isCreatingPlaylist = false
 
     var body: some View {
-        NavigationStack {
-            Group {
+        List {
+            Section {
+                Button {
+                    isCreatingPlaylist = true
+                } label: {
+                    Label("New Playlist", systemImage: "plus")
+                }
+                .accessibilityIdentifier("new-playlist-from-picker")
+            }
+
+            Section("Choose a Playlist") {
                 if appState.playlists.isEmpty {
-                    ContentUnavailableView(
-                        "No playlists yet",
-                        systemImage: "music.note.list",
-                        description: Text("Create one from Home first.")
-                    )
+                    Text("Create your first playlist above.")
+                        .foregroundStyle(.secondary)
                 } else {
-                    List(appState.playlists) { playlist in
+                    ForEach(appState.playlists) { playlist in
                         Button {
                             Task { await add(to: playlist) }
                         } label: {
@@ -316,16 +323,17 @@ struct PlaylistPickerView: View {
                         .accessibilityIdentifier("pick-playlist-\(playlist.id)")
                     }
                 }
-                if let errorMessage {
-                    Text(errorMessage)
-                        .foregroundStyle(.red)
-                }
             }
-            .navigationTitle("Add to Playlist")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
+
+            if let errorMessage {
+                Text(errorMessage)
+                    .foregroundStyle(.red)
+            }
+        }
+        .navigationTitle("Add to Playlist")
+        .sheet(isPresented: $isCreatingPlaylist) {
+            PlaylistNameView(title: "New Playlist", buttonTitle: "Create") { name in
+                try await appState.createPlaylist(named: name)
             }
         }
     }

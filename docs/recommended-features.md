@@ -47,6 +47,15 @@ This document is the short, prioritized product roadmap for EasyFin. For detaile
 - [x] Large profile and server tiles
 - [ ] Poster-wall home screen
 
+## Clear interface and navigation
+
+- [x] Home, Browse, My Lists, Search, and Profile destinations
+- [ ] iPad sidebar adaptation and Apple TV-specific navigation
+- [ ] Visible item actions and inline list creation
+- [ ] Unified loading, empty, and retry states
+- [ ] One player presentation path with predictable Back behavior
+- [ ] Explicit Apple TV focus and Dynamic Type/VoiceOver review
+
 ## Differentiating features
 
 - [x] Playlists with create, rename, delete, ordering, and queue playback
@@ -64,4 +73,4 @@ This document is the short, prioritized product roadmap for EasyFin. For detaile
 
 ## Recommended next milestone
 
-Implement **a focused music-library player** for songs, artists, albums, lyrics, and Instant Mix. This builds on the new playlist queue and sequential playback foundation.
+Implement the **clear navigation and interface** redesign: split Home into Home, Browse, and My Lists; rename Account to Profile; expose item actions; and consolidate player navigation. This addresses the largest current usability problem before adding more content types.

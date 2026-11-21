@@ -69,6 +69,27 @@ This checklist defines the intended EasyFin feature roadmap for iPhone, iPad, an
 
 **Exit criteria:** a user can sign in, resume, discover, browse, mark, and search content without leaving the native app.
 
+## Phase 3B: Clear navigation and interface
+
+- [x] Use persistent Home, Browse, My Lists, Search, and Profile destinations.
+- [ ] Adapt iPhone tabs into an iPad sidebar and keep Apple TV navigation platform-specific.
+- [x] Keep Home focused on Continue Watching, Next Up, Recently Added, and Recommended.
+- [x] Give Libraries a dedicated Browse destination.
+- [x] Give Favorites, Collections, and Playlists a dedicated My Lists destination.
+- [x] Show Play, Favorite, Watched, and Add to List as visible labelled item actions.
+- [x] Keep playlist creation available from My Lists and the Add to List picker.
+- [ ] Confirm successful playlist additions with a plain-language message.
+- [ ] Unify loading, empty, error, and retry presentation across primary screens.
+- [ ] Map technical errors to plain-language messages and keep raw details behind Details.
+- [ ] Use one player presentation coordinator and avoid stacked full-screen covers.
+- [ ] Close the active player panel before closing playback when using Back/Menu.
+- [ ] Define initial focus, focus sections, and focus restoration for Apple TV.
+- [ ] Give every interactive card and icon a VoiceOver label and logical reading order.
+- [ ] Support Dynamic Type, Reduce Motion, and 44-point iOS touch targets.
+- [x] Keep Demo Mode and automated UI coverage current for the first navigation change.
+
+**Exit criteria:** a user can identify where to browse, find lists, manage a title, and return from playback without relying on hidden menus or platform jargon.
+
 ## Phase 4: Rich playback
 
 - [x] Add trickplay thumbnail scrubbing.

@@ -16,7 +16,6 @@ struct ItemDetailView: View {
     @State private var isPlayed = false
     @State private var isFavorite = false
     @State private var actionError: String?
-    @State private var isPickingPlaylist = false
 
     var body: some View {
         ScrollView {
@@ -64,11 +63,6 @@ struct ItemDetailView: View {
             if !isShowing {
                 Task { await appState.loadResumeItems() }
                 Task { await appState.loadNextUpItems() }
-            }
-        }
-        .sheet(isPresented: $isPickingPlaylist) {
-            PlaylistPickerView(item: displayedItem) {
-                actionError = nil
             }
         }
     }
@@ -132,7 +126,7 @@ struct ItemDetailView: View {
 
     @ViewBuilder
     private var primaryActions: some View {
-        HStack(spacing: 12) {
+        VStack(alignment: .leading, spacing: 12) {
             if displayedItem.isPlayable, let client = appState.client {
                 Button {
                     isShowingPlayer = true
@@ -147,39 +141,70 @@ struct ItemDetailView: View {
                 }
             }
 
-            Menu {
-                Button {
-                    Task { await updatePlayed() }
-                } label: {
-                    Label(
-                        isPlayed ? "Mark Unwatched" : "Mark Watched",
-                        systemImage: isPlayed ? "eye.slash" : "checkmark.circle"
-                    )
-                }
-                Button {
-                    Task { await updateFavorite() }
-                } label: {
-                    Label(
-                        isFavorite ? "Remove Favorite" : "Add to Favorites",
-                        systemImage: isFavorite ? "heart.fill" : "heart"
-                    )
-                }
-                if displayedItem.isPlayable {
-                    Button {
-                        isPickingPlaylist = true
-                    } label: {
-                        Label("Add to Playlist", systemImage: "music.note.list")
-                    }
-                    .accessibilityIdentifier("addToPlaylistButton")
+            secondaryActions
+            .disabled(isUpdatingState)
+        }
+    }
+
+    @ViewBuilder
+    private var secondaryActions: some View {
+#if os(tvOS)
+        HStack(spacing: 12) {
+            secondaryActionButtons
+        }
+#else
+        VStack(spacing: 12) {
+            secondaryActionButtons
+        }
+#endif
+    }
+
+    @ViewBuilder
+    private var secondaryActionButtons: some View {
+        Button {
+            Task { await updatePlayed() }
+        } label: {
+            Label(
+                isPlayed ? "Mark Unwatched" : "Mark Watched",
+                systemImage: isPlayed ? "eye.slash" : "checkmark.circle"
+            )
+            .frame(maxWidth: actionButtonWidth)
+        }
+        .buttonStyle(.bordered)
+        .accessibilityIdentifier("watchedActionButton")
+
+        Button {
+            Task { await updateFavorite() }
+        } label: {
+            Label(
+                isFavorite ? "Remove Favorite" : "Add to Favorites",
+                systemImage: isFavorite ? "heart.fill" : "heart"
+            )
+            .frame(maxWidth: actionButtonWidth)
+        }
+        .buttonStyle(.bordered)
+        .accessibilityIdentifier("favoriteActionButton")
+
+        if displayedItem.isPlayable {
+            NavigationLink {
+                PlaylistPickerView(item: displayedItem) {
+                    actionError = nil
                 }
             } label: {
-                Image(systemName: "ellipsis.circle.fill")
-                    .font(.largeTitle)
+                Label("Add to Playlist", systemImage: "music.note.list")
+                    .frame(maxWidth: actionButtonWidth)
             }
-            .buttonStyle(.plain)
-            .disabled(isUpdatingState)
-            .accessibilityIdentifier("itemActionsButton")
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier("addToPlaylistButton")
         }
+    }
+
+    private var actionButtonWidth: CGFloat? {
+#if os(tvOS)
+        280
+#else
+        .infinity
+#endif
     }
 
     @ViewBuilder

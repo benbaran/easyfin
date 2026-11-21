@@ -70,7 +70,7 @@ struct AccountView: View {
                     }
                 }
             }
-            .navigationTitle("Account")
+            .navigationTitle("Profile")
             .confirmationDialog(
                 "Sign out of all profiles?",
                 isPresented: $isConfirmingSignOut

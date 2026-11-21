@@ -15,6 +15,7 @@ A native SwiftUI Jellyfin client for iPhone, iPad, and Apple TV.
 - Audio/subtitle selection, chapters, Trickplay, AirPlay, Picture-in-Picture, and Siri Remote playback controls
 - tvOS Top Shelf recommendations for Continue Watching and Next Up
 - Playlists with simple creation, ordering, management, and automatic sequential playback
+- Clear Home, Browse, My Lists, Search, and Profile destinations with visible item actions
 - Shared implementation with platform-specific iOS and tvOS presentation
 
 ## Requirements
