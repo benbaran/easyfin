@@ -16,7 +16,6 @@ struct ItemDetailView: View {
     @State private var isPlayed = false
     @State private var isFavorite = false
     @State private var actionError: String?
-    @State private var isPickingPlaylist = false
 
     var body: some View {
         ScrollView {
@@ -64,11 +63,6 @@ struct ItemDetailView: View {
             if !isShowing {
                 Task { await appState.loadResumeItems() }
                 Task { await appState.loadNextUpItems() }
-            }
-        }
-        .fullScreenCover(isPresented: $isPickingPlaylist) {
-            PlaylistPickerView(item: displayedItem) {
-                actionError = nil
             }
         }
     }
@@ -172,8 +166,10 @@ struct ItemDetailView: View {
                     .accessibilityIdentifier("favoriteActionButton")
 
                     if displayedItem.isPlayable {
-                        Button {
-                            isPickingPlaylist = true
+                        NavigationLink {
+                            PlaylistPickerView(item: displayedItem) {
+                                actionError = nil
+                            }
                         } label: {
                             Label("Add to Playlist", systemImage: "music.note.list")
                         }
