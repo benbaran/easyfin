@@ -3,6 +3,7 @@ import SwiftUI
 struct HomeView: View {
     @Environment(AppState.self) private var appState
     @State private var itemToResume: JellyfinItem?
+    @State private var isCreatingPlaylist = false
 
     var body: some View {
         NavigationStack {
@@ -190,6 +191,45 @@ struct HomeView: View {
                                                 .accessibilityIdentifier("collection-\(collection.id)")
                                             }
                                         }
+
+                                        VStack(alignment: .leading, spacing: 16) {
+                                            HStack {
+                                                Text("Playlists")
+                                                    .font(.title2.bold())
+                                                Spacer()
+                                                Button {
+                                                    isCreatingPlaylist = true
+                                                } label: {
+                                                    Label("New Playlist", systemImage: "plus")
+                                                }
+                                                .accessibilityIdentifier("new-playlist-button")
+                                            }
+                                            .padding(.horizontal)
+
+                                            if appState.playlists.isEmpty {
+                                                Text("Keep favorite videos together in one place.")
+                                                    .foregroundStyle(.secondary)
+                                                    .padding(.horizontal)
+                                            } else {
+                                                ScrollView(.horizontal, showsIndicators: false) {
+                                                    LazyHStack(spacing: railSpacing) {
+                                                        ForEach(appState.playlists) { playlist in
+                                                            NavigationLink(value: playlist) {
+                                                                ResumeItemCard(
+                                                                    item: playlist,
+                                                                    client: appState.client,
+                                                                    showsProgress: false,
+                                                                    badgeText: "Playlist"
+                                                                )
+                                                            }
+                                                            .buttonStyle(.plain)
+                                                            .accessibilityIdentifier("playlist-\(playlist.id)")
+                                                        }
+                                                    }
+                                                    .padding(.horizontal)
+                                                }
+                                            }
+                                        }
                                         .padding(.horizontal)
                                     }
                                 }
@@ -217,7 +257,9 @@ struct HomeView: View {
             }
             .navigationTitle("Home")
             .navigationDestination(for: JellyfinItem.self) { item in
-                if item.isPlayable {
+                if item.isPlaylist {
+                    PlaylistView(playlist: item)
+                } else if item.isPlayable {
                     ItemDetailView(item: item)
                 } else {
                     ItemListView(title: item.name, parentID: item.id)
@@ -238,6 +280,14 @@ struct HomeView: View {
         .fullScreenCover(item: $itemToResume) { item in
             if let client = appState.client {
                 PlayerView(client: client, item: item)
+            }
+        }
+        .sheet(isPresented: $isCreatingPlaylist) {
+            PlaylistNameView(
+                title: "New Playlist",
+                buttonTitle: "Create"
+            ) { name in
+                try await appState.createPlaylist(named: name)
             }
         }
         .onChange(of: itemToResume) { _, newValue in

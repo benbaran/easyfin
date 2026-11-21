@@ -28,14 +28,24 @@ struct PlayerView: View {
     @State private var isBuffering = false
     @State private var nextEpisode: JellyfinItem?
     @State private var isPresentingNextEpisode = false
+    @State private var currentPlaylistIndex = 0
+    @State private var isAdvancingPlaylist = false
     @StateObject private var remoteControls = PlaybackRemoteControls()
     private let preferencesStore = PlaybackPreferencesStore()
     private let client: JellyfinClient
-    private let item: JellyfinItem
+    private let playlist: [JellyfinItem]
 
-    init(client: JellyfinClient, item: JellyfinItem) {
+    init(
+        client: JellyfinClient,
+        item: JellyfinItem,
+        playlistItems: [JellyfinItem] = []
+    ) {
         self.client = client
-        self.item = item
+        let playlist = playlistItems.isEmpty ? [item] : playlistItems
+        self.playlist = playlist
+        _currentPlaylistIndex = State(
+            initialValue: playlist.firstIndex(of: item) ?? 0
+        )
     }
 
     var body: some View {
@@ -180,6 +190,10 @@ struct PlayerView: View {
         }
     }
 
+    private var item: JellyfinItem {
+        playlist[min(currentPlaylistIndex, playlist.count - 1)]
+    }
+
     private func playbackError(_ message: String) -> some View {
         VStack(spacing: 18) {
             Image(systemName: "exclamationmark.triangle")
@@ -203,14 +217,16 @@ struct PlayerView: View {
         .frame(maxWidth: 560)
     }
 
-    private func preparePlayback() async {
+    private func preparePlayback(startingFromCurrentItem: Bool = false) async {
         let preferences = preferencesStore.load()
         playbackSpeed = preferences.playbackSpeed
         subtitleAppearance = preferences.subtitleAppearance
         await preparePlayback(
             audioStreamIndex: selectedAudioIndex,
             subtitleStreamIndex: selectedSubtitleIndex,
-            startTimeTicks: playbackPlan?.startTimeTicks
+            startTimeTicks: startingFromCurrentItem
+                ? item.userData?.playbackPositionTicks
+                : playbackPlan?.startTimeTicks
         )
     }
 
@@ -735,8 +751,26 @@ struct PlayerView: View {
             Task { @MainActor in
                 currentPlaybackSeconds = max(time.seconds, 0)
                 isBuffering = player.timeControlStatus == .waitingToPlayAtSpecifiedRate
+                if let duration = player.currentItem?.duration.seconds,
+                   duration.isFinite,
+                   time.seconds >= max(0, duration - 0.25) {
+                    await advancePlaylistIfNeeded()
+                }
             }
         }
+    }
+
+    private func advancePlaylistIfNeeded() async {
+        guard !isAdvancingPlaylist,
+              currentPlaylistIndex < playlist.count - 1 else {
+            return
+        }
+        isAdvancingPlaylist = true
+        currentPlaylistIndex += 1
+        selectedAudioIndex = nil
+        selectedSubtitleIndex = nil
+        await preparePlayback(startingFromCurrentItem: true)
+        isAdvancingPlaylist = false
     }
 
     private func observePlaybackStatus(_ player: AVPlayer) {
@@ -763,7 +797,8 @@ struct PlayerView: View {
     }
 
     private var shouldPromptForNextEpisode: Bool {
-        guard nextEpisode != nil,
+        guard currentPlaylistIndex == playlist.count - 1,
+              nextEpisode != nil,
               let durationTicks = item.runTimeTicks else {
             return false
         }

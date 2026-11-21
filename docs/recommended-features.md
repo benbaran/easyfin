@@ -49,7 +49,7 @@ This document is the short, prioritized product roadmap for EasyFin. For detaile
 
 ## Differentiating features
 
-- [ ] Playlists
+- [x] Playlists with create, rename, delete, ordering, and queue playback
 - [ ] Music, artists, albums, lyrics, and Instant Mix
 - [ ] Live TV, guide, DVR, and recordings
 - [ ] SyncPlay
@@ -64,4 +64,4 @@ This document is the short, prioritized product roadmap for EasyFin. For detaile
 
 ## Recommended next milestone
 
-Implement **playlists and a focused music-library player**. This adds a differentiating everyday workflow while continuing to reuse the reliable browsing and playback foundation.
+Implement **a focused music-library player** for songs, artists, albums, lyrics, and Instant Mix. This builds on the new playlist queue and sequential playback foundation.

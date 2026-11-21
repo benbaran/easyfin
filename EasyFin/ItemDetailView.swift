@@ -16,6 +16,7 @@ struct ItemDetailView: View {
     @State private var isPlayed = false
     @State private var isFavorite = false
     @State private var actionError: String?
+    @State private var isPickingPlaylist = false
 
     var body: some View {
         ScrollView {
@@ -63,6 +64,11 @@ struct ItemDetailView: View {
             if !isShowing {
                 Task { await appState.loadResumeItems() }
                 Task { await appState.loadNextUpItems() }
+            }
+        }
+        .sheet(isPresented: $isPickingPlaylist) {
+            PlaylistPickerView(item: displayedItem) {
+                actionError = nil
             }
         }
     }
@@ -157,6 +163,14 @@ struct ItemDetailView: View {
                         isFavorite ? "Remove Favorite" : "Add to Favorites",
                         systemImage: isFavorite ? "heart.fill" : "heart"
                     )
+                }
+                if displayedItem.isPlayable {
+                    Button {
+                        isPickingPlaylist = true
+                    } label: {
+                        Label("Add to Playlist", systemImage: "music.note.list")
+                    }
+                    .accessibilityIdentifier("addToPlaylistButton")
                 }
             } label: {
                 Image(systemName: "ellipsis.circle.fill")
