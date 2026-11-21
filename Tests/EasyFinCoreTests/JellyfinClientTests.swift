@@ -527,6 +527,63 @@ struct JellyfinClientTests {
     }
 
     @Test
+    func loadsChaptersSegmentsAndTrickplayMetadata() async throws {
+        URLProtocolStub.handler = { request in
+            switch request.url?.path {
+            case "/Items/movie-id":
+                return response(
+                    to: request,
+                    json: """
+                    {
+                      "Chapters": [
+                        {"StartPositionTicks":0,"Name":"Opening"},
+                        {"StartPositionTicks":600000000,"Name":"The story"}
+                      ],
+                      "Trickplay": {
+                        "320": {
+                          "default": {
+                            "Width":320,
+                            "Height":180,
+                            "TileWidth":10,
+                            "TileHeight":10,
+                            "ThumbnailCount":150,
+                            "Interval":10000
+                          }
+                        }
+                      }
+                    }
+                    """
+                )
+            case "/MediaSegments/movie-id":
+                return response(
+                    to: request,
+                    json: #"{"Items":[{"Id":"intro","Type":"Intro","StartTicks":0,"EndTicks":600000000}]}"#
+                )
+            case "/Videos/movie-id/Trickplay/320/0.jpg":
+                return response(to: request, json: "")
+            default:
+                return response(to: request, status: 404)
+            }
+        }
+        defer { URLProtocolStub.handler = nil }
+
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+        let context = try await client.playbackContext(for: "movie-id")
+
+        #expect(context.chapters.map(\.name) == ["Opening", "The story"])
+        #expect(context.segments.first?.actionTitle == "Skip Intro")
+        #expect(context.trickplay?.width == 320)
+        #expect(context.trickplay?.tilePosition(for: 35)?.tileIndex == 0)
+        #expect(context.trickplay?.tilePosition(for: 1_001)?.tileIndex == 1)
+        #expect(try await client.trickplayTile(
+            itemID: "movie-id",
+            tileIndex: 0,
+            width: 320,
+            mediaSourceID: "source-id"
+        ).isEmpty)
+    }
+
+    @Test
     func mapsHTTPDecodeAndTransportErrors() async {
         do {
             URLProtocolStub.handler = { request in

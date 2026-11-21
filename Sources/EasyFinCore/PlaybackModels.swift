@@ -51,6 +51,107 @@ public struct PlaybackTrack: Equatable, Hashable, Identifiable, Sendable {
     }
 }
 
+public struct PlaybackContext: Equatable, Sendable {
+        public let chapters: [PlaybackChapter]
+        public let segments: [PlaybackSegment]
+        public let trickplay: TrickplaySpec?
+
+        public init(
+            chapters: [PlaybackChapter],
+            segments: [PlaybackSegment],
+            trickplay: TrickplaySpec?
+        ) {
+            self.chapters = chapters
+            self.segments = segments
+            self.trickplay = trickplay
+        }
+}
+
+public struct PlaybackChapter: Equatable, Identifiable, Sendable {
+        public let id: Int
+        public let name: String
+        public let startTicks: Int64
+
+        public init(id: Int, name: String, startTicks: Int64) {
+            self.id = id
+            self.name = name
+            self.startTicks = startTicks
+        }
+}
+
+public struct PlaybackSegment: Equatable, Identifiable, Sendable {
+        public let id: String
+        public let type: String
+        public let startTicks: Int64
+        public let endTicks: Int64
+
+        public init(id: String, type: String, startTicks: Int64, endTicks: Int64) {
+            self.id = id
+            self.type = type
+            self.startTicks = startTicks
+            self.endTicks = endTicks
+        }
+
+        public var actionTitle: String? {
+            switch type {
+            case "Intro", "Recap", "Preview":
+                return "Skip Intro"
+            case "Outro":
+                return "Skip Credits"
+            default:
+                return nil
+            }
+        }
+}
+
+public struct TrickplaySpec: Equatable, Sendable {
+        public let width: Int
+        public let thumbnailWidth: Int
+        public let thumbnailHeight: Int
+        public let tileWidth: Int
+        public let tileHeight: Int
+        public let thumbnailCount: Int
+        public let intervalMilliseconds: Int
+
+        public init(
+            width: Int,
+            thumbnailWidth: Int,
+            thumbnailHeight: Int,
+            tileWidth: Int,
+            tileHeight: Int,
+            thumbnailCount: Int,
+            intervalMilliseconds: Int
+        ) {
+            self.width = width
+            self.thumbnailWidth = thumbnailWidth
+            self.thumbnailHeight = thumbnailHeight
+            self.tileWidth = tileWidth
+            self.tileHeight = tileHeight
+            self.thumbnailCount = thumbnailCount
+            self.intervalMilliseconds = intervalMilliseconds
+        }
+
+        public func tilePosition(for seconds: Double) -> TrickplayTilePosition? {
+            guard intervalMilliseconds > 0 else { return nil }
+            let thumbnailIndex = Int(seconds * 1_000) / intervalMilliseconds
+            guard thumbnailIndex >= 0, thumbnailIndex < thumbnailCount else { return nil }
+            let thumbnailsPerTile = tileWidth * tileHeight
+            guard thumbnailsPerTile > 0 else { return nil }
+            let position = thumbnailIndex % thumbnailsPerTile
+            return TrickplayTilePosition(
+                tileIndex: thumbnailIndex / thumbnailsPerTile,
+                column: position % tileWidth,
+                row: position / tileWidth
+            )
+        }
+}
+
+public struct TrickplayTilePosition: Equatable, Sendable {
+    public let tileIndex: Int
+    public let column: Int
+    public let row: Int
+}
+
 struct PlaybackInfoResponse: Decodable {
     let mediaSources: [MediaSourceInfo]
     let playSessionId: String?
@@ -60,6 +161,66 @@ struct PlaybackInfoResponse: Decodable {
         case mediaSources = "MediaSources"
         case playSessionId = "PlaySessionId"
         case errorCode = "ErrorCode"
+    }
+}
+
+struct PlaybackMetadataResponse: Decodable {
+        let chapters: [ChapterInfo]?
+        let trickplay: [String: [String: TrickplayInfoDto?]]?
+
+        enum CodingKeys: String, CodingKey {
+            case chapters = "Chapters"
+            case trickplay = "Trickplay"
+        }
+}
+
+struct ChapterInfo: Decodable {
+        let startPositionTicks: Int64
+        let name: String?
+
+        enum CodingKeys: String, CodingKey {
+            case startPositionTicks = "StartPositionTicks"
+            case name = "Name"
+        }
+}
+
+struct TrickplayInfoDto: Decodable {
+        let width: Int
+        let height: Int
+        let tileWidth: Int
+        let tileHeight: Int
+        let thumbnailCount: Int
+        let interval: Int
+
+        enum CodingKeys: String, CodingKey {
+            case width = "Width"
+            case height = "Height"
+            case tileWidth = "TileWidth"
+            case tileHeight = "TileHeight"
+            case thumbnailCount = "ThumbnailCount"
+            case interval = "Interval"
+        }
+}
+
+struct MediaSegmentResult: Decodable {
+        let items: [MediaSegmentDto]
+
+        enum CodingKeys: String, CodingKey {
+            case items = "Items"
+        }
+}
+
+struct MediaSegmentDto: Decodable {
+        let id: String
+        let type: String
+        let startTicks: Int64
+        let endTicks: Int64
+
+        enum CodingKeys: String, CodingKey {
+            case id = "Id"
+            case type = "Type"
+            case startTicks = "StartTicks"
+            case endTicks = "EndTicks"
     }
 }
 

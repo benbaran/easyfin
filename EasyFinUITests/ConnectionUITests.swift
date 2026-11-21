@@ -63,6 +63,12 @@ final class ConnectionUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Demo playback"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["trackMenuButton"].exists)
         XCTAssertTrue(app.otherElements["airPlayButton"].exists)
+        XCTAssertTrue(app.buttons["chaptersButton"].exists)
+        XCTAssertTrue(app.buttons["skipSegmentButton"].exists)
+        app.buttons["chaptersButton"].tap()
+        XCTAssertTrue(app.staticTexts["Choose a moment"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["The journey begins"].waitForExistence(timeout: 5))
+        app.buttons["Done"].tap()
     }
 
     @MainActor

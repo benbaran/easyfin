@@ -371,6 +371,82 @@ public final class JellyfinClient: @unchecked Sendable {
         throw JellyfinClientError.noCompatiblePlayback
     }
 
+    public func playbackContext(for itemID: String) async throws -> PlaybackContext {
+        let metadata: PlaybackMetadataResponse = try await request(
+            path: "Items/\(itemID)",
+            query: ["fields": "Chapters,Trickplay"]
+        )
+        let segmentResult: MediaSegmentResult? = try? await request(
+            path: "MediaSegments/\(itemID)",
+            query: [:]
+        )
+        let chapters = (metadata.chapters ?? []).enumerated().map { index, chapter in
+            PlaybackChapter(
+                id: index,
+                name: chapter.name ?? "Chapter \(index + 1)",
+                startTicks: chapter.startPositionTicks
+            )
+        }
+        let segments = (segmentResult?.items ?? []).map {
+            PlaybackSegment(
+                id: $0.id,
+                type: $0.type,
+                startTicks: $0.startTicks,
+                endTicks: $0.endTicks
+            )
+        }
+        let trickplay = metadata.trickplay?
+            .compactMap { width, values -> TrickplaySpec? in
+                guard let widthValue = Int(width),
+                      let info = values.values.compactMap({ $0 }).first else {
+                    return nil
+                }
+                return TrickplaySpec(
+                    width: widthValue,
+                    thumbnailWidth: info.width,
+                    thumbnailHeight: info.height,
+                    tileWidth: info.tileWidth,
+                    tileHeight: info.tileHeight,
+                    thumbnailCount: info.thumbnailCount,
+                    intervalMilliseconds: info.interval
+                )
+            }
+            .min { lhs, rhs in
+                abs(lhs.width - 320) < abs(rhs.width - 320)
+            }
+        return PlaybackContext(
+            chapters: chapters,
+            segments: segments,
+            trickplay: trickplay
+        )
+    }
+
+    public func trickplayTile(
+        itemID: String,
+        tileIndex: Int,
+        width: Int,
+        mediaSourceID: String?
+    ) async throws -> Data {
+        let request = authenticatedRequest(
+            path: "Videos/\(itemID)/Trickplay/\(width)/\(tileIndex).jpg",
+            query: mediaSourceID.map { ["mediaSourceId": $0] } ?? [:]
+        )
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await urlSession.data(for: request)
+        } catch {
+            throw JellyfinClientError.transport(error.localizedDescription)
+        }
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw JellyfinClientError.invalidResponse
+        }
+        guard (200...299).contains(httpResponse.statusCode) else {
+            throw JellyfinClientError.requestFailed(httpResponse.statusCode)
+        }
+        return data
+    }
+
     public func reportPlaybackStarted(_ plan: PlaybackPlan) async throws {
         try await reportPlayback(
             path: "Sessions/Playing",
