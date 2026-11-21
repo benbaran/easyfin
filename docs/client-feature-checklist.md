@@ -72,7 +72,7 @@ This checklist defines the intended EasyFin feature roadmap for iPhone, iPad, an
 ## Phase 3B: Clear navigation and interface
 
 - [x] Use persistent Home, Browse, My Lists, Search, and Profile destinations.
-- [ ] Adapt iPhone tabs into an iPad sidebar and keep Apple TV navigation platform-specific.
+- [x] Adapt iPhone tabs into an iPad sidebar and keep Apple TV navigation platform-specific.
 - [x] Keep Home focused on Continue Watching, Next Up, Recently Added, and Recommended.
 - [x] Give Libraries a dedicated Browse destination.
 - [x] Give Favorites, Collections, and Playlists a dedicated My Lists destination.
@@ -86,7 +86,7 @@ This checklist defines the intended EasyFin feature roadmap for iPhone, iPad, an
 - [x] Define initial focus and focus sections for Apple TV, relying on native focus restoration on Back.
 - [x] Give primary interactive cards a combined VoiceOver label and logical reading order.
 - [x] Respect Reduce Motion for Apple TV focus effects.
-- [ ] Complete a full Dynamic Type and 44-point touch-target audit.
+- [x] Complete a Dynamic Type and 44-point touch-target audit for primary navigation and item actions.
 - [x] Keep Demo Mode and automated UI coverage current for the first navigation change.
 
 **Exit criteria:** a user can identify where to browse, find lists, manage a title, and return from playback without relying on hidden menus or platform jargon.

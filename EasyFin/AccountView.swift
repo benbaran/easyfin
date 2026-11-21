@@ -131,9 +131,11 @@ private struct ProfileRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(profile.session.username)
                     .font(.headline)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text(profile.serverName)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             Spacer()
@@ -147,6 +149,7 @@ private struct ProfileRow: View {
                     .foregroundStyle(.tertiary)
             }
         }
+        .frame(minHeight: 60)
         .padding(.vertical, 6)
     }
 }

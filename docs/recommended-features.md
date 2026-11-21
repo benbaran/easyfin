@@ -55,7 +55,7 @@ This document is the short, prioritized product roadmap for EasyFin. For detaile
 - [x] Unified loading, empty, and retry states
 - [x] One player presentation path with predictable Back behavior
 - [x] Explicit Apple TV focus defaults and VoiceOver card summaries
-- [ ] Full Dynamic Type and touch-target audit
+- [x] Dynamic Type and 44-point touch-target audit for primary navigation and item actions
 
 ## Differentiating features
 

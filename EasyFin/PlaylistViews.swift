@@ -293,6 +293,7 @@ struct PlaylistPickerView: View {
                     isCreatingPlaylist = true
                 } label: {
                     Label("New Playlist", systemImage: "plus")
+                        .frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .accessibilityIdentifier("new-playlist-from-picker")
             }
