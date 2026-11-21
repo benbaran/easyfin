@@ -204,6 +204,28 @@ final class ConnectionUITests: XCTestCase {
     }
 
     @MainActor
+    func testIPadProfileSwitch() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else {
+            throw XCTSkip("This test verifies iPad profile switching.")
+        }
+        let app = launchApp()
+        let server = app.buttons["confirmDiscoveredServerButton"]
+        XCTAssertTrue(server.waitForExistence(timeout: 5))
+        server.tap()
+        let options = app.buttons["moreSignInOptionsButton"]
+        XCTAssertTrue(options.waitForExistence(timeout: 5))
+        options.tap()
+        app.buttons["quickConnectButton"].tap()
+        let profileTab = app.buttons.matching(NSPredicate(format: "label == 'Profile'")).firstMatch
+        XCTAssertTrue(profileTab.waitForExistence(timeout: 10))
+        profileTab.tap()
+        let kidsProfile = app.buttons["profile-ui-test-kids-user"]
+        XCTAssertTrue(kidsProfile.waitForExistence(timeout: 5))
+        kidsProfile.tap()
+        XCTAssertTrue(kidsProfile.staticTexts["Current"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     private func launchApp(failingLogin: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         var arguments = [

@@ -88,7 +88,7 @@ This checklist defines the intended EasyFin feature roadmap for iPhone, iPad, an
 - [x] Respect Reduce Motion for Apple TV focus effects.
 - [ ] Verify Dynamic Type and 44-point touch targets for primary navigation and item actions.
 - [x] Keep Demo Mode and automated UI coverage current for the first navigation change.
-- [ ] Verify profile switching on iPad; the broader iPad UI journey did not confirm the selected profile state.
+- [x] Verify profile switching on iPad with test fixtures, including tapping the center of a profile row.
 
 **Exit criteria:** a user can identify where to browse, find lists, manage a title, and return from playback without relying on hidden menus or platform jargon.
 
