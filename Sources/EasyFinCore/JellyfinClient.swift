@@ -430,6 +430,48 @@ public final class JellyfinClient: @unchecked Sendable {
         return result.items
     }
 
+    public func musicArtists() async throws -> [JellyfinItem] {
+        let result: ItemsResponse = try await request(
+            path: "Artists",
+            query: [
+                "userId": session.userID,
+                "sortBy": "SortName",
+                "sortOrder": "Ascending"
+            ]
+        )
+        return result.items
+    }
+
+    public func musicAlbums(artistID: String? = nil) async throws -> [JellyfinItem] {
+        var query = [
+            "userId": session.userID,
+            "includeItemTypes": "MusicAlbum",
+            "recursive": "true",
+            "sortBy": "SortName",
+            "sortOrder": "Ascending"
+        ]
+        if let artistID {
+            query["artistIds"] = artistID
+        }
+        let result: ItemsResponse = try await request(path: "Items", query: query)
+        return result.items
+    }
+
+    public func musicSongs(albumID: String? = nil) async throws -> [JellyfinItem] {
+        var query = [
+            "userId": session.userID,
+            "includeItemTypes": "Audio",
+            "recursive": "true",
+            "sortBy": albumID == nil ? "SortName" : "ParentIndexNumber,IndexNumber,SortName",
+            "sortOrder": "Ascending"
+        ]
+        if let albumID {
+            query["parentId"] = albumID
+        }
+        let result: ItemsResponse = try await request(path: "Items", query: query)
+        return result.items
+    }
+
     public func filterOptions(parentID: String?) async throws -> LibraryFilterOptions {
         var genreQuery = [
             "userId": session.userID,
@@ -551,6 +593,7 @@ public final class JellyfinClient: @unchecked Sendable {
             if source.supportsDirectPlay == true,
                let url = directPlayURL(
                    itemID: item.id,
+                   isAudio: item.type == "Audio",
                    source: source,
                    playSessionID: response.playSessionId,
                    startTimeTicks: requestBody.startTimeTicks
@@ -587,6 +630,7 @@ public final class JellyfinClient: @unchecked Sendable {
             if source.supportsDirectStream == true,
                let url = directPlayURL(
                    itemID: item.id,
+                   isAudio: item.type == "Audio",
                    source: source,
                    playSessionID: response.playSessionId,
                    startTimeTicks: requestBody.startTimeTicks,
@@ -803,13 +847,14 @@ public final class JellyfinClient: @unchecked Sendable {
 
     private func directPlayURL(
         itemID: String,
+        isAudio: Bool,
         source: MediaSourceInfo,
         playSessionID: String?,
         startTimeTicks: Int64,
         static isStatic: Bool = true
     ) -> URL? {
         var components = URLComponents(
-            url: session.serverURL.appendingPathComponent("Videos/\(itemID)/stream"),
+            url: session.serverURL.appendingPathComponent("\(isAudio ? "Audio" : "Videos")/\(itemID)/stream"),
             resolvingAgainstBaseURL: false
         )
         components?.queryItems = [

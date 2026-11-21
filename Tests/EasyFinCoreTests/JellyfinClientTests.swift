@@ -548,6 +548,115 @@ struct JellyfinClientTests {
     }
 
     @Test
+    func browsesMusicWithArtistAndAlbumScopes() async throws {
+        URLProtocolStub.handler = { request in
+            let url = try #require(request.url)
+            let components = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false))
+            let query = Dictionary(uniqueKeysWithValues: (components.queryItems ?? []).map {
+                ($0.name, $0.value ?? "")
+            })
+            #expect(query["userId"] == "user-id")
+            switch url.path {
+            case "/Artists":
+                #expect(query["sortBy"] == "SortName")
+                return response(to: request, json: #"{"Items":[{"Id":"artist","Name":"Artist","Type":"MusicArtist"}],"TotalRecordCount":1}"#)
+            case "/Items":
+                if query["includeItemTypes"] == "MusicAlbum" {
+                    #expect(query["artistIds"] == "artist")
+                    #expect(query["recursive"] == "true")
+                    return response(to: request, json: #"{"Items":[{"Id":"album","Name":"Album","Type":"MusicAlbum"}],"TotalRecordCount":1}"#)
+                }
+                #expect(query["includeItemTypes"] == "Audio")
+                #expect(query["parentId"] == "album")
+                #expect(query["sortBy"] == "ParentIndexNumber,IndexNumber,SortName")
+                return response(
+                    to: request,
+                    json: #"{"Items":[{"Id":"song","Name":"Song","Type":"Audio","Artists":["Artist"],"Album":"Album"}],"TotalRecordCount":1}"#
+                )
+            default:
+                Issue.record("Unexpected music request path")
+                return response(to: request, status: 404)
+            }
+        }
+        defer { URLProtocolStub.handler = nil }
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+        #expect(try await client.musicArtists().first?.name == "Artist")
+        #expect(try await client.musicAlbums(artistID: "artist").first?.name == "Album")
+        let song = try #require(await client.musicSongs(albumID: "album").first)
+        #expect(song.artists == ["Artist"])
+        #expect(song.album == "Album")
+    }
+
+    @Test
+    func negotiatesAudioPlaybackUsingAudioStream() async throws {
+        URLProtocolStub.handler = { request in
+            #expect(request.url?.path == "/Items/song/PlaybackInfo")
+            let body = try #require(request.bodyData())
+            let payload = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
+            let profile = try #require(payload["DeviceProfile"] as? [String: Any])
+            let direct = try #require(profile["DirectPlayProfiles"] as? [[String: Any]])
+            let transcoding = try #require(profile["TranscodingProfiles"] as? [[String: Any]])
+            #expect(direct.contains { $0["Type"] as? String == "Audio" })
+            #expect(transcoding.contains { $0["Type"] as? String == "Audio" })
+            return response(
+                to: request,
+                json: #"{"PlaySessionId":"session","MediaSources":[{"Id":"source","Container":"mp3","SupportsDirectPlay":true}]}"#
+            )
+        }
+        defer { URLProtocolStub.handler = nil }
+        let song = JellyfinItem(
+            id: "song", name: "Song", type: "Audio", overview: nil, productionYear: nil,
+            runTimeTicks: nil, imageTags: nil, backdropImageTags: nil, userData: nil
+        )
+        let plan = try await JellyfinClient(
+            session: session(), urlSession: stubbedURLSession()
+        ).playbackPlan(for: song)
+        #expect(plan.url.path == "/Audio/song/stream")
+        #expect(plan.playMethod == "DirectPlay")
+    }
+
+    @Test
+    func browsesAllMusicAndHandlesEmptyLibraries() async throws {
+        URLProtocolStub.handler = { request in
+            let url = try #require(request.url)
+            let components = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false))
+            let query = Dictionary(uniqueKeysWithValues: (components.queryItems ?? []).map {
+                ($0.name, $0.value ?? "")
+            })
+            #expect(url.path == "/Items")
+            #expect(query["parentId"] == nil)
+            #expect(query["artistIds"] == nil)
+            #expect(["MusicAlbum", "Audio"].contains(query["includeItemTypes"] ?? ""))
+            #expect(query["sortBy"] == "SortName")
+            return response(to: request, json: #"{"Items":[],"TotalRecordCount":0}"#)
+        }
+        defer { URLProtocolStub.handler = nil }
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+        #expect(try await client.musicAlbums().isEmpty)
+        #expect(try await client.musicSongs().isEmpty)
+    }
+
+    @Test
+    func usesServerTranscodeForUnsupportedAudio() async throws {
+        URLProtocolStub.handler = { request in
+            response(
+                to: request,
+                json: #"{"PlaySessionId":"session","MediaSources":[{"Id":"source","SupportsDirectPlay":false,"SupportsTranscoding":true,"TranscodingUrl":"/Audio/song/stream.mp3"}]}"#
+            )
+        }
+        defer { URLProtocolStub.handler = nil }
+        let song = JellyfinItem(
+            id: "song", name: "Song", type: "Audio", overview: nil, productionYear: nil,
+            runTimeTicks: nil, imageTags: nil, backdropImageTags: nil, userData: nil
+        )
+        let plan = try await JellyfinClient(
+            session: session(), urlSession: stubbedURLSession()
+        ).playbackPlan(for: song)
+        #expect(plan.url.path == "/Audio/song/stream.mp3")
+        #expect(plan.playMethod == "Transcode")
+    }
+
+    @Test
     func negotiatesDirectPlayBeforeTranscoding() async throws {
         URLProtocolStub.handler = { request in
             #expect(request.url?.path == "/Items/movie-id/PlaybackInfo")

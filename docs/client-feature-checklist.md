@@ -110,8 +110,9 @@ This checklist defines the intended EasyFin feature roadmap for iPhone, iPad, an
 ## Phase 5: Differentiating features
 
 - [x] Add playlists with browse, create, rename, delete, item management, ordering, and automatic queue playback.
-- [ ] Add a dedicated music player and music library navigation.
-- [ ] Add artists, albums, songs, lyrics, and Instant Mix where practical.
+- [x] Add fixture-tested artist, album, and song navigation and a simple music player and queue.
+- [ ] Verify music playback, transcoding, and automatic queue advancement against a real Jellyfin server on iOS and tvOS.
+- [ ] Add lyrics and Instant Mix where practical.
 - [ ] Add SyncPlay group playback.
 - [ ] Add Live TV channel browsing and guide data.
 - [ ] Add Live TV playback and recordings.

@@ -437,6 +437,18 @@ final class AppState {
         [Self.uiTestDetailItem, Self.uiTestNextUpItem, Self.uiTestCollection]
     }
 
+    func demoMusicArtists() -> [JellyfinItem] {
+        [Self.demoMusicArtist]
+    }
+
+    func demoMusicAlbums(artistID: String?) -> [JellyfinItem] {
+        artistID == nil || artistID == Self.demoMusicArtist.id ? [Self.demoMusicAlbum] : []
+    }
+
+    func demoMusicSongs(albumID: String?) -> [JellyfinItem] {
+        albumID == nil || albumID == Self.demoMusicAlbum.id ? Self.demoMusicTracks : []
+    }
+
     func demoFilterOptions() -> LibraryFilterOptions {
         LibraryFilterOptions(
             genres: ["Adventure", "Drama", "Family"],
@@ -722,6 +734,46 @@ final class AppState {
         userData: nil
     )
 
+    private static let demoMusicArtist = JellyfinItem(
+        id: "demo-artist",
+        name: "The Northlights",
+        type: "MusicArtist",
+        overview: nil,
+        productionYear: nil,
+        runTimeTicks: nil,
+        imageTags: nil,
+        backdropImageTags: nil,
+        userData: nil
+    )
+
+    private static let demoMusicAlbum = JellyfinItem(
+        id: "demo-album",
+        name: "Morning Roads",
+        type: "MusicAlbum",
+        overview: nil,
+        productionYear: 2025,
+        artists: ["The Northlights"],
+        runTimeTicks: nil,
+        imageTags: nil,
+        backdropImageTags: nil,
+        userData: nil
+    )
+
+    private static let demoMusicTracks = [
+        JellyfinItem(
+            id: "demo-song-1", name: "First Light", type: "Audio", overview: nil,
+            productionYear: 2025, indexNumber: 1, artists: ["The Northlights"],
+            album: "Morning Roads", runTimeTicks: 1_800_000_000,
+            imageTags: nil, backdropImageTags: nil, userData: nil
+        ),
+        JellyfinItem(
+            id: "demo-song-2", name: "Open Sky", type: "Audio", overview: nil,
+            productionYear: 2025, indexNumber: 2, artists: ["The Northlights"],
+            album: "Morning Roads", runTimeTicks: 2_100_000_000,
+            imageTags: nil, backdropImageTags: nil, userData: nil
+        )
+    ]
+
     private static let uiTestNextUpItem = JellyfinItem(
         id: "demo-episode",
         name: "A New Beginning",
@@ -785,6 +837,8 @@ final class AppState {
             parentIndexNumber: item.parentIndexNumber,
             indexNumber: item.indexNumber,
             seriesID: item.seriesID,
+            artists: item.artists,
+            album: item.album,
             officialRating: item.officialRating,
             communityRating: item.communityRating,
             genres: item.genres,
@@ -816,6 +870,8 @@ final class AppState {
             parentIndexNumber: item.parentIndexNumber,
             indexNumber: item.indexNumber,
             seriesID: item.seriesID,
+            artists: item.artists,
+            album: item.album,
             officialRating: item.officialRating,
             communityRating: item.communityRating,
             genres: item.genres,

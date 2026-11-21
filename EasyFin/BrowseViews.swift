@@ -20,22 +20,33 @@ struct BrowseView: View {
                     LoadingStateView("Loading your library...")
                 } else {
                     ScrollView {
-                        LazyVGrid(columns: columns, spacing: 24) {
-                            ForEach(appState.libraries) { library in
-                                NavigationLink(value: library) {
-                                    ItemCard(item: library, client: appState.client)
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityIdentifier("browse-library-\(library.id)")
+                        VStack(alignment: .leading, spacing: 24) {
+                            NavigationLink {
+                                MusicHomeView()
+                            } label: {
+                                Label("Music", systemImage: "music.note")
+                                    .font(.headline)
+                                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            }
+                            .accessibilityIdentifier("browse-music")
+
+                            LazyVGrid(columns: columns, spacing: 24) {
+                                ForEach(appState.libraries) { library in
+                                    NavigationLink(value: library) {
+                                        ItemCard(item: library, client: appState.client)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityIdentifier("browse-library-\(library.id)")
 #if os(tvOS)
-                                .focused($focusedLibraryID, equals: library.id)
+                                    .focused($focusedLibraryID, equals: library.id)
+#endif
+                                }
+#if os(tvOS)
+                                .focusSection()
 #endif
                             }
                         }
                         .padding()
-#if os(tvOS)
-                        .focusSection()
-#endif
                     }
                 }
             }
@@ -58,6 +69,155 @@ struct BrowseView: View {
 #else
         [GridItem(.adaptive(minimum: 150), spacing: 18)]
 #endif
+    }
+}
+
+private enum MusicCategory {
+    case artists
+    case albums(artistID: String?)
+    case songs(albumID: String?)
+}
+
+private struct MusicHomeView: View {
+    var body: some View {
+        List {
+            NavigationLink {
+                MusicListView(title: "Artists", category: .artists)
+            } label: {
+                Label("Artists", systemImage: "person.2")
+            }
+            .accessibilityIdentifier("music-artists")
+            NavigationLink {
+                MusicListView(title: "Albums", category: .albums(artistID: nil))
+            } label: {
+                Label("Albums", systemImage: "square.stack")
+            }
+            .accessibilityIdentifier("music-albums")
+            NavigationLink {
+                MusicListView(title: "Songs", category: .songs(albumID: nil))
+            } label: {
+                Label("Songs", systemImage: "music.note.list")
+            }
+            .accessibilityIdentifier("music-songs")
+        }
+        .navigationTitle("Music")
+    }
+}
+
+private struct MusicListView: View {
+    @Environment(AppState.self) private var appState
+    let title: String
+    let category: MusicCategory
+    @State private var items: [JellyfinItem] = []
+    @State private var isLoading = true
+    @State private var errorMessage: String?
+
+    var body: some View {
+        Group {
+            if isLoading {
+                LoadingStateView("Loading music...")
+            } else if let errorMessage {
+                PrimaryErrorView(title: "Couldn't load your music", message: errorMessage) {
+                    Task { await load() }
+                }
+            } else if items.isEmpty {
+                ContentUnavailableView(
+                    "No music here yet",
+                    systemImage: "music.note",
+                    description: Text("Add music to your library and try again.")
+                )
+            } else {
+                List {
+                    if case .songs = category {
+                        Button {
+                            appState.play(items[0], queue: items)
+                        } label: {
+                            Label("Play All", systemImage: "play.fill")
+                        }
+                        .accessibilityIdentifier("music-play-all")
+                    }
+                    ForEach(items) { item in
+                        musicRow(item)
+                    }
+                }
+            }
+        }
+        .navigationTitle(title)
+        .task { await load() }
+    }
+
+    @ViewBuilder
+    private func musicRow(_ item: JellyfinItem) -> some View {
+        switch category {
+        case .artists:
+            NavigationLink {
+                MusicListView(title: item.name, category: .albums(artistID: item.id))
+            } label: {
+                Label(item.name, systemImage: "person.fill")
+            }
+            .accessibilityIdentifier("music-artist-\(item.id)")
+        case .albums:
+            NavigationLink {
+                MusicListView(title: item.name, category: .songs(albumID: item.id))
+            } label: {
+                musicLabel(item, symbol: "square.stack")
+            }
+            .accessibilityIdentifier("music-album-\(item.id)")
+        case .songs:
+            Button {
+                appState.play(item, queue: items)
+            } label: {
+                musicLabel(item, symbol: "music.note")
+            }
+            .accessibilityIdentifier("music-song-\(item.id)")
+        }
+    }
+
+    private func musicLabel(_ item: JellyfinItem, symbol: String) -> some View {
+        Label {
+            VStack(alignment: .leading) {
+                Text(item.name)
+                if let artists = item.artists, !artists.isEmpty {
+                    Text(artists.joined(separator: ", "))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        } icon: {
+            Image(systemName: symbol)
+        }
+    }
+
+    private func load() async {
+        isLoading = true
+        defer { isLoading = false }
+        do {
+            if AppState.isFixtureMode {
+                switch category {
+                case .artists:
+                    items = appState.demoMusicArtists()
+                case .albums(let artistID):
+                    items = appState.demoMusicAlbums(artistID: artistID)
+                case .songs(let albumID):
+                    items = appState.demoMusicSongs(albumID: albumID)
+                }
+            } else {
+                guard let client = appState.client else {
+                    throw JellyfinClientError.unauthorized
+                }
+                switch category {
+                case .artists:
+                    items = try await client.musicArtists()
+                case .albums(let artistID):
+                    items = try await client.musicAlbums(artistID: artistID)
+                case .songs(let albumID):
+                    items = try await client.musicSongs(albumID: albumID)
+                }
+            }
+            errorMessage = nil
+        } catch {
+            errorMessage = UserFacingError.message(for: error)
+        }
     }
 }
 

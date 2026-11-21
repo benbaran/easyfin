@@ -25,10 +25,12 @@ struct PlayerView: View {
     @State private var lastPreviewTileIndex: Int?
     @State private var positionObserver: Any?
     @State private var itemStatusObserver: NSKeyValueObservation?
+    @State private var playerStatusObserver: NSKeyValueObservation?
     @State private var isBuffering = false
     @State private var nextEpisode: JellyfinItem?
     @State private var currentPlaylistIndex = 0
     @State private var isAdvancingPlaylist = false
+    @State private var isMusicPlaying = true
     @State private var playlist: [JellyfinItem]
     @StateObject private var remoteControls = PlaybackRemoteControls()
     private let preferencesStore = PlaybackPreferencesStore()
@@ -50,43 +52,47 @@ struct PlayerView: View {
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            if let player {
-                ZStack {
+            if let errorMessage {
+                playbackError(errorMessage)
+            } else if let player {
+                if item.type == "Audio" {
+                    musicPlayer(player)
+                } else {
+                    ZStack {
 #if os(iOS)
-                    NativePlayerView(
-                        player: player
-                    )
-                    .ignoresSafeArea()
-#else
-                    NativePlayerView(player: player)
+                        NativePlayerView(
+                            player: player
+                        )
                         .ignoresSafeArea()
+#else
+                        NativePlayerView(player: player)
+                            .ignoresSafeArea()
 #endif
-                    if AppState.isFixtureMode {
-                        demoPlaybackOverlay
-                    }
-                    if isBuffering && !AppState.isFixtureMode {
-                        VStack(spacing: 12) {
-                            ProgressView()
-                                .scaleEffect(1.2)
-                            Text("Getting the video ready…")
-                                .font(.headline)
+                        if AppState.isFixtureMode {
+                            demoPlaybackOverlay
                         }
-                        .foregroundStyle(.white)
-                        .padding(24)
-                        .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 18))
+                        if isBuffering && !AppState.isFixtureMode {
+                            VStack(spacing: 12) {
+                                ProgressView()
+                                    .scaleEffect(1.2)
+                                Text("Getting the video ready…")
+                                    .font(.headline)
+                            }
+                            .foregroundStyle(.white)
+                            .padding(24)
+                            .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 18))
+                        }
                     }
                 }
-            } else if let errorMessage {
-                playbackError(errorMessage)
             } else {
-                ProgressView("Getting your video ready...")
+                ProgressView(item.type == "Audio" ? "Getting your music ready..." : "Getting your video ready...")
                     .tint(.white)
                     .foregroundStyle(.white)
             }
         }
 #if os(tvOS)
         .onPlayPauseCommand(perform: togglePlayback)
-        .onMoveCommand(perform: handleRemoteMove)
+        .videoMoveCommands(enabled: item.type != "Audio", perform: handleRemoteMove)
         .onExitCommand(perform: handleExitCommand)
 #endif
         .task {
@@ -94,6 +100,18 @@ struct PlayerView: View {
         }
         .onDisappear {
             stopPlayback()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .AVPlayerItemDidPlayToEndTime)) { notification in
+            guard item.type == "Audio",
+                  let finishedItem = notification.object as? AVPlayerItem,
+                  finishedItem === player?.currentItem else { return }
+            if currentPlaylistIndex == playlist.count - 1 {
+                player?.seek(to: .zero)
+                player?.pause()
+                isMusicPlaying = false
+            } else {
+                Task { await advancePlaylistIfNeeded() }
+            }
         }
 #if os(iOS)
         .overlay(alignment: .topLeading) {
@@ -118,7 +136,7 @@ struct PlayerView: View {
                     .accessibilityLabel("Choose playback destination")
                     .accessibilityIdentifier("airPlayButton")
 #endif
-                if !playbackContext.chapters.isEmpty || playbackContext.trickplay != nil {
+                if item.type != "Audio", !playbackContext.chapters.isEmpty || playbackContext.trickplay != nil {
                     Button {
                         previewSeconds = currentPlaybackSeconds
                         isShowingTimeline = true
@@ -132,14 +150,14 @@ struct PlayerView: View {
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("chaptersButton")
                 }
-                if playbackPlan != nil {
+                if item.type != "Audio", playbackPlan != nil {
                     trackMenu
                 }
             }
             .padding(24)
         }
         .overlay(alignment: .bottomTrailing) {
-            if let segment = activeSkipSegment,
+            if item.type != "Audio", let segment = activeSkipSegment,
                let title = segment.actionTitle {
                 Button {
                     seek(to: Double(segment.endTicks) / 10_000_000)
@@ -187,11 +205,87 @@ struct PlayerView: View {
         playlist[min(currentPlaylistIndex, playlist.count - 1)]
     }
 
+    private func musicPlayer(_ player: AVPlayer) -> some View {
+        ScrollView {
+            VStack(spacing: 24) {
+                Image(systemName: "music.note")
+                    .font(.system(size: 80))
+                    .frame(width: 200, height: 200)
+                    .background(.purple.gradient, in: RoundedRectangle(cornerRadius: 24))
+                Text("Now Playing")
+                    .font(.headline)
+                    .foregroundStyle(.secondary)
+                Text(item.name)
+                    .font(.title.bold())
+                    .accessibilityIdentifier("music-now-playing")
+                if let artists = item.artists, !artists.isEmpty {
+                    Text(artists.joined(separator: ", "))
+                }
+                if let album = item.album {
+                    Text(album)
+                        .foregroundStyle(.secondary)
+                }
+                if AppState.isFixtureMode {
+                    Text("Demo playback")
+                        .foregroundStyle(.secondary)
+                }
+                HStack(spacing: 24) {
+                    Button {
+                        Task { await playMusicTrack(at: currentPlaylistIndex - 1) }
+                    } label: {
+                        Label("Previous", systemImage: "backward.end.fill")
+                    }
+                    .disabled(currentPlaylistIndex == 0 || isAdvancingPlaylist)
+                    .accessibilityIdentifier("music-previous")
+                    Button {
+                        toggleMusicPlayback(player)
+                    } label: {
+                        Label(isMusicPlaying ? "Pause" : "Play", systemImage: isMusicPlaying ? "pause.fill" : "play.fill")
+                    }
+                    .accessibilityIdentifier("music-play-pause")
+                    Button {
+                        Task { await advancePlaylistIfNeeded() }
+                    } label: {
+                        Label("Next", systemImage: "forward.end.fill")
+                    }
+                    .disabled(currentPlaylistIndex >= playlist.count - 1 || isAdvancingPlaylist)
+                    .accessibilityIdentifier("music-next")
+                }
+                .buttonStyle(.bordered)
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Up Next")
+                        .font(.headline)
+                    ForEach(Array(playlist.enumerated()), id: \.offset) { index, track in
+                        Button {
+                            Task { await playMusicTrack(at: index) }
+                        } label: {
+                            HStack {
+                                Text(track.name)
+                                Spacer()
+                                if index == currentPlaylistIndex {
+                                    Text("Playing")
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                        }
+                        .disabled(isAdvancingPlaylist || index == currentPlaylistIndex)
+                        .accessibilityIdentifier("music-queue-\(index)")
+                    }
+                }
+                .frame(maxWidth: 560)
+            }
+            .padding(48)
+            .frame(maxWidth: .infinity)
+        }
+        .foregroundStyle(.white)
+    }
+
     private func playbackError(_ message: String) -> some View {
         VStack(spacing: 18) {
             Image(systemName: "exclamationmark.triangle")
                 .font(.system(size: 56))
-            Text("This video couldn't start")
+            Text(item.type == "Audio" ? "This song couldn't start" : "This video couldn't start")
                 .font(.title2.bold())
             Text(message)
                 .foregroundStyle(.secondary)
@@ -245,7 +339,10 @@ struct PlayerView: View {
                 selectedSubtitleIndex = plan.selectedSubtitleIndex
                 nextPlayer.defaultRate = playbackSpeed
                 currentPlaybackSeconds = Double(plan.startTimeTicks) / 10_000_000
-                loadPlaybackContext(for: item.id)
+                isMusicPlaying = true
+                if item.type != "Audio" {
+                    loadPlaybackContext(for: item.id)
+                }
                 remoteControls.start(
                     player: nextPlayer,
                     item: item,
@@ -284,8 +381,11 @@ struct PlayerView: View {
             selectedAudioIndex = plan.selectedAudioIndex
             selectedSubtitleIndex = plan.selectedSubtitleIndex
             currentPlaybackSeconds = Double(plan.startTimeTicks) / 10_000_000
+            isMusicPlaying = true
             installProgressObserver(on: nextPlayer)
-            loadPlaybackContext(for: item.id)
+            if item.type != "Audio" {
+                loadPlaybackContext(for: item.id)
+            }
             remoteControls.start(
                 player: nextPlayer,
                 item: item,
@@ -483,9 +583,23 @@ struct PlayerView: View {
         currentPlaybackSeconds = seconds
     }
 
+    private func toggleMusicPlayback(_ player: AVPlayer) {
+        if isMusicPlaying {
+            player.pause()
+        } else {
+            player.play()
+        }
+        isMusicPlaying.toggle()
+        remoteControls.update(player: player)
+    }
+
 #if os(tvOS)
     private func togglePlayback() {
         guard let player else { return }
+        if item.type == "Audio" {
+            toggleMusicPlayback(player)
+            return
+        }
         if player.timeControlStatus == .playing {
             player.pause()
         } else {
@@ -752,7 +866,7 @@ struct PlayerView: View {
             Task { @MainActor in
                 currentPlaybackSeconds = max(time.seconds, 0)
                 isBuffering = player.timeControlStatus == .waitingToPlayAtSpecifiedRate
-                if let duration = player.currentItem?.duration.seconds,
+                if item.type != "Audio", let duration = player.currentItem?.duration.seconds,
                    duration.isFinite,
                    time.seconds >= max(0, duration - 0.25) {
                     await advancePlaylistIfNeeded()
@@ -774,6 +888,18 @@ struct PlayerView: View {
         isAdvancingPlaylist = false
     }
 
+    private func playMusicTrack(at index: Int) async {
+        guard !isAdvancingPlaylist, playlist.indices.contains(index), index != currentPlaylistIndex else {
+            return
+        }
+        isAdvancingPlaylist = true
+        currentPlaylistIndex = index
+        selectedAudioIndex = nil
+        selectedSubtitleIndex = nil
+        await preparePlayback(startingFromCurrentItem: true)
+        isAdvancingPlaylist = false
+    }
+
     private func playNextEpisode() async {
         guard let nextEpisode else { return }
         isAdvancingPlaylist = true
@@ -787,12 +913,21 @@ struct PlayerView: View {
 
     private func observePlaybackStatus(_ player: AVPlayer) {
         itemStatusObserver?.invalidate()
+        playerStatusObserver?.invalidate()
+        if item.type == "Audio" {
+            playerStatusObserver = player.observe(\.timeControlStatus, options: [.initial, .new]) { observed, _ in
+                Task { @MainActor in
+                    guard observed === self.player else { return }
+                    isMusicPlaying = observed.timeControlStatus != .paused
+                }
+            }
+        }
         itemStatusObserver = player.currentItem?.observe(\.status, options: [.new]) { [weak player] item, _ in
             if item.status == .failed {
                 Task { @MainActor in
                     player?.pause()
-                    errorMessage = item.error?.localizedDescription
-                        ?? "The video connection was interrupted. Try again."
+                    errorMessage = item.error.map { UserFacingError.message(for: $0) }
+                        ?? "Playback was interrupted. Try again."
                 }
             }
         }
@@ -822,6 +957,8 @@ struct PlayerView: View {
         remoteControls.stop()
         itemStatusObserver?.invalidate()
         itemStatusObserver = nil
+        playerStatusObserver?.invalidate()
+        playerStatusObserver = nil
         isBuffering = false
         player?.pause()
         if let progressObserver, let player {
@@ -852,10 +989,30 @@ struct PlayerView: View {
 
     private func configureAudioSession() throws {
         let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.playback, mode: .moviePlayback, options: [.allowAirPlay, .allowBluetoothA2DP])
+        try session.setCategory(
+            .playback,
+            mode: item.type == "Audio" ? .default : .moviePlayback,
+            options: [.allowAirPlay, .allowBluetoothA2DP]
+        )
         try session.setActive(true)
     }
 }
+
+#if os(tvOS)
+private extension View {
+    @ViewBuilder
+    func videoMoveCommands(
+        enabled: Bool,
+        perform: @escaping (MoveCommandDirection) -> Void
+    ) -> some View {
+        if enabled {
+            onMoveCommand(perform: perform)
+        } else {
+            self
+        }
+    }
+}
+#endif
 
 private struct NativePlayerView: UIViewControllerRepresentable {
     let player: AVPlayer

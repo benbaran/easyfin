@@ -143,6 +143,8 @@ struct PlaylistView: View {
                     parentIndexNumber: playlist.parentIndexNumber,
                     indexNumber: playlist.indexNumber,
                     seriesID: playlist.seriesID,
+                    artists: playlist.artists,
+                    album: playlist.album,
                     officialRating: playlist.officialRating,
                     communityRating: playlist.communityRating,
                     genres: playlist.genres,
