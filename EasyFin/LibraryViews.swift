@@ -274,6 +274,7 @@ struct HomeView: View {
 }
 
 private struct ResumeItemCard: View {
+    @Environment(\.isFocused) private var isFocused
     let item: JellyfinItem
     let client: JellyfinClient?
     var isNextUp = false
@@ -332,6 +333,9 @@ private struct ResumeItemCard: View {
             }
         }
         .frame(width: cardWidth, alignment: .leading)
+        .scaleEffect(tvFocusScale)
+        .shadow(color: .black.opacity(isFocused ? 0.4 : 0), radius: isFocused ? 24 : 0)
+        .animation(.easeOut(duration: 0.2), value: isFocused)
     }
 
     private var progressBar: some View {
@@ -384,6 +388,14 @@ private struct ResumeItemCard: View {
         24
 #else
         14
+#endif
+    }
+
+    private var tvFocusScale: CGFloat {
+#if os(tvOS)
+        isFocused ? 1.06 : 1
+#else
+        1
 #endif
     }
 }
@@ -676,6 +688,7 @@ struct ItemListView: View {
 }
 
 struct ItemCard: View {
+    @Environment(\.isFocused) private var isFocused
     let item: JellyfinItem
     let client: JellyfinClient?
 
@@ -714,6 +727,9 @@ struct ItemCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
+        .scaleEffect(tvFocusScale)
+        .shadow(color: .black.opacity(isFocused ? 0.4 : 0), radius: isFocused ? 20 : 0)
+        .animation(.easeOut(duration: 0.2), value: isFocused)
     }
 
     @ViewBuilder
@@ -743,5 +759,13 @@ struct ItemCard: View {
                 .font(.largeTitle)
                 .foregroundStyle(.purple)
         }
+    }
+
+    private var tvFocusScale: CGFloat {
+#if os(tvOS)
+        isFocused ? 1.05 : 1
+#else
+        1
+#endif
     }
 }

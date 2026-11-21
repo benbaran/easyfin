@@ -8,10 +8,12 @@ A native SwiftUI Jellyfin client for iPhone, iPad, and Apple TV.
 - First-open local Jellyfin server discovery, including a bounded IPv4 port-8096 fallback, and remembered servers
 - Server validation and Quick Connect
 - Username/password sign-in
-- Keychain-backed session storage
+- Keychain-backed profiles with fast switching between users and servers
 - Library and media browsing
 - Recursive media search
 - Item artwork, metadata, negotiated direct/remux/transcode playback with AVKit, and synchronized resume position
+- Audio/subtitle selection, chapters, Trickplay, AirPlay, Picture-in-Picture, and Siri Remote playback controls
+- tvOS Top Shelf recommendations for Continue Watching and Next Up
 - Shared implementation with platform-specific iOS and tvOS presentation
 
 ## Requirements
@@ -60,6 +62,7 @@ The validation gate checks patch whitespace, runs SwiftLint, enforces at least 8
 ## Project structure
 
 - `EasyFin/` — Shared SwiftUI application screens and AVKit playback
+- `EasyFinTopShelf/` — tvOS Top Shelf extension and deep-link provider
 - `Sources/EasyFinCore/` — Jellyfin API models, client, and Keychain storage
 - `Tests/EasyFinCoreTests/` — URL, model, and decoding tests
 - `EasyFin.xcodeproj/` — iOS and tvOS application targets
@@ -71,4 +74,4 @@ Open Dependabot pull requests are automatically configured for squash auto-merge
 
 ## Scope
 
-This first release negotiates direct play, direct stream, remux, and HLS transcoding with Jellyfin, but it does not yet implement audio/subtitle track selection, offline downloads, picture-in-picture, Live TV, music, or playlists.
+This release negotiates direct play, direct stream, remux, and HLS transcoding with Jellyfin. Offline downloads, Live TV, music, and playlists are not yet implemented.

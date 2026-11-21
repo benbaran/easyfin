@@ -41,7 +41,8 @@ This document is the short, prioritized product roadmap for EasyFin. For detaile
 ## Apple TV polish
 
 - [ ] Quick Connect as the complete default login flow
-- [ ] tvOS Top Shelf
+- [x] tvOS Top Shelf Continue Watching and Next Up
+- [x] Siri Remote playback, seeking, timeline, and focus feedback
 - [x] Frame-rate matching, next-episode prompts, and reconnect status
 - [x] Large profile and server tiles
 - [ ] Poster-wall home screen
@@ -63,4 +64,4 @@ This document is the short, prioritized product roadmap for EasyFin. For detaile
 
 ## Recommended next milestone
 
-Implement **tvOS Top Shelf and complete Siri Remote media controls**. This builds on the existing playback and discovery experience while making EasyFin feel more native on Apple TV.
+Implement **playlists and a focused music-library player**. This adds a differentiating everyday workflow while continuing to reuse the reliable browsing and playback foundation.

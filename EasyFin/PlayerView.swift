@@ -75,6 +75,11 @@ struct PlayerView: View {
                     .foregroundStyle(.white)
             }
         }
+#if os(tvOS)
+        .onPlayPauseCommand(perform: togglePlayback)
+        .onMoveCommand(perform: handleRemoteMove)
+        .onExitCommand { dismiss() }
+#endif
         .task {
             await preparePlayback()
         }
@@ -468,6 +473,36 @@ struct PlayerView: View {
         player?.seek(to: CMTime(seconds: seconds, preferredTimescale: 1_000))
         currentPlaybackSeconds = seconds
     }
+
+#if os(tvOS)
+    private func togglePlayback() {
+        guard let player else { return }
+        if player.timeControlStatus == .playing {
+            player.pause()
+        } else {
+            player.play()
+        }
+        remoteControls.update(player: player)
+    }
+
+    private func handleRemoteMove(_ direction: MoveCommandDirection) {
+        switch direction {
+        case .left:
+            seek(to: max(0, currentPlaybackSeconds - 10))
+        case .right:
+            seek(to: currentPlaybackSeconds + 10)
+        case .up:
+            if !playbackContext.chapters.isEmpty || playbackContext.trickplay != nil {
+                previewSeconds = currentPlaybackSeconds
+                isShowingTimeline = true
+            }
+        case .down:
+            isShowingTimeline = false
+        @unknown default:
+            break
+        }
+    }
+#endif
 
     private func loadPreview(at seconds: Double) async {
         guard let trickplay = playbackContext.trickplay,
