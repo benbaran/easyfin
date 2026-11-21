@@ -2,6 +2,9 @@ import SwiftUI
 
 struct HomeView: View {
     @Environment(AppState.self) private var appState
+#if os(tvOS)
+    @FocusState private var focusedCardID: String?
+#endif
 
     var body: some View {
         NavigationStack {
@@ -34,7 +37,13 @@ struct HomeView: View {
                                                 .buttonStyle(.plain)
                                                 .accessibilityIdentifier("library-\(item.id)")
                                                 .accessibilityIdentifier("continue-watching-\(item.id)")
+#if os(tvOS)
+                                                .focused($focusedCardID, equals: item.id)
+#endif
                                             }
+#if os(tvOS)
+                                            .focusSection()
+#endif
                                         }
                                         .padding(.horizontal)
                                     }
@@ -70,7 +79,13 @@ struct HomeView: View {
                                                 .buttonStyle(.plain)
                                                 .accessibilityIdentifier("item-\(item.id)")
                                                 .accessibilityIdentifier("next-up-\(item.id)")
+#if os(tvOS)
+                                                .focused($focusedCardID, equals: item.id)
+#endif
                                             }
+#if os(tvOS)
+                                            .focusSection()
+#endif
                                         }
                                         .padding(.horizontal)
                                     }
@@ -117,7 +132,13 @@ struct HomeView: View {
                                                 }
                                                 .buttonStyle(.plain)
                                                 .accessibilityIdentifier("recently-added-\(item.id)")
+#if os(tvOS)
+                                                .focused($focusedCardID, equals: item.id)
+#endif
                                             }
+#if os(tvOS)
+                                            .focusSection()
+#endif
                                         }
                                         .padding(.horizontal)
                                     }
@@ -143,7 +164,13 @@ struct HomeView: View {
                                                 }
                                                 .buttonStyle(.plain)
                                                 .accessibilityIdentifier("recommended-\(item.id)")
+#if os(tvOS)
+                                                .focused($focusedCardID, equals: item.id)
+#endif
                                             }
+#if os(tvOS)
+                                            .focusSection()
+#endif
                                         }
                                         .padding(.horizontal)
                                     }
@@ -157,6 +184,9 @@ struct HomeView: View {
             }
             .navigationTitle("Home")
             .easyFinNavigationDestination()
+#if os(tvOS)
+            .defaultFocus($focusedCardID, appState.resumeItems.first?.id)
+#endif
             .refreshable {
                 await appState.loadHome()
             }
@@ -190,6 +220,7 @@ struct HomeView: View {
 
 private struct ResumeItemCard: View {
     @Environment(\.isFocused) private var isFocused
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let item: JellyfinItem
     let client: JellyfinClient?
     var isNextUp = false
@@ -248,9 +279,11 @@ private struct ResumeItemCard: View {
             }
         }
         .frame(width: cardWidth, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(accessibilitySummary)
         .scaleEffect(tvFocusScale)
         .shadow(color: .black.opacity(isFocused ? 0.4 : 0), radius: isFocused ? 24 : 0)
-        .animation(.easeOut(duration: 0.2), value: isFocused)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: isFocused)
     }
 
     private var progressBar: some View {
@@ -312,6 +345,17 @@ private struct ResumeItemCard: View {
 #else
         1
 #endif
+    }
+
+    private var accessibilitySummary: String {
+        var parts = [item.name]
+        if let episodeLabel = item.episodeLabel {
+            parts.append(episodeLabel)
+        }
+        if let duration = showsProgress ? item.remainingDuration : item.duration {
+            parts.append(duration)
+        }
+        return parts.joined(separator: ", ")
     }
 }
 
@@ -595,6 +639,7 @@ struct ItemListView: View {
 
 struct ItemCard: View {
     @Environment(\.isFocused) private var isFocused
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let item: JellyfinItem
     let client: JellyfinClient?
 
@@ -633,9 +678,11 @@ struct ItemCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(cardAccessibilitySummary)
         .scaleEffect(tvFocusScale)
         .shadow(color: .black.opacity(isFocused ? 0.4 : 0), radius: isFocused ? 20 : 0)
-        .animation(.easeOut(duration: 0.2), value: isFocused)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: isFocused)
     }
 
     @ViewBuilder
@@ -673,5 +720,16 @@ struct ItemCard: View {
 #else
         1
 #endif
+    }
+
+    private var cardAccessibilitySummary: String {
+        var parts = [item.name]
+        if let productionYear = item.productionYear {
+            parts.append(String(productionYear))
+        }
+        if let duration = item.duration {
+            parts.append(duration)
+        }
+        return parts.joined(separator: ", ")
     }
 }

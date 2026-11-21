@@ -83,9 +83,10 @@ This checklist defines the intended EasyFin feature roadmap for iPhone, iPad, an
 - [x] Map technical errors to plain-language messages and keep raw details out of default UI.
 - [x] Use one player presentation coordinator and avoid stacked full-screen covers.
 - [x] Close the active player panel before closing playback when using Back/Menu.
-- [ ] Define initial focus, focus sections, and focus restoration for Apple TV.
-- [ ] Give every interactive card and icon a VoiceOver label and logical reading order.
-- [ ] Support Dynamic Type, Reduce Motion, and 44-point iOS touch targets.
+- [x] Define initial focus and focus sections for Apple TV, relying on native focus restoration on Back.
+- [x] Give primary interactive cards a combined VoiceOver label and logical reading order.
+- [x] Respect Reduce Motion for Apple TV focus effects.
+- [ ] Complete a full Dynamic Type and 44-point touch-target audit.
 - [x] Keep Demo Mode and automated UI coverage current for the first navigation change.
 
 **Exit criteria:** a user can identify where to browse, find lists, manage a title, and return from playback without relying on hidden menus or platform jargon.

@@ -2,6 +2,9 @@ import SwiftUI
 
 struct BrowseView: View {
     @Environment(AppState.self) private var appState
+#if os(tvOS)
+    @FocusState private var focusedLibraryID: String?
+#endif
 
     var body: some View {
         NavigationStack {
@@ -24,14 +27,23 @@ struct BrowseView: View {
                                 }
                                 .buttonStyle(.plain)
                                 .accessibilityIdentifier("browse-library-\(library.id)")
+#if os(tvOS)
+                                .focused($focusedLibraryID, equals: library.id)
+#endif
                             }
                         }
                         .padding()
+#if os(tvOS)
+                        .focusSection()
+#endif
                     }
                 }
             }
             .navigationTitle("Browse")
             .easyFinNavigationDestination()
+#if os(tvOS)
+            .defaultFocus($focusedLibraryID, appState.libraries.first?.id)
+#endif
             .task {
                 if appState.libraries.isEmpty {
                     await appState.loadLibraries()
@@ -52,6 +64,9 @@ struct BrowseView: View {
 struct MyListsView: View {
     @Environment(AppState.self) private var appState
     @State private var isCreatingPlaylist = false
+#if os(tvOS)
+    @FocusState private var isNewPlaylistFocused: Bool
+#endif
 
     var body: some View {
         NavigationStack {
@@ -86,6 +101,9 @@ struct MyListsView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("new-playlist-button")
+#if os(tvOS)
+                    .focused($isNewPlaylistFocused)
+#endif
 
                     if appState.playlists.isEmpty {
                         Text("Create a playlist to keep related videos together.")
@@ -105,6 +123,9 @@ struct MyListsView: View {
             }
             .navigationTitle("My Lists")
             .easyFinNavigationDestination()
+#if os(tvOS)
+            .defaultFocus($isNewPlaylistFocused, true)
+#endif
             .sheet(isPresented: $isCreatingPlaylist) {
                 PlaylistNameView(title: "New Playlist", buttonTitle: "Create") { name in
                     try await appState.createPlaylist(named: name)
