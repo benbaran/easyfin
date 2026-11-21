@@ -141,6 +141,7 @@ struct ItemDetailView: View {
                     Label(hasProgress ? "Resume" : "Play", systemImage: "play.fill")
                         .font(.headline)
                         .frame(maxWidth: 320)
+                        .frame(minHeight: 44)
                 }
                 .buttonStyle(.borderedProminent)
 #if os(tvOS)
@@ -177,6 +178,7 @@ struct ItemDetailView: View {
                 systemImage: isPlayed ? "eye.slash" : "checkmark.circle"
             )
             .frame(maxWidth: actionButtonWidth)
+            .frame(minHeight: 44)
         }
         .buttonStyle(.bordered)
         .accessibilityIdentifier("watchedActionButton")
@@ -189,6 +191,7 @@ struct ItemDetailView: View {
                 systemImage: isFavorite ? "heart.fill" : "heart"
             )
             .frame(maxWidth: actionButtonWidth)
+            .frame(minHeight: 44)
         }
         .buttonStyle(.bordered)
         .accessibilityIdentifier("favoriteActionButton")
@@ -202,6 +205,7 @@ struct ItemDetailView: View {
             } label: {
                 Label("Add to Playlist", systemImage: "music.note.list")
                     .frame(maxWidth: actionButtonWidth)
+                    .frame(minHeight: 44)
             }
             .buttonStyle(.bordered)
             .accessibilityIdentifier("addToPlaylistButton")

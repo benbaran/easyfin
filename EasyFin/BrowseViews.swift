@@ -98,6 +98,7 @@ struct MyListsView: View {
                         isCreatingPlaylist = true
                     } label: {
                         Label("New Playlist", systemImage: "plus")
+                            .frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("new-playlist-button")
