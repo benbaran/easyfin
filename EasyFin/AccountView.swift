@@ -10,6 +10,12 @@ struct AccountView: View {
     var body: some View {
         NavigationStack {
             List {
+                if let message = appState.errorMessage {
+                    Section("Notice") {
+                        Label(message, systemImage: "exclamationmark.circle")
+                    }
+                }
+
                 if !appState.savedProfiles.isEmpty {
                     Section("Profiles") {
                         ForEach(appState.savedProfiles) { profile in
@@ -19,7 +25,7 @@ struct AccountView: View {
                                     do {
                                         try await appState.switchProfile(profile)
                                     } catch {
-                                        appState.errorMessage = error.localizedDescription
+                                        appState.errorMessage = UserFacingError.message(for: error)
                                     }
                                 }
                             } label: {
@@ -88,7 +94,7 @@ struct AccountView: View {
                     do {
                         try appState.removeProfile(profile)
                     } catch {
-                        appState.errorMessage = error.localizedDescription
+                        appState.errorMessage = UserFacingError.message(for: error)
                     }
                 }
             }

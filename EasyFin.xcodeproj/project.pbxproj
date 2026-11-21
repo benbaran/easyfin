@@ -31,6 +31,7 @@
 		100000000000000000000016 /* Sources/EasyFinCore/TopShelfStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000001C /* Sources/EasyFinCore/TopShelfStore.swift */; };
 		100000000000000000000017 /* EasyFin/PlaylistViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000022 /* EasyFin/PlaylistViews.swift */; };
 		100000000000000000000018 /* EasyFin/BrowseViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000023 /* EasyFin/BrowseViews.swift */; };
+		100000000000000000000019 /* Sources/EasyFinCore/UserFacingError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000024 /* Sources/EasyFinCore/UserFacingError.swift */; };
 		110000000000000000000001 /* EasyFin/EasyFinApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000001 /* EasyFin/EasyFinApp.swift */; };
 		110000000000000000000002 /* EasyFin/AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000002 /* EasyFin/AppState.swift */; };
 		110000000000000000000003 /* EasyFin/ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000003 /* EasyFin/ContentView.swift */; };
@@ -55,6 +56,7 @@
 		110000000000000000000016 /* Sources/EasyFinCore/TopShelfStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000001C /* Sources/EasyFinCore/TopShelfStore.swift */; };
 		110000000000000000000017 /* EasyFin/PlaylistViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000022 /* EasyFin/PlaylistViews.swift */; };
 		110000000000000000000018 /* EasyFin/BrowseViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000023 /* EasyFin/BrowseViews.swift */; };
+		110000000000000000000019 /* Sources/EasyFinCore/UserFacingError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000024 /* Sources/EasyFinCore/UserFacingError.swift */; };
 		120000000000000000000001 /* EasyFinUITests/ConnectionUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000016 /* EasyFinUITests/ConnectionUITests.swift */; };
 		130000000000000000000001 /* EasyFin/Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000019 /* EasyFin/Assets.xcassets */; };
 		130000000000000000000002 /* EasyFin/Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000019 /* EasyFin/Assets.xcassets */; };
@@ -118,6 +120,7 @@
 		200000000000000000000021 /* TVServices.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = TVServices.framework; path = System/Library/Frameworks/TVServices.framework; sourceTree = SDKROOT; };
 		200000000000000000000022 /* EasyFin/PlaylistViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EasyFin/PlaylistViews.swift; sourceTree = SOURCE_ROOT; };
 		200000000000000000000023 /* EasyFin/BrowseViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EasyFin/BrowseViews.swift; sourceTree = SOURCE_ROOT; };
+		200000000000000000000024 /* Sources/EasyFinCore/UserFacingError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/EasyFinCore/UserFacingError.swift; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -201,6 +204,7 @@
 				20000000000000000000001A /* Sources/EasyFinCore/PlaybackPreferencesStore.swift */,
 				20000000000000000000001B /* Sources/EasyFinCore/LibraryFilters.swift */,
 				20000000000000000000001C /* Sources/EasyFinCore/TopShelfStore.swift */,
+				200000000000000000000024 /* Sources/EasyFinCore/UserFacingError.swift */,
 			);
 			name = EasyFinCore;
 			sourceTree = "<group>";
@@ -396,6 +400,7 @@
 				100000000000000000000016 /* Sources/EasyFinCore/TopShelfStore.swift in Sources */,
 				100000000000000000000017 /* EasyFin/PlaylistViews.swift in Sources */,
 				100000000000000000000018 /* EasyFin/BrowseViews.swift in Sources */,
+				100000000000000000000019 /* Sources/EasyFinCore/UserFacingError.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -427,6 +432,7 @@
 				110000000000000000000016 /* Sources/EasyFinCore/TopShelfStore.swift in Sources */,
 				110000000000000000000017 /* EasyFin/PlaylistViews.swift in Sources */,
 				110000000000000000000018 /* EasyFin/BrowseViews.swift in Sources */,
+				110000000000000000000019 /* Sources/EasyFinCore/UserFacingError.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

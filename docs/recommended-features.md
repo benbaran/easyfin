@@ -52,7 +52,7 @@ This document is the short, prioritized product roadmap for EasyFin. For detaile
 - [x] Home, Browse, My Lists, Search, and Profile destinations
 - [ ] iPad sidebar adaptation and Apple TV-specific navigation
 - [ ] Visible item actions and inline list creation
-- [ ] Unified loading, empty, and retry states
+- [x] Unified loading, empty, and retry states
 - [ ] One player presentation path with predictable Back behavior
 - [ ] Explicit Apple TV focus and Dynamic Type/VoiceOver review
 

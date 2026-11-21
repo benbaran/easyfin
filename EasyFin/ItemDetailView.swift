@@ -16,6 +16,7 @@ struct ItemDetailView: View {
     @State private var isPlayed = false
     @State private var isFavorite = false
     @State private var actionError: String?
+    @State private var actionNotice: String?
 
     var body: some View {
         ScrollView {
@@ -34,8 +35,18 @@ struct ItemDetailView: View {
                     seasonsSection
                     similarSection
                     if let actionError {
-                        Label(actionError, systemImage: "exclamationmark.circle")
-                            .foregroundStyle(.red)
+                        VStack(alignment: .leading, spacing: 8) {
+                            Label(actionError, systemImage: "exclamationmark.circle")
+                                .foregroundStyle(.red)
+                            Button("Try Again") {
+                                Task { await loadDetails() }
+                            }
+                            .buttonStyle(.bordered)
+                        }
+                    }
+                    if let actionNotice {
+                        Label(actionNotice, systemImage: "checkmark.circle.fill")
+                            .foregroundStyle(.green)
                     }
                 }
                 .padding([.horizontal, .bottom])
@@ -188,6 +199,7 @@ struct ItemDetailView: View {
         if displayedItem.isPlayable {
             NavigationLink {
                 PlaylistPickerView(item: displayedItem) {
+                    actionNotice = "Added to \($0)"
                     actionError = nil
                 }
             } label: {
@@ -347,7 +359,7 @@ struct ItemDetailView: View {
             isFavorite = displayedItem.userData?.isFavorite == true
             actionError = nil
         } catch {
-            actionError = error.localizedDescription
+            actionError = UserFacingError.message(for: error)
         }
     }
 
@@ -364,7 +376,7 @@ struct ItemDetailView: View {
             actionError = nil
             Task { await appState.loadHome() }
         } catch {
-            actionError = error.localizedDescription
+            actionError = UserFacingError.message(for: error)
         }
     }
 
@@ -380,7 +392,7 @@ struct ItemDetailView: View {
             isFavorite = newValue
             actionError = nil
         } catch {
-            actionError = error.localizedDescription
+            actionError = UserFacingError.message(for: error)
         }
     }
 

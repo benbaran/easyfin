@@ -44,7 +44,7 @@ final class AppState {
                 session = try credentialStore.load()
                 savedProfiles = try credentialStore.loadProfiles()
             } catch {
-                errorMessage = error.localizedDescription
+                errorMessage = UserFacingError.message(for: error)
             }
         }
         savedServers = savedServerStore.load()
@@ -124,7 +124,7 @@ final class AppState {
             automaticDiscoveryServer = nil
             errorMessage = automatic
                 ? nil
-                : "Automatic discovery isn't available here. \(error.localizedDescription) " +
+                : "Automatic discovery isn't available here. \(UserFacingError.message(for: error)) " +
                     "Enter the server address manually to continue."
         }
     }
@@ -215,7 +215,7 @@ final class AppState {
             libraries = try await client.libraries()
             errorMessage = nil
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = UserFacingError.message(for: error)
         }
 
     }
@@ -230,7 +230,7 @@ final class AppState {
             resumeItems = try await client.resumeItems()
             errorMessage = nil
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = UserFacingError.message(for: error)
         }
     }
 
@@ -263,7 +263,7 @@ final class AppState {
             latestItems = try await client.latestItems()
             errorMessage = nil
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = UserFacingError.message(for: error)
         }
     }
 
@@ -277,7 +277,7 @@ final class AppState {
             featuredCollections = try await client.featuredCollections()
             errorMessage = nil
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = UserFacingError.message(for: error)
         }
     }
 
@@ -293,7 +293,7 @@ final class AppState {
             playlists = try await client.playlists()
             errorMessage = nil
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = UserFacingError.message(for: error)
         }
     }
 
@@ -418,7 +418,7 @@ final class AppState {
             errorMessage = nil
         } catch {
             recommendedItems = []
-            errorMessage = error.localizedDescription
+            errorMessage = UserFacingError.message(for: error)
         }
     }
 
@@ -455,7 +455,7 @@ final class AppState {
             nextUpItems = try await client.nextUpItems()
             errorMessage = nil
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = UserFacingError.message(for: error)
         }
     }
 
@@ -471,7 +471,7 @@ final class AppState {
             profileRevision += 1
             errorMessage = nil
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = UserFacingError.message(for: error)
         }
     }
 
@@ -521,7 +521,7 @@ final class AppState {
             do {
                 try await switchProfile(profile)
             } catch {
-                errorMessage = error.localizedDescription
+                errorMessage = UserFacingError.message(for: error)
                 return
             }
         }

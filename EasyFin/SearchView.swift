@@ -11,15 +11,13 @@ struct SearchView: View {
         NavigationStack {
             Group {
                 if isSearching {
-                    ProgressView("Searching...")
+                    LoadingStateView("Searching...")
                 } else if let errorMessage {
-                    VStack(spacing: 16) {
-                        Image(systemName: "exclamationmark.triangle")
-                            .font(.largeTitle)
-                        Text("Search failed")
-                            .font(.headline)
-                        Text(errorMessage)
-                            .foregroundStyle(.secondary)
+                    PrimaryErrorView(
+                        title: "Search didn't finish",
+                        message: errorMessage
+                    ) {
+                        Task { await search() }
                     }
                 } else if results.isEmpty {
                     ContentUnavailableView(
@@ -63,7 +61,7 @@ struct SearchView: View {
             results = try await appState.client?.items(searchTerm: query) ?? []
             errorMessage = nil
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = UserFacingError.message(for: error)
         }
     }
 
