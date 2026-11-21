@@ -62,7 +62,8 @@ This document is the short, prioritized product roadmap for EasyFin. For detaile
 
 - [x] Playlists with create, rename, delete, ordering, and queue playback
 - [x] Fixture-tested artist, album, and song browsing with a simple music player and queue
-- [ ] Verify real-server music playback and automatic queue advancement on iOS and tvOS
+- [x] Verify Jellyfin 10.11.6 music playback, transcoding, and automatic queue advancement on iOS and tvOS simulators
+- [ ] Restore sign-in compatibility with Jellyfin 12.4.0
 - [ ] Music lyrics and Instant Mix
 - [ ] Live TV, guide, DVR, and recordings
 - [ ] SyncPlay
@@ -77,4 +78,4 @@ This document is the short, prioritized product roadmap for EasyFin. For detaile
 
 ## Recommended next milestone
 
-Verify real-server music playback and automatic queue advancement on iOS and Apple TV, then continue the remaining navigation and music improvements.
+Restore Jellyfin 12.4.0 sign-in compatibility, then continue the remaining navigation and music improvements.
