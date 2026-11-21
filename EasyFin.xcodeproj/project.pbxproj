@@ -58,6 +58,7 @@
 		110000000000000000000018 /* EasyFin/BrowseViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000023 /* EasyFin/BrowseViews.swift */; };
 		110000000000000000000019 /* Sources/EasyFinCore/UserFacingError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000024 /* Sources/EasyFinCore/UserFacingError.swift */; };
 		120000000000000000000001 /* EasyFinUITests/ConnectionUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000016 /* EasyFinUITests/ConnectionUITests.swift */; };
+		120000000000000000000002 /* EasyFinTVUITests/NavigationUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000025 /* EasyFinTVUITests/NavigationUITests.swift */; };
 		130000000000000000000001 /* EasyFin/Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000019 /* EasyFin/Assets.xcassets */; };
 		130000000000000000000002 /* EasyFin/Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000019 /* EasyFin/Assets.xcassets */; };
 		140000000000000000000001 /* EasyFinTopShelf/ContentProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000001D /* EasyFinTopShelf/ContentProvider.swift */; };
@@ -81,6 +82,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = 500000000000000000000004;
 			remoteInfo = EasyFinTopShelf;
+		};
+		A00000000000000000000003 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 800000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 500000000000000000000002;
+			remoteInfo = EasyFinTV;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -121,6 +129,8 @@
 		200000000000000000000022 /* EasyFin/PlaylistViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EasyFin/PlaylistViews.swift; sourceTree = SOURCE_ROOT; };
 		200000000000000000000023 /* EasyFin/BrowseViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EasyFin/BrowseViews.swift; sourceTree = SOURCE_ROOT; };
 		200000000000000000000024 /* Sources/EasyFinCore/UserFacingError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/EasyFinCore/UserFacingError.swift; sourceTree = SOURCE_ROOT; };
+		200000000000000000000025 /* EasyFinTVUITests/NavigationUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EasyFinTVUITests/NavigationUITests.swift; sourceTree = SOURCE_ROOT; };
+		200000000000000000000026 /* EasyFinTVUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = EasyFinTVUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -154,6 +164,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		300000000000000000000005 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -163,6 +180,7 @@
 				400000000000000000000002 /* EasyFin */,
 				400000000000000000000003 /* EasyFinCore */,
 				400000000000000000000005 /* EasyFinUITests */,
+				400000000000000000000007 /* EasyFinTVUITests */,
 				400000000000000000000006 /* EasyFinTopShelf */,
 				20000000000000000000000F /* Package.swift */,
 				400000000000000000000004 /* Products */,
@@ -216,6 +234,7 @@
 				20000000000000000000000E /* EasyFinTV.app */,
 				200000000000000000000017 /* EasyFinUITests.xctest */,
 				200000000000000000000020 /* EasyFinTopShelf.appex */,
+				200000000000000000000026 /* EasyFinTVUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -236,6 +255,14 @@
 				20000000000000000000001F /* EasyFinTopShelf/EasyFinTopShelf.entitlements */,
 			);
 			name = EasyFinTopShelf;
+			sourceTree = "<group>";
+		};
+		400000000000000000000007 /* EasyFinTVUITests */ = {
+			isa = PBXGroup;
+			children = (
+				200000000000000000000025 /* EasyFinTVUITests/NavigationUITests.swift */,
+			);
+			name = EasyFinTVUITests;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -310,6 +337,23 @@
 			productReference = 200000000000000000000020 /* EasyFinTopShelf.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		500000000000000000000005 /* EasyFinTVUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 600000000000000000000006 /* Build configuration list for PBXNativeTarget "EasyFinTVUITests" */;
+			buildPhases = (
+				300000000000000000000005 /* Frameworks */,
+				700000000000000000000008 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B00000000000000000000003 /* PBXTargetDependency */,
+			);
+			name = EasyFinTVUITests;
+			productName = EasyFinTVUITests;
+			productReference = 200000000000000000000026 /* EasyFinTVUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -337,6 +381,7 @@
 				500000000000000000000002 /* EasyFinTV */,
 				500000000000000000000003 /* EasyFinUITests */,
 				500000000000000000000004 /* EasyFinTopShelf */,
+				500000000000000000000005 /* EasyFinTVUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -453,6 +498,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		700000000000000000000008 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				120000000000000000000002 /* EasyFinTVUITests/NavigationUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -465,6 +518,11 @@
 			isa = PBXTargetDependency;
 			target = 500000000000000000000004 /* EasyFinTopShelf */;
 			targetProxy = A00000000000000000000002 /* PBXContainerItemProxy */;
+		};
+		B00000000000000000000003 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 500000000000000000000002 /* EasyFinTV */;
+			targetProxy = A00000000000000000000003 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -734,6 +792,40 @@
 			};
 			name = Release;
 		};
+		90000000000000000000000B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.benbaran.easyfin.tv.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = appletvos;
+				SUPPORTED_PLATFORMS = "appletvos appletvsimulator";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				TEST_TARGET_NAME = EasyFinTV;
+				TVOS_DEPLOYMENT_TARGET = 17.0;
+			};
+			name = Debug;
+		};
+		90000000000000000000000C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.benbaran.easyfin.tv.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = appletvos;
+				SUPPORTED_PLATFORMS = "appletvos appletvsimulator";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				TEST_TARGET_NAME = EasyFinTV;
+				TVOS_DEPLOYMENT_TARGET = 17.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -778,6 +870,15 @@
 			buildConfigurations = (
 				900000000000000000000009 /* Debug */,
 				90000000000000000000000A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		600000000000000000000006 /* Build configuration list for PBXNativeTarget "EasyFinTVUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				90000000000000000000000B /* Debug */,
+				90000000000000000000000C /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

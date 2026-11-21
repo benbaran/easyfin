@@ -61,6 +61,15 @@ make validate
 
 The validation gate checks patch whitespace, runs SwiftLint, enforces at least 85% line coverage for the testable `EasyFinCore` sources, runs the automated iOS connection UI tests, and builds the tvOS application without signing. The platform-specific Keychain and UDP adapters are excluded from the coverage calculation because they require device integration rather than unit-testable logic. `main` requires the `Validate iOS and Apple TV` GitHub Actions check to pass before merge.
 
+To run the Apple TV remote navigation tests, choose an available tvOS simulator from `xcrun simctl list devices available` and substitute its identifier:
+
+```sh
+xcodebuild -project EasyFin.xcodeproj -scheme EasyFinTV -destination 'id=SIMULATOR_UDID' \
+  test -only-testing:EasyFinTVUITests CODE_SIGNING_ALLOWED=NO
+```
+
+These fixture-based tests are separate from `make validate`; the validation gate builds tvOS but does not run its UI tests.
+
 ## Project structure
 
 - `EasyFin/` — Shared SwiftUI application screens and AVKit playback
