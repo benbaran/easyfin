@@ -86,7 +86,7 @@ This checklist defines the intended EasyFin feature roadmap for iPhone, iPad, an
 
 ## Phase 5: Differentiating features
 
-- [ ] Add playlists.
+- [x] Add playlists with browse, create, rename, delete, item management, ordering, and automatic queue playback.
 - [ ] Add a dedicated music player and music library navigation.
 - [ ] Add artists, albums, songs, lyrics, and Instant Mix where practical.
 - [ ] Add SyncPlay group playback.

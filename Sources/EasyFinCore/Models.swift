@@ -54,6 +54,7 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
     public let runTimeTicks: Int64?
     public let imageTags: [String: String]?
     public let backdropImageTags: [String]?
+    public let playlistItemID: String?
     public let userData: UserData?
 
     public init(
@@ -74,7 +75,8 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
         runTimeTicks: Int64?,
         imageTags: [String: String]?,
         backdropImageTags: [String]?,
-        userData: UserData?
+        userData: UserData?,
+        playlistItemID: String? = nil
     ) {
         self.id = id
         self.name = name
@@ -93,6 +95,7 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
         self.runTimeTicks = runTimeTicks
         self.imageTags = imageTags
         self.backdropImageTags = backdropImageTags
+        self.playlistItemID = playlistItemID
         self.userData = userData
     }
 
@@ -114,16 +117,21 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
         case runTimeTicks = "RunTimeTicks"
         case imageTags = "ImageTags"
         case backdropImageTags = "BackdropImageTags"
+        case playlistItemID = "PlaylistItemId"
         case userData = "UserData"
     }
 
     public var isPlayable: Bool {
         switch type {
-        case "Movie", "Episode", "Video", "MusicVideo", "Trailer":
+        case "Movie", "Episode", "Video", "MusicVideo", "Trailer", "Audio":
             return true
         default:
             return false
         }
+    }
+
+    public var isPlaylist: Bool {
+        type == "Playlist"
     }
 
     public var duration: String? {

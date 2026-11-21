@@ -469,6 +469,63 @@ struct JellyfinClientTests {
     }
 
     @Test
+    func managesPlaylistsWithJellyfinContracts() async throws {
+        URLProtocolStub.handler = { request in
+            switch (request.httpMethod, request.url?.path) {
+            case ("GET", "/Items"):
+                #expect(request.url?.query()?.contains("includeItemTypes=Playlist") == true)
+                return response(
+                    to: request,
+                    json: #"{"Items":[{"Id":"playlist","Name":"Favorites","Type":"Playlist"}],"TotalRecordCount":1}"#
+                )
+            case ("GET", "/Playlists/playlist/Items"):
+                #expect(request.url?.query()?.contains("enableUserData=true") == true)
+                return response(
+                    to: request,
+                    json: #"{"Items":[{"Id":"movie","PlaylistItemId":"entry","Name":"Movie","Type":"Movie"}],"TotalRecordCount":1}"#
+                )
+            case ("POST", "/Playlists"):
+                let body = try #require(request.bodyData())
+                let payload = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
+                #expect(payload["Name"] as? String == "Weekend")
+                #expect(payload["UserId"] as? String == "user-id")
+                #expect(payload["Ids"] as? [String] == ["movie"])
+                return response(to: request, json: #"{"Id":"new-playlist"}"#)
+            case ("POST", "/Playlists/playlist"):
+                let body = try #require(request.bodyData())
+                let payload = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
+                #expect(payload["Name"] as? String == "Renamed")
+                return response(to: request, json: "{}")
+            case ("DELETE", "/Items/playlist"):
+                return response(to: request, json: "{}")
+            case ("POST", "/Playlists/playlist/Items"):
+                #expect(request.url?.query()?.contains("ids=movie-2") == true)
+                return response(to: request, json: "{}")
+            case ("DELETE", "/Playlists/playlist/Items"):
+                #expect(request.url?.query()?.contains("entryIds=entry") == true)
+                return response(to: request, json: "{}")
+            case ("POST", "/Playlists/playlist/Items/entry/Move/0"):
+                return response(to: request, json: "{}")
+            default:
+                Issue.record("Unexpected request: \(request.httpMethod ?? "") \(request.url?.path ?? "")")
+                return response(to: request, status: 500)
+            }
+        }
+        defer { URLProtocolStub.handler = nil }
+
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+        #expect(try await client.playlists().first?.id == "playlist")
+        let items = try await client.playlistItems("playlist")
+        #expect(items.first?.playlistItemID == "entry")
+        #expect(try await client.createPlaylist(name: "Weekend", itemIDs: ["movie"]) == "new-playlist")
+        try await client.renamePlaylist("playlist", name: "Renamed")
+        try await client.deletePlaylist("playlist")
+        try await client.add(["movie-2"], toPlaylist: "playlist")
+        try await client.remove(["entry"], fromPlaylist: "playlist")
+        try await client.movePlaylistEntry("entry", in: "playlist", to: 0)
+    }
+
+    @Test
     func buildsAuthenticatedImageURLs() throws {
         let client = JellyfinClient(session: session())
         let movie = JellyfinItem(

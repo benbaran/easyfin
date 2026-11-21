@@ -19,6 +19,7 @@ final class AppState {
     private(set) var latestItems: [JellyfinItem] = []
     private(set) var recommendedItems: [JellyfinItem] = []
     private(set) var featuredCollections: [JellyfinItem] = []
+    private(set) var playlists: [JellyfinItem] = []
     private(set) var savedProfiles: [SavedProfile] = []
     private(set) var pendingPlaybackItem: JellyfinItem?
     private(set) var savedServers: [SavedServer] = []
@@ -30,6 +31,7 @@ final class AppState {
     private let credentialStore = CredentialStore()
     private let savedServerStore = SavedServerStore()
     private let serverDiscovery = ServerDiscovery()
+    private var fixturePlaylistItems: [String: [JellyfinItem]] = [:]
 #if os(tvOS)
     private let topShelfStore = TopShelfStore()
 #endif
@@ -238,11 +240,13 @@ final class AppState {
         async let nextUp: Void = loadNextUpItems()
         async let latest: Void = loadLatestItems()
         async let collections: Void = loadFeaturedCollections()
+        async let playlists: Void = loadPlaylists()
         await libraries
         await resume
         await nextUp
         await latest
         await collections
+        await playlists
         await loadRecommendations()
 #if os(tvOS)
         await updateTopShelf()
@@ -274,6 +278,127 @@ final class AppState {
             errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription
+        }
+    }
+
+    func loadPlaylists() async {
+        if Self.isFixtureMode {
+            if playlists.isEmpty {
+                playlists = [Self.uiTestPlaylist]
+            }
+            return
+        }
+        guard let client else { return }
+        do {
+            playlists = try await client.playlists()
+            errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func playlistItems(_ playlist: JellyfinItem) async throws -> [JellyfinItem] {
+        if Self.isFixtureMode {
+            if let items = fixturePlaylistItems[playlist.id] {
+                return items
+            }
+            let items = Self.defaultDemoPlaylistItems()
+            fixturePlaylistItems[playlist.id] = items
+            return items
+        }
+        guard let client else { return [] }
+        return try await client.playlistItems(playlist.id)
+    }
+
+    func createPlaylist(named name: String) async throws {
+        if Self.isFixtureMode {
+            let playlist = JellyfinItem(
+                id: "demo-playlist-\(UUID().uuidString)",
+                name: name,
+                type: "Playlist",
+                overview: nil,
+                productionYear: nil,
+                runTimeTicks: nil,
+                imageTags: nil,
+                backdropImageTags: nil,
+                userData: nil
+            )
+            playlists.append(playlist)
+            fixturePlaylistItems[playlist.id] = []
+        } else {
+            guard let client else { return }
+            let playlistID = try await client.createPlaylist(name: name)
+            playlists.append(try await client.item(id: playlistID))
+        }
+        playlists.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+
+    func renamePlaylist(_ playlist: JellyfinItem, named name: String) async throws {
+        if !Self.isFixtureMode {
+            guard let client else { return }
+            try await client.renamePlaylist(playlist.id, name: name)
+        }
+        guard let index = playlists.firstIndex(of: playlist) else { return }
+        playlists[index] = Self.copy(playlist, name: name)
+    }
+
+    func deletePlaylist(_ playlist: JellyfinItem) async throws {
+        if !Self.isFixtureMode {
+            guard let client else { return }
+            try await client.deletePlaylist(playlist.id)
+        }
+        playlists.removeAll { $0.id == playlist.id }
+        fixturePlaylistItems[playlist.id] = nil
+    }
+
+    func add(_ item: JellyfinItem, to playlist: JellyfinItem) async throws {
+        if Self.isFixtureMode {
+            let entry = Self.demoPlaylistEntry(
+                item,
+                entryID: "demo-playlist-entry-\(UUID().uuidString)"
+            )
+            var items = fixturePlaylistItems[playlist.id] ?? Self.defaultDemoPlaylistItems()
+            items.append(entry)
+            fixturePlaylistItems[playlist.id] = items
+        } else {
+            guard let client else { return }
+            try await client.add([item.id], toPlaylist: playlist.id)
+        }
+        errorMessage = nil
+    }
+
+    func remove(_ entry: JellyfinItem, from playlist: JellyfinItem) async throws {
+        if Self.isFixtureMode {
+            fixturePlaylistItems[playlist.id]?.removeAll { $0.id == entry.id }
+        } else {
+            guard let client else { return }
+            try await client.remove(
+                [entry.playlistItemID ?? entry.id],
+                fromPlaylist: playlist.id
+            )
+        }
+    }
+
+    func move(
+        _ entry: JellyfinItem,
+        in playlist: JellyfinItem,
+        to index: Int
+    ) async throws {
+        if Self.isFixtureMode {
+            guard var items = fixturePlaylistItems[playlist.id],
+                  let currentIndex = items.firstIndex(of: entry) else {
+                return
+            }
+            let moved = items.remove(at: currentIndex)
+            items.insert(moved, at: min(max(index, 0), items.count))
+            fixturePlaylistItems[playlist.id] = items
+        } else {
+            guard let client else { return }
+            try await client.movePlaylistEntry(
+                entry.playlistItemID ?? entry.id,
+                in: playlist.id,
+                to: index
+            )
         }
     }
 
@@ -459,6 +584,7 @@ final class AppState {
         latestItems = []
         recommendedItems = []
         featuredCollections = []
+        playlists = []
     }
 
     private func demoPlaybackItem(id: String) -> JellyfinItem {
@@ -612,6 +738,76 @@ final class AppState {
             isFavorite: true
         )
     )
+
+    private static let uiTestPlaylist = JellyfinItem(
+        id: "demo-playlist",
+        name: "Family Night",
+        type: "Playlist",
+        overview: "A demo playlist of family favorites.",
+        productionYear: nil,
+        runTimeTicks: nil,
+        imageTags: nil,
+        backdropImageTags: nil,
+        userData: nil
+    )
+
+    private static func demoPlaylistEntry(
+        _ item: JellyfinItem,
+        entryID: String
+    ) -> JellyfinItem {
+        JellyfinItem(
+            id: item.id,
+            name: item.name,
+            type: item.type,
+            overview: item.overview,
+            productionYear: item.productionYear,
+            seriesName: item.seriesName,
+            parentIndexNumber: item.parentIndexNumber,
+            indexNumber: item.indexNumber,
+            seriesID: item.seriesID,
+            officialRating: item.officialRating,
+            communityRating: item.communityRating,
+            genres: item.genres,
+            studios: item.studios,
+            people: item.people,
+            runTimeTicks: item.runTimeTicks,
+            imageTags: item.imageTags,
+            backdropImageTags: item.backdropImageTags,
+            userData: item.userData,
+            playlistItemID: entryID
+        )
+    }
+
+    private static func defaultDemoPlaylistItems() -> [JellyfinItem] {
+        [
+            demoPlaylistEntry(uiTestDetailItem, entryID: "demo-playlist-entry-movie"),
+            demoPlaylistEntry(uiTestNextUpItem, entryID: "demo-playlist-entry-episode")
+        ]
+    }
+
+    private static func copy(_ item: JellyfinItem, name: String) -> JellyfinItem {
+        JellyfinItem(
+            id: item.id,
+            name: name,
+            type: item.type,
+            overview: item.overview,
+            productionYear: item.productionYear,
+            seriesName: item.seriesName,
+            parentIndexNumber: item.parentIndexNumber,
+            indexNumber: item.indexNumber,
+            seriesID: item.seriesID,
+            officialRating: item.officialRating,
+            communityRating: item.communityRating,
+            genres: item.genres,
+            studios: item.studios,
+            people: item.people,
+            runTimeTicks: item.runTimeTicks,
+            imageTags: item.imageTags,
+            backdropImageTags: item.backdropImageTags,
+            userData: item.userData,
+            playlistItemID: item.playlistItemID
+        )
+    }
 
     private static let uiTestDetailItem = JellyfinItem(
         id: "demo-movie",
