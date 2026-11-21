@@ -31,7 +31,7 @@ This document is the short, prioritized product roadmap for EasyFin. For detaile
 
 - [x] Continue Watching
 - [x] Next Up
-- [ ] Latest and recommended content
+- [x] Recently Added, recommended titles, and collection rails
 - [x] Watched/unwatched and favorite controls
 - [x] First-class season and episode navigation
 - [x] Genre/studio browsing, collections, cast, and similar-title details

@@ -446,6 +446,29 @@ struct JellyfinClientTests {
     }
 
     @Test
+    func loadsLatestMediaAndFeaturedCollections() async throws {
+        URLProtocolStub.handler = { request in
+            if request.url?.path == "/Items/Latest" {
+                #expect(request.url?.query()?.contains("includeItemTypes=Movie,Series") == true)
+                return response(
+                    to: request,
+                    json: #"[{"Id":"latest-id","Name":"Latest Movie","Type":"Movie"}]"#
+                )
+            }
+            #expect(request.url?.query()?.contains("includeItemTypes=BoxSet") == true)
+            return response(
+                to: request,
+                json: #"{"Items":[{"Id":"collection-id","Name":"Favorites","Type":"BoxSet"}],"TotalRecordCount":1}"#
+            )
+        }
+        defer { URLProtocolStub.handler = nil }
+
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+        #expect(try await client.latestItems().first?.id == "latest-id")
+        #expect(try await client.featuredCollections().first?.id == "collection-id")
+    }
+
+    @Test
     func buildsAuthenticatedImageURLs() throws {
         let client = JellyfinClient(session: session())
         let movie = JellyfinItem(

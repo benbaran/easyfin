@@ -71,7 +71,8 @@ struct HomeView: View {
                                                     ResumeItemCard(
                                                         item: item,
                                                         client: appState.client,
-                                                        isNextUp: true
+                                                        isNextUp: true,
+                                                        showsProgress: false
                                                     )
                                                 }
                                                 .buttonStyle(.plain)
@@ -92,6 +93,108 @@ struct HomeView: View {
                                 .padding(.horizontal)
                             }
 
+                            if !appState.latestItems.isEmpty {
+                                VStack(alignment: .leading, spacing: 16) {
+                                    HStack {
+                                        Text("Recently Added")
+                                            .font(.title2.bold())
+                                        Spacer()
+                                        NavigationLink {
+                                            ItemListView(
+                                                title: "Recently Added",
+                                                initialFilters: LibraryFilters(sort: .recent)
+                                            )
+                                        } label: {
+                                            Text("See All")
+                                        }
+                                        .accessibilityIdentifier("see-all-recent")
+                                    }
+                                    .padding(.horizontal)
+                                    ScrollView(.horizontal, showsIndicators: false) {
+                                        LazyHStack(spacing: railSpacing) {
+                                            ForEach(appState.latestItems) { item in
+                                                Button {
+                                                    itemToResume = item
+                                                } label: {
+                                                    ResumeItemCard(
+                                                        item: item,
+                                                        client: appState.client,
+                                                        showsProgress: false,
+                                                        badgeText: "New"
+                                                    )
+                                                }
+                                                .buttonStyle(.plain)
+                                                .accessibilityIdentifier("recently-added-\(item.id)")
+                                            }
+                                        }
+                                        .padding(.horizontal)
+                                    }
+                                }
+                            }
+
+                            if !appState.recommendedItems.isEmpty {
+                                VStack(alignment: .leading, spacing: 16) {
+                                    Text("Recommended for You")
+                                        .font(.title2.bold())
+                                        .padding(.horizontal)
+                                    ScrollView(.horizontal, showsIndicators: false) {
+                                        LazyHStack(spacing: railSpacing) {
+                                            ForEach(appState.recommendedItems) { item in
+                                                Button {
+                                                    itemToResume = item
+                                                } label: {
+                                                    ResumeItemCard(
+                                                        item: item,
+                                                        client: appState.client,
+                                                        showsProgress: false
+                                                    )
+                                                }
+                                                .buttonStyle(.plain)
+                                                .accessibilityIdentifier("recommended-\(item.id)")
+                                            }
+                                        }
+                                        .padding(.horizontal)
+                                    }
+                                }
+                            }
+
+                            if !appState.featuredCollections.isEmpty {
+                                VStack(alignment: .leading, spacing: 16) {
+                                    HStack {
+                                        Text("Collections")
+                                            .font(.title2.bold())
+                                        Spacer()
+                                        NavigationLink {
+                                            ItemListView(
+                                                title: "Collections",
+                                                initialFilters: LibraryFilters(collectionsOnly: true)
+                                            )
+                                        } label: {
+                                            Text("See All")
+                                        }
+                                        .accessibilityIdentifier("see-all-collections")
+                                    }
+                                    .padding(.horizontal)
+                                    ScrollView(.horizontal, showsIndicators: false) {
+                                        LazyHStack(spacing: railSpacing) {
+                                            ForEach(appState.featuredCollections) { collection in
+                                                NavigationLink(value: collection) {
+                                                    ResumeItemCard(
+                                                        item: collection,
+                                                        client: appState.client,
+                                                        showsProgress: false,
+                                                        badgeText: "Collection"
+                                                    )
+                                                }
+                                                .buttonStyle(.plain)
+                                                .accessibilityIdentifier("collection-\(collection.id)")
+                                            }
+                                        }
+                                        .padding(.horizontal)
+                                    }
+                                }
+                            }
+
                             VStack(alignment: .leading, spacing: 16) {
                                 Text("Your Libraries")
                                     .font(.title2.bold())
@@ -102,6 +205,7 @@ struct HomeView: View {
                                             ItemCard(item: item, client: appState.client)
                                         }
                                         .buttonStyle(.plain)
+                                        .accessibilityIdentifier("library-\(item.id)")
                                     }
                                 }
                                 .padding(.horizontal)
@@ -124,7 +228,10 @@ struct HomeView: View {
             }
         }
         .task {
-            if appState.libraries.isEmpty || appState.resumeItems.isEmpty || appState.nextUpItems.isEmpty {
+            if appState.libraries.isEmpty ||
+                appState.resumeItems.isEmpty ||
+                appState.nextUpItems.isEmpty ||
+                appState.latestItems.isEmpty {
                 await appState.loadHome()
             }
         }
@@ -170,6 +277,8 @@ private struct ResumeItemCard: View {
     let item: JellyfinItem
     let client: JellyfinClient?
     var isNextUp = false
+    var showsProgress = true
+    var badgeText: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -191,10 +300,10 @@ private struct ResumeItemCard: View {
                     .foregroundStyle(.white)
                     .padding(playIconPadding)
 
-                if !isNextUp {
+                if showsProgress {
                     progressBar
-                } else {
-                    Text(item.userData?.played == true ? "Watched" : "Next episode")
+                } else if let badge = badgeText ?? (isNextUp ? "Next episode" : nil) {
+                    Text(badge)
                         .font(.caption.bold())
                         .padding(.horizontal, 12)
                         .padding(.vertical, 7)
@@ -215,7 +324,7 @@ private struct ResumeItemCard: View {
                 Text(item.name)
                     .font(.headline)
                     .lineLimit(2)
-                if let remainingDuration = isNextUp ? item.duration : item.remainingDuration {
+                if let remainingDuration = showsProgress ? item.remainingDuration : item.duration {
                     Text(remainingDuration)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)

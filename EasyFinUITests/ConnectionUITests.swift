@@ -58,6 +58,11 @@ final class ConnectionUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Next Up"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["next-up-demo-episode"].exists)
         XCTAssertTrue(app.staticTexts["The Great Story · S2 E4"].exists)
+        XCTAssertTrue(app.staticTexts["Recently Added"].exists)
+        XCTAssertTrue(app.staticTexts["Recommended for You"].exists)
+        XCTAssertTrue(app.staticTexts["Collections"].exists)
+        XCTAssertTrue(app.buttons["see-all-recent"].exists)
+        XCTAssertTrue(app.buttons["collection-demo-collection"].exists)
 
         app.buttons["continue-watching-demo-movie"].tap()
         XCTAssertTrue(app.staticTexts["Demo playback"].waitForExistence(timeout: 5))
@@ -75,8 +80,11 @@ final class ConnectionUITests: XCTestCase {
         app.buttons["Done"].tap()
         app.buttons["Close player"].tap()
 
-        XCTAssertTrue(app.staticTexts["Movies"].waitForExistence(timeout: 10))
-        app.staticTexts["Movies"].tap()
+        for _ in 0..<3 {
+            app.swipeUp()
+        }
+        XCTAssertTrue(app.buttons["library-demo-library"].waitForExistence(timeout: 10))
+        app.buttons["library-demo-library"].tap()
         XCTAssertTrue(app.buttons["filterMenuButton"].waitForExistence(timeout: 5))
         app.buttons["filterMenuButton"].tap()
         XCTAssertTrue(app.buttons["Favorites Only"].waitForExistence(timeout: 5))

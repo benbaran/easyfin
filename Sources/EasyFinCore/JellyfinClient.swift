@@ -259,6 +259,28 @@ public final class JellyfinClient: @unchecked Sendable {
         return result.items
     }
 
+    public func latestItems(limit: Int = 18) async throws -> [JellyfinItem] {
+        try await request(
+            path: "Items/Latest",
+            query: [
+                "userId": session.userID,
+                "limit": String(limit),
+                "includeItemTypes": "Movie,Series",
+                "fields": "Overview,ProductionYear,ImageTags,BackdropImageTags",
+                "enableUserData": "true",
+                "groupItems": "true"
+            ]
+        )
+    }
+
+    public func featuredCollections(limit: Int = 12) async throws -> [JellyfinItem] {
+        var filters = LibraryFilters.defaults
+        filters.collectionsOnly = true
+        filters.sort = .name
+        let items = try await items(filters: filters)
+        return Array(items.prefix(limit))
+    }
+
     public func nextEpisode(after item: JellyfinItem) async throws -> JellyfinItem? {
         guard item.type == "Episode" else { return nil }
         let candidates = try await nextUpItems(limit: 40)
