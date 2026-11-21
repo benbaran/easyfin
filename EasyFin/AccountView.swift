@@ -151,5 +151,6 @@ private struct ProfileRow: View {
         }
         .frame(minHeight: 60)
         .padding(.vertical, 6)
+        .contentShape(Rectangle())
     }
 }

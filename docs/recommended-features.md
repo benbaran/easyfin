@@ -56,7 +56,7 @@ This document is the short, prioritized product roadmap for EasyFin. For detaile
 - [ ] Verify player Back behavior and Apple TV focus restoration
 - [x] VoiceOver card summaries
 - [ ] Verify Dynamic Type and 44-point touch targets for primary navigation and item actions
-- [ ] Verify iPad profile switching
+- [x] Verify iPad profile switching with test fixtures
 
 ## Differentiating features
 
