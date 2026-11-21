@@ -11,6 +11,7 @@ final class AppState {
     static let isUITestingLoginFailure = ProcessInfo.processInfo.arguments.contains("-ui-testing-login-failure")
 
     private(set) var session: JellyfinSession?
+    private(set) var profileRevision = 0
     private(set) var isRestoringSession = true
     private(set) var libraries: [JellyfinItem] = []
     private(set) var resumeItems: [JellyfinItem] = []
@@ -18,6 +19,7 @@ final class AppState {
     private(set) var latestItems: [JellyfinItem] = []
     private(set) var recommendedItems: [JellyfinItem] = []
     private(set) var featuredCollections: [JellyfinItem] = []
+    private(set) var savedProfiles: [SavedProfile] = []
     private(set) var savedServers: [SavedServer] = []
     private(set) var discoveredServers: [DiscoveredServer] = []
     private(set) var isDiscoveringServers = false
@@ -34,6 +36,7 @@ final class AppState {
         } else {
             do {
                 session = try credentialStore.load()
+                savedProfiles = try credentialStore.loadProfiles()
             } catch {
                 errorMessage = error.localizedDescription
             }
@@ -51,12 +54,12 @@ final class AppState {
             if Self.isUITestingLoginFailure {
                 throw JellyfinClientError.unauthorized
             }
-            session = JellyfinSession(
+            completeFixtureSignIn(JellyfinSession(
                 serverURL: Self.uiTestServer.address,
                 accessToken: "ui-test-token",
                 userID: "ui-test-user",
                 username: username
-            )
+            ))
             errorMessage = nil
             return
         }
@@ -166,12 +169,12 @@ final class AppState {
     ) async throws {
         if Self.isFixtureMode {
             try await Task.sleep(for: .seconds(1))
-            session = JellyfinSession(
+            completeFixtureSignIn(JellyfinSession(
                 serverURL: serverURL,
                 accessToken: "ui-test-token",
                 userID: "ui-test-user",
                 username: "Quick Connect User"
-            )
+            ))
             return
         }
         let deadline = Date().addingTimeInterval(timeout)
@@ -328,16 +331,43 @@ final class AppState {
         do {
             try credentialStore.delete()
             session = nil
-            libraries = []
-            resumeItems = []
-            nextUpItems = []
-            latestItems = []
-            recommendedItems = []
-            featuredCollections = []
+            savedProfiles = []
+            clearHomeData()
+            profileRevision += 1
             errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+
+    func switchProfile(_ profile: SavedProfile) async throws {
+        if Self.isFixtureMode {
+            guard savedProfiles.contains(profile) else { return }
+            session = profile.session
+        } else {
+            guard let newSession = try credentialStore.activate(profile.id) else { return }
+            session = newSession
+            savedProfiles = try credentialStore.loadProfiles()
+        }
+        profileRevision += 1
+        clearHomeData()
+        errorMessage = nil
+        await loadHome()
+    }
+
+    func removeProfile(_ profile: SavedProfile) throws {
+        if Self.isFixtureMode {
+            savedProfiles.removeAll { $0.id == profile.id }
+            if profile.id == SavedProfile.identifier(for: session ?? profile.session) {
+                session = savedProfiles.first?.session
+            }
+        } else {
+            session = try credentialStore.remove(profile.id)
+            savedProfiles = try credentialStore.loadProfiles()
+        }
+        profileRevision += 1
+        clearHomeData()
+        errorMessage = nil
     }
 
     func forget(_ server: SavedServer) {
@@ -349,11 +379,41 @@ final class AppState {
         _ newSession: JellyfinSession,
         server: DiscoveredServer
     ) throws {
-        try credentialStore.save(newSession)
+        try credentialStore.save(newSession, serverName: server.name)
         session = newSession
+        savedProfiles = try credentialStore.loadProfiles()
+        profileRevision += 1
         savedServerStore.remember(server)
         savedServers = savedServerStore.load()
         errorMessage = nil
+    }
+
+    private func completeFixtureSignIn(_ newSession: JellyfinSession) {
+        session = newSession
+        profileRevision += 1
+        let profile = SavedProfile(serverName: Self.uiTestServer.name, session: newSession)
+        savedProfiles.removeAll { $0.id == profile.id }
+        savedProfiles.insert(profile, at: 0)
+        if savedProfiles.count == 1 {
+            savedProfiles.append(SavedProfile(
+                serverName: Self.uiTestServer.name,
+                session: JellyfinSession(
+                    serverURL: Self.uiTestServer.address,
+                    accessToken: "ui-test-kids-token",
+                    userID: "ui-test-kids-user",
+                    username: "Kids"
+                )
+            ))
+        }
+    }
+
+    private func clearHomeData() {
+        libraries = []
+        resumeItems = []
+        nextUpItems = []
+        latestItems = []
+        recommendedItems = []
+        featuredCollections = []
     }
 
     private func deviceIdentifier() -> String {

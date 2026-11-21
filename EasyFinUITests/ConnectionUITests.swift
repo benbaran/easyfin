@@ -101,6 +101,17 @@ final class ConnectionUITests: XCTestCase {
         app.buttons["itemActionsButton"].tap()
         XCTAssertTrue(app.buttons["Mark Unwatched"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Remove Favorite"].exists)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.8)).tap()
+
+        app.tabBars.buttons["Account"].tap()
+        XCTAssertTrue(app.buttons["profile-ui-test-user"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["profile-ui-test-kids-user"].exists)
+        XCTAssertTrue(app.buttons["add-profile"].exists)
+        XCTAssertFalse(app.staticTexts["http://jellyfin.test:8096"].exists)
+        app.buttons["profile-ui-test-kids-user"].tap()
+        XCTAssertFalse(app.buttons["profile-ui-test-kids-user"].isEnabled)
+        app.buttons["add-profile"].tap()
+        XCTAssertTrue(app.buttons["confirmDiscoveredServerButton"].waitForExistence(timeout: 5))
     }
 
     @MainActor

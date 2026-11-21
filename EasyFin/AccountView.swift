@@ -3,34 +3,144 @@ import SwiftUI
 struct AccountView: View {
     @Environment(AppState.self) private var appState
     @State private var isConfirmingSignOut = false
+    @State private var isConfirmingProfileRemoval = false
+    @State private var isAddingProfile = false
+    @State private var showsProfileDetails = false
 
     var body: some View {
         NavigationStack {
             List {
-                if let session = appState.session {
-                    Section("Signed in") {
-                        LabeledContent("User", value: session.username)
-                        LabeledContent("Server") {
-                            Text(session.serverURL.absoluteString)
-#if os(iOS)
-                                .textSelection(.enabled)
-#endif
+                if !appState.savedProfiles.isEmpty {
+                    Section("Profiles") {
+                        ForEach(appState.savedProfiles) { profile in
+                            Button {
+                                guard !isCurrent(profile) else { return }
+                                Task {
+                                    do {
+                                        try await appState.switchProfile(profile)
+                                    } catch {
+                                        appState.errorMessage = error.localizedDescription
+                                    }
+                                }
+                            } label: {
+                                ProfileRow(profile: profile, isCurrent: isCurrent(profile))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("profile-\(profile.session.userID)")
+                            .disabled(isCurrent(profile))
                         }
                     }
                 }
 
                 Section {
-                    Button("Sign Out", role: .destructive) {
+                    Button {
+                        isAddingProfile = true
+                    } label: {
+                        Label("Add Another Profile", systemImage: "person.badge.plus")
+                    }
+                    .accessibilityIdentifier("add-profile")
+
+                    if appState.session != nil {
+                        Button("Remove This Profile", role: .destructive) {
+                            isConfirmingProfileRemoval = true
+                        }
+                    }
+                }
+
+                if let session = appState.session {
+                    Section("Current Profile") {
+                        Button("Details") {
+                            showsProfileDetails.toggle()
+                        }
+                        if showsProfileDetails {
+                            LabeledContent("Name", value: session.username)
+                            LabeledContent("Server") {
+                                Text(session.serverURL.absoluteString)
+#if os(iOS)
+                                    .textSelection(.enabled)
+#endif
+                            }
+                        }
+                    }
+                }
+
+                Section {
+                    Button("Sign Out of All Profiles", role: .destructive) {
                         isConfirmingSignOut = true
                     }
                 }
             }
             .navigationTitle("Account")
-            .confirmationDialog("Sign out of Jellyfin?", isPresented: $isConfirmingSignOut) {
-                Button("Sign Out", role: .destructive) {
+            .confirmationDialog(
+                "Sign out of all profiles?",
+                isPresented: $isConfirmingSignOut
+            ) {
+                Button("Sign Out of All", role: .destructive) {
                     appState.signOut()
                 }
             }
+            .confirmationDialog(
+                "Remove \(appState.session?.username ?? "this profile")?",
+                isPresented: $isConfirmingProfileRemoval
+            ) {
+                Button("Remove Profile", role: .destructive) {
+                    guard let profile = currentProfile else { return }
+                    do {
+                        try appState.removeProfile(profile)
+                    } catch {
+                        appState.errorMessage = error.localizedDescription
+                    }
+                }
+            }
+            .fullScreenCover(isPresented: $isAddingProfile) {
+                SignInView()
+            }
+            .onChange(of: appState.profileRevision) { _, _ in
+                isAddingProfile = false
+            }
         }
+    }
+
+    private var currentProfile: SavedProfile? {
+        guard let session = appState.session else { return nil }
+        let identifier = SavedProfile.identifier(for: session)
+        return appState.savedProfiles.first { $0.id == identifier }
+    }
+
+    private func isCurrent(_ profile: SavedProfile) -> Bool {
+        profile.id == currentProfile?.id
+    }
+}
+
+private struct ProfileRow: View {
+    let profile: SavedProfile
+    let isCurrent: Bool
+
+    var body: some View {
+        HStack(spacing: 16) {
+            Image(systemName: "person.crop.circle.fill")
+                .font(.largeTitle)
+                .foregroundStyle(isCurrent ? .purple : .secondary)
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(profile.session.username)
+                    .font(.headline)
+                Text(profile.serverName)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer()
+            if isCurrent {
+                Label("Current", systemImage: "checkmark.circle.fill")
+                    .font(.subheadline.bold())
+                    .foregroundStyle(.purple)
+                    .labelStyle(.titleAndIcon)
+            } else {
+                Image(systemName: "chevron.forward")
+                    .foregroundStyle(.tertiary)
+            }
+        }
+        .padding(.vertical, 6)
     }
 }
