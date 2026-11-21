@@ -68,9 +68,9 @@ This checklist defines the intended EasyFin feature roadmap for iPhone, iPad, an
 
 ## Phase 4: Rich playback
 
-- [ ] Add trickplay thumbnail scrubbing.
-- [ ] Add chapters.
-- [ ] Add skip intro and skip credits using media segments.
+- [x] Add trickplay thumbnail scrubbing.
+- [x] Add chapters.
+- [x] Add skip intro and skip credits using media segments.
 - [ ] Add playback-speed controls.
 - [ ] Add tvOS frame-rate matching.
 - [ ] Add subtitle appearance controls.

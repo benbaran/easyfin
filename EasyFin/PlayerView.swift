@@ -14,6 +14,13 @@ struct PlayerView: View {
     @State private var progressObserver: Any?
     @State private var selectedAudioIndex: Int?
     @State private var selectedSubtitleIndex: Int?
+    @State private var playbackContext = PlaybackContext(chapters: [], segments: [], trickplay: nil)
+    @State private var currentPlaybackSeconds: Double = 0
+    @State private var isShowingTimeline = false
+    @State private var previewSeconds: Double = 0
+    @State private var previewImage: UIImage?
+    @State private var lastPreviewTileIndex: Int?
+    @State private var positionObserver: Any?
     @StateObject private var remoteControls = PlaybackRemoteControls()
     private let client: JellyfinClient
     private let item: JellyfinItem
@@ -78,11 +85,47 @@ struct PlayerView: View {
                     .accessibilityLabel("Choose playback destination")
                     .accessibilityIdentifier("airPlayButton")
 #endif
+                if !playbackContext.chapters.isEmpty || playbackContext.trickplay != nil {
+                    Button {
+                        previewSeconds = currentPlaybackSeconds
+                        isShowingTimeline = true
+                    } label: {
+                        Label("Chapters", systemImage: "list.bullet.rectangle")
+                            .font(.headline)
+                            .padding(.horizontal, 18)
+                            .padding(.vertical, 12)
+                            .background(.thinMaterial, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("chaptersButton")
+                }
                 if let playbackPlan, !playbackPlan.audioTracks.isEmpty || !playbackPlan.subtitleTracks.isEmpty {
                     trackMenu
                 }
             }
             .padding(24)
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if let segment = activeSkipSegment,
+               let title = segment.actionTitle {
+                Button {
+                    seek(to: Double(segment.endTicks) / 10_000_000)
+                } label: {
+                    Label(title, systemImage: "forward.fill")
+                        .font(.headline)
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 12)
+                }
+                .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier("skipSegmentButton")
+                .padding(.horizontal, 32)
+                .padding(.bottom, 80)
+            }
+        }
+        .overlay {
+            if isShowingTimeline {
+                timelinePanel
+            }
         }
     }
 
@@ -137,6 +180,8 @@ struct PlayerView: View {
                 playbackPlan = plan
                 selectedAudioIndex = plan.selectedAudioIndex
                 selectedSubtitleIndex = plan.selectedSubtitleIndex
+                currentPlaybackSeconds = Double(plan.startTimeTicks) / 10_000_000
+                loadPlaybackContext(for: item.id)
                 remoteControls.start(
                     player: nextPlayer,
                     item: item,
@@ -171,7 +216,9 @@ struct PlayerView: View {
             playbackPlan = plan
             selectedAudioIndex = plan.selectedAudioIndex
             selectedSubtitleIndex = plan.selectedSubtitleIndex
+            currentPlaybackSeconds = Double(plan.startTimeTicks) / 10_000_000
             installProgressObserver(on: nextPlayer)
+            loadPlaybackContext(for: item.id)
             remoteControls.start(
                 player: nextPlayer,
                 item: item,
@@ -229,6 +276,178 @@ struct PlayerView: View {
             selectedAudioIndex: audioStreamIndex ?? 1,
             selectedSubtitleIndex: subtitleStreamIndex ?? 3
         )
+    }
+
+    private func loadPlaybackContext(for itemID: String) {
+        if AppState.isFixtureMode {
+            playbackContext = PlaybackContext(
+                chapters: [
+                    PlaybackChapter(id: 0, name: "Opening", startTicks: 0),
+                    PlaybackChapter(id: 1, name: "The journey begins", startTicks: 2_400_000_000),
+                    PlaybackChapter(id: 2, name: "The turning point", startTicks: 8_400_000_000)
+                ],
+                segments: [
+                    PlaybackSegment(
+                        id: "demo-intro",
+                        type: "Intro",
+                        startTicks: 0,
+                        endTicks: 600_000_000
+                    ),
+                    PlaybackSegment(
+                        id: "demo-recap",
+                        type: "Recap",
+                        startTicks: 3_600_000_000,
+                        endTicks: 4_200_000_000
+                    )
+                ],
+                trickplay: nil
+            )
+            return
+        }
+        Task {
+            guard let context = try? await client.playbackContext(for: itemID) else { return }
+            playbackContext = context
+        }
+    }
+
+    private var activeSkipSegment: PlaybackSegment? {
+        let currentTicks = Int64(currentPlaybackSeconds * 10_000_000)
+        return playbackContext.segments.first {
+            $0.actionTitle != nil && currentTicks >= $0.startTicks && currentTicks < $0.endTicks
+        }
+    }
+
+    private var timelinePanel: some View {
+        VStack(spacing: 20) {
+            HStack {
+                Text("Choose a moment")
+                    .font(.title2.bold())
+                Spacer()
+                Button("Done") {
+                    isShowingTimeline = false
+                }
+            }
+
+            if let previewImage {
+                Image(uiImage: previewImage)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxWidth: 420, maxHeight: 240)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+            }
+
+            Text(timeString(previewSeconds))
+                .font(.headline.monospacedDigit())
+
+            if let duration = item.runTimeTicks.map({ Double($0) / 10_000_000 }),
+               duration > 0 {
+#if os(iOS)
+                Slider(
+                    value: $previewSeconds,
+                    in: 0...duration,
+                    step: Double(playbackContext.trickplay?.intervalMilliseconds ?? 1_000) / 1_000
+                )
+                .onChange(of: previewSeconds) { _, seconds in
+                    Task { await loadPreview(at: seconds) }
+                }
+#else
+                HStack(spacing: 24) {
+                    Button {
+                        previewSeconds = max(0, previewSeconds - 30)
+                    } label: {
+                        Label("30 seconds back", systemImage: "gobackward.30")
+                    }
+                    Button {
+                        previewSeconds = min(duration, previewSeconds + 30)
+                    } label: {
+                        Label("30 seconds forward", systemImage: "goforward.30")
+                    }
+                }
+                .onChange(of: previewSeconds) { _, seconds in
+                    Task { await loadPreview(at: seconds) }
+                }
+#endif
+
+                Button("Play from here") {
+                    seek(to: previewSeconds)
+                    isShowingTimeline = false
+                }
+                .buttonStyle(.borderedProminent)
+            }
+
+            if !playbackContext.chapters.isEmpty {
+                ScrollView {
+                    VStack(spacing: 0) {
+                        ForEach(playbackContext.chapters) { chapter in
+                            Button {
+                                let seconds = Double(chapter.startTicks) / 10_000_000
+                                previewSeconds = seconds
+                                seek(to: seconds)
+                                isShowingTimeline = false
+                            } label: {
+                                HStack {
+                                    Text(chapter.name)
+                                    Spacer()
+                                    Text(timeString(Double(chapter.startTicks) / 10_000_000))
+                                        .foregroundStyle(.secondary)
+                                        .monospacedDigit()
+                                }
+                                .padding(.vertical, 10)
+                            }
+                            .buttonStyle(.plain)
+                            Divider()
+                        }
+                    }
+                }
+                .frame(maxHeight: 280)
+            }
+        }
+        .padding(28)
+        .frame(maxWidth: 640)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24))
+        .padding()
+    }
+
+    private func seek(to seconds: Double) {
+        player?.seek(to: CMTime(seconds: seconds, preferredTimescale: 1_000))
+        currentPlaybackSeconds = seconds
+    }
+
+    private func loadPreview(at seconds: Double) async {
+        guard let trickplay = playbackContext.trickplay,
+              let plan = playbackPlan,
+              let position = trickplay.tilePosition(for: seconds),
+              lastPreviewTileIndex != position.tileIndex else {
+            return
+        }
+        lastPreviewTileIndex = position.tileIndex
+        do {
+            let data = try await client.trickplayTile(
+                itemID: plan.itemID,
+                tileIndex: position.tileIndex,
+                width: trickplay.width,
+                mediaSourceID: plan.mediaSourceID
+            )
+            guard let image = UIImage(data: data),
+                  let cgImage = image.cgImage else {
+                return
+            }
+            let cropRect = CGRect(
+                x: position.column * trickplay.thumbnailWidth,
+                y: position.row * trickplay.thumbnailHeight,
+                width: trickplay.thumbnailWidth,
+                height: trickplay.thumbnailHeight
+            )
+            guard let thumbnail = cgImage.cropping(to: cropRect) else { return }
+            previewImage = UIImage(cgImage: thumbnail)
+        } catch {
+            previewImage = nil
+        }
+    }
+
+    private func timeString(_ seconds: Double) -> String {
+        let total = max(Int(seconds), 0)
+        return String(format: "%d:%02d:%02d", total / 3_600, (total % 3_600) / 60, total % 60)
     }
 
     private var trackMenu: some View {
@@ -339,6 +558,14 @@ struct PlayerView: View {
                 )
             }
         }
+        positionObserver = player.addPeriodicTimeObserver(
+            forInterval: CMTime(seconds: 1, preferredTimescale: 1),
+            queue: .main
+        ) { time in
+            Task { @MainActor in
+                currentPlaybackSeconds = max(time.seconds, 0)
+            }
+        }
     }
 
     private func stopPlayback() {
@@ -347,7 +574,11 @@ struct PlayerView: View {
         if let progressObserver, let player {
             player.removeTimeObserver(progressObserver)
         }
+        if let positionObserver, let player {
+            player.removeTimeObserver(positionObserver)
+        }
         progressObserver = nil
+        positionObserver = nil
         guard let playbackPlan else {
             player = nil
             return
