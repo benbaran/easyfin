@@ -66,7 +66,7 @@ struct ItemDetailView: View {
                 Task { await appState.loadNextUpItems() }
             }
         }
-        .sheet(isPresented: $isPickingPlaylist) {
+        .fullScreenCover(isPresented: $isPickingPlaylist) {
             PlaylistPickerView(item: displayedItem) {
                 actionError = nil
             }
