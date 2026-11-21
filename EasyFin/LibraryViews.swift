@@ -2,7 +2,6 @@ import SwiftUI
 
 struct HomeView: View {
     @Environment(AppState.self) private var appState
-    @State private var itemToResume: JellyfinItem?
 
     var body: some View {
         NavigationStack {
@@ -28,7 +27,7 @@ struct HomeView: View {
                                         LazyHStack(spacing: railSpacing) {
                                             ForEach(appState.resumeItems) { item in
                                                 Button {
-                                                    itemToResume = item
+                                                    appState.play(item)
                                                 } label: {
                                                     ResumeItemCard(item: item, client: appState.client)
                                                 }
@@ -59,7 +58,7 @@ struct HomeView: View {
                                         LazyHStack(spacing: railSpacing) {
                                             ForEach(appState.nextUpItems) { item in
                                                 Button {
-                                                    itemToResume = item
+                                                    appState.play(item)
                                                 } label: {
                                                     ResumeItemCard(
                                                         item: item,
@@ -107,7 +106,7 @@ struct HomeView: View {
                                         LazyHStack(spacing: railSpacing) {
                                             ForEach(appState.latestItems) { item in
                                                 Button {
-                                                    itemToResume = item
+                                                    appState.play(item)
                                                 } label: {
                                                     ResumeItemCard(
                                                         item: item,
@@ -134,7 +133,7 @@ struct HomeView: View {
                                         LazyHStack(spacing: railSpacing) {
                                             ForEach(appState.recommendedItems) { item in
                                                 Button {
-                                                    itemToResume = item
+                                                    appState.play(item)
                                                 } label: {
                                                     ResumeItemCard(
                                                         item: item,
@@ -168,17 +167,6 @@ struct HomeView: View {
                 appState.nextUpItems.isEmpty ||
                 appState.latestItems.isEmpty {
                 await appState.loadHome()
-            }
-        }
-        .fullScreenCover(item: $itemToResume) { item in
-            if let client = appState.client {
-                PlayerView(client: client, item: item)
-            }
-        }
-        .onChange(of: itemToResume) { _, newValue in
-            if newValue == nil {
-                Task { await appState.loadResumeItems() }
-                Task { await appState.loadNextUpItems() }
             }
         }
     }
