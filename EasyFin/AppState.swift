@@ -15,6 +15,9 @@ final class AppState {
     private(set) var libraries: [JellyfinItem] = []
     private(set) var resumeItems: [JellyfinItem] = []
     private(set) var nextUpItems: [JellyfinItem] = []
+    private(set) var latestItems: [JellyfinItem] = []
+    private(set) var recommendedItems: [JellyfinItem] = []
+    private(set) var featuredCollections: [JellyfinItem] = []
     private(set) var savedServers: [SavedServer] = []
     private(set) var discoveredServers: [DiscoveredServer] = []
     private(set) var isDiscoveringServers = false
@@ -226,9 +229,62 @@ final class AppState {
         async let libraries: Void = loadLibraries()
         async let resume: Void = loadResumeItems()
         async let nextUp: Void = loadNextUpItems()
+        async let latest: Void = loadLatestItems()
+        async let collections: Void = loadFeaturedCollections()
         await libraries
         await resume
         await nextUp
+        await latest
+        await collections
+        await loadRecommendations()
+    }
+
+    func loadLatestItems() async {
+        if Self.isFixtureMode {
+            latestItems = [Self.uiTestDetailItem]
+            return
+        }
+        guard let client else { return }
+        do {
+            latestItems = try await client.latestItems()
+            errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func loadFeaturedCollections() async {
+        if Self.isFixtureMode {
+            featuredCollections = [Self.uiTestCollection]
+            return
+        }
+        guard let client else { return }
+        do {
+            featuredCollections = try await client.featuredCollections()
+            errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func loadRecommendations() async {
+        if Self.isFixtureMode {
+            recommendedItems = [Self.uiTestNextUpItem]
+            return
+        }
+        guard let client,
+              let seed = resumeItems.first ?? nextUpItems.first else {
+            recommendedItems = []
+            return
+        }
+        do {
+            recommendedItems = try await client.similarItems(to: seed.id)
+                .filter { $0.id != seed.id }
+            errorMessage = nil
+        } catch {
+            recommendedItems = []
+            errorMessage = error.localizedDescription
+        }
     }
 
     func demoLibraryItems() -> [JellyfinItem] {
@@ -275,6 +331,9 @@ final class AppState {
             libraries = []
             resumeItems = []
             nextUpItems = []
+            latestItems = []
+            recommendedItems = []
+            featuredCollections = []
             errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription
