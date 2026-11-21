@@ -72,7 +72,7 @@ This checklist defines the intended EasyFin feature roadmap for iPhone, iPad, an
 ## Phase 3B: Clear navigation and interface
 
 - [x] Use persistent Home, Browse, My Lists, Search, and Profile destinations.
-- [x] Adapt iPhone tabs into an iPad sidebar and keep Apple TV navigation platform-specific.
+- [ ] Adapt iPhone tabs into an iPad sidebar and verify Apple TV navigation. The iPad sidebar's Browse and Back path has automated coverage; Apple TV interaction still needs verification.
 - [x] Keep Home focused on Continue Watching, Next Up, Recently Added, and Recommended.
 - [x] Give Libraries a dedicated Browse destination.
 - [x] Give Favorites, Collections, and Playlists a dedicated My Lists destination.
@@ -82,12 +82,13 @@ This checklist defines the intended EasyFin feature roadmap for iPhone, iPad, an
 - [x] Unify loading, empty, error, and retry presentation across primary screens.
 - [x] Map technical errors to plain-language messages and keep raw details out of default UI.
 - [x] Use one player presentation coordinator and avoid stacked full-screen covers.
-- [x] Close the active player panel before closing playback when using Back/Menu.
-- [x] Define initial focus and focus sections for Apple TV, relying on native focus restoration on Back.
+- [ ] Verify that Back/Menu closes the active player panel before closing playback on Apple TV.
+- [ ] Verify initial focus, focus sections, and focus restoration on Back on Apple TV.
 - [x] Give primary interactive cards a combined VoiceOver label and logical reading order.
 - [x] Respect Reduce Motion for Apple TV focus effects.
-- [x] Complete a Dynamic Type and 44-point touch-target audit for primary navigation and item actions.
+- [ ] Verify Dynamic Type and 44-point touch targets for primary navigation and item actions.
 - [x] Keep Demo Mode and automated UI coverage current for the first navigation change.
+- [ ] Verify profile switching on iPad; the broader iPad UI journey did not confirm the selected profile state.
 
 **Exit criteria:** a user can identify where to browse, find lists, manage a title, and return from playback without relying on hidden menus or platform jargon.
 
