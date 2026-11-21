@@ -20,6 +20,17 @@ struct ContentView: View {
                     .tabItem { Label("Account", systemImage: "person.crop.circle") }
             }
             .tint(.purple)
+            .onOpenURL { url in
+                Task { await appState.open(url) }
+            }
+            .fullScreenCover(item: Binding(
+                get: { appState.pendingPlaybackItem },
+                set: { if $0 == nil { appState.clearPendingPlayback() } }
+            )) { item in
+                if let client = appState.client {
+                    PlayerView(client: client, item: item)
+                }
+            }
         }
     }
 }

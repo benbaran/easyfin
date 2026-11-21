@@ -1,0 +1,43 @@
+@testable import EasyFinCore
+import Foundation
+import Testing
+
+@Suite
+struct TopShelfStoreTests {
+    @Test
+    func savesAndLoadsTopShelfSnapshot() throws {
+        let suite = "TopShelfStoreTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let imageDirectory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString)
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: imageDirectory)
+        }
+        let store = TopShelfStore(defaults: defaults, imageDirectory: imageDirectory)
+        let snapshot = TopShelfSnapshot(
+            profileID: "profile",
+            continueWatching: [
+                TopShelfEntry(id: "movie", title: "Movie", subtitle: "12m left", imageFileName: nil)
+            ],
+            nextUp: []
+        )
+
+        store.save(snapshot)
+        #expect(store.load() == snapshot)
+        store.clear()
+        #expect(store.load() == nil)
+    }
+
+    @Test
+    func deepLinkRoundTripsProfileAndItem() throws {
+        let url = try #require(TopShelfDeepLink.playbackURL(
+            profileID: "https://home.example|viewer",
+            itemID: "Movie / 42"
+        ))
+        let parsed = try #require(TopShelfDeepLink.parse(url))
+        #expect(parsed.profileID == "https://home.example|viewer")
+        #expect(parsed.itemID == "Movie / 42")
+        #expect(TopShelfDeepLink.parse(URL(string: "easyfin://search")!) == nil)
+    }
+}

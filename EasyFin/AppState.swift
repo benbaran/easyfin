@@ -20,6 +20,7 @@ final class AppState {
     private(set) var recommendedItems: [JellyfinItem] = []
     private(set) var featuredCollections: [JellyfinItem] = []
     private(set) var savedProfiles: [SavedProfile] = []
+    private(set) var pendingPlaybackItem: JellyfinItem?
     private(set) var savedServers: [SavedServer] = []
     private(set) var discoveredServers: [DiscoveredServer] = []
     private(set) var isDiscoveringServers = false
@@ -29,6 +30,9 @@ final class AppState {
     private let credentialStore = CredentialStore()
     private let savedServerStore = SavedServerStore()
     private let serverDiscovery = ServerDiscovery()
+#if os(tvOS)
+    private let topShelfStore = TopShelfStore()
+#endif
 
     init() {
         if Self.isFixtureMode {
@@ -240,6 +244,9 @@ final class AppState {
         await latest
         await collections
         await loadRecommendations()
+#if os(tvOS)
+        await updateTopShelf()
+#endif
     }
 
     func loadLatestItems() async {
@@ -333,6 +340,9 @@ final class AppState {
             session = nil
             savedProfiles = []
             clearHomeData()
+#if os(tvOS)
+            topShelfStore.clear()
+#endif
             profileRevision += 1
             errorMessage = nil
         } catch {
@@ -368,6 +378,41 @@ final class AppState {
         profileRevision += 1
         clearHomeData()
         errorMessage = nil
+#if os(tvOS)
+        if session == nil {
+            topShelfStore.clear()
+        } else {
+            Task { await loadHome() }
+        }
+#endif
+    }
+
+    func open(_ url: URL) async {
+        guard let deepLink = TopShelfDeepLink.parse(url) else {
+            return
+        }
+        if let profile = savedProfiles.first(where: { $0.id == deepLink.profileID }),
+           deepLink.profileID != session.map({ SavedProfile.identifier(for: $0) }) {
+            do {
+                try await switchProfile(profile)
+            } catch {
+                errorMessage = error.localizedDescription
+                return
+            }
+        }
+        guard let activeClient = self.client else { return }
+        do {
+            pendingPlaybackItem = AppState.isFixtureMode
+                ? demoPlaybackItem(id: deepLink.itemID)
+                : try await activeClient.item(id: deepLink.itemID)
+            errorMessage = nil
+        } catch {
+            errorMessage = "That video isn't available right now. Open it from Home instead."
+        }
+    }
+
+    func clearPendingPlayback() {
+        pendingPlaybackItem = nil
     }
 
     func forget(_ server: SavedServer) {
@@ -415,6 +460,49 @@ final class AppState {
         recommendedItems = []
         featuredCollections = []
     }
+
+    private func demoPlaybackItem(id: String) -> JellyfinItem {
+        [Self.uiTestResumeItem, Self.uiTestNextUpItem]
+            .first { $0.id == id } ?? Self.uiTestDetailItem
+    }
+
+#if os(tvOS)
+    private func updateTopShelf() async {
+        guard let session else {
+            topShelfStore.clear()
+            return
+        }
+        let profileID = SavedProfile.identifier(for: session)
+        let snapshot = TopShelfSnapshot(
+            profileID: profileID,
+            continueWatching: await topShelfEntries(from: resumeItems.prefix(8)),
+            nextUp: await topShelfEntries(from: nextUpItems.prefix(8))
+        )
+        topShelfStore.save(snapshot)
+    }
+
+    private func topShelfEntries<T: Collection>(
+        from items: T
+    ) async -> [TopShelfEntry] where T.Element == JellyfinItem {
+        var entries: [TopShelfEntry] = []
+        for item in items {
+            var imageFileName: String?
+            if !AppState.isFixtureMode,
+               let imageURL = client?.imageURL(for: item, type: "Backdrop", maxWidth: 1_920),
+               let (data, _) = try? await URLSession.shared.data(from: imageURL) {
+                imageFileName = topShelfStore.cacheImage(data, for: item.id)
+            }
+            entries.append(TopShelfEntry(
+                id: item.id,
+                title: item.name,
+                subtitle: item.episodeLabel ?? item.remainingDuration,
+                imageFileName: imageFileName
+            ))
+        }
+        return entries
+    }
+
+#endif
 
     private func deviceIdentifier() -> String {
         if let identifier = UserDefaults.standard.string(forKey: "easyfin.deviceIdentifier") {
