@@ -50,10 +50,10 @@ This document is the short, prioritized product roadmap for EasyFin. For detaile
 ## Clear interface and navigation
 
 - [x] Home, Browse, My Lists, Search, and Profile destinations
-- [ ] iPad sidebar adaptation and Apple TV-specific navigation
+- [x] iPad sidebar and Apple TV Browse/Back navigation with fixtures
 - [ ] Visible item actions and inline list creation
 - [x] Unified loading, empty, and retry states
-- [ ] Verify player Back behavior and Apple TV focus restoration
+- [ ] Verify Apple TV focus and Back behavior across all screens and player panels
 - [x] VoiceOver card summaries
 - [ ] Verify Dynamic Type and 44-point touch targets for primary navigation and item actions
 - [x] Verify iPad profile switching with test fixtures
