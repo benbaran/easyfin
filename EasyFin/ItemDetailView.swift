@@ -7,6 +7,9 @@ private enum DetailLibraryFilter: Hashable {
 
 struct ItemDetailView: View {
     @Environment(AppState.self) private var appState
+#if os(tvOS)
+    @FocusState private var isPlayActionFocused: Bool
+#endif
     let item: JellyfinItem
     @State private var detailedItem: JellyfinItem?
     @State private var similarItems: [JellyfinItem] = []
@@ -140,6 +143,10 @@ struct ItemDetailView: View {
                         .frame(maxWidth: 320)
                 }
                 .buttonStyle(.borderedProminent)
+#if os(tvOS)
+                .focused($isPlayActionFocused)
+                .defaultFocus($isPlayActionFocused, true)
+#endif
             }
 
             secondaryActions
