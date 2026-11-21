@@ -23,6 +23,12 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
     public let seriesName: String?
     public let parentIndexNumber: Int?
     public let indexNumber: Int?
+    public let seriesID: String?
+    public let officialRating: String?
+    public let communityRating: Double?
+    public let genres: [String]?
+    public let studios: [JellyfinStudio]?
+    public let people: [JellyfinPerson]?
     public let runTimeTicks: Int64?
     public let imageTags: [String: String]?
     public let backdropImageTags: [String]?
@@ -37,6 +43,12 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
         seriesName: String? = nil,
         parentIndexNumber: Int? = nil,
         indexNumber: Int? = nil,
+        seriesID: String? = nil,
+        officialRating: String? = nil,
+        communityRating: Double? = nil,
+        genres: [String]? = nil,
+        studios: [JellyfinStudio]? = nil,
+        people: [JellyfinPerson]? = nil,
         runTimeTicks: Int64?,
         imageTags: [String: String]?,
         backdropImageTags: [String]?,
@@ -50,6 +62,12 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
         self.seriesName = seriesName
         self.parentIndexNumber = parentIndexNumber
         self.indexNumber = indexNumber
+        self.seriesID = seriesID
+        self.officialRating = officialRating
+        self.communityRating = communityRating
+        self.genres = genres
+        self.studios = studios
+        self.people = people
         self.runTimeTicks = runTimeTicks
         self.imageTags = imageTags
         self.backdropImageTags = backdropImageTags
@@ -65,6 +83,12 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
         case seriesName = "SeriesName"
         case parentIndexNumber = "ParentIndexNumber"
         case indexNumber = "IndexNumber"
+        case seriesID = "SeriesId"
+        case officialRating = "OfficialRating"
+        case communityRating = "CommunityRating"
+        case genres = "Genres"
+        case studios = "Studios"
+        case people = "People"
         case runTimeTicks = "RunTimeTicks"
         case imageTags = "ImageTags"
         case backdropImageTags = "BackdropImageTags"
@@ -111,21 +135,51 @@ public struct UserData: Codable, Equatable, Hashable, Sendable {
     public let playbackPositionTicks: Int64?
     public let played: Bool?
     public let playedPercentage: Double?
+    public let isFavorite: Bool?
 
     public init(
         playbackPositionTicks: Int64?,
         played: Bool?,
-        playedPercentage: Double? = nil
+        playedPercentage: Double? = nil,
+        isFavorite: Bool? = nil
     ) {
         self.playbackPositionTicks = playbackPositionTicks
         self.played = played
         self.playedPercentage = playedPercentage
+        self.isFavorite = isFavorite
     }
 
     public enum CodingKeys: String, CodingKey {
         case playbackPositionTicks = "PlaybackPositionTicks"
         case played = "Played"
         case playedPercentage = "PlayedPercentage"
+        case isFavorite = "IsFavorite"
+    }
+}
+
+public struct JellyfinStudio: Codable, Equatable, Hashable, Sendable, Identifiable {
+    public let id: String
+    public let name: String
+
+    public enum CodingKeys: String, CodingKey {
+        case id = "Id"
+        case name = "Name"
+    }
+}
+
+public struct JellyfinPerson: Codable, Equatable, Hashable, Sendable, Identifiable {
+    public let id: String
+    public let name: String?
+    public let role: String?
+    public let type: String?
+    public let primaryImageTag: String?
+
+    public enum CodingKeys: String, CodingKey {
+        case id = "Id"
+        case name = "Name"
+        case role = "Role"
+        case type = "Type"
+        case primaryImageTag = "PrimaryImageTag"
     }
 }
 

@@ -40,6 +40,7 @@ struct HomeView: View {
                                                     ResumeItemCard(item: item, client: appState.client)
                                                 }
                                                 .buttonStyle(.plain)
+                                                .accessibilityIdentifier("library-\(item.id)")
                                                 .accessibilityIdentifier("continue-watching-\(item.id)")
                                             }
                                         }
@@ -74,6 +75,7 @@ struct HomeView: View {
                                                     )
                                                 }
                                                 .buttonStyle(.plain)
+                                                .accessibilityIdentifier("item-\(item.id)")
                                                 .accessibilityIdentifier("next-up-\(item.id)")
                                             }
                                         }
@@ -330,7 +332,11 @@ struct ItemListView: View {
         isLoading = true
         defer { isLoading = false }
         do {
-            items = try await appState.client?.items(parentID: parentID) ?? []
+            if AppState.isFixtureMode {
+                items = appState.demoLibraryItems()
+            } else {
+                items = try await appState.client?.items(parentID: parentID) ?? []
+            }
             errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription
@@ -354,6 +360,21 @@ struct ItemCard: View {
         VStack(alignment: .leading, spacing: 8) {
             poster
                 .clipShape(RoundedRectangle(cornerRadius: 12))
+                .overlay(alignment: .topTrailing) {
+                    HStack(spacing: 5) {
+                        if item.userData?.isFavorite == true {
+                            Image(systemName: "heart.fill")
+                        }
+                        if item.userData?.played == true {
+                            Image(systemName: "checkmark.circle.fill")
+                        }
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.white)
+                    .padding(8)
+                    .background(.black.opacity(0.45), in: Capsule())
+                    .padding(8)
+                }
             Text(item.name)
                 .font(.headline)
                 .lineLimit(2)

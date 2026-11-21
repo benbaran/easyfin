@@ -231,6 +231,17 @@ final class AppState {
         await nextUp
     }
 
+    func demoLibraryItems() -> [JellyfinItem] {
+        [Self.uiTestResumeItem, Self.uiTestNextUpItem]
+    }
+
+    func demoDetail(for item: JellyfinItem) -> JellyfinItem {
+        if item.id == Self.uiTestResumeItem.id {
+            return Self.uiTestDetailItem
+        }
+        return item
+    }
+
     func loadNextUpItems() async {
         if Self.isFixtureMode {
             nextUpItems = [Self.uiTestNextUpItem]
@@ -362,6 +373,45 @@ final class AppState {
             playbackPositionTicks: 0,
             played: false,
             playedPercentage: 0
+        )
+    )
+
+    private static let uiTestDetailItem = JellyfinItem(
+        id: "demo-movie",
+        name: "The Great Adventure",
+        type: "Movie",
+        overview: "A warm, sweeping adventure about finding the way home through an unfamiliar world.",
+        productionYear: 2025,
+        officialRating: "PG",
+        communityRating: 8.7,
+        genres: ["Adventure", "Family"],
+        studios: [
+            JellyfinStudio(id: "demo-studio", name: "EasyFin Studios")
+        ],
+        people: [
+            JellyfinPerson(
+                id: "demo-person-1",
+                name: "Avery Stone",
+                role: "Sam",
+                type: "Actor",
+                primaryImageTag: nil
+            ),
+            JellyfinPerson(
+                id: "demo-person-2",
+                name: "Morgan Lee",
+                role: "Director",
+                type: "Director",
+                primaryImageTag: nil
+            )
+        ],
+        runTimeTicks: 10_800_000_000,
+        imageTags: nil,
+        backdropImageTags: nil,
+        userData: UserData(
+            playbackPositionTicks: 3_600_000_000,
+            played: false,
+            playedPercentage: 33.3,
+            isFavorite: true
         )
     )
 }
