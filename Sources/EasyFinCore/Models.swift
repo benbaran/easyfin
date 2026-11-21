@@ -46,6 +46,8 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
     public let parentIndexNumber: Int?
     public let indexNumber: Int?
     public let seriesID: String?
+    public let artists: [String]?
+    public let album: String?
     public let officialRating: String?
     public let communityRating: Double?
     public let genres: [String]?
@@ -67,6 +69,8 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
         parentIndexNumber: Int? = nil,
         indexNumber: Int? = nil,
         seriesID: String? = nil,
+        artists: [String]? = nil,
+        album: String? = nil,
         officialRating: String? = nil,
         communityRating: Double? = nil,
         genres: [String]? = nil,
@@ -87,6 +91,8 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
         self.parentIndexNumber = parentIndexNumber
         self.indexNumber = indexNumber
         self.seriesID = seriesID
+        self.artists = artists
+        self.album = album
         self.officialRating = officialRating
         self.communityRating = communityRating
         self.genres = genres
@@ -109,6 +115,8 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
         case parentIndexNumber = "ParentIndexNumber"
         case indexNumber = "IndexNumber"
         case seriesID = "SeriesId"
+        case artists = "Artists"
+        case album = "Album"
         case officialRating = "OfficialRating"
         case communityRating = "CommunityRating"
         case genres = "Genres"

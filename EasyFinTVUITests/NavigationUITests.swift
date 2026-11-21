@@ -41,6 +41,8 @@ final class NavigationUITests: XCTestCase {
         let library = app.buttons["browse-library-demo-library"]
         XCTAssertTrue(library.waitForExistence(timeout: 10))
         XCUIRemote.shared.press(.down)
+        assertFocused(app.buttons["browse-music"])
+        XCUIRemote.shared.press(.down)
         let focused = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "hasFocus == true"),
             object: library
@@ -55,6 +57,53 @@ final class NavigationUITests: XCTestCase {
             object: library
         )
         XCTAssertEqual(XCTWaiter.wait(for: [restored], timeout: 5), .completed)
+    }
+
+    @MainActor
+    func testMusicBrowsingAndQueueWithRemote() {
+        continueAfterFailure = false
+        let app = launchSignedInApp()
+        XCTAssertTrue(app.buttons["continue-watching-demo-movie"].waitForExistence(timeout: 10))
+        focusHomeTab(in: app)
+        XCUIRemote.shared.press(.right)
+        let library = app.buttons["browse-library-demo-library"]
+        XCTAssertTrue(library.waitForExistence(timeout: 10))
+        XCUIRemote.shared.press(.down)
+        let music = app.buttons["browse-music"]
+        assertFocused(music)
+        XCUIRemote.shared.press(.select)
+        let artists = app.buttons["music-artists"]
+        XCTAssertTrue(artists.waitForExistence(timeout: 5))
+        assertFocused(app.cells.containing(.button, identifier: "music-artists").firstMatch)
+        XCUIRemote.shared.press(.select)
+        let artist = app.buttons["music-artist-demo-artist"]
+        XCTAssertTrue(artist.waitForExistence(timeout: 5))
+        assertFocused(app.cells.containing(.button, identifier: "music-artist-demo-artist").firstMatch)
+        XCUIRemote.shared.press(.select)
+        let album = app.buttons["music-album-demo-album"]
+        XCTAssertTrue(album.waitForExistence(timeout: 5))
+        assertFocused(app.cells.containing(.button, identifier: "music-album-demo-album").firstMatch)
+        XCUIRemote.shared.press(.select)
+        let playAll = app.buttons["music-play-all"]
+        XCTAssertTrue(playAll.waitForExistence(timeout: 5))
+        assertFocused(app.cells.containing(.button, identifier: "music-play-all").firstMatch)
+        XCUIRemote.shared.press(.select)
+        let playing = app.staticTexts["music-now-playing"]
+        XCTAssertTrue(playing.waitForExistence(timeout: 10))
+        XCTAssertEqual(playing.label, "First Light")
+        let pause = app.buttons["music-play-pause"]
+        assertFocused(pause)
+        XCUIRemote.shared.press(.playPause)
+        XCTAssertTrue(pause.label.contains("Play"))
+        XCUIRemote.shared.press(.playPause)
+        XCTAssertTrue(pause.label.contains("Pause"))
+        XCUIRemote.shared.press(.right)
+        let next = app.buttons["music-next"]
+        assertFocused(next)
+        XCUIRemote.shared.press(.select)
+        XCTAssertEqual(playing.label, "Open Sky")
+        XCUIRemote.shared.press(.menu)
+        XCTAssertTrue(playAll.waitForExistence(timeout: 5))
     }
 
     @MainActor
@@ -78,5 +127,14 @@ final class NavigationUITests: XCTestCase {
             object: home
         )
         XCTAssertEqual(XCTWaiter.wait(for: [focused], timeout: 5), .completed)
+    }
+
+    @MainActor
+    private func assertFocused(_ element: XCUIElement) {
+        let focused = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "hasFocus == true"),
+            object: element
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [focused], timeout: 5), .completed, "Expected focus on \(element.identifier)")
     }
 }

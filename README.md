@@ -39,7 +39,7 @@ For a live, credential-free walkthrough of the latest features, run:
 make demo
 ```
 
-Demo Mode resets a dedicated simulator and uses local fixture data for server confirmation, sign-in, home rails, and playback controls. It is available only through a development launch argument and is not shown in production UI.
+Demo Mode resets a dedicated simulator and uses local fixture data for server confirmation, sign-in, home rails, music browsing, and playback controls. Playback is simulated; it does not play audio or video. It is available only through a development launch argument and is not shown in production UI.
 
 Install the pinned local development tools:
 
@@ -85,4 +85,4 @@ Open Dependabot pull requests are automatically configured for squash auto-merge
 
 ## Scope
 
-This release negotiates direct play, direct stream, remux, and HLS transcoding with Jellyfin. Offline downloads, Live TV, and the dedicated music-library experience are not yet implemented.
+This release negotiates direct play, direct stream, remux, and HLS transcoding with Jellyfin. Music browsing includes artists, albums, songs, and a simple playback queue, verified with Jellyfin 10.11.6 on iOS and tvOS simulators. Jellyfin 12.4.0 sign-in compatibility still needs work. Offline downloads and Live TV are not yet implemented.

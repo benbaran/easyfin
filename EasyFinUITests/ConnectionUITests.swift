@@ -226,6 +226,47 @@ final class ConnectionUITests: XCTestCase {
     }
 
     @MainActor
+    func testMusicBrowsingAndQueue() {
+        let app = launchApp()
+        let server = app.buttons["confirmDiscoveredServerButton"]
+        XCTAssertTrue(server.waitForExistence(timeout: 5))
+        server.tap()
+        let options = app.buttons["moreSignInOptionsButton"]
+        XCTAssertTrue(options.waitForExistence(timeout: 5))
+        options.tap()
+        app.buttons["quickConnectButton"].tap()
+        let browse = app.tabBars.buttons["Browse"]
+        XCTAssertTrue(browse.waitForExistence(timeout: 10))
+        browse.tap()
+        app.buttons["browse-music"].tap()
+        app.buttons["music-artists"].tap()
+        let artist = app.buttons["music-artist-demo-artist"]
+        XCTAssertTrue(artist.waitForExistence(timeout: 5))
+        artist.tap()
+        app.buttons["music-album-demo-album"].tap()
+        let song = app.buttons["music-song-demo-song-1"]
+        XCTAssertTrue(song.waitForExistence(timeout: 5))
+        song.tap()
+        let playing = app.staticTexts["music-now-playing"]
+        XCTAssertTrue(playing.waitForExistence(timeout: 5))
+        XCTAssertEqual(playing.label, "First Light")
+        XCTAssertTrue(app.buttons["music-queue-1"].exists)
+        XCTAssertFalse(app.buttons["music-previous"].isEnabled)
+        app.buttons["music-play-pause"].tap()
+        XCTAssertTrue(app.buttons["music-play-pause"].label.contains("Play"))
+        app.buttons["music-play-pause"].tap()
+        app.buttons["music-next"].tap()
+        XCTAssertEqual(playing.label, "Open Sky")
+        XCTAssertFalse(app.buttons["music-next"].isEnabled)
+        app.buttons["music-previous"].tap()
+        XCTAssertEqual(playing.label, "First Light")
+        app.buttons["music-queue-1"].tap()
+        XCTAssertEqual(playing.label, "Open Sky")
+        app.buttons["Close player"].tap()
+        XCTAssertTrue(song.waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     private func launchApp(failingLogin: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         var arguments = [

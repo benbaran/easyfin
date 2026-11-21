@@ -305,7 +305,9 @@ struct DeviceProfile: Encodable {
     let maxStreamingBitrate = 120_000_000
     let maxStaticBitrate = 140_000_000
     let directPlayProfiles = [
-        DirectPlayProfile(type: "Video", videoCodec: "h264,hevc", audioCodec: "aac,ac3,eac3,mp3", container: "mp4,m4v,mov")
+        DirectPlayProfile(type: "Video", videoCodec: "h264,hevc", audioCodec: "aac,ac3,eac3,mp3", container: "mp4,m4v,mov"),
+        DirectPlayProfile(type: "Audio", videoCodec: nil, audioCodec: "aac,mp3,alac", container: "mp3,aac,m4a,mp4"),
+        DirectPlayProfile(type: "Audio", videoCodec: nil, audioCodec: "flac", container: "flac")
     ]
     let transcodingProfiles = [
         TranscodingProfile(
@@ -317,6 +319,16 @@ struct DeviceProfile: Encodable {
             audioCodec: "aac",
             copyTimestamps: true,
             enableSubtitlesInManifest: true
+        ),
+        TranscodingProfile(
+            type: "Audio",
+            context: "Streaming",
+            protocolName: "http",
+            container: "mp3",
+            videoCodec: nil,
+            audioCodec: "mp3",
+            copyTimestamps: false,
+            enableSubtitlesInManifest: false
         )
     ]
     let subtitleProfiles = [
@@ -337,7 +349,7 @@ struct DeviceProfile: Encodable {
 
 struct DirectPlayProfile: Encodable {
     let type: String
-    let videoCodec: String
+    let videoCodec: String?
     let audioCodec: String
     let container: String
 
@@ -354,7 +366,7 @@ struct TranscodingProfile: Encodable {
     let context: String
     let protocolName: String
     let container: String
-    let videoCodec: String
+    let videoCodec: String?
     let audioCodec: String
     let copyTimestamps: Bool
     let enableSubtitlesInManifest: Bool
