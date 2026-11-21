@@ -141,45 +141,70 @@ struct ItemDetailView: View {
                 }
             }
 
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 12) {
-                    Button {
-                        Task { await updatePlayed() }
-                    } label: {
-                        Label(
-                            isPlayed ? "Mark Unwatched" : "Mark Watched",
-                            systemImage: isPlayed ? "eye.slash" : "checkmark.circle"
-                        )
-                    }
-                    .buttonStyle(.bordered)
-                    .accessibilityIdentifier("watchedActionButton")
-
-                    Button {
-                        Task { await updateFavorite() }
-                    } label: {
-                        Label(
-                            isFavorite ? "Remove Favorite" : "Add to Favorites",
-                            systemImage: isFavorite ? "heart.fill" : "heart"
-                        )
-                    }
-                    .buttonStyle(.bordered)
-                    .accessibilityIdentifier("favoriteActionButton")
-
-                    if displayedItem.isPlayable {
-                        NavigationLink {
-                            PlaylistPickerView(item: displayedItem) {
-                                actionError = nil
-                            }
-                        } label: {
-                            Label("Add to Playlist", systemImage: "music.note.list")
-                        }
-                        .buttonStyle(.bordered)
-                        .accessibilityIdentifier("addToPlaylistButton")
-                    }
-                }
-            }
+            secondaryActions
             .disabled(isUpdatingState)
         }
+    }
+
+    @ViewBuilder
+    private var secondaryActions: some View {
+#if os(tvOS)
+        HStack(spacing: 12) {
+            secondaryActionButtons
+        }
+#else
+        VStack(spacing: 12) {
+            secondaryActionButtons
+        }
+#endif
+    }
+
+    @ViewBuilder
+    private var secondaryActionButtons: some View {
+        Button {
+            Task { await updatePlayed() }
+        } label: {
+            Label(
+                isPlayed ? "Mark Unwatched" : "Mark Watched",
+                systemImage: isPlayed ? "eye.slash" : "checkmark.circle"
+            )
+            .frame(maxWidth: actionButtonWidth)
+        }
+        .buttonStyle(.bordered)
+        .accessibilityIdentifier("watchedActionButton")
+
+        Button {
+            Task { await updateFavorite() }
+        } label: {
+            Label(
+                isFavorite ? "Remove Favorite" : "Add to Favorites",
+                systemImage: isFavorite ? "heart.fill" : "heart"
+            )
+            .frame(maxWidth: actionButtonWidth)
+        }
+        .buttonStyle(.bordered)
+        .accessibilityIdentifier("favoriteActionButton")
+
+        if displayedItem.isPlayable {
+            NavigationLink {
+                PlaylistPickerView(item: displayedItem) {
+                    actionError = nil
+                }
+            } label: {
+                Label("Add to Playlist", systemImage: "music.note.list")
+                    .frame(maxWidth: actionButtonWidth)
+            }
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier("addToPlaylistButton")
+        }
+    }
+
+    private var actionButtonWidth: CGFloat? {
+#if os(tvOS)
+        280
+#else
+        .infinity
+#endif
     }
 
     @ViewBuilder
