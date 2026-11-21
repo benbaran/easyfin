@@ -41,7 +41,7 @@ This document is the short, prioritized product roadmap for EasyFin. For detaile
 
 - [ ] Quick Connect as the complete default login flow
 - [ ] tvOS Top Shelf
-- [ ] Frame-rate matching
+- [x] Frame-rate matching, next-episode prompts, and reconnect status
 - [ ] Large profile and server tiles
 - [ ] Poster-wall home screen
 

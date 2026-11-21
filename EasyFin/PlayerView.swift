@@ -24,6 +24,10 @@ struct PlayerView: View {
     @State private var previewImage: UIImage?
     @State private var lastPreviewTileIndex: Int?
     @State private var positionObserver: Any?
+    @State private var itemStatusObserver: NSKeyValueObservation?
+    @State private var isBuffering = false
+    @State private var nextEpisode: JellyfinItem?
+    @State private var isPresentingNextEpisode = false
     @StateObject private var remoteControls = PlaybackRemoteControls()
     private let preferencesStore = PlaybackPreferencesStore()
     private let client: JellyfinClient
@@ -50,6 +54,17 @@ struct PlayerView: View {
 #endif
                     if AppState.isFixtureMode {
                         demoPlaybackOverlay
+                    }
+                    if isBuffering && !AppState.isFixtureMode {
+                        VStack(spacing: 12) {
+                            ProgressView()
+                                .scaleEffect(1.2)
+                            Text("Getting the video ready…")
+                                .font(.headline)
+                        }
+                        .foregroundStyle(.white)
+                        .padding(24)
+                        .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 18))
                     }
                 }
             } else if let errorMessage {
@@ -120,6 +135,28 @@ struct PlayerView: View {
                         .padding(.horizontal, 20)
                         .padding(.vertical, 12)
                 }
+                .overlay(alignment: .bottomLeading) {
+                    if shouldPromptForNextEpisode, let nextEpisode {
+                        Button {
+                            stopPlayback()
+                            isPresentingNextEpisode = true
+                        } label: {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Next Episode")
+                                    .font(.caption.bold())
+                                    .foregroundStyle(.white.opacity(0.7))
+                                Text(nextEpisode.name)
+                                    .font(.headline)
+                            }
+                            .padding(.horizontal, 18)
+                            .padding(.vertical, 12)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("nextEpisodeButton")
+                        .padding(.horizontal, 32)
+                        .padding(.bottom, 80)
+                    }
+                }
                 .buttonStyle(.borderedProminent)
                 .accessibilityIdentifier("skipSegmentButton")
                 .padding(.horizontal, 32)
@@ -129,6 +166,11 @@ struct PlayerView: View {
         .overlay {
             if isShowingTimeline {
                 timelinePanel
+            }
+        }
+        .fullScreenCover(isPresented: $isPresentingNextEpisode) {
+            if let nextEpisode {
+                PlayerView(client: client, item: nextEpisode)
             }
         }
     }
@@ -196,6 +238,7 @@ struct PlayerView: View {
                     plan: plan,
                     artworkURL: client.imageURL(for: item, type: "Primary", maxWidth: 600)
                 )
+                loadNextEpisode(for: plan.itemID)
                 return
             }
             let plan = try await client.playbackPlan(
@@ -235,8 +278,10 @@ struct PlayerView: View {
                 plan: plan,
                 artworkURL: client.imageURL(for: item, type: "Primary", maxWidth: 1200)
             )
+            loadNextEpisode(for: plan.itemID)
             try? await client.reportPlaybackStarted(plan)
             nextPlayer.play()
+            observePlaybackStatus(nextPlayer)
             nextPlayer.rate = playbackSpeed
         } catch {
             errorMessage = error.localizedDescription
@@ -654,12 +699,48 @@ struct PlayerView: View {
         ) { time in
             Task { @MainActor in
                 currentPlaybackSeconds = max(time.seconds, 0)
+                isBuffering = player.timeControlStatus == .waitingToPlayAtSpecifiedRate
             }
         }
     }
 
+    private func observePlaybackStatus(_ player: AVPlayer) {
+        itemStatusObserver?.invalidate()
+        itemStatusObserver = player.currentItem?.observe(\.status, options: [.new]) { [weak player] item, _ in
+            if item.status == .failed {
+                Task { @MainActor in
+                    player?.pause()
+                    errorMessage = item.error?.localizedDescription
+                        ?? "The video connection was interrupted. Try again."
+                }
+            }
+        }
+    }
+
+    private func loadNextEpisode(for itemID: String) {
+        if AppState.isFixtureMode {
+            nextEpisode = item.type == "Episode" ? AppState.demoNextUpItem() : nil
+            return
+        }
+        Task {
+            nextEpisode = try? await client.nextEpisode(after: item)
+        }
+    }
+
+    private var shouldPromptForNextEpisode: Bool {
+        guard nextEpisode != nil,
+              let durationTicks = item.runTimeTicks else {
+            return false
+        }
+        let duration = Double(durationTicks) / 10_000_000
+        return currentPlaybackSeconds >= max(0, duration - 60)
+    }
+
     private func stopPlayback() {
         remoteControls.stop()
+        itemStatusObserver?.invalidate()
+        itemStatusObserver = nil
+        isBuffering = false
         player?.pause()
         if let progressObserver, let player {
             player.removeTimeObserver(progressObserver)
@@ -706,6 +787,9 @@ private struct NativePlayerView: UIViewControllerRepresentable {
         controller.allowsPictureInPicturePlayback = true
         controller.canStartPictureInPictureAutomaticallyFromInline = true
 #endif
+        #if os(tvOS)
+        controller.appliesPreferredDisplayCriteriaAutomatically = true
+        #endif
         player.allowsExternalPlayback = true
         player.usesExternalPlaybackWhileExternalScreenIsActive = true
         return controller

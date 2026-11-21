@@ -259,6 +259,16 @@ public final class JellyfinClient: @unchecked Sendable {
         return result.items
     }
 
+    public func nextEpisode(after item: JellyfinItem) async throws -> JellyfinItem? {
+        guard item.type == "Episode" else { return nil }
+        let candidates = try await nextUpItems(limit: 40)
+        if let seriesID = item.seriesID {
+            return candidates.first { $0.seriesID == seriesID }
+        }
+        guard let seriesName = item.seriesName else { return nil }
+        return candidates.first { $0.seriesName == seriesName }
+    }
+
     public func items(parentID: String? = nil, searchTerm: String? = nil) async throws -> [JellyfinItem] {
         var query = [
             "userId": session.userID,
