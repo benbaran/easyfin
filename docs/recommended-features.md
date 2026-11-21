@@ -20,8 +20,8 @@ This document is the short, prioritized product roadmap for EasyFin. For detaile
 
 - [x] Audio-track selection
 - [x] Subtitle-track selection
-- [ ] Subtitle appearance settings
-- [ ] Playback speed
+- [x] Saved subtitle appearance presets
+- [x] Playback speed
 - [x] Chapters and Trickplay thumbnail scrubbing
 - [x] Skip intro and skip credits
 - [x] AirPlay and Picture-in-Picture

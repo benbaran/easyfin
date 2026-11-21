@@ -1,5 +1,6 @@
 import AVFoundation
 import AVKit
+import CoreMedia
 import MediaPlayer
 import SwiftUI
 #if canImport(UIKit)
@@ -14,6 +15,8 @@ struct PlayerView: View {
     @State private var progressObserver: Any?
     @State private var selectedAudioIndex: Int?
     @State private var selectedSubtitleIndex: Int?
+    @State private var playbackSpeed: Float = 1
+    @State private var subtitleAppearance: SubtitleAppearance = .standard
     @State private var playbackContext = PlaybackContext(chapters: [], segments: [], trickplay: nil)
     @State private var currentPlaybackSeconds: Double = 0
     @State private var isShowingTimeline = false
@@ -22,6 +25,7 @@ struct PlayerView: View {
     @State private var lastPreviewTileIndex: Int?
     @State private var positionObserver: Any?
     @StateObject private var remoteControls = PlaybackRemoteControls()
+    private let preferencesStore = PlaybackPreferencesStore()
     private let client: JellyfinClient
     private let item: JellyfinItem
 
@@ -99,7 +103,7 @@ struct PlayerView: View {
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("chaptersButton")
                 }
-                if let playbackPlan, !playbackPlan.audioTracks.isEmpty || !playbackPlan.subtitleTracks.isEmpty {
+                if playbackPlan != nil {
                     trackMenu
                 }
             }
@@ -153,6 +157,9 @@ struct PlayerView: View {
     }
 
     private func preparePlayback() async {
+        let preferences = preferencesStore.load()
+        playbackSpeed = preferences.playbackSpeed
+        subtitleAppearance = preferences.subtitleAppearance
         await preparePlayback(
             audioStreamIndex: selectedAudioIndex,
             subtitleStreamIndex: selectedSubtitleIndex,
@@ -180,6 +187,7 @@ struct PlayerView: View {
                 playbackPlan = plan
                 selectedAudioIndex = plan.selectedAudioIndex
                 selectedSubtitleIndex = plan.selectedSubtitleIndex
+                nextPlayer.defaultRate = playbackSpeed
                 currentPlaybackSeconds = Double(plan.startTimeTicks) / 10_000_000
                 loadPlaybackContext(for: item.id)
                 remoteControls.start(
@@ -205,6 +213,8 @@ struct PlayerView: View {
                 ]
             )
             let nextPlayer = AVPlayer(playerItem: AVPlayerItem(asset: asset))
+            nextPlayer.defaultRate = playbackSpeed
+            nextPlayer.currentItem?.textStyleRules = subtitleStyleRules
             let startTime = CMTime(
                 seconds: Double(plan.startTimeTicks) / 10_000_000,
                 preferredTimescale: 1_000
@@ -227,6 +237,7 @@ struct PlayerView: View {
             )
             try? await client.reportPlaybackStarted(plan)
             nextPlayer.play()
+            nextPlayer.rate = playbackSpeed
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -452,6 +463,38 @@ struct PlayerView: View {
 
     private var trackMenu: some View {
         Menu {
+                Menu("Playback Speed") {
+                    ForEach([Float(0.75), 1, 1.25, 1.5, 2], id: \.self) { speed in
+                        Button {
+                            updatePlaybackSpeed(speed)
+                        } label: {
+                            if playbackSpeed == speed {
+                                Label(speedLabel(speed), systemImage: "checkmark")
+                            } else {
+                                Text(speedLabel(speed))
+                            }
+                        }
+                        .accessibilityIdentifier("playbackSpeedMenu")
+                        .accessibilityIdentifier("speed-\(speed)")
+                    }
+                }
+
+                Menu("Subtitles") {
+                    ForEach(SubtitleAppearance.allCases) { appearance in
+                        Button {
+                            updateSubtitleAppearance(appearance)
+                        } label: {
+                            if subtitleAppearance == appearance {
+                                Label(appearance.title, systemImage: "checkmark")
+                            } else {
+                                Text(appearance.title)
+                            }
+                        }
+                        .accessibilityIdentifier("subtitleAppearanceMenu")
+                        .accessibilityIdentifier("subtitle-appearance-\(appearance.rawValue)")
+                    }
+                }
+
                 if let playbackPlan, !playbackPlan.audioTracks.isEmpty {
                     Menu("Audio") {
                         ForEach(playbackPlan.audioTracks) { track in
@@ -513,7 +556,7 @@ struct PlayerView: View {
                     }
                 }
         } label: {
-            Label("Audio & Subtitles", systemImage: "text.bubble")
+            Label("Playback Options", systemImage: "slider.horizontal.3")
                 .font(.headline)
                 .padding(.horizontal, 18)
                 .padding(.vertical, 12)
@@ -521,6 +564,52 @@ struct PlayerView: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("trackMenuButton")
+    }
+
+    private func speedLabel(_ speed: Float) -> String {
+        let number = speed == 1 ? "1" : String(format: "%.2g", speed)
+        return "\(number)×"
+    }
+
+    private func updatePlaybackSpeed(_ speed: Float) {
+        playbackSpeed = speed
+        preferencesStore.save(speed: speed)
+        player?.defaultRate = speed
+        if player?.timeControlStatus == .playing {
+            player?.rate = speed
+        }
+        if let player {
+            remoteControls.update(player: player)
+        }
+    }
+
+    private func updateSubtitleAppearance(_ appearance: SubtitleAppearance) {
+        subtitleAppearance = appearance
+        preferencesStore.save(appearance: appearance)
+        player?.currentItem?.textStyleRules = subtitleStyleRules
+    }
+
+    private var subtitleStyleRules: [AVTextStyleRule]? {
+        switch subtitleAppearance {
+        case .standard:
+            return nil
+        case .large:
+            return [
+                AVTextStyleRule(textMarkupAttributes: [
+                    kCMTextMarkupAttribute_BaseFontSizePercentageRelativeToVideoHeight as String: 6
+                ])
+            ]
+            .compactMap { $0 }
+        case .highContrast:
+            return [
+                AVTextStyleRule(textMarkupAttributes: [
+                    kCMTextMarkupAttribute_BaseFontSizePercentageRelativeToVideoHeight as String: 6.5,
+                    kCMTextMarkupAttribute_ForegroundColorARGB as String: 0xFFFF_FFFF,
+                    kCMTextMarkupAttribute_BackgroundColorARGB as String: 0xD000_0000
+                ])
+            ]
+            .compactMap { $0 }
+        }
     }
 
     private func switchTracks(audioIndex: Int?, subtitleIndex: Int?) async {
@@ -678,7 +767,7 @@ private final class PlaybackRemoteControls: ObservableObject {
         let center = MPNowPlayingInfoCenter.default()
         var info = center.nowPlayingInfo ?? [:]
         info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = max(player.currentTime().seconds, 0)
-        info[MPNowPlayingInfoPropertyPlaybackRate] = player.timeControlStatus == .playing ? 1 : 0
+        info[MPNowPlayingInfoPropertyPlaybackRate] = player.timeControlStatus == .playing ? player.rate : 0
         center.nowPlayingInfo = info
         center.playbackState = player.timeControlStatus == .playing ? .playing : .paused
     }
