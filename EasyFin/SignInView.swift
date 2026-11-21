@@ -663,7 +663,7 @@ struct SignInView: View {
             }
 #endif
         } catch {
-            localError = error.localizedDescription
+            localError = UserFacingError.message(for: error)
         }
     }
 
@@ -678,7 +678,7 @@ struct SignInView: View {
             setupPath.append(.signIn)
 #endif
         } catch {
-            localError = error.localizedDescription
+            localError = UserFacingError.message(for: error)
         }
     }
 
@@ -694,7 +694,7 @@ struct SignInView: View {
             try await appState.signIn(server: server, username: username, password: password)
             password = ""
         } catch {
-            localError = error.localizedDescription
+            localError = UserFacingError.message(for: error)
         }
     }
 
@@ -715,12 +715,12 @@ struct SignInView: View {
                 } catch is CancellationError {
                     // The user cancelled Quick Connect.
                 } catch {
-                    localError = error.localizedDescription
+                    localError = UserFacingError.message(for: error)
                     quickConnectCode = nil
                 }
             }
         } catch {
-            localError = error.localizedDescription
+            localError = UserFacingError.message(for: error)
         }
     }
 

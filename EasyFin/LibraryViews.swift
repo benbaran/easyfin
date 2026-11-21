@@ -8,21 +8,14 @@ struct HomeView: View {
         NavigationStack {
             Group {
                 if appState.libraries.isEmpty, let error = appState.errorMessage {
-                    VStack(spacing: 16) {
-                        Image(systemName: "exclamationmark.triangle")
-                            .font(.largeTitle)
-                        Text("Library unavailable")
-                            .font(.headline)
-                        Text(error)
-                            .foregroundStyle(.secondary)
-                        Button("Try Again") {
-                            Task { await appState.loadLibraries() }
-                        }
-                        .buttonStyle(.borderedProminent)
+                    PrimaryErrorView(
+                        title: "Library unavailable",
+                        message: error
+                    ) {
+                        Task { await appState.loadLibraries() }
                     }
-                    .padding()
                 } else if appState.libraries.isEmpty {
-                    ProgressView("Loading libraries...")
+                    LoadingStateView("Loading libraries...")
                 } else {
                     ScrollView {
                         VStack(alignment: .leading, spacing: homeSectionSpacing) {
@@ -360,16 +353,13 @@ struct ItemListView: View {
     var body: some View {
         Group {
             if isLoading {
-                ProgressView()
+                LoadingStateView("Loading items...")
             } else if let errorMessage {
-                VStack(spacing: 16) {
-                    Image(systemName: "exclamationmark.triangle")
-                        .font(.largeTitle)
-                    Text("Couldn't load items")
-                        .font(.headline)
-                    Text(errorMessage)
-                        .foregroundStyle(.secondary)
-                    Button("Try Again") { Task { await load() } }
+                PrimaryErrorView(
+                    title: "Couldn't load these items",
+                    message: errorMessage
+                ) {
+                    Task { await load() }
                 }
             } else if items.isEmpty {
                 ContentUnavailableView("No items", systemImage: "tray")
@@ -427,7 +417,7 @@ struct ItemListView: View {
             }
             errorMessage = nil
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = UserFacingError.message(for: error)
         }
     }
 

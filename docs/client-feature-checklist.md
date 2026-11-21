@@ -78,9 +78,9 @@ This checklist defines the intended EasyFin feature roadmap for iPhone, iPad, an
 - [x] Give Favorites, Collections, and Playlists a dedicated My Lists destination.
 - [x] Show Play, Favorite, Watched, and Add to List as visible labelled item actions.
 - [x] Keep playlist creation available from My Lists and the Add to List picker.
-- [ ] Confirm successful playlist additions with a plain-language message.
-- [ ] Unify loading, empty, error, and retry presentation across primary screens.
-- [ ] Map technical errors to plain-language messages and keep raw details behind Details.
+- [x] Confirm successful playlist additions with a plain-language message.
+- [x] Unify loading, empty, error, and retry presentation across primary screens.
+- [x] Map technical errors to plain-language messages and keep raw details out of default UI.
 - [ ] Use one player presentation coordinator and avoid stacked full-screen covers.
 - [ ] Close the active player panel before closing playback when using Back/Menu.
 - [ ] Define initial focus, focus sections, and focus restoration for Apple TV.

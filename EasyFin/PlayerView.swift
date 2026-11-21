@@ -305,7 +305,7 @@ struct PlayerView: View {
             observePlaybackStatus(nextPlayer)
             nextPlayer.rate = playbackSpeed
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = UserFacingError.message(for: error)
         }
     }
 

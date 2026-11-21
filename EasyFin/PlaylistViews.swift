@@ -19,7 +19,14 @@ struct PlaylistView: View {
     var body: some View {
         Group {
             if isLoading {
-                ProgressView("Loading playlist...")
+                LoadingStateView("Loading playlist...")
+            } else if let errorMessage, items.isEmpty {
+                PrimaryErrorView(
+                    title: "Couldn't load this playlist",
+                    message: errorMessage
+                ) {
+                    Task { await load() }
+                }
             } else if items.isEmpty {
                 VStack(spacing: 16) {
                     ContentUnavailableView(
@@ -95,7 +102,7 @@ struct PlaylistView: View {
                 }
             }
 
-            if let errorMessage {
+            if let errorMessage, !items.isEmpty {
                 Label(errorMessage, systemImage: "exclamationmark.circle")
                     .foregroundStyle(.red)
                     .padding()
@@ -160,7 +167,7 @@ struct PlaylistView: View {
                         try await appState.deletePlaylist(playlist)
                         dismiss()
                     } catch {
-                        errorMessage = error.localizedDescription
+                        errorMessage = UserFacingError.message(for: error)
                     }
                 }
             }
@@ -188,7 +195,7 @@ struct PlaylistView: View {
             items = try await appState.playlistItems(playlist)
             errorMessage = nil
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = UserFacingError.message(for: error)
         }
     }
 
@@ -201,7 +208,7 @@ struct PlaylistView: View {
             items.removeAll { $0.id == item.id }
             errorMessage = nil
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = UserFacingError.message(for: error)
         }
     }
 
@@ -215,7 +222,7 @@ struct PlaylistView: View {
             items.insert(moved, at: index)
             errorMessage = nil
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = UserFacingError.message(for: error)
         }
     }
 }
@@ -283,7 +290,7 @@ struct PlaylistNameView: View {
             try await onSave(name.trimmingCharacters(in: .whitespacesAndNewlines))
             dismiss()
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = UserFacingError.message(for: error)
         }
     }
 }
@@ -292,7 +299,7 @@ struct PlaylistPickerView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.dismiss) private var dismiss
     let item: JellyfinItem
-    let onAdded: () -> Void
+    let onAdded: (String) -> Void
     @State private var addingPlaylistID: String?
     @State private var errorMessage: String?
     @State private var isCreatingPlaylist = false
@@ -343,10 +350,10 @@ struct PlaylistPickerView: View {
         defer { addingPlaylistID = nil }
         do {
             try await appState.add(item, to: playlist)
-            onAdded()
+            onAdded(playlist.name)
             dismiss()
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = UserFacingError.message(for: error)
         }
     }
 }
