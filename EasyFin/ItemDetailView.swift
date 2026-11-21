@@ -11,7 +11,6 @@ struct ItemDetailView: View {
     @State private var detailedItem: JellyfinItem?
     @State private var similarItems: [JellyfinItem] = []
     @State private var seasons: [JellyfinItem] = []
-    @State private var isShowingPlayer = false
     @State private var isUpdatingState = false
     @State private var isPlayed = false
     @State private var isFavorite = false
@@ -68,12 +67,6 @@ struct ItemDetailView: View {
                     title: studio,
                     initialFilters: LibraryFilters(studio: studio)
                 )
-            }
-        }
-        .onChange(of: isShowingPlayer) { _, isShowing in
-            if !isShowing {
-                Task { await appState.loadResumeItems() }
-                Task { await appState.loadNextUpItems() }
             }
         }
     }
@@ -138,18 +131,15 @@ struct ItemDetailView: View {
     @ViewBuilder
     private var primaryActions: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if displayedItem.isPlayable, let client = appState.client {
+            if displayedItem.isPlayable, appState.client != nil {
                 Button {
-                    isShowingPlayer = true
+                    appState.play(displayedItem)
                 } label: {
                     Label(hasProgress ? "Resume" : "Play", systemImage: "play.fill")
                         .font(.headline)
                         .frame(maxWidth: 320)
                 }
                 .buttonStyle(.borderedProminent)
-                .fullScreenCover(isPresented: $isShowingPlayer) {
-                    PlayerView(client: client, item: displayedItem)
-                }
             }
 
             secondaryActions

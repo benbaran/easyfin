@@ -49,11 +49,15 @@ struct ContentView: View {
             Task { await appState.open(url) }
         }
         .fullScreenCover(item: Binding(
-            get: { appState.pendingPlaybackItem },
+            get: { appState.pendingPlayback },
             set: { if $0 == nil { appState.clearPendingPlayback() } }
-        )) { item in
+        )) { request in
             if let client = appState.client {
-                PlayerView(client: client, item: item)
+                PlayerView(
+                    client: client,
+                    item: request.item,
+                    playlistItems: request.queue
+                )
             }
         }
     }

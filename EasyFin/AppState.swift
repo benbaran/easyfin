@@ -2,6 +2,17 @@ import Foundation
 import Observation
 import SwiftUI
 
+struct PlaybackRequest: Identifiable, Equatable {
+    let id = UUID()
+    let item: JellyfinItem
+    let queue: [JellyfinItem]
+
+    init(item: JellyfinItem, queue: [JellyfinItem] = []) {
+        self.item = item
+        self.queue = queue.isEmpty ? [item] : queue
+    }
+}
+
 @MainActor
 @Observable
 final class AppState {
@@ -21,7 +32,7 @@ final class AppState {
     private(set) var featuredCollections: [JellyfinItem] = []
     private(set) var playlists: [JellyfinItem] = []
     private(set) var savedProfiles: [SavedProfile] = []
-    private(set) var pendingPlaybackItem: JellyfinItem?
+    private(set) var pendingPlayback: PlaybackRequest?
     private(set) var savedServers: [SavedServer] = []
     private(set) var discoveredServers: [DiscoveredServer] = []
     private(set) var isDiscoveringServers = false
@@ -527,17 +538,26 @@ final class AppState {
         }
         guard let activeClient = self.client else { return }
         do {
-            pendingPlaybackItem = AppState.isFixtureMode
+            let item = AppState.isFixtureMode
                 ? demoPlaybackItem(id: deepLink.itemID)
                 : try await activeClient.item(id: deepLink.itemID)
+            play(item)
             errorMessage = nil
         } catch {
             errorMessage = "That video isn't available right now. Open it from Home instead."
         }
     }
 
+    func play(_ item: JellyfinItem, queue: [JellyfinItem] = []) {
+        pendingPlayback = PlaybackRequest(item: item, queue: queue)
+    }
+
     func clearPendingPlayback() {
-        pendingPlaybackItem = nil
+        pendingPlayback = nil
+        Task {
+            await loadResumeItems()
+            await loadNextUpItems()
+        }
     }
 
     func forget(_ server: SavedServer) {

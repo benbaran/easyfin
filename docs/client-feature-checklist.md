@@ -81,8 +81,8 @@ This checklist defines the intended EasyFin feature roadmap for iPhone, iPad, an
 - [x] Confirm successful playlist additions with a plain-language message.
 - [x] Unify loading, empty, error, and retry presentation across primary screens.
 - [x] Map technical errors to plain-language messages and keep raw details out of default UI.
-- [ ] Use one player presentation coordinator and avoid stacked full-screen covers.
-- [ ] Close the active player panel before closing playback when using Back/Menu.
+- [x] Use one player presentation coordinator and avoid stacked full-screen covers.
+- [x] Close the active player panel before closing playback when using Back/Menu.
 - [ ] Define initial focus, focus sections, and focus restoration for Apple TV.
 - [ ] Give every interactive card and icon a VoiceOver label and logical reading order.
 - [ ] Support Dynamic Type, Reduce Motion, and 44-point iOS touch targets.

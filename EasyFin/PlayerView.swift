@@ -27,13 +27,12 @@ struct PlayerView: View {
     @State private var itemStatusObserver: NSKeyValueObservation?
     @State private var isBuffering = false
     @State private var nextEpisode: JellyfinItem?
-    @State private var isPresentingNextEpisode = false
     @State private var currentPlaylistIndex = 0
     @State private var isAdvancingPlaylist = false
+    @State private var playlist: [JellyfinItem]
     @StateObject private var remoteControls = PlaybackRemoteControls()
     private let preferencesStore = PlaybackPreferencesStore()
     private let client: JellyfinClient
-    private let playlist: [JellyfinItem]
 
     init(
         client: JellyfinClient,
@@ -42,7 +41,7 @@ struct PlayerView: View {
     ) {
         self.client = client
         let playlist = playlistItems.isEmpty ? [item] : playlistItems
-        self.playlist = playlist
+        _playlist = State(initialValue: playlist)
         _currentPlaylistIndex = State(
             initialValue: playlist.firstIndex(of: item) ?? 0
         )
@@ -88,7 +87,7 @@ struct PlayerView: View {
 #if os(tvOS)
         .onPlayPauseCommand(perform: togglePlayback)
         .onMoveCommand(perform: handleRemoteMove)
-        .onExitCommand { dismiss() }
+        .onExitCommand(perform: handleExitCommand)
 #endif
         .task {
             await preparePlayback()
@@ -153,8 +152,7 @@ struct PlayerView: View {
                 .overlay(alignment: .bottomLeading) {
                     if shouldPromptForNextEpisode, let nextEpisode {
                         Button {
-                            stopPlayback()
-                            isPresentingNextEpisode = true
+                            Task { await playNextEpisode() }
                         } label: {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("Next Episode")
@@ -181,11 +179,6 @@ struct PlayerView: View {
         .overlay {
             if isShowingTimeline {
                 timelinePanel
-            }
-        }
-        .fullScreenCover(isPresented: $isPresentingNextEpisode) {
-            if let nextEpisode {
-                PlayerView(client: client, item: nextEpisode)
             }
         }
     }
@@ -518,6 +511,14 @@ struct PlayerView: View {
             break
         }
     }
+
+    private func handleExitCommand() {
+        if isShowingTimeline {
+            isShowingTimeline = false
+        } else {
+            dismiss()
+        }
+    }
 #endif
 
     private func loadPreview(at seconds: Double) async {
@@ -767,6 +768,17 @@ struct PlayerView: View {
         }
         isAdvancingPlaylist = true
         currentPlaylistIndex += 1
+        selectedAudioIndex = nil
+        selectedSubtitleIndex = nil
+        await preparePlayback(startingFromCurrentItem: true)
+        isAdvancingPlaylist = false
+    }
+
+    private func playNextEpisode() async {
+        guard let nextEpisode else { return }
+        isAdvancingPlaylist = true
+        playlist.append(nextEpisode)
+        currentPlaylistIndex = playlist.count - 1
         selectedAudioIndex = nil
         selectedSubtitleIndex = nil
         await preparePlayback(startingFromCurrentItem: true)

@@ -8,7 +8,6 @@ struct PlaylistView: View {
     @State private var isLoading = true
     @State private var isWorking = false
     @State private var errorMessage: String?
-    @State private var playbackSelection: PlaylistPlaybackSelection?
     @State private var isRenaming = false
     @State private var isConfirmingDelete = false
 
@@ -40,7 +39,7 @@ struct PlaylistView: View {
                 List {
                     Section {
                         Button {
-                            playbackSelection = PlaylistPlaybackSelection(index: 0)
+                            appState.play(items[0], queue: items)
                         } label: {
                             Label("Play All", systemImage: "play.fill")
                                 .font(.headline)
@@ -53,7 +52,7 @@ struct PlaylistView: View {
                         ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                             HStack(spacing: 14) {
                                 Button {
-                                    playbackSelection = PlaylistPlaybackSelection(index: index)
+                                    appState.play(item, queue: items)
                                 } label: {
                                     Image(systemName: "play.circle.fill")
                                 }
@@ -174,18 +173,6 @@ struct PlaylistView: View {
         } message: {
             Text("This removes the playlist, not the media inside it.")
         }
-        .fullScreenCover(item: Binding(
-            get: { playbackSelection },
-            set: { if $0 == nil { playbackSelection = nil } }
-        )) { selection in
-            if let client = appState.client {
-                PlayerView(
-                    client: client,
-                    item: items[selection.index],
-                    playlistItems: items
-                )
-            }
-        }
     }
 
     private func load() async {
@@ -225,11 +212,6 @@ struct PlaylistView: View {
             errorMessage = UserFacingError.message(for: error)
         }
     }
-}
-
-private struct PlaylistPlaybackSelection: Identifiable {
-    let index: Int
-    var id: Int { index }
 }
 
 struct PlaylistNameView: View {
