@@ -53,12 +53,12 @@ This checklist defines the intended EasyFin feature roadmap for iPhone, iPad, an
 - [x] Add Continue Watching with progress, remaining time, one-tap resume, and refresh after playback.
 - [x] Add Next Up with one-tap episode playback and refresh after playback.
 - [ ] Add Latest and recommended content.
-- [ ] Add watched/unwatched controls.
-- [ ] Add favorite controls.
-- [ ] Add seasons and episodes as first-class navigation.
+- [x] Add watched/unwatched controls.
+- [x] Add favorite controls.
+- [x] Add seasons and episodes as first-class navigation.
 - [ ] Add collections and collection contents.
 - [ ] Add genre, studio, person, year, and filter browsing.
-- [ ] Add similar-item discovery.
+- [x] Add similar-item discovery.
 - [ ] Add sort, pagination, and loading-state improvements.
 - [x] Add Quick Connect, especially for tvOS sign-in.
 - [ ] Add multiple users, servers, and fast profile switching.

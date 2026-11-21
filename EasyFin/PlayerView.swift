@@ -525,7 +525,8 @@ struct PlayerView: View {
 
     private func switchTracks(audioIndex: Int?, subtitleIndex: Int?) async {
         guard let plan = playbackPlan, let player else { return }
-        let currentTicks = Int64(player.currentTime().seconds * 10_000_000)
+        let currentSeconds = player.currentTime().seconds
+        let currentTicks = Int64((currentSeconds.isFinite ? currentSeconds : 0) * 10_000_000)
         if !AppState.isFixtureMode {
             try? await client.reportPlaybackStopped(plan, positionTicks: currentTicks)
         }
@@ -583,7 +584,8 @@ struct PlayerView: View {
             player = nil
             return
         }
-        let positionTicks = Int64((player?.currentTime().seconds ?? 0) * 10_000_000)
+        let positionSeconds = player?.currentTime().seconds ?? 0
+        let positionTicks = Int64((positionSeconds.isFinite ? positionSeconds : 0) * 10_000_000)
         if !AppState.isFixtureMode {
             Task {
                 try? await client.reportPlaybackStopped(

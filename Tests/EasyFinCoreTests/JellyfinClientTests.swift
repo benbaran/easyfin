@@ -328,6 +328,7 @@ struct JellyfinClientTests {
                 )
             case "/Items/movie-id":
                 #expect(request.url?.query()?.contains("userId=user-id") == true)
+                #expect(request.url?.query()?.contains("People") == true)
                 return response(
                     to: request,
                     json: #"{"Id":"movie-id","Name":"Movie","Type":"Movie","RunTimeTicks":7200000000}"#
@@ -352,6 +353,41 @@ struct JellyfinClientTests {
         #expect(nextUpItem.duration == "45m")
         #expect(nextUpItem.userData?.played == false)
         #expect(try await client.item(id: "movie-id").duration == "12m")
+    }
+
+    @Test
+    func updatesUserStateAndLoadsRelatedItems() async throws {
+        URLProtocolStub.handler = { request in
+            switch request.url?.path {
+            case "/UserPlayedItems/movie-id":
+                #expect(request.httpMethod == "POST")
+                return response(
+                    to: request,
+                    json: #"{"PlaybackPositionTicks":0,"Played":true,"PlayedPercentage":100,"IsFavorite":false}"#
+                )
+            case "/UserFavoriteItems/movie-id":
+                #expect(request.httpMethod == "DELETE")
+                return response(
+                    to: request,
+                    json: #"{"PlaybackPositionTicks":0,"Played":false,"PlayedPercentage":0,"IsFavorite":false}"#
+                )
+            case "/Items/movie-id/Similar":
+                #expect(request.url?.query()?.contains("limit=12") == true)
+                return response(to: request, json: itemsJSON)
+            case "/Shows/series-id/Seasons":
+                #expect(request.url?.query()?.contains("enableUserData=true") == true)
+                return response(to: request, json: itemsJSON)
+            default:
+                return response(to: request, status: 404)
+            }
+        }
+        defer { URLProtocolStub.handler = nil }
+
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+        #expect(try await client.setPlayed(true, for: "movie-id").played == true)
+        #expect(try await client.setFavorite(false, for: "movie-id").isFavorite == false)
+        #expect(try await client.similarItems(to: "movie-id").first?.id == "movie-id")
+        #expect(try await client.seasons(for: "series-id").first?.id == "movie-id")
     }
 
     @Test

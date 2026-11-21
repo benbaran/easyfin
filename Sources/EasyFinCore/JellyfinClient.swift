@@ -279,7 +279,57 @@ public final class JellyfinClient: @unchecked Sendable {
     }
 
     public func item(id: String) async throws -> JellyfinItem {
-        try await request(path: "Items/\(id)", query: ["userId": session.userID])
+        try await request(
+            path: "Items/\(id)",
+            query: [
+                "userId": session.userID,
+                "fields": "Overview,Genres,Studios,People,ProductionYear"
+            ]
+        )
+    }
+
+    public func similarItems(to itemID: String, limit: Int = 12) async throws -> [JellyfinItem] {
+        let result: ItemsResponse = try await request(
+            path: "Items/\(itemID)/Similar",
+            query: [
+                "userId": session.userID,
+                "limit": String(limit),
+                "fields": "Overview,ProductionYear,ImageTags"
+            ]
+        )
+        return result.items
+    }
+
+    public func seasons(for seriesID: String) async throws -> [JellyfinItem] {
+        let result: ItemsResponse = try await request(
+            path: "Shows/\(seriesID)/Seasons",
+            query: [
+                "userId": session.userID,
+                "enableUserData": "true",
+                "fields": "Overview,ProductionYear,ImageTags"
+            ]
+        )
+        return result.items
+    }
+
+    public func setPlayed(_ isPlayed: Bool, for itemID: String) async throws -> UserData {
+        try await updateUserState(
+            path: "UserPlayedItems/\(itemID)",
+            method: isPlayed ? "POST" : "DELETE"
+        )
+    }
+
+    public func setFavorite(_ isFavorite: Bool, for itemID: String) async throws -> UserData {
+        try await updateUserState(
+            path: "UserFavoriteItems/\(itemID)",
+            method: isFavorite ? "POST" : "DELETE"
+        )
+    }
+
+    private func updateUserState(path: String, method: String) async throws -> UserData {
+        var request = authenticatedRequest(path: path, query: ["userId": session.userID])
+        request.httpMethod = method
+        return try await Self.perform(request, with: urlSession)
     }
 
     public func playbackPlan(

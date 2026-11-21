@@ -32,9 +32,9 @@ This document is the short, prioritized product roadmap for EasyFin. For detaile
 - [x] Continue Watching
 - [x] Next Up
 - [ ] Latest and recommended content
-- [ ] Watched/unwatched and favorite controls
-- [ ] First-class seasons and episodes navigation
-- [ ] Collections, genres, studios, cast, and similar titles
+- [x] Watched/unwatched and favorite controls
+- [x] First-class season and episode navigation
+- [x] Genre, studio, cast, and similar-title details
 - [ ] Multi-user and multi-server switching
 
 ## Apple TV polish

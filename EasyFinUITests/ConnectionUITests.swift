@@ -69,6 +69,21 @@ final class ConnectionUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Choose a moment"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["The journey begins"].waitForExistence(timeout: 5))
         app.buttons["Done"].tap()
+        app.buttons["Close player"].tap()
+
+        XCTAssertTrue(app.staticTexts["Movies"].waitForExistence(timeout: 10))
+        app.staticTexts["Movies"].tap()
+        XCTAssertTrue(app.staticTexts["The Great Adventure"].waitForExistence(timeout: 5))
+        app.staticTexts["The Great Adventure"].tap()
+        XCTAssertTrue(app.buttons["itemActionsButton"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["People"].exists)
+        XCTAssertTrue(app.staticTexts["You might also like"].exists)
+        app.buttons["itemActionsButton"].tap()
+        XCTAssertTrue(app.buttons["Mark Watched"].waitForExistence(timeout: 5))
+        app.buttons["Mark Watched"].tap()
+        app.buttons["itemActionsButton"].tap()
+        XCTAssertTrue(app.buttons["Mark Unwatched"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Remove Favorite"].exists)
     }
 
     @MainActor
