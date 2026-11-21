@@ -53,9 +53,10 @@ This document is the short, prioritized product roadmap for EasyFin. For detaile
 - [ ] iPad sidebar adaptation and Apple TV-specific navigation
 - [ ] Visible item actions and inline list creation
 - [x] Unified loading, empty, and retry states
-- [x] One player presentation path with predictable Back behavior
-- [x] Explicit Apple TV focus defaults and VoiceOver card summaries
-- [x] Dynamic Type and 44-point touch-target audit for primary navigation and item actions
+- [ ] Verify player Back behavior and Apple TV focus restoration
+- [x] VoiceOver card summaries
+- [ ] Verify Dynamic Type and 44-point touch targets for primary navigation and item actions
+- [ ] Verify iPad profile switching
 
 ## Differentiating features
 
@@ -74,4 +75,4 @@ This document is the short, prioritized product roadmap for EasyFin. For detaile
 
 ## Recommended next milestone
 
-Implement the **clear navigation and interface** redesign: split Home into Home, Browse, and My Lists; rename Account to Profile; expose item actions; and consolidate player navigation. This addresses the largest current usability problem before adding more content types.
+Verify the remaining iPad and Apple TV navigation behaviors, then build music support in focused milestones, starting with artists, albums, songs, and a simple playback queue.

@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 final class ConnectionUITests: XCTestCase {
@@ -176,6 +177,30 @@ final class ConnectionUITests: XCTestCase {
         backButton.tap()
 
         XCTAssertTrue(app.textFields["serverAddressField"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testIPadSidebarNavigation() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else {
+            throw XCTSkip("Sidebar navigation is available on iPad.")
+        }
+        let app = launchApp()
+        let server = app.buttons["confirmDiscoveredServerButton"]
+        XCTAssertTrue(server.waitForExistence(timeout: 5))
+        server.tap()
+        let options = app.buttons["moreSignInOptionsButton"]
+        XCTAssertTrue(options.waitForExistence(timeout: 5))
+        options.tap()
+        app.buttons["quickConnectButton"].tap()
+        let sidebarToggle = app.buttons["ToggleSideBar"]
+        XCTAssertTrue(sidebarToggle.waitForExistence(timeout: 10))
+        sidebarToggle.tap()
+        app.cells["square.grid.2x2"].tap()
+        XCTAssertTrue(app.buttons["browse-library-demo-library"].waitForExistence(timeout: 5))
+        app.buttons["browse-library-demo-library"].tap()
+        XCTAssertTrue(app.staticTexts["The Great Adventure"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons["Browse"].tap()
+        XCTAssertTrue(app.buttons["browse-library-demo-library"].waitForExistence(timeout: 5))
     }
 
     @MainActor
