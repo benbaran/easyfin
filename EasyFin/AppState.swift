@@ -235,6 +235,10 @@ final class AppState {
         [Self.uiTestResumeItem, Self.uiTestNextUpItem]
     }
 
+    static func demoNextUpItem() -> JellyfinItem {
+        uiTestNextUpItem
+    }
+
     func demoDetail(for item: JellyfinItem) -> JellyfinItem {
         if item.id == Self.uiTestResumeItem.id {
             return Self.uiTestDetailItem

@@ -72,7 +72,8 @@ This checklist defines the intended EasyFin feature roadmap for iPhone, iPad, an
 - [x] Add chapters.
 - [x] Add skip intro and skip credits using media segments.
 - [x] Add playback-speed controls.
-- [ ] Add tvOS frame-rate matching.
+- [x] Add automatic tvOS frame-rate matching.
+- [x] Add a next-episode prompt near the end of an episode.
 - [x] Add subtitle appearance controls.
 - [ ] Add subtitle and audio timing offsets if supported by the playback engine.
 - [ ] Add explicit HDR, Dolby Vision, HEVC, AV1, and tone-mapping capability handling.

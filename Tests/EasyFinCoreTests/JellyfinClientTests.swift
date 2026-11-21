@@ -324,7 +324,7 @@ struct JellyfinClientTests {
                 #expect(request.url?.query()?.contains("enableRewatching=false") == true)
                 return response(
                     to: request,
-                    json: #"{"Items":[{"Id":"next-up-id","Name":"Next Episode","Type":"Episode","SeriesName":"Show","ParentIndexNumber":2,"IndexNumber":6,"RunTimeTicks":27000000000,"UserData":{"PlaybackPositionTicks":0,"PlayedPercentage":0,"Played":false}}],"TotalRecordCount":1}"#
+                    json: #"{"Items":[{"Id":"next-up-id","Name":"Next Episode","Type":"Episode","SeriesName":"Show","SeriesId":"series-id","ParentIndexNumber":2,"IndexNumber":6,"RunTimeTicks":27000000000,"UserData":{"PlaybackPositionTicks":0,"PlayedPercentage":0,"Played":false}}],"TotalRecordCount":1}"#
                 )
             case "/Items/movie-id":
                 #expect(request.url?.query()?.contains("userId=user-id") == true)
@@ -352,6 +352,20 @@ struct JellyfinClientTests {
         #expect(nextUpItem.episodeLabel == "Show · S2 E6")
         #expect(nextUpItem.duration == "45m")
         #expect(nextUpItem.userData?.played == false)
+        let currentEpisode = JellyfinItem(
+            id: "current-episode",
+            name: "Current Episode",
+            type: "Episode",
+            overview: nil,
+            productionYear: nil,
+            seriesName: "Show",
+            seriesID: "series-id",
+            runTimeTicks: nil,
+            imageTags: nil,
+            backdropImageTags: nil,
+            userData: nil
+        )
+        #expect(try await client.nextEpisode(after: currentEpisode)?.name == "Next Episode")
         #expect(try await client.item(id: "movie-id").duration == "12m")
     }
 
