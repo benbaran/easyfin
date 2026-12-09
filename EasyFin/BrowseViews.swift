@@ -9,11 +9,15 @@ struct BrowseView: View {
     var body: some View {
         NavigationStack {
             Group {
-                if appState.libraries.isEmpty, let error = appState.errorMessage {
+                if appState.libraries.isEmpty, let error = appState.librariesErrorMessage {
                     PrimaryErrorView(
                         title: "Couldn't load your library",
                         message: error
                     ) {
+                        Task { await appState.loadLibraries() }
+                    }
+                } else if appState.libraries.isEmpty, appState.hasLoadedLibraries {
+                    EmptyLibraryView {
                         Task { await appState.loadLibraries() }
                     }
                 } else if appState.libraries.isEmpty {
@@ -216,7 +220,9 @@ private struct MusicListView: View {
             }
             errorMessage = nil
         } catch {
-            errorMessage = UserFacingError.message(for: error)
+            if let message = appState.presentableMessage(for: error) {
+                errorMessage = message
+            }
         }
     }
 }
@@ -311,6 +317,55 @@ struct LoadingStateView: View {
     var body: some View {
         ProgressView(message)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// Shown when the account has no libraries, instead of an endless loading spinner.
+struct EmptyLibraryView: View {
+    let retry: () -> Void
+
+    var body: some View {
+        ContentUnavailableView {
+            Label("Nothing to watch yet", systemImage: "film.stack")
+        } description: {
+            Text("There aren't any movies, shows, or music here yet. Ask the person who set up your library to add some, then try again.")
+        } actions: {
+            Button("Try Again", action: retry)
+                .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier("empty-library-retry")
+        }
+    }
+}
+
+/// A small, non-blocking note for when part of Home couldn't load.
+struct HomeNoticeView: View {
+    let message: String
+    let retry: () -> Void
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Label {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Some rows couldn't load")
+                        .font(.headline)
+                    Text(message)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            } icon: {
+                Image(systemName: "exclamationmark.circle.fill")
+                    .foregroundStyle(.orange)
+            }
+            Spacer(minLength: 0)
+            Button("Try Again", action: retry)
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier("home-notice-retry")
+        }
+        .padding()
+        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("home-notice")
     }
 }
 

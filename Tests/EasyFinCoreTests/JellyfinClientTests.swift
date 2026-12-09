@@ -902,6 +902,38 @@ struct JellyfinClientTests {
     }
 
     @Test
+    func reportsCancelledRequestsAsCancellationInsteadOfNetworkFailure() async {
+        defer { URLProtocolStub.handler = nil }
+        URLProtocolStub.handler = { _ in
+            throw URLError(.cancelled)
+        }
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+
+        await #expect(throws: CancellationError.self) {
+            try await client.libraries()
+        }
+        await #expect(throws: CancellationError.self) {
+            try await client.deletePlaylist("playlist-id")
+        }
+        await #expect(throws: CancellationError.self) {
+            try await client.trickplayTile(itemID: "item", tileIndex: 0, width: 320, mediaSourceID: nil)
+        }
+    }
+
+    @Test
+    func reportsUnauthorizedTrickplayRequests() async {
+        defer { URLProtocolStub.handler = nil }
+        URLProtocolStub.handler = { request in
+            response(to: request, status: 401)
+        }
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+
+        await #expect(throws: JellyfinClientError.unauthorized) {
+            try await client.trickplayTile(itemID: "item", tileIndex: 0, width: 320, mediaSourceID: nil)
+        }
+    }
+
+    @Test
     func describesClientErrors() {
         #expect(JellyfinClientError.invalidServerURL.errorDescription == "Enter a valid HTTP or HTTPS server URL.")
         #expect(JellyfinClientError.invalidResponse.errorDescription == "The server returned an invalid response.")

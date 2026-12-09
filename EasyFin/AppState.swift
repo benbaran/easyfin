@@ -20,11 +20,21 @@ final class AppState {
     static let isDemoMode = ProcessInfo.processInfo.arguments.contains("-demo-mode")
     static let isFixtureMode = isUITesting || isDemoMode
     static let isUITestingLoginFailure = ProcessInfo.processInfo.arguments.contains("-ui-testing-login-failure")
+    static let isUITestingLibrariesFailure = ProcessInfo.processInfo.arguments.contains("-ui-testing-libraries-failure")
+    static let isUITestingNoLibraries = ProcessInfo.processInfo.arguments.contains("-ui-testing-no-libraries")
+    static let isUITestingSessionExpired = ProcessInfo.processInfo.arguments.contains("-ui-testing-session-expired")
+    static let sessionExpiredMessage = "For your security, you've been signed out. Sign in again to keep watching."
 
     private(set) var session: JellyfinSession?
     private(set) var profileRevision = 0
     private(set) var isRestoringSession = true
     private(set) var libraries: [JellyfinItem] = []
+    /// True once libraries have loaded successfully, so an empty list means "nothing here" rather than "still loading".
+    private(set) var hasLoadedLibraries = false
+    /// Why libraries couldn't load. Kept separate from other Home rows so their results can't hide it.
+    private(set) var librariesErrorMessage: String?
+    /// A non-blocking note shown on Home when some rows (like Continue Watching) couldn't load.
+    private(set) var homeNoticeMessage: String?
     private(set) var resumeItems: [JellyfinItem] = []
     private(set) var nextUpItems: [JellyfinItem] = []
     private(set) var latestItems: [JellyfinItem] = []
@@ -43,6 +53,8 @@ final class AppState {
     private let savedServerStore = SavedServerStore()
     private let serverDiscovery = ServerDiscovery()
     private var fixturePlaylistItems: [String: [JellyfinItem]] = [:]
+    private var fixtureLibraryFailuresRemaining = AppState.isUITestingLibrariesFailure ? 1 : 0
+    private var isFixtureSessionExpiryPending = AppState.isUITestingSessionExpired
 #if os(tvOS)
     private let topShelfStore = TopShelfStore()
 #endif
@@ -218,17 +230,56 @@ final class AppState {
 
     func loadLibraries() async {
         if Self.isFixtureMode {
-            libraries = [Self.uiTestLibrary]
+            if isFixtureSessionExpiryPending {
+                isFixtureSessionExpiryPending = false
+                recordLibrariesFailure(JellyfinClientError.unauthorized)
+                return
+            }
+            if fixtureLibraryFailuresRemaining > 0 {
+                fixtureLibraryFailuresRemaining -= 1
+                recordLibrariesFailure(JellyfinClientError.transport("Fixture library failure"))
+                return
+            }
+            libraries = Self.isUITestingNoLibraries ? [] : [Self.uiTestLibrary]
+            librariesErrorMessage = nil
+            hasLoadedLibraries = true
             return
         }
         guard let client else { return }
         do {
             libraries = try await client.libraries()
-            errorMessage = nil
+            librariesErrorMessage = nil
+            hasLoadedLibraries = true
         } catch {
-            errorMessage = UserFacingError.message(for: error)
+            recordLibrariesFailure(error)
         }
+    }
 
+    /// Returns text to show for a failed request, or `nil` when nothing should be shown.
+    ///
+    /// Stopped requests (for example, after leaving a screen) are not failures. When the
+    /// server rejects the saved sign-in, the session ends and sign-in explains why.
+    func presentableMessage(for error: Error) -> String? {
+        if UserFacingError.isCancellation(error) {
+            return nil
+        }
+        if let clientError = error as? JellyfinClientError,
+           clientError == .unauthorized,
+           session != nil {
+            expireSession()
+            return nil
+        }
+        return UserFacingError.message(for: error)
+    }
+
+    private func recordLibrariesFailure(_ error: Error) {
+        guard let message = presentableMessage(for: error) else { return }
+        librariesErrorMessage = message
+    }
+
+    private func recordHomeFailure(_ error: Error) {
+        guard let message = presentableMessage(for: error) else { return }
+        homeNoticeMessage = homeNoticeMessage ?? message
     }
 
     func loadResumeItems() async {
@@ -239,13 +290,13 @@ final class AppState {
         guard let client else { return }
         do {
             resumeItems = try await client.resumeItems()
-            errorMessage = nil
         } catch {
-            errorMessage = UserFacingError.message(for: error)
+            recordHomeFailure(error)
         }
     }
 
     func loadHome() async {
+        homeNoticeMessage = nil
         async let libraries: Void = loadLibraries()
         async let resume: Void = loadResumeItems()
         async let nextUp: Void = loadNextUpItems()
@@ -272,9 +323,8 @@ final class AppState {
         guard let client else { return }
         do {
             latestItems = try await client.latestItems()
-            errorMessage = nil
         } catch {
-            errorMessage = UserFacingError.message(for: error)
+            recordHomeFailure(error)
         }
     }
 
@@ -286,9 +336,8 @@ final class AppState {
         guard let client else { return }
         do {
             featuredCollections = try await client.featuredCollections()
-            errorMessage = nil
         } catch {
-            errorMessage = UserFacingError.message(for: error)
+            recordHomeFailure(error)
         }
     }
 
@@ -302,9 +351,8 @@ final class AppState {
         guard let client else { return }
         do {
             playlists = try await client.playlists()
-            errorMessage = nil
         } catch {
-            errorMessage = UserFacingError.message(for: error)
+            recordHomeFailure(error)
         }
     }
 
@@ -426,10 +474,9 @@ final class AppState {
         do {
             recommendedItems = try await client.similarItems(to: seed.id)
                 .filter { $0.id != seed.id }
-            errorMessage = nil
         } catch {
             recommendedItems = []
-            errorMessage = UserFacingError.message(for: error)
+            recordHomeFailure(error)
         }
     }
 
@@ -476,9 +523,8 @@ final class AppState {
         guard let client else { return }
         do {
             nextUpItems = try await client.nextUpItems()
-            errorMessage = nil
         } catch {
-            errorMessage = UserFacingError.message(for: error)
+            recordHomeFailure(error)
         }
     }
 
@@ -590,8 +636,36 @@ final class AppState {
         errorMessage = nil
     }
 
+    /// Ends a session the server no longer accepts and returns to sign-in with a plain explanation.
+    private func expireSession() {
+        guard let expiredSession = session else { return }
+        let profileID = SavedProfile.identifier(for: expiredSession)
+        session = nil
+        pendingPlayback = nil
+        clearHomeData()
+#if os(tvOS)
+        topShelfStore.clear()
+#endif
+        profileRevision += 1
+        errorMessage = Self.sessionExpiredMessage
+        if Self.isFixtureMode {
+            savedProfiles.removeAll { $0.id == profileID }
+            return
+        }
+        do {
+            _ = try credentialStore.remove(profileID)
+            savedProfiles = try credentialStore.loadProfiles()
+        } catch {
+            // The person still lands on sign-in. If the rejected sign-in couldn't be removed,
+            // the next launch is rejected the same way and returns here, so explain the
+            // stored sign-in problem rather than hiding it.
+            errorMessage = UserFacingError.message(for: error)
+        }
+    }
+
     private func completeFixtureSignIn(_ newSession: JellyfinSession) {
         session = newSession
+        errorMessage = nil
         profileRevision += 1
         let profile = SavedProfile(serverName: Self.uiTestServer.name, session: newSession)
         savedProfiles.removeAll { $0.id == profile.id }
@@ -611,6 +685,9 @@ final class AppState {
 
     private func clearHomeData() {
         libraries = []
+        hasLoadedLibraries = false
+        librariesErrorMessage = nil
+        homeNoticeMessage = nil
         resumeItems = []
         nextUpItems = []
         latestItems = []

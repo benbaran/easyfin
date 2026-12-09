@@ -267,7 +267,75 @@ final class ConnectionUITests: XCTestCase {
     }
 
     @MainActor
-    private func launchApp(failingLogin: Bool = false) -> XCUIApplication {
+    func testHomeExplainsLibraryFailureAndRecovers() {
+        let app = launchApp(extraArguments: ["-ui-testing-libraries-failure"])
+        signInWithQuickConnect(app)
+
+        XCTAssertTrue(app.staticTexts["Library unavailable"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts.matching(
+            NSPredicate(format: "label CONTAINS 'Wi-Fi'")
+        ).firstMatch.exists)
+        XCTAssertFalse(app.staticTexts["Loading libraries..."].exists)
+
+        app.buttons["Try Again"].tap()
+        XCTAssertTrue(app.staticTexts["Continue Watching"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.otherElements["home-notice"].exists)
+    }
+
+    @MainActor
+    func testHomeExplainsEmptyLibrary() {
+        let app = launchApp(extraArguments: ["-ui-testing-no-libraries"])
+        signInWithQuickConnect(app)
+
+        XCTAssertTrue(app.staticTexts["Nothing to watch yet"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["empty-library-retry"].exists)
+        XCTAssertFalse(app.staticTexts["Loading libraries..."].exists)
+    }
+
+    @MainActor
+    func testRejectedSavedSignInReturnsToSignInWithExplanation() {
+        let app = launchApp(extraArguments: ["-ui-testing-session-expired"])
+        signInWithQuickConnect(app)
+
+        XCTAssertTrue(app.staticTexts.matching(
+            NSPredicate(format: "label CONTAINS 'signed out'")
+        ).firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Please sign in again"].exists)
+        XCTAssertFalse(app.tabBars.buttons["Home"].exists)
+
+        signInWithQuickConnect(app)
+        XCTAssertTrue(app.staticTexts["Continue Watching"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor
+    func testSigningOutReturnsToWorkingSignIn() {
+        let app = launchApp()
+        signInWithQuickConnect(app)
+        let profileTab = app.tabBars.buttons["Profile"]
+        XCTAssertTrue(profileTab.waitForExistence(timeout: 10))
+        profileTab.tap()
+        app.buttons["Sign Out of All Profiles"].tap()
+        app.buttons["Sign Out of All"].firstMatch.tap()
+        signInWithQuickConnect(app)
+        XCTAssertTrue(app.staticTexts["Continue Watching"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor
+    private func signInWithQuickConnect(_ app: XCUIApplication) {
+        let server = app.buttons["confirmDiscoveredServerButton"]
+        XCTAssertTrue(server.waitForExistence(timeout: 5))
+        server.tap()
+        let options = app.buttons["moreSignInOptionsButton"]
+        XCTAssertTrue(options.waitForExistence(timeout: 5))
+        options.tap()
+        app.buttons["quickConnectButton"].tap()
+    }
+
+    @MainActor
+    private func launchApp(
+        failingLogin: Bool = false,
+        extraArguments: [String] = []
+    ) -> XCUIApplication {
         let app = XCUIApplication()
         var arguments = [
             "-ui-testing",
@@ -277,6 +345,7 @@ final class ConnectionUITests: XCTestCase {
         if failingLogin {
             arguments.append("-ui-testing-login-failure")
         }
+        arguments += extraArguments
         app.launchArguments = arguments
         app.launch()
         return app

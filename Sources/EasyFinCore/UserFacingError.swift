@@ -9,15 +9,27 @@ public struct UserFacingError: Equatable, Sendable {
         self.message = message
     }
 
-    public static func presentation(for error: Error) -> UserFacingError {
-        if let jellyfinError = error as? JellyfinClientError {
-            return presentation(for: jellyfinError)
-        }
+    /// Whether the error only means a request was stopped (for example, the person left the screen).
+    /// These should not be shown to the person as failures.
+    public static func isCancellation(_ error: Error) -> Bool {
         if error is CancellationError {
+            return true
+        }
+        if let urlError = error as? URLError, urlError.code == .cancelled {
+            return true
+        }
+        return false
+    }
+
+    public static func presentation(for error: Error) -> UserFacingError {
+        if isCancellation(error) {
             return UserFacingError(
                 title: "Request stopped",
                 message: "You can try that again when you're ready."
             )
+        }
+        if let jellyfinError = error as? JellyfinClientError {
+            return presentation(for: jellyfinError)
         }
         if error is URLError {
             return UserFacingError(
