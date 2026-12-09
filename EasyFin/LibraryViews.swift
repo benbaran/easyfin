@@ -9,18 +9,28 @@ struct HomeView: View {
     var body: some View {
         NavigationStack {
             Group {
-                if appState.libraries.isEmpty, let error = appState.errorMessage {
+                if appState.libraries.isEmpty, let error = appState.librariesErrorMessage {
                     PrimaryErrorView(
                         title: "Library unavailable",
                         message: error
                     ) {
-                        Task { await appState.loadLibraries() }
+                        Task { await appState.loadHome() }
+                    }
+                } else if appState.libraries.isEmpty, appState.hasLoadedLibraries {
+                    EmptyLibraryView {
+                        Task { await appState.loadHome() }
                     }
                 } else if appState.libraries.isEmpty {
                     LoadingStateView("Loading libraries...")
                 } else {
                     ScrollView {
                         VStack(alignment: .leading, spacing: homeSectionSpacing) {
+                            if let notice = appState.homeNoticeMessage {
+                                HomeNoticeView(message: notice) {
+                                    Task { await appState.loadHome() }
+                                }
+                                .padding(.horizontal)
+                            }
                             if !appState.resumeItems.isEmpty {
                                 VStack(alignment: .leading, spacing: 16) {
                                     Text("Continue Watching")
@@ -449,7 +459,9 @@ struct ItemListView: View {
             }
             errorMessage = nil
         } catch {
-            errorMessage = UserFacingError.message(for: error)
+            if let message = appState.presentableMessage(for: error) {
+                errorMessage = message
+            }
         }
     }
 

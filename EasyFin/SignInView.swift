@@ -2,7 +2,9 @@ import SwiftUI
 
 struct SignInView: View {
     private enum SetupRoute: Hashable {
-        case signIn
+        /// Carries the chosen server so the pushed step never depends on
+        /// view state that SwiftUI may not have refreshed yet.
+        case signIn(DiscoveredServer)
     }
 
     @Environment(AppState.self) private var appState
@@ -48,8 +50,8 @@ struct SignInView: View {
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: SetupRoute.self) { route in
                 switch route {
-                case .signIn:
-                    signInStep
+                case .signIn(let server):
+                    signInStep(server)
                 }
             }
         }
@@ -64,13 +66,11 @@ struct SignInView: View {
     }
 
 #if os(iOS)
-    private var signInStep: some View {
+    private func signInStep(_ server: DiscoveredServer) -> some View {
         ScrollView {
             VStack(spacing: 24) {
-                if let resolvedServer {
-                    signInStepHeading(resolvedServer)
-                    authenticationOptions
-                }
+                signInStepHeading(server)
+                authenticationOptions
                 if let message = localError ?? appState.errorMessage {
                     connectionError(message)
                 }
@@ -313,7 +313,7 @@ struct SignInView: View {
                 .foregroundStyle(.red)
                 .font(.title3)
             VStack(alignment: .leading, spacing: 4) {
-                Text("We couldn't sign you in")
+                Text(message == AppState.sessionExpiredMessage ? "Please sign in again" : "We couldn't sign you in")
                     .font(.headline)
                 Text(message)
                     .font(.subheadline)
@@ -652,10 +652,11 @@ struct SignInView: View {
         localError = nil
         defer { isWorking = false }
         do {
-            resolvedServer = try await appState.resolveServer(candidate.address.absoluteString)
+            let resolved = try await appState.resolveServer(candidate.address.absoluteString)
+            resolvedServer = resolved
             server = candidate.address.absoluteString
 #if os(iOS)
-            setupPath.append(.signIn)
+            setupPath.append(.signIn(resolved))
 #endif
 #if os(tvOS)
             if appState.session == nil {
@@ -672,10 +673,11 @@ struct SignInView: View {
         localError = nil
         defer { isWorking = false }
         do {
-            resolvedServer = try await appState.resolveServer(server)
-            server = resolvedServer?.address.absoluteString ?? server
+            let resolved = try await appState.resolveServer(server)
+            resolvedServer = resolved
+            server = resolved.address.absoluteString
 #if os(iOS)
-            setupPath.append(.signIn)
+            setupPath.append(.signIn(resolved))
 #endif
         } catch {
             localError = UserFacingError.message(for: error)

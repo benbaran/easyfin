@@ -8,6 +8,7 @@ import UIKit
 #endif
 
 struct PlayerView: View {
+    @Environment(AppState.self) private var appState
     @Environment(\.dismiss) private var dismiss
     @State private var player: AVPlayer?
     @State private var playbackPlan: PlaybackPlan?
@@ -398,7 +399,9 @@ struct PlayerView: View {
             observePlaybackStatus(nextPlayer)
             nextPlayer.rate = playbackSpeed
         } catch {
-            errorMessage = UserFacingError.message(for: error)
+            if let message = appState.presentableMessage(for: error) {
+                errorMessage = message
+            }
         }
     }
 

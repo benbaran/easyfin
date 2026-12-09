@@ -168,7 +168,9 @@ struct PlaylistView: View {
                         try await appState.deletePlaylist(playlist)
                         dismiss()
                     } catch {
-                        errorMessage = UserFacingError.message(for: error)
+                        if let message = appState.presentableMessage(for: error) {
+                            errorMessage = message
+                        }
                     }
                 }
             }
@@ -184,7 +186,9 @@ struct PlaylistView: View {
             items = try await appState.playlistItems(playlist)
             errorMessage = nil
         } catch {
-            errorMessage = UserFacingError.message(for: error)
+            if let message = appState.presentableMessage(for: error) {
+                errorMessage = message
+            }
         }
     }
 
@@ -197,7 +201,9 @@ struct PlaylistView: View {
             items.removeAll { $0.id == item.id }
             errorMessage = nil
         } catch {
-            errorMessage = UserFacingError.message(for: error)
+            if let message = appState.presentableMessage(for: error) {
+                errorMessage = message
+            }
         }
     }
 
@@ -211,12 +217,15 @@ struct PlaylistView: View {
             items.insert(moved, at: index)
             errorMessage = nil
         } catch {
-            errorMessage = UserFacingError.message(for: error)
+            if let message = appState.presentableMessage(for: error) {
+                errorMessage = message
+            }
         }
     }
 }
 
 struct PlaylistNameView: View {
+    @Environment(AppState.self) private var appState
     @Environment(\.dismiss) private var dismiss
     let title: String
     let buttonTitle: String
@@ -274,7 +283,9 @@ struct PlaylistNameView: View {
             try await onSave(name.trimmingCharacters(in: .whitespacesAndNewlines))
             dismiss()
         } catch {
-            errorMessage = UserFacingError.message(for: error)
+            if let message = appState.presentableMessage(for: error) {
+                errorMessage = message
+            }
         }
     }
 }
@@ -338,7 +349,9 @@ struct PlaylistPickerView: View {
             onAdded(playlist.name)
             dismiss()
         } catch {
-            errorMessage = UserFacingError.message(for: error)
+            if let message = appState.presentableMessage(for: error) {
+                errorMessage = message
+            }
         }
     }
 }

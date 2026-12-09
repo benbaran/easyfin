@@ -81,6 +81,10 @@ This checklist defines the intended EasyFin feature roadmap for iPhone, iPad, an
 - [x] Confirm successful playlist additions with a plain-language message.
 - [x] Unify loading, empty, error, and retry presentation across primary screens.
 - [x] Map technical errors to plain-language messages and keep raw details out of default UI.
+- [x] Keep each Home load's failure visible instead of letting other rows clear it, and explain an empty library instead of loading forever.
+- [x] Never show stopped requests (leaving a screen, changing a filter) as connection failures.
+- [x] Return to sign-in with a plain explanation when the server no longer accepts a saved sign-in.
+- [x] Keep sign-in working after signing out or after a rejected sign-in without relaunching the app.
 - [x] Use one player presentation coordinator and avoid stacked full-screen covers.
 - [x] Verify that Menu closes the chapter panel before closing playback on Apple TV with fixtures.
 - [ ] Verify Apple TV focus across all primary screens and player panels. Browse and player Back focus restoration are covered with fixtures.

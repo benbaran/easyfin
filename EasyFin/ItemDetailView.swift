@@ -360,7 +360,9 @@ struct ItemDetailView: View {
             isFavorite = displayedItem.userData?.isFavorite == true
             actionError = nil
         } catch {
-            actionError = UserFacingError.message(for: error)
+            if let message = appState.presentableMessage(for: error) {
+                actionError = message
+            }
         }
     }
 
@@ -377,7 +379,9 @@ struct ItemDetailView: View {
             actionError = nil
             Task { await appState.loadHome() }
         } catch {
-            actionError = UserFacingError.message(for: error)
+            if let message = appState.presentableMessage(for: error) {
+                actionError = message
+            }
         }
     }
 
@@ -393,7 +397,9 @@ struct ItemDetailView: View {
             isFavorite = newValue
             actionError = nil
         } catch {
-            actionError = UserFacingError.message(for: error)
+            if let message = appState.presentableMessage(for: error) {
+                actionError = message
+            }
         }
     }
 

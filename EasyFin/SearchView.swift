@@ -61,7 +61,9 @@ struct SearchView: View {
             results = try await appState.client?.items(searchTerm: query) ?? []
             errorMessage = nil
         } catch {
-            errorMessage = UserFacingError.message(for: error)
+            if let message = appState.presentableMessage(for: error) {
+                errorMessage = message
+            }
         }
     }
 
