@@ -75,8 +75,6 @@ public enum JellyfinURL {
 }
 
 public final class JellyfinClient: @unchecked Sendable {
-    private static let applicationName = "EasyFin"
-    private static let applicationVersion = "1.0.0"
     /// Jellyfin 10.12 and later disable the legacy `X-Emby-*` and `X-MediaBrowser-Token`
     /// headers by default, so every request uses the standard `Authorization` header.
     private static let authorizationHeaderName = "Authorization"
@@ -987,10 +985,10 @@ public final class JellyfinClient: @unchecked Sendable {
 
     private static func authorizationHeader(token: String?, deviceID: String) -> String {
         var values = [
-            #"Client="\#(applicationName)""#,
-            #"Device="Apple""#,
+            #"Client="\#(ClientIdentity.applicationName)""#,
+            #"Device="\#(ClientIdentity.deviceName)""#,
             #"DeviceId="\#(deviceID)""#,
-            #"Version="\#(applicationVersion)""#
+            #"Version="\#(ClientIdentity.applicationVersion)""#
         ]
         if let token {
             values.append(#"Token="\#(token)""#)

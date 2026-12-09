@@ -53,6 +53,8 @@ This document is the short, prioritized product roadmap for EasyFin. For detaile
 - [x] iPad sidebar and Apple TV Browse/Back navigation with fixtures
 - [ ] Visible item actions and inline list creation
 - [x] Unified loading, empty, and retry states
+- [x] Recognizable device names for Quick Connect approval and the server's device list
+- [ ] Plain explanation for servers that have not finished first-time setup
 - [ ] Verify Apple TV focus and Back behavior across all screens and player panels
 - [x] VoiceOver card summaries
 - [ ] Verify Dynamic Type and 44-point touch targets for primary navigation and item actions
@@ -78,4 +80,4 @@ This document is the short, prioritized product roadmap for EasyFin. For detaile
 
 ## Recommended next milestone
 
-Remove access tokens from artwork links, then continue the remaining navigation and music improvements.
+Explain servers that have not finished first-time setup, remove access tokens from artwork links, then continue the remaining navigation and music improvements.
