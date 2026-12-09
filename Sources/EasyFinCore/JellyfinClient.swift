@@ -405,7 +405,7 @@ public final class JellyfinClient: @unchecked Sendable {
             "userId": session.userID,
             "sortBy": filters.sort.rawValue,
             "sortOrder": filters.sort.order,
-            "recursive": parentID == nil ? "false" : "false",
+            "recursive": "false",
             "fields": "Overview,ProductionYear,ImageTags,BackdropImageTags"
         ]
         if let parentID {
@@ -726,20 +726,7 @@ public final class JellyfinClient: @unchecked Sendable {
             path: "Videos/\(itemID)/Trickplay/\(width)/\(tileIndex).jpg",
             query: mediaSourceID.map { ["mediaSourceId": $0] } ?? [:]
         )
-        let data: Data
-        let response: URLResponse
-        do {
-            (data, response) = try await urlSession.data(for: request)
-        } catch {
-            throw JellyfinClientError.transport(error.localizedDescription)
-        }
-        guard let httpResponse = response as? HTTPURLResponse else {
-            throw JellyfinClientError.invalidResponse
-        }
-        guard (200...299).contains(httpResponse.statusCode) else {
-            throw JellyfinClientError.requestFailed(httpResponse.statusCode)
-        }
-        return data
+        return try await Self.validatedData(for: request, with: urlSession)
     }
 
     public func reportPlaybackStarted(_ plan: PlaybackPlan) async throws {
@@ -947,10 +934,23 @@ public final class JellyfinClient: @unchecked Sendable {
         _ request: URLRequest,
         with urlSession: URLSession
     ) async throws {
+        _ = try await validatedData(for: request, with: urlSession)
+    }
+
+    /// Sends a request and checks its HTTP status. Cancellation is rethrown as
+    /// `CancellationError` so callers can tell a stopped request from a network failure.
+    private static func validatedData(
+        for request: URLRequest,
+        with urlSession: URLSession
+    ) async throws -> Data {
+        let data: Data
         let response: URLResponse
         do {
-            (_, response) = try await urlSession.data(for: request)
+            (data, response) = try await urlSession.data(for: request)
         } catch {
+            if UserFacingError.isCancellation(error) {
+                throw CancellationError()
+            }
             throw JellyfinClientError.transport(error.localizedDescription)
         }
         guard let httpResponse = response as? HTTPURLResponse else {
@@ -962,6 +962,7 @@ public final class JellyfinClient: @unchecked Sendable {
         guard (200...299).contains(httpResponse.statusCode) else {
             throw JellyfinClientError.requestFailed(httpResponse.statusCode)
         }
+        return data
     }
 
     private struct PlaybackPlanContext {
@@ -1001,22 +1002,7 @@ public final class JellyfinClient: @unchecked Sendable {
         _ request: URLRequest,
         with urlSession: URLSession
     ) async throws -> T {
-        let data: Data
-        let response: URLResponse
-        do {
-            (data, response) = try await urlSession.data(for: request)
-        } catch {
-            throw JellyfinClientError.transport(error.localizedDescription)
-        }
-        guard let httpResponse = response as? HTTPURLResponse else {
-            throw JellyfinClientError.invalidResponse
-        }
-        if httpResponse.statusCode == 401 {
-            throw JellyfinClientError.unauthorized
-        }
-        guard (200...299).contains(httpResponse.statusCode) else {
-            throw JellyfinClientError.requestFailed(httpResponse.statusCode)
-        }
+        let data = try await validatedData(for: request, with: urlSession)
         do {
             return try JSONDecoder().decode(T.self, from: data)
         } catch {

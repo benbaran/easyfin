@@ -26,4 +26,15 @@ struct UserFacingErrorTests {
         #expect(presentation.title == "Something went wrong")
         #expect(presentation.message == "EasyFin couldn't finish that request. Try again in a moment.")
     }
+
+    @Test
+    func recognizesStoppedRequestsAsCancellation() {
+        #expect(UserFacingError.isCancellation(CancellationError()))
+        #expect(UserFacingError.isCancellation(URLError(.cancelled)))
+        #expect(!UserFacingError.isCancellation(URLError(.notConnectedToInternet)))
+        #expect(!UserFacingError.isCancellation(JellyfinClientError.transport("cancelled")))
+
+        let presentation = UserFacingError.presentation(for: URLError(.cancelled))
+        #expect(presentation.title == "Request stopped")
+    }
 }
