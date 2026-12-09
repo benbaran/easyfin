@@ -84,6 +84,8 @@ This checklist defines the intended EasyFin feature roadmap for iPhone, iPad, an
 - [x] Keep each Home load's failure visible instead of letting other rows clear it, and explain an empty library instead of loading forever.
 - [x] Never show stopped requests (leaving a screen, changing a filter) as connection failures.
 - [x] Return to sign-in with a plain explanation when the server no longer accepts a saved sign-in.
+- [x] Identify each device to the server as iPhone, iPad, or Apple TV with the installed app version, so Quick Connect approvals and the server's device list are recognizable.
+- [ ] Explain in plain language when a server has not finished its first-time setup instead of showing a generic unreadable-response error.
 - [x] Keep sign-in working after signing out or after a rejected sign-in without relaunching the app.
 - [x] Use one player presentation coordinator and avoid stacked full-screen covers.
 - [x] Verify that Menu closes the chapter panel before closing playback on Apple TV with fixtures.
