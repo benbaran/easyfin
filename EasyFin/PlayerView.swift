@@ -362,9 +362,7 @@ struct PlayerView: View {
             let asset = AVURLAsset(
                 url: plan.url,
                 options: [
-                    "AVURLAssetHTTPHeaderFieldsKey": [
-                        "X-MediaBrowser-Token": client.session.accessToken
-                    ]
+                    "AVURLAssetHTTPHeaderFieldsKey": client.mediaRequestHeaders
                 ]
             )
             let nextPlayer = AVPlayer(playerItem: AVPlayerItem(asset: asset))

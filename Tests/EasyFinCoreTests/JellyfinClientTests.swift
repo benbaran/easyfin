@@ -52,7 +52,11 @@ struct JellyfinClientTests {
         URLProtocolStub.handler = { request in
             #expect(request.url?.path == "/Users/AuthenticateByName")
             #expect(request.httpMethod == "POST")
-            #expect(request.value(forHTTPHeaderField: "X-Emby-Authorization")?.contains("Client=\"EasyFin\"") == true)
+            let authorization = request.value(forHTTPHeaderField: "Authorization")
+            #expect(authorization?.hasPrefix("MediaBrowser ") == true)
+            #expect(authorization?.contains("Client=\"EasyFin\"") == true)
+            #expect(authorization?.contains("Token=") == false)
+            #expect(request.value(forHTTPHeaderField: "X-Emby-Authorization") == nil)
             #expect(request.value(forHTTPHeaderField: "Content-Type") == "application/json")
             let body = try #require(request.bodyData())
             let credentials = try #require(JSONSerialization.jsonObject(with: body) as? [String: String])
@@ -102,6 +106,10 @@ struct JellyfinClientTests {
     @Test
     func validatesServerAndCompletesQuickConnect() async throws {
         URLProtocolStub.handler = { request in
+            if request.url?.path != "/System/Info/Public" {
+                #expect(request.value(forHTTPHeaderField: "Authorization")?.hasPrefix("MediaBrowser ") == true)
+                #expect(request.value(forHTTPHeaderField: "X-Emby-Authorization") == nil)
+            }
             switch request.url?.path {
             case "/System/Info/Public":
                 return response(
@@ -292,8 +300,9 @@ struct JellyfinClientTests {
     @Test
     func loadsLibrariesItemsAndDetails() async throws {
         URLProtocolStub.handler = { request in
-            #expect(request.value(forHTTPHeaderField: "X-MediaBrowser-Token") == "secret token")
-            #expect(request.value(forHTTPHeaderField: "X-Emby-Authorization")?.contains("Token=\"secret token\"") == true)
+            #expect(request.value(forHTTPHeaderField: "Authorization")?.contains("Token=\"secret token\"") == true)
+            #expect(request.value(forHTTPHeaderField: "X-Emby-Authorization") == nil)
+            #expect(request.value(forHTTPHeaderField: "X-MediaBrowser-Token") == nil)
 
             switch request.url?.path {
             case "/UserViews":
@@ -523,6 +532,19 @@ struct JellyfinClientTests {
         try await client.add(["movie-2"], toPlaylist: "playlist")
         try await client.remove(["entry"], fromPlaylist: "playlist")
         try await client.movePlaylistEntry("entry", in: "playlist", to: 0)
+    }
+
+    @Test
+    func authorizesMediaRequestsWithStandardHeaderOnly() throws {
+        let client = JellyfinClient(session: session())
+
+        let headers = client.mediaRequestHeaders
+
+        #expect(Set(headers.keys) == ["Authorization"])
+        let authorization = try #require(headers["Authorization"])
+        #expect(authorization.hasPrefix("MediaBrowser "))
+        #expect(authorization.contains("Client=\"EasyFin\""))
+        #expect(authorization.contains("Token=\"secret token\""))
     }
 
     @Test

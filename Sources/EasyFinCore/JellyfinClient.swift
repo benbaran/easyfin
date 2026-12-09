@@ -77,6 +77,9 @@ public enum JellyfinURL {
 public final class JellyfinClient: @unchecked Sendable {
     private static let applicationName = "EasyFin"
     private static let applicationVersion = "1.0.0"
+    /// Jellyfin 10.12 and later disable the legacy `X-Emby-*` and `X-MediaBrowser-Token`
+    /// headers by default, so every request uses the standard `Authorization` header.
+    private static let authorizationHeaderName = "Authorization"
 
     public let session: JellyfinSession
     private let urlSession: URLSession
@@ -84,6 +87,16 @@ public final class JellyfinClient: @unchecked Sendable {
     public init(session: JellyfinSession, urlSession: URLSession = .shared) {
         self.session = session
         self.urlSession = urlSession
+    }
+
+    /// Headers that authorize media requests made outside this client, such as AVPlayer streams.
+    public var mediaRequestHeaders: [String: String] {
+        [
+            Self.authorizationHeaderName: Self.authorizationHeader(
+                token: session.accessToken,
+                deviceID: Self.stableDeviceID()
+            )
+        ]
     }
 
     public static func signIn(
@@ -96,7 +109,7 @@ public final class JellyfinClient: @unchecked Sendable {
         var request = URLRequest(url: serverURL.appendingPathComponent("Users/AuthenticateByName"))
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue(authorizationHeader(token: nil, deviceID: deviceID), forHTTPHeaderField: "X-Emby-Authorization")
+        request.setValue(authorizationHeader(token: nil, deviceID: deviceID), forHTTPHeaderField: Self.authorizationHeaderName)
         request.httpBody = try JSONEncoder().encode(
             ["Username": username, "Pw": password]
         )
@@ -143,7 +156,7 @@ public final class JellyfinClient: @unchecked Sendable {
         var request = URLRequest(url: serverURL.appendingPathComponent("QuickConnect/Enabled"))
         request.setValue(
             authorizationHeader(token: nil, deviceID: deviceID),
-            forHTTPHeaderField: "X-Emby-Authorization"
+            forHTTPHeaderField: Self.authorizationHeaderName
         )
         return try await perform(request, with: urlSession)
     }
@@ -157,7 +170,7 @@ public final class JellyfinClient: @unchecked Sendable {
         request.httpMethod = "POST"
         request.setValue(
             authorizationHeader(token: nil, deviceID: deviceID),
-            forHTTPHeaderField: "X-Emby-Authorization"
+            forHTTPHeaderField: Self.authorizationHeaderName
         )
         do {
             let result: QuickConnectResult = try await perform(request, with: urlSession)
@@ -186,7 +199,7 @@ public final class JellyfinClient: @unchecked Sendable {
         var request = URLRequest(url: url)
         request.setValue(
             authorizationHeader(token: nil, deviceID: deviceID),
-            forHTTPHeaderField: "X-Emby-Authorization"
+            forHTTPHeaderField: Self.authorizationHeaderName
         )
         do {
             let result: QuickConnectResult = try await perform(request, with: urlSession)
@@ -209,7 +222,7 @@ public final class JellyfinClient: @unchecked Sendable {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue(
             authorizationHeader(token: nil, deviceID: deviceID),
-            forHTTPHeaderField: "X-Emby-Authorization"
+            forHTTPHeaderField: Self.authorizationHeaderName
         )
         request.httpBody = try JSONEncoder().encode(["Secret": secret])
         let response: AuthenticationResult = try await perform(request, with: urlSession)
@@ -804,9 +817,8 @@ public final class JellyfinClient: @unchecked Sendable {
         var request = URLRequest(url: url)
         request.setValue(
             Self.authorizationHeader(token: session.accessToken, deviceID: Self.stableDeviceID()),
-            forHTTPHeaderField: "X-Emby-Authorization"
+            forHTTPHeaderField: Self.authorizationHeaderName
         )
-        request.setValue(session.accessToken, forHTTPHeaderField: "X-MediaBrowser-Token")
         return request
     }
 
