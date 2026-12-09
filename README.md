@@ -85,4 +85,4 @@ Open Dependabot pull requests are automatically configured for squash auto-merge
 
 ## Scope
 
-This release negotiates direct play, direct stream, remux, and HLS transcoding with Jellyfin. Music browsing includes artists, albums, songs, and a simple playback queue, verified with Jellyfin 10.11.6 on iOS and tvOS simulators. Jellyfin 12.4.0 sign-in compatibility still needs work. Offline downloads and Live TV are not yet implemented.
+This release negotiates direct play, direct stream, remux, and HLS transcoding with Jellyfin. Music browsing includes artists, albums, songs, and a simple playback queue, verified with Jellyfin 10.11.6 on iOS and tvOS simulators. Sign-in and server requests use the standard Jellyfin `Authorization` header, verified against Jellyfin 10.11.6 and 12.4.0. Offline downloads and Live TV are not yet implemented.
