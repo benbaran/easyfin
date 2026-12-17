@@ -570,6 +570,11 @@ struct JellyfinClientTests {
         #expect(image.path == "/Items/movie/Images/Primary")
         #expect(image.query()?.contains("maxWidth=600") == true)
         #expect(image.query()?.contains("quality=90") == true)
+        #expect(image.query()?.contains("api_key=") == false)
+
+        let request = try #require(client.imageRequest(for: movie))
+        #expect(request.value(forHTTPHeaderField: "Authorization")?.contains("Token=\"secret token\"") == true)
+        #expect(request.url?.query()?.contains("api_key=") == false)
     }
 
     @Test

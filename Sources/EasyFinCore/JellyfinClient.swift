@@ -774,10 +774,32 @@ public final class JellyfinClient: @unchecked Sendable {
         )
         components?.queryItems = [
             URLQueryItem(name: "maxWidth", value: String(maxWidth)),
-            URLQueryItem(name: "quality", value: "90"),
-            URLQueryItem(name: "api_key", value: session.accessToken)
+            URLQueryItem(name: "quality", value: "90")
         ]
         return components?.url
+    }
+
+    public func imageRequest(for item: JellyfinItem, type: String = "Primary", maxWidth: Int = 600) -> URLRequest? {
+        guard let url = imageURL(for: item, type: type, maxWidth: maxWidth) else {
+            return nil
+        }
+        var request = URLRequest(url: url)
+        request.setValue(
+            Self.authorizationHeader(token: session.accessToken, deviceID: Self.stableDeviceID()),
+            forHTTPHeaderField: Self.authorizationHeaderName
+        )
+        return request
+    }
+
+    public func imageData(
+        for item: JellyfinItem,
+        type: String = "Primary",
+        maxWidth: Int = 600
+    ) async throws -> Data {
+        guard let request = imageRequest(for: item, type: type, maxWidth: maxWidth) else {
+            throw JellyfinClientError.invalidServerURL
+        }
+        return try await Self.validatedData(for: request, with: urlSession)
     }
 
     private func request<T: Decodable>(path: String, query: [String: String]) async throws -> T {
