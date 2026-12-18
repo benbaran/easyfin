@@ -1,4 +1,68 @@
 import SwiftUI
+import UIKit
+
+struct AuthenticatedArtworkImage: View {
+    let client: JellyfinClient?
+    let item: JellyfinItem
+    let type: String
+    let maxWidth: Int
+    let contentMode: ArtworkContentMode
+
+    @State private var image: UIImage?
+
+    init(
+        client: JellyfinClient?,
+        item: JellyfinItem,
+        type: String = "Primary",
+        maxWidth: Int = 600,
+        contentMode: ArtworkContentMode = .fill
+    ) {
+        self.client = client
+        self.item = item
+        self.type = type
+        self.maxWidth = maxWidth
+        self.contentMode = contentMode
+    }
+
+    var body: some View {
+        Group {
+            if let image {
+                switch contentMode {
+                case .fill:
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                case .fit:
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFit()
+                }
+            } else {
+                ProgressView()
+            }
+        }
+        .task(id: "\(item.id)-\(type)-\(maxWidth)") {
+            guard let client else {
+                image = nil
+                return
+            }
+            guard let data = try? await client.imageData(
+                for: item,
+                type: type,
+                maxWidth: maxWidth
+            ), let decodedImage = UIImage(data: data) else {
+                image = nil
+                return
+            }
+            image = decodedImage
+        }
+    }
+}
+
+enum ArtworkContentMode {
+    case fill
+    case fit
+}
 
 struct HomeView: View {
     @Environment(AppState.self) private var appState
@@ -240,10 +304,14 @@ private struct ResumeItemCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             ZStack(alignment: .bottomLeading) {
-                AsyncImage(url: client?.imageURL(for: item, type: "Backdrop", maxWidth: backdropWidth)) { image in
-                    image.resizable().scaledToFill()
-                } placeholder: {
+                ZStack {
                     LinearGradient(colors: [.purple.opacity(0.45), .black], startPoint: .top, endPoint: .bottom)
+                    AuthenticatedArtworkImage(
+                        client: client,
+                        item: item,
+                        type: "Backdrop",
+                        maxWidth: backdropWidth
+                    )
                 }
                 .frame(width: cardWidth, height: cardHeight)
                 .clipped()
@@ -699,20 +767,13 @@ struct ItemCard: View {
 
     @ViewBuilder
     private var poster: some View {
-        AsyncImage(url: client?.imageURL(for: item)) { phase in
-            switch phase {
-            case .success(let image):
-                image.resizable().scaledToFit()
-            case .empty:
-                ZStack {
-                    Color.gray.opacity(0.15)
-                    ProgressView()
-                }
-            case .failure:
-                placeholder
-            @unknown default:
-                placeholder
-            }
+        ZStack {
+            placeholder
+            AuthenticatedArtworkImage(
+                client: client,
+                item: item,
+                contentMode: .fit
+            )
         }
         .aspectRatio(2 / 3, contentMode: .fit)
     }

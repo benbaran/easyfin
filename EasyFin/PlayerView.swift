@@ -348,7 +348,7 @@ struct PlayerView: View {
                     player: nextPlayer,
                     item: item,
                     plan: plan,
-                    artworkURL: client.imageURL(for: item, type: "Primary", maxWidth: 600)
+                    client: client
                 )
                 loadNextEpisode(for: plan.itemID)
                 return
@@ -389,7 +389,7 @@ struct PlayerView: View {
                 player: nextPlayer,
                 item: item,
                 plan: plan,
-                artworkURL: client.imageURL(for: item, type: "Primary", maxWidth: 1200)
+                client: client
             )
             loadNextEpisode(for: plan.itemID)
             try? await client.reportPlaybackStarted(plan)
@@ -1064,7 +1064,7 @@ private final class PlaybackRemoteControls: ObservableObject {
         player: AVPlayer,
         item: JellyfinItem,
         plan: PlaybackPlan,
-        artworkURL: URL?
+        client: JellyfinClient
     ) {
         stop()
         self.player = player
@@ -1084,7 +1084,7 @@ private final class PlaybackRemoteControls: ObservableObject {
             info[MPMediaItemPropertyPlaybackDuration] = duration
         }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
-        loadArtwork(from: artworkURL)
+        loadArtwork(client: client, item: item)
     }
 
     func update(player: AVPlayer) {
@@ -1179,10 +1179,9 @@ private final class PlaybackRemoteControls: ObservableObject {
         ))
     }
 
-    private func loadArtwork(from url: URL?) {
-        guard let url else { return }
+    private func loadArtwork(client: JellyfinClient, item: JellyfinItem) {
         Task {
-            guard let (data, _) = try? await URLSession.shared.data(from: url),
+            guard let data = try? await client.imageData(for: item, type: "Primary", maxWidth: 1200),
                   let image = UIImage(data: data) else {
                 return
             }

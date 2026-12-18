@@ -76,19 +76,17 @@ struct ItemDetailView: View {
 
     private var hero: some View {
         ZStack(alignment: .bottomLeading) {
-            AsyncImage(
-                url: appState.client?.imageURL(
-                    for: displayedItem,
-                    type: "Backdrop",
-                    maxWidth: 1600
-                )
-            ) { image in
-                image.resizable().scaledToFill()
-            } placeholder: {
+            ZStack {
                 LinearGradient(
                     colors: [.purple.opacity(0.6), .black],
                     startPoint: .top,
                     endPoint: .bottom
+                )
+                AuthenticatedArtworkImage(
+                    client: appState.client,
+                    item: displayedItem,
+                    type: "Backdrop",
+                    maxWidth: 1600
                 )
             }
             .frame(maxWidth: .infinity)

@@ -767,8 +767,8 @@ final class AppState {
         for item in items {
             var imageFileName: String?
             if !AppState.isFixtureMode,
-               let imageURL = client?.imageURL(for: item, type: "Backdrop", maxWidth: 1_920),
-               let (data, _) = try? await URLSession.shared.data(from: imageURL) {
+               let client,
+               let data = try? await client.imageData(for: item, type: "Backdrop", maxWidth: 1_920) {
                 imageFileName = topShelfStore.cacheImage(data, for: item.id)
             }
             entries.append(TopShelfEntry(
