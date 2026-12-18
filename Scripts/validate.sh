@@ -29,6 +29,24 @@ command -v swiftlint >/dev/null || {
 echo "==> Linting Swift"
 swiftlint lint --strict
 
+echo "==> Checking App Transport Security settings"
+for plist in EasyFin/Info-iOS.plist EasyFin/Info-tvOS.plist; do
+    if [[ "$(
+        /usr/libexec/PlistBuddy -c \
+            "Print :NSAppTransportSecurity:NSAllowsLocalNetworking" \
+            "$plist" 2>/dev/null
+    )" != "true" ]]; then
+        echo "$plist must allow local-network HTTP with NSAllowsLocalNetworking." >&2
+        exit 1
+    fi
+    if /usr/libexec/PlistBuddy -c \
+        "Print :NSAppTransportSecurity:NSAllowsArbitraryLoads" \
+        "$plist" >/dev/null 2>&1; then
+        echo "$plist must not allow arbitrary cleartext HTTP loads." >&2
+        exit 1
+    fi
+done
+
 echo "==> Testing EasyFinCore with coverage"
 swift test --enable-code-coverage
 "$repo_root/Scripts/check-coverage.sh"
