@@ -79,14 +79,30 @@ xcodebuild \
     CODE_SIGNING_ALLOWED=NO \
     COMPILER_INDEX_STORE_ENABLE=NO
 
-echo "==> Building tvOS"
+echo "==> Testing tvOS UI"
+tvos_simulator="$(
+    xcrun simctl list devices available -j |
+        jq -r '
+            [.devices[][] | select(
+                .isAvailable and (.name | startswith("Apple TV"))
+            )] |
+            sort_by(.name) |
+            .[0].udid
+        '
+)"
+if [[ -z "$tvos_simulator" || "$tvos_simulator" == "null" ]]; then
+    echo "No Apple TV simulator is available for UI tests." >&2
+    exit 1
+fi
+
 xcodebuild \
     -project EasyFin.xcodeproj \
     -scheme EasyFinTV \
     -configuration Debug \
-    -destination "generic/platform=tvOS Simulator" \
+    -destination "id=$tvos_simulator" \
     -derivedDataPath "$derived_data/tvos" \
-    build \
+    test \
+    -only-testing:EasyFinTVUITests \
     CODE_SIGNING_ALLOWED=NO \
     COMPILER_INDEX_STORE_ENABLE=NO
 
