@@ -118,7 +118,7 @@ final class NavigationUITests: XCTestCase {
 
     @MainActor
     private func focusHomeTab(in app: XCUIApplication) {
-        let home = app.buttons["house.fill"]
+        let home = app.buttons["Home"]
         if !home.hasFocus {
             XCUIRemote.shared.press(.up)
         }
