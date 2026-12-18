@@ -44,7 +44,7 @@ This checklist defines the intended EasyFin feature roadmap for iPhone, iPad, an
 - [ ] Respect iOS background-audio rules for audio playback.
 - [ ] Polish iPad split view, multitasking, and Stage Manager layouts.
 - [ ] Add localization infrastructure and accessibility review.
-- [ ] Review App Transport Security and local-network permission behavior.
+- [x] Review App Transport Security and local-network permission behavior.
 
 **Exit criteria:** controls work consistently through the player UI, Siri Remote, Control Center, AirPlay, and system PiP where supported.
 

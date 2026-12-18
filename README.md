@@ -24,6 +24,7 @@ A native SwiftUI Jellyfin client for iPhone, iPad, and Apple TV.
 - A Jellyfin server
 - iOS/iPadOS 17+ or tvOS 17+
 - Automatic UDP discovery works only when signed with Apple’s multicast networking entitlement; personal-team builds still support bounded HTTP discovery, manual entry, and Quick Connect
+- Cleartext HTTP is allowed for local-network servers. HTTPS is required for arbitrary internet hosts.
 
 ## Run
 
