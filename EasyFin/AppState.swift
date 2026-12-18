@@ -55,6 +55,7 @@ final class AppState {
     private var fixturePlaylistItems: [String: [JellyfinItem]] = [:]
     private var fixtureLibraryFailuresRemaining = AppState.isUITestingLibrariesFailure ? 1 : 0
     private var isFixtureSessionExpiryPending = AppState.isUITestingSessionExpired
+    private var loadGeneration = RequestGeneration()
 #if os(tvOS)
     private let topShelfStore = TopShelfStore()
 #endif
@@ -228,18 +229,20 @@ final class AppState {
         throw JellyfinClientError.quickConnectExpired
     }
 
-    func loadLibraries() async {
+    func loadLibraries(generation: UInt64? = nil) async {
+        let generation = generation ?? loadGeneration.current
         if Self.isFixtureMode {
             if isFixtureSessionExpiryPending {
                 isFixtureSessionExpiryPending = false
-                recordLibrariesFailure(JellyfinClientError.unauthorized)
+                recordLibrariesFailure(JellyfinClientError.unauthorized, generation: generation)
                 return
             }
             if fixtureLibraryFailuresRemaining > 0 {
                 fixtureLibraryFailuresRemaining -= 1
-                recordLibrariesFailure(JellyfinClientError.transport("Fixture library failure"))
+                recordLibrariesFailure(JellyfinClientError.transport("Fixture library failure"), generation: generation)
                 return
             }
+            guard loadGeneration.isCurrent(generation) else { return }
             libraries = Self.isUITestingNoLibraries ? [] : [Self.uiTestLibrary]
             librariesErrorMessage = nil
             hasLoadedLibraries = true
@@ -247,11 +250,13 @@ final class AppState {
         }
         guard let client else { return }
         do {
-            libraries = try await client.libraries()
+            let result = try await client.libraries()
+            guard loadGeneration.isCurrent(generation) else { return }
+            libraries = result
             librariesErrorMessage = nil
             hasLoadedLibraries = true
         } catch {
-            recordLibrariesFailure(error)
+            recordLibrariesFailure(error, generation: generation)
         }
     }
 
@@ -272,77 +277,94 @@ final class AppState {
         return UserFacingError.message(for: error)
     }
 
-    private func recordLibrariesFailure(_ error: Error) {
+    private func recordLibrariesFailure(_ error: Error, generation: UInt64) {
+        guard loadGeneration.isCurrent(generation) else { return }
         guard let message = presentableMessage(for: error) else { return }
         librariesErrorMessage = message
     }
 
-    private func recordHomeFailure(_ error: Error) {
+    private func recordHomeFailure(_ error: Error, generation: UInt64) {
+        guard loadGeneration.isCurrent(generation) else { return }
         guard let message = presentableMessage(for: error) else { return }
         homeNoticeMessage = homeNoticeMessage ?? message
     }
 
-    func loadResumeItems() async {
+    func loadResumeItems(generation: UInt64? = nil) async {
+        let generation = generation ?? loadGeneration.current
         if Self.isFixtureMode {
+            guard loadGeneration.isCurrent(generation) else { return }
             resumeItems = [Self.uiTestResumeItem]
             return
         }
         guard let client else { return }
         do {
-            resumeItems = try await client.resumeItems()
+            let result = try await client.resumeItems()
+            guard loadGeneration.isCurrent(generation) else { return }
+            resumeItems = result
         } catch {
-            recordHomeFailure(error)
+            recordHomeFailure(error, generation: generation)
         }
     }
 
     func loadHome() async {
+        let generation = loadGeneration.begin()
         homeNoticeMessage = nil
-        async let libraries: Void = loadLibraries()
-        async let resume: Void = loadResumeItems()
-        async let nextUp: Void = loadNextUpItems()
-        async let latest: Void = loadLatestItems()
-        async let collections: Void = loadFeaturedCollections()
-        async let playlists: Void = loadPlaylists()
+        async let libraries: Void = loadLibraries(generation: generation)
+        async let resume: Void = loadResumeItems(generation: generation)
+        async let nextUp: Void = loadNextUpItems(generation: generation)
+        async let latest: Void = loadLatestItems(generation: generation)
+        async let collections: Void = loadFeaturedCollections(generation: generation)
+        async let playlists: Void = loadPlaylists(generation: generation)
         await libraries
         await resume
         await nextUp
         await latest
         await collections
         await playlists
-        await loadRecommendations()
+        await loadRecommendations(generation: generation)
 #if os(tvOS)
-        await updateTopShelf()
+        await updateTopShelf(generation: generation)
 #endif
     }
 
-    func loadLatestItems() async {
+    func loadLatestItems(generation: UInt64? = nil) async {
+        let generation = generation ?? loadGeneration.current
         if Self.isFixtureMode {
+            guard loadGeneration.isCurrent(generation) else { return }
             latestItems = [Self.uiTestDetailItem]
             return
         }
         guard let client else { return }
         do {
-            latestItems = try await client.latestItems()
+            let result = try await client.latestItems()
+            guard loadGeneration.isCurrent(generation) else { return }
+            latestItems = result
         } catch {
-            recordHomeFailure(error)
+            recordHomeFailure(error, generation: generation)
         }
     }
 
-    func loadFeaturedCollections() async {
+    func loadFeaturedCollections(generation: UInt64? = nil) async {
+        let generation = generation ?? loadGeneration.current
         if Self.isFixtureMode {
+            guard loadGeneration.isCurrent(generation) else { return }
             featuredCollections = [Self.uiTestCollection]
             return
         }
         guard let client else { return }
         do {
-            featuredCollections = try await client.featuredCollections()
+            let result = try await client.featuredCollections()
+            guard loadGeneration.isCurrent(generation) else { return }
+            featuredCollections = result
         } catch {
-            recordHomeFailure(error)
+            recordHomeFailure(error, generation: generation)
         }
     }
 
-    func loadPlaylists() async {
+    func loadPlaylists(generation: UInt64? = nil) async {
+        let generation = generation ?? loadGeneration.current
         if Self.isFixtureMode {
+            guard loadGeneration.isCurrent(generation) else { return }
             if playlists.isEmpty {
                 playlists = [Self.uiTestPlaylist]
             }
@@ -350,9 +372,11 @@ final class AppState {
         }
         guard let client else { return }
         do {
-            playlists = try await client.playlists()
+            let result = try await client.playlists()
+            guard loadGeneration.isCurrent(generation) else { return }
+            playlists = result
         } catch {
-            recordHomeFailure(error)
+            recordHomeFailure(error, generation: generation)
         }
     }
 
@@ -461,22 +485,28 @@ final class AppState {
         }
     }
 
-    func loadRecommendations() async {
+    func loadRecommendations(generation: UInt64? = nil) async {
+        let generation = generation ?? loadGeneration.current
         if Self.isFixtureMode {
+            guard loadGeneration.isCurrent(generation) else { return }
             recommendedItems = [Self.uiTestNextUpItem]
             return
         }
         guard let client,
               let seed = resumeItems.first ?? nextUpItems.first else {
+            guard loadGeneration.isCurrent(generation) else { return }
             recommendedItems = []
             return
         }
         do {
-            recommendedItems = try await client.similarItems(to: seed.id)
+            let result = try await client.similarItems(to: seed.id)
                 .filter { $0.id != seed.id }
+            guard loadGeneration.isCurrent(generation) else { return }
+            recommendedItems = result
         } catch {
+            guard loadGeneration.isCurrent(generation) else { return }
             recommendedItems = []
-            recordHomeFailure(error)
+            recordHomeFailure(error, generation: generation)
         }
     }
 
@@ -515,20 +545,25 @@ final class AppState {
         return item
     }
 
-    func loadNextUpItems() async {
+    func loadNextUpItems(generation: UInt64? = nil) async {
+        let generation = generation ?? loadGeneration.current
         if Self.isFixtureMode {
+            guard loadGeneration.isCurrent(generation) else { return }
             nextUpItems = [Self.uiTestNextUpItem]
             return
         }
         guard let client else { return }
         do {
-            nextUpItems = try await client.nextUpItems()
+            let result = try await client.nextUpItems()
+            guard loadGeneration.isCurrent(generation) else { return }
+            nextUpItems = result
         } catch {
-            recordHomeFailure(error)
+            recordHomeFailure(error, generation: generation)
         }
     }
 
     func signOut() {
+        _ = loadGeneration.begin()
         do {
             try credentialStore.delete()
             session = nil
@@ -545,6 +580,7 @@ final class AppState {
     }
 
     func switchProfile(_ profile: SavedProfile) async throws {
+        _ = loadGeneration.begin()
         if Self.isFixtureMode {
             guard savedProfiles.contains(profile) else { return }
             session = profile.session
@@ -560,6 +596,7 @@ final class AppState {
     }
 
     func removeProfile(_ profile: SavedProfile) throws {
+        _ = loadGeneration.begin()
         if Self.isFixtureMode {
             savedProfiles.removeAll { $0.id == profile.id }
             if profile.id == SavedProfile.identifier(for: session ?? profile.session) {
@@ -612,9 +649,10 @@ final class AppState {
 
     func clearPendingPlayback() {
         pendingPlayback = nil
+        let generation = loadGeneration.begin()
         Task {
-            await loadResumeItems()
-            await loadNextUpItems()
+            await loadResumeItems(generation: generation)
+            await loadNextUpItems(generation: generation)
         }
     }
 
@@ -627,6 +665,7 @@ final class AppState {
         _ newSession: JellyfinSession,
         server: DiscoveredServer
     ) throws {
+        _ = loadGeneration.begin()
         try credentialStore.save(newSession, serverName: server.name)
         session = newSession
         savedProfiles = try credentialStore.loadProfiles()
@@ -639,6 +678,7 @@ final class AppState {
     /// Ends a session the server no longer accepts and returns to sign-in with a plain explanation.
     private func expireSession() {
         guard let expiredSession = session else { return }
+        _ = loadGeneration.begin()
         let profileID = SavedProfile.identifier(for: expiredSession)
         session = nil
         pendingPlayback = nil
@@ -664,6 +704,7 @@ final class AppState {
     }
 
     private func completeFixtureSignIn(_ newSession: JellyfinSession) {
+        _ = loadGeneration.begin()
         session = newSession
         errorMessage = nil
         profileRevision += 1
@@ -702,17 +743,20 @@ final class AppState {
     }
 
 #if os(tvOS)
-    private func updateTopShelf() async {
+    private func updateTopShelf(generation: UInt64) async {
         guard let session else {
+            guard loadGeneration.isCurrent(generation) else { return }
             topShelfStore.clear()
             return
         }
+        guard loadGeneration.isCurrent(generation) else { return }
         let profileID = SavedProfile.identifier(for: session)
         let snapshot = TopShelfSnapshot(
             profileID: profileID,
             continueWatching: await topShelfEntries(from: resumeItems.prefix(8)),
             nextUp: await topShelfEntries(from: nextUpItems.prefix(8))
         )
+        guard loadGeneration.isCurrent(generation) else { return }
         topShelfStore.save(snapshot)
     }
 
