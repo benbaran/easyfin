@@ -1,5 +1,22 @@
 import Foundation
 
+public struct PlaybackPreparationGeneration: Sendable, Equatable {
+    private var value: UInt64
+
+    public init() {
+        value = 0
+    }
+
+    public mutating func begin() -> UInt64 {
+        value &+= 1
+        return value
+    }
+
+    public func isCurrent(_ generation: UInt64) -> Bool {
+        value == generation
+    }
+}
+
 public struct PlaybackPlan: Equatable, Sendable {
     public let itemID: String
     public let url: URL

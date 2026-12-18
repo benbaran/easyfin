@@ -964,6 +964,16 @@ struct JellyfinClientTests {
     }
 
     @Test
+    func playbackPreparationIgnoresSupersededResults() {
+        var generation = PlaybackPreparationGeneration()
+        let first = generation.begin()
+        let second = generation.begin()
+
+        #expect(generation.isCurrent(first) == false)
+        #expect(generation.isCurrent(second))
+    }
+
+    @Test
     func describesClientErrors() {
         #expect(JellyfinClientError.invalidServerURL.errorDescription == "Enter a valid HTTP or HTTPS server URL.")
         #expect(JellyfinClientError.invalidResponse.errorDescription == "The server returned an invalid response.")
