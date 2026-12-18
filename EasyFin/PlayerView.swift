@@ -33,6 +33,7 @@ struct PlayerView: View {
     @State private var isAdvancingPlaylist = false
     @State private var isMusicPlaying = true
     @State private var playlist: [JellyfinItem]
+    @State private var preparationGeneration = PlaybackPreparationGeneration()
     @StateObject private var remoteControls = PlaybackRemoteControls()
     private let preferencesStore = PlaybackPreferencesStore()
     private let client: JellyfinClient
@@ -100,6 +101,7 @@ struct PlayerView: View {
             await preparePlayback()
         }
         .onDisappear {
+            _ = preparationGeneration.begin()
             stopPlayback()
         }
         .onReceive(NotificationCenter.default.publisher(for: .AVPlayerItemDidPlayToEndTime)) { notification in
@@ -323,6 +325,7 @@ struct PlayerView: View {
         subtitleStreamIndex: Int?,
         startTimeTicks: Int64? = nil
     ) async {
+        let generation = preparationGeneration.begin()
         stopPlayback()
         errorMessage = nil
         do {
@@ -333,6 +336,7 @@ struct PlayerView: View {
                     subtitleStreamIndex: subtitleStreamIndex,
                     startTimeTicks: startTimeTicks ?? item.userData?.playbackPositionTicks ?? 0
                 )
+                guard preparationGeneration.isCurrent(generation) else { return }
                 let nextPlayer = AVPlayer()
                 player = nextPlayer
                 playbackPlan = plan
@@ -359,6 +363,7 @@ struct PlayerView: View {
                 audioStreamIndex: audioStreamIndex,
                 subtitleStreamIndex: subtitleStreamIndex
             )
+            guard preparationGeneration.isCurrent(generation) else { return }
             let asset = AVURLAsset(
                 url: plan.url,
                 options: [
@@ -375,6 +380,7 @@ struct PlayerView: View {
             if plan.startTimeTicks > 0 {
                 await nextPlayer.seek(to: startTime)
             }
+            guard preparationGeneration.isCurrent(generation) else { return }
             player = nextPlayer
             playbackPlan = plan
             selectedAudioIndex = plan.selectedAudioIndex
@@ -397,6 +403,7 @@ struct PlayerView: View {
             observePlaybackStatus(nextPlayer)
             nextPlayer.rate = playbackSpeed
         } catch {
+            guard preparationGeneration.isCurrent(generation) else { return }
             if let message = appState.presentableMessage(for: error) {
                 errorMessage = message
             }
