@@ -80,4 +80,4 @@ This document is the short, prioritized product roadmap for EasyFin. For detaile
 
 ## Recommended next milestone
 
-Explain servers that have not finished first-time setup, remove access tokens from artwork links, then continue the remaining navigation and music improvements.
+Explain servers that have not finished first-time setup, then continue the remaining navigation and music improvements.
