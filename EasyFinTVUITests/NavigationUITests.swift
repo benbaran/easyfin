@@ -20,6 +20,7 @@ final class NavigationUITests: XCTestCase {
         XCUIRemote.shared.press(.up)
         XCUIRemote.shared.press(.up)
         XCTAssertTrue(app.staticTexts["Choose a moment"].waitForExistence(timeout: 5))
+        assertFocused(app.buttons["timelineDoneButton"])
         XCUIRemote.shared.press(.menu)
         XCTAssertFalse(app.staticTexts["Choose a moment"].exists)
         XCTAssertTrue(app.staticTexts["Demo playback"].exists)
@@ -60,6 +61,29 @@ final class NavigationUITests: XCTestCase {
     }
 
     @MainActor
+    func testFocusMovesAcrossPrimaryTabs() {
+        let app = launchSignedInApp()
+        focusHomeTab(in: app)
+
+        XCUIRemote.shared.press(.right)
+        assertFocused(app.buttons["Browse"])
+        XCUIRemote.shared.press(.right)
+        let myLists = app.buttons["My Lists"]
+        assertFocused(myLists)
+        let newPlaylist = app.buttons["new-playlist-button"]
+        moveDownUntilFocused(newPlaylist)
+        moveUpUntilFocused(myLists)
+
+        XCUIRemote.shared.press(.right)
+        assertFocused(app.buttons["Search"])
+        XCUIRemote.shared.press(.right)
+        let profile = app.buttons["Profile"]
+        assertFocused(profile)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.buttons["add-profile"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testMusicBrowsingAndQueueWithRemote() {
         continueAfterFailure = false
         let app = launchSignedInApp()
@@ -86,7 +110,8 @@ final class NavigationUITests: XCTestCase {
         XCUIRemote.shared.press(.select)
         let playAll = app.buttons["music-play-all"]
         XCTAssertTrue(playAll.waitForExistence(timeout: 5))
-        assertFocused(app.cells.containing(.button, identifier: "music-play-all").firstMatch)
+        let playAllCell = app.cells.containing(.button, identifier: "music-play-all").firstMatch
+        assertFocused(playAllCell)
         XCUIRemote.shared.press(.select)
         let playing = app.staticTexts["music-now-playing"]
         XCTAssertTrue(playing.waitForExistence(timeout: 10))
@@ -104,6 +129,7 @@ final class NavigationUITests: XCTestCase {
         XCTAssertEqual(playing.label, "Open Sky")
         XCUIRemote.shared.press(.menu)
         XCTAssertTrue(playAll.waitForExistence(timeout: 5))
+        assertFocused(playAllCell)
     }
 
     @MainActor
@@ -157,5 +183,23 @@ final class NavigationUITests: XCTestCase {
             object: element
         )
         XCTAssertEqual(XCTWaiter.wait(for: [focused], timeout: 5), .completed, "Expected focus on \(element.identifier)")
+    }
+
+    @MainActor
+    private func moveDownUntilFocused(_ element: XCUIElement) {
+        for _ in 0..<6 {
+            if element.hasFocus { return }
+            XCUIRemote.shared.press(.down)
+        }
+        assertFocused(element)
+    }
+
+    @MainActor
+    private func moveUpUntilFocused(_ element: XCUIElement) {
+        for _ in 0..<6 {
+            if element.hasFocus { return }
+            XCUIRemote.shared.press(.up)
+        }
+        assertFocused(element)
     }
 }
