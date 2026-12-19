@@ -19,6 +19,15 @@ struct UserFacingErrorTests {
     }
 
     @Test
+    func explainsIncompleteLibrarySetupWithRecoverySteps() {
+        let presentation = UserFacingError.presentation(for: JellyfinClientError.startupWizardIncomplete)
+
+        #expect(presentation.title == "This library isn't ready yet")
+        #expect(presentation.message.contains("finish its initial setup"))
+        #expect(presentation.message.contains("then try again"))
+    }
+
+    @Test
     func mapsUnexpectedFailuresGenerically() {
         struct ExampleFailure: Error {}
 

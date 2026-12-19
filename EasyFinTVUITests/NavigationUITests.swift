@@ -107,6 +107,27 @@ final class NavigationUITests: XCTestCase {
     }
 
     @MainActor
+    func testIncompleteServerSetupExplainsNextStep() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-ui-testing",
+            "-ui-testing-incomplete-setup",
+            "-ApplePersistenceIgnoreState",
+            "YES"
+        ]
+        app.launch()
+
+        let server = app.buttons["confirmDiscoveredServerButton"]
+        XCTAssertTrue(server.waitForExistence(timeout: 10))
+        XCUIRemote.shared.press(.select)
+
+        let setupMessage = app.staticTexts.matching(
+            NSPredicate(format: "label CONTAINS 'finish its initial setup'")
+        ).firstMatch
+        XCTAssertTrue(setupMessage.waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     private func launchSignedInApp() -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-ui-testing", "-ApplePersistenceIgnoreState", "YES"]

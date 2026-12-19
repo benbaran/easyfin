@@ -6,6 +6,7 @@ import FoundationNetworking
 public enum JellyfinClientError: LocalizedError, Equatable, Sendable {
     case invalidServerURL
     case invalidResponse
+    case startupWizardIncomplete
     case unauthorized
     case quickConnectDisabled
     case quickConnectExpired
@@ -20,6 +21,8 @@ public enum JellyfinClientError: LocalizedError, Equatable, Sendable {
             return "Enter a valid HTTP or HTTPS server URL."
         case .invalidResponse:
             return "The server returned an invalid response."
+        case .startupWizardIncomplete:
+            return "The library hasn't finished its first-time setup."
         case .unauthorized:
             return "That sign-in didn't work. Check your username and password, or use Quick Connect."
         case .quickConnectDisabled:
@@ -153,6 +156,9 @@ public final class JellyfinClient: @unchecked Sendable {
         let urlSession = urlSession ?? apiURLSession
         let request = URLRequest(url: serverURL.appendingPathComponent("System/Info/Public"))
         let info: PublicSystemInfo = try await perform(request, with: urlSession)
+        if info.startupWizardCompleted == false {
+            throw JellyfinClientError.startupWizardIncomplete
+        }
         guard let id = info.id,
               !id.isEmpty,
               let name = info.serverName,

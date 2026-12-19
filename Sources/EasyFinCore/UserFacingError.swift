@@ -60,6 +60,11 @@ public struct UserFacingError: Equatable, Sendable {
                 title: "Check the address",
                 message: "Enter the address your media setup person gave you, then try again."
             )
+        case .startupWizardIncomplete:
+            return UserFacingError(
+                title: "This library isn't ready yet",
+                message: "The person who manages this library needs to finish its initial setup. Ask them to complete it, then try again."
+            )
         case .unauthorized:
             return UserFacingError(
                 title: "We couldn't sign you in",
