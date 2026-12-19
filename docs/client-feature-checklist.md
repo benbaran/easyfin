@@ -93,6 +93,7 @@ This checklist defines the intended EasyFin feature roadmap for iPhone, iPad, an
 - [x] Give primary interactive cards a combined VoiceOver label and logical reading order.
 - [x] Respect Reduce Motion for Apple TV focus effects.
 - [x] Provide descriptive playlist action labels and 44-point item controls; verify the large-text playlist layout on iPhone and iPad and playlist navigation on Apple TV.
+- [x] Keep item-detail metadata readable at accessibility text sizes and verify primary action touch targets on iPhone and iPad.
 - [ ] Verify Dynamic Type and 44-point touch targets for primary navigation and item actions.
 - [ ] Review VoiceOver reading order and Apple TV focus visibility across core workflows, including dialogs and player panels.
 - [x] Keep Demo Mode and automated UI coverage current for the first navigation change.
