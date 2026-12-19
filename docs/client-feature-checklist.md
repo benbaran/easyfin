@@ -89,7 +89,7 @@ This checklist defines the intended EasyFin feature roadmap for iPhone, iPad, an
 - [x] Keep sign-in working after signing out or after a rejected sign-in without relaunching the app.
 - [x] Use one player presentation coordinator and avoid stacked full-screen covers.
 - [x] Verify that Menu closes the chapter panel before closing playback on Apple TV with fixtures.
-- [ ] Verify Apple TV focus across all primary screens and player panels. Browse and player Back focus restoration are covered with fixtures.
+- [x] Verify Apple TV focus across primary tabs, My Lists, music navigation, and the playback timeline; verify Browse and player Back restoration with fixtures.
 - [x] Give primary interactive cards a combined VoiceOver label and logical reading order.
 - [x] Respect Reduce Motion for Apple TV focus effects.
 - [ ] Verify Dynamic Type and 44-point touch targets for primary navigation and item actions.

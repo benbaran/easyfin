@@ -29,6 +29,7 @@ struct PlayerView: View {
     @State private var playerStatusObserver: NSKeyValueObservation?
     @State private var isBuffering = false
     @State private var nextEpisode: JellyfinItem?
+    @FocusState private var isTimelineDoneFocused: Bool
     @State private var currentPlaylistIndex = 0
     @State private var isAdvancingPlaylist = false
     @State private var isMusicPlaying = true
@@ -94,7 +95,10 @@ struct PlayerView: View {
         }
 #if os(tvOS)
         .onPlayPauseCommand(perform: togglePlayback)
-        .videoMoveCommands(enabled: item.type != "Audio", perform: handleRemoteMove)
+        .videoMoveCommands(
+            enabled: item.type != "Audio" && !isShowingTimeline,
+            perform: handleRemoteMove
+        )
         .onExitCommand(perform: handleExitCommand)
 #endif
         .task {
@@ -504,6 +508,8 @@ struct PlayerView: View {
                 Button("Done") {
                     isShowingTimeline = false
                 }
+                .focused($isTimelineDoneFocused)
+                .accessibilityIdentifier("timelineDoneButton")
             }
 
             if let previewImage {
@@ -584,6 +590,17 @@ struct PlayerView: View {
         .frame(maxWidth: 640)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24))
         .padding()
+#if os(tvOS)
+        .focusSection()
+        .defaultFocus($isTimelineDoneFocused, true)
+        .onAppear {
+            isTimelineDoneFocused = true
+        }
+        .onExitCommand {
+            isShowingTimeline = false
+            isTimelineDoneFocused = false
+        }
+#endif
     }
 
     private func seek(to seconds: Double) {
