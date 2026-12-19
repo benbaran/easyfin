@@ -58,6 +58,7 @@ This document is the short, prioritized product roadmap for EasyFin. For detaile
 - [x] Verify Apple TV focus across primary tabs, My Lists, music navigation, and the playback timeline; confirm Back restoration from Browse and playback
 - [x] VoiceOver card summaries
 - [x] Accessible playlist action labels and touch targets, with a large-text layout tested on iPhone and iPad
+- [x] Readable item-detail metadata at accessibility text sizes, with primary action touch targets tested on iPhone and iPad
 - [ ] Verify Dynamic Type and 44-point touch targets for primary navigation and item actions
 - [ ] Complete a VoiceOver and Apple TV focus-visibility review across core workflows
 - [x] Verify iPad profile switching with test fixtures

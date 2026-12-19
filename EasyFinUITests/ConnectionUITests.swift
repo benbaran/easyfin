@@ -296,6 +296,50 @@ final class ConnectionUITests: XCTestCase {
     }
 
     @MainActor
+    func testItemDetailsAtLargestTextSize() {
+        continueAfterFailure = false
+        let app = launchApp(extraArguments: [
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
+        ])
+        signInWithQuickConnect(app)
+
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            let sidebar = app.buttons["ToggleSideBar"]
+            XCTAssertTrue(sidebar.waitForExistence(timeout: 10))
+            sidebar.tap()
+            app.cells["square.grid.2x2"].tap()
+        } else {
+            let browse = app.tabBars.buttons["Browse"]
+            XCTAssertTrue(browse.waitForExistence(timeout: 10))
+            browse.tap()
+        }
+        let library = app.buttons["browse-library-demo-library"]
+        XCTAssertTrue(library.waitForExistence(timeout: 10))
+        library.tap()
+        let title = app.staticTexts["The Great Adventure"]
+        XCTAssertTrue(title.waitForExistence(timeout: 10))
+        title.tap()
+
+        let watched = app.buttons["watchedActionButton"]
+        XCTAssertTrue(watched.waitForExistence(timeout: 10))
+        let year = app.staticTexts.matching(identifier: "2025").firstMatch
+        XCTAssertTrue(year.exists)
+        let font = UIFont.preferredFont(
+            forTextStyle: .body,
+            compatibleWith: UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge)
+        )
+        let yearWidth = ("2025" as NSString).size(withAttributes: [.font: font]).width
+        XCTAssertGreaterThanOrEqual(year.frame.width, floor(yearWidth))
+        for action in ["Resume", "watchedActionButton", "favoriteActionButton", "addToPlaylistButton"] {
+            let button = app.buttons[action]
+            XCTAssertGreaterThanOrEqual(button.frame.width, 44)
+            XCTAssertGreaterThanOrEqual(button.frame.height, 44)
+        }
+        watched.tap()
+        XCTAssertTrue(app.buttons["Mark Unwatched"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     private func verifyPlaylistAccessibility(largestText: Bool) {
         continueAfterFailure = false
         let arguments = largestText ? [

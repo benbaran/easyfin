@@ -7,6 +7,7 @@ private enum DetailLibraryFilter: Hashable {
 
 struct ItemDetailView: View {
     @Environment(AppState.self) private var appState
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 #if os(tvOS)
     @FocusState private var isPlayActionFocused: Bool
 #endif
@@ -108,7 +109,10 @@ struct ItemDetailView: View {
     }
 
     private var metadata: some View {
-        HStack(spacing: 10) {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+            : AnyLayout(HStackLayout(spacing: 10))
+        return layout {
             if let productionYear = displayedItem.productionYear {
                 Text(String(productionYear))
             }
