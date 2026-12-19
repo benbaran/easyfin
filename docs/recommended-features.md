@@ -13,7 +13,7 @@ This document is the short, prioritized product roadmap for EasyFin. For detaile
 - [x] Apple TV-specific cinematic onboarding
 - [x] Library and search browsing
 - [x] Jellyfin PlaybackInfo and AVPlayer device-profile negotiation
-- [x] Direct play, direct stream, remux, and transcode selection
+- [x] Prefer direct play and direct stream/remux before transcoding when supported
 - [x] Resume position and playback start/progress/stop reporting
 
 ## Next: Playback controls

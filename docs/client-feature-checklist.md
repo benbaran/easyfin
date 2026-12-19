@@ -30,7 +30,7 @@ This checklist defines the intended EasyFin feature roadmap for iPhone, iPad, an
 - [x] Add audio track selection.
 - [x] Add subtitle track selection, including external and embedded subtitles.
 - [ ] Offer bitrate and network-quality preferences.
-- [ ] Add playback-focused unit tests and integration fixtures.
+- [x] Add playback-focused unit tests and integration fixtures.
 
 **Exit criteria:** common direct-play, remux, and transcode scenarios play reliably; progress is visible in Jellyfin; and failed playback produces an actionable message.
 
