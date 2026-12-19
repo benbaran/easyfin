@@ -622,22 +622,6 @@ public final class JellyfinClient: @unchecked Sendable {
                     )
                 )
             }
-            if source.supportsTranscoding == true,
-               let transcodingURL = source.transcodingUrl,
-               let url = resolvedMediaURL(transcodingURL) {
-                return playbackPlan(
-                    itemID: item.id,
-                    url: url,
-                    source: source,
-                    playMethod: "Transcode",
-                    context: PlaybackPlanContext(
-                        playSessionID: response.playSessionId,
-                        startTimeTicks: requestBody.startTimeTicks,
-                        audioIndex: audioStreamIndex,
-                        subtitleIndex: subtitleStreamIndex
-                    )
-                )
-            }
             if source.supportsDirectStream == true,
                let url = directPlayURL(
                    itemID: item.id,
@@ -652,6 +636,22 @@ public final class JellyfinClient: @unchecked Sendable {
                     url: url,
                     source: source,
                     playMethod: "DirectStream",
+                    context: PlaybackPlanContext(
+                        playSessionID: response.playSessionId,
+                        startTimeTicks: requestBody.startTimeTicks,
+                        audioIndex: audioStreamIndex,
+                        subtitleIndex: subtitleStreamIndex
+                    )
+                )
+            }
+            if source.supportsTranscoding == true,
+               let transcodingURL = source.transcodingUrl,
+               let url = resolvedMediaURL(transcodingURL) {
+                return playbackPlan(
+                    itemID: item.id,
+                    url: url,
+                    source: source,
+                    playMethod: "Transcode",
                     context: PlaybackPlanContext(
                         playSessionID: response.playSessionId,
                         startTimeTicks: requestBody.startTimeTicks,

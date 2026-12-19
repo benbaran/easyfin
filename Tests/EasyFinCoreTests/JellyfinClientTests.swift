@@ -793,18 +793,87 @@ struct JellyfinClientTests {
     }
 
     @Test
+    func prefersDirectStreamToTranscodingWhenDirectPlayIsUnavailable() async throws {
+        URLProtocolStub.handler = { request in
+            #expect(request.url?.path == "/Items/movie-id/PlaybackInfo")
+            #expect(request.value(forHTTPHeaderField: "Authorization")?.contains("Token=\"secret token\"") == true)
+            return response(
+                to: request,
+                json: """
+                {
+                  "PlaySessionId": "session-id",
+                  "MediaSources": [
+                    {
+                      "Id": "source-id",
+                      "Container": "mkv",
+                      "SupportsDirectPlay": false,
+                      "SupportsDirectStream": true,
+                      "SupportsTranscoding": true,
+                      "TranscodingUrl": "/Videos/movie-id/master.m3u8?playSessionId=session-id"
+                    }
+                  ]
+                }
+                """
+            )
+        }
+        defer { URLProtocolStub.handler = nil }
+
+        let plan = try await JellyfinClient(
+            session: session(),
+            urlSession: stubbedURLSession()
+        ).playbackPlan(for: playbackItem())
+
+        #expect(plan.playMethod == "DirectStream")
+        #expect(plan.url.path == "/Videos/movie-id/stream")
+        #expect(plan.url.query()?.contains("static=false") == true)
+        #expect(plan.url.query()?.contains("mediaSourceId=source-id") == true)
+    }
+
+    @Test
+    func rejectsPlaybackInfoErrorAsNoCompatiblePlayback() async {
+        URLProtocolStub.handler = { request in
+            response(
+                to: request,
+                json: #"{"ErrorCode":"NotAllowed","MediaSources":[]}"#
+            )
+        }
+        defer { URLProtocolStub.handler = nil }
+
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+
+        await #expect(throws: JellyfinClientError.noCompatiblePlayback) {
+            try await client.playbackPlan(for: playbackItem())
+        }
+    }
+
+    @Test
     func reportsPlaybackLifecycle() async throws {
         let observedPaths = LockedValue<[String]>([])
         URLProtocolStub.handler = { request in
-            observedPaths.mutate { $0.append(request.url?.path ?? "") }
+            let path = request.url?.path ?? ""
+            observedPaths.mutate { $0.append(path) }
+            #expect(request.value(forHTTPHeaderField: "Authorization")?.contains("Token=\"secret token\"") == true)
             let json = request.bodyData().flatMap {
                 try? JSONSerialization.jsonObject(with: $0) as? [String: Any]
             }
-            if request.url?.path == "/Sessions/Playing/Progress" {
+            #expect(json?["ItemId"] as? String == "movie-id")
+            #expect(json?["MediaSourceId"] as? String == "source-id")
+            #expect(json?["PlaySessionId"] as? String == "session-id")
+            switch path {
+            case "/Sessions/Playing":
+                #expect(json?["PositionTicks"] as? Int64 == 0)
+                #expect(json?["PlayMethod"] as? String == "DirectPlay")
+                #expect((json?["CanSeek"] as? NSNumber)?.boolValue == true)
+            case "/Sessions/Playing/Progress":
                 #expect((json?["PositionTicks"] as? NSNumber)?.int64Value == 90_000_000)
                 #expect((json?["IsPaused"] as? NSNumber)?.boolValue == false)
                 #expect((json?["AudioStreamIndex"] as? NSNumber)?.intValue == 2)
                 #expect((json?["SubtitleStreamIndex"] as? NSNumber)?.intValue == 4)
+            case "/Sessions/Playing/Stopped":
+                #expect((json?["PositionTicks"] as? NSNumber)?.int64Value == 90_000_000)
+                #expect((json?["Failed"] as? NSNumber)?.boolValue == false)
+            default:
+                Issue.record("Unexpected playback lifecycle request path: \(path)")
             }
             return response(to: request, status: 204)
         }
