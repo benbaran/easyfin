@@ -3,6 +3,7 @@ import SwiftUI
 struct PlaylistView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var playlist: JellyfinItem
     @State private var items: [JellyfinItem] = []
     @State private var isLoading = true
@@ -50,50 +51,22 @@ struct PlaylistView: View {
 
                     Section("Items") {
                         ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                            HStack(spacing: 14) {
-                                Button {
-                                    appState.play(item, queue: items)
-                                } label: {
-                                    Image(systemName: "play.circle.fill")
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel("Play \(item.name)")
-
-                                NavigationLink(value: item) {
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text(item.name)
-                                            .font(.headline)
-                                        Text(item.episodeLabel ?? item.duration ?? "Media")
-                                            .font(.subheadline)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                }
-
-                                Menu {
-                                    if index > 0 {
-                                        Button {
-                                            Task { await move(item, to: index - 1) }
-                                        } label: {
-                                            Label("Move Up", systemImage: "arrow.up")
+                            Group {
+                                if dynamicTypeSize.isAccessibilitySize {
+                                    VStack(alignment: .leading, spacing: 8) {
+                                        itemLink(item)
+                                        HStack(spacing: 14) {
+                                            playButton(item)
+                                            itemMenu(item, index: index)
                                         }
                                     }
-                                    if index < items.count - 1 {
-                                        Button {
-                                            Task { await move(item, to: index + 1) }
-                                        } label: {
-                                            Label("Move Down", systemImage: "arrow.down")
-                                        }
+                                } else {
+                                    HStack(spacing: 14) {
+                                        playButton(item)
+                                        itemLink(item)
+                                        itemMenu(item, index: index)
                                     }
-                                    Button(role: .destructive) {
-                                        Task { await remove(item) }
-                                    } label: {
-                                        Label("Remove from Playlist", systemImage: "minus.circle")
-                                    }
-                                } label: {
-                                    Image(systemName: "ellipsis.circle")
                                 }
-                                .buttonStyle(.plain)
-                                .accessibilityIdentifier("playlist-entry-menu-\(index)")
                             }
                             .accessibilityIdentifier("playlist-entry-\(item.id)")
                         }
@@ -122,6 +95,7 @@ struct PlaylistView: View {
                 } label: {
                     Image(systemName: "ellipsis.circle")
                 }
+                .accessibilityLabel("Playlist options")
                 .accessibilityIdentifier("playlist-actions")
             }
         }
@@ -177,6 +151,61 @@ struct PlaylistView: View {
         } message: {
             Text("This removes the playlist, not the media inside it.")
         }
+    }
+
+    private func playButton(_ item: JellyfinItem) -> some View {
+        Button {
+            appState.play(item, queue: items)
+        } label: {
+            Image(systemName: "play.circle.fill")
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Play \(item.name)")
+    }
+
+    private func itemLink(_ item: JellyfinItem) -> some View {
+        NavigationLink(value: item) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(item.name)
+                    .font(.headline)
+                Text(item.episodeLabel ?? item.duration ?? "Media")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func itemMenu(_ item: JellyfinItem, index: Int) -> some View {
+        Menu {
+            if index > 0 {
+                Button {
+                    Task { await move(item, to: index - 1) }
+                } label: {
+                    Label("Move Up", systemImage: "arrow.up")
+                }
+            }
+            if index < items.count - 1 {
+                Button {
+                    Task { await move(item, to: index + 1) }
+                } label: {
+                    Label("Move Down", systemImage: "arrow.down")
+                }
+            }
+            Button(role: .destructive) {
+                Task { await remove(item) }
+            } label: {
+                Label("Remove from Playlist", systemImage: "minus.circle")
+            }
+        } label: {
+            Image(systemName: "ellipsis.circle")
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("More options for \(item.name)")
+        .accessibilityIdentifier("playlist-entry-menu-\(index)")
     }
 
     private func load() async {
