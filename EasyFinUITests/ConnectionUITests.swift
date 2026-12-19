@@ -296,6 +296,33 @@ final class ConnectionUITests: XCTestCase {
     }
 
     @MainActor
+    func testTimelineProvidesAccessibleSeekControl() {
+        continueAfterFailure = false
+        let app = launchApp()
+        signInWithQuickConnect(app)
+
+        let resume = app.buttons["continue-watching-demo-movie"]
+        XCTAssertTrue(resume.waitForExistence(timeout: 10))
+        resume.tap()
+        let chapters = app.buttons["chaptersButton"]
+        XCTAssertTrue(chapters.waitForExistence(timeout: 10))
+        chapters.tap()
+
+        let slider = app.sliders.firstMatch
+        XCTAssertTrue(slider.waitForExistence(timeout: 5))
+        XCTAssertEqual(slider.label, "Playback position")
+        let initialValue = slider.value as? String
+        slider.adjust(toNormalizedSliderPosition: 0.5)
+        XCTAssertNotEqual(slider.value as? String, initialValue)
+        XCTAssertFalse(app.buttons["Close player"].exists)
+        XCTAssertFalse(app.buttons["chaptersButton"].exists)
+        XCTAssertFalse(app.buttons["trackMenuButton"].exists)
+        app.buttons["timelineDoneButton"].tap()
+        XCTAssertTrue(app.buttons["Close player"].waitForExistence(timeout: 5))
+        XCTAssertTrue(chapters.exists)
+    }
+
+    @MainActor
     func testItemDetailsAtLargestTextSize() {
         continueAfterFailure = false
         let app = launchApp(extraArguments: [
