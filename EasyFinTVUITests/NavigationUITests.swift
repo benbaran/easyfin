@@ -133,6 +133,26 @@ final class NavigationUITests: XCTestCase {
     }
 
     @MainActor
+    func testPlaylistActionsWithRemote() {
+        continueAfterFailure = false
+        let app = launchSignedInApp()
+        focusHomeTab(in: app)
+        XCUIRemote.shared.press(.right)
+        XCUIRemote.shared.press(.right)
+        let playlist = app.buttons["playlist-demo-playlist"]
+        XCTAssertTrue(playlist.waitForExistence(timeout: 10))
+        moveDownUntilFocused(app.cells.containing(.button, identifier: "playlist-demo-playlist").firstMatch)
+        XCUIRemote.shared.press(.select)
+
+        let play = app.buttons["Play The Great Adventure"]
+        XCTAssertTrue(play.waitForExistence(timeout: 5))
+        let menu = app.buttons["More options for The Great Adventure"]
+        XCTAssertTrue(menu.exists)
+        XCUIRemote.shared.press(.menu)
+        XCTAssertTrue(playlist.waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testIncompleteServerSetupExplainsNextStep() {
         let app = XCUIApplication()
         app.launchArguments = [

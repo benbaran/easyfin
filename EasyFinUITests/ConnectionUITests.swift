@@ -286,6 +286,63 @@ final class ConnectionUITests: XCTestCase {
     }
 
     @MainActor
+    func testPlaylistActionsAreAccessibleAtLargestTextSize() {
+        verifyPlaylistAccessibility(largestText: true)
+    }
+
+    @MainActor
+    func testPlaylistActionsHaveAccessibleTouchTargets() {
+        verifyPlaylistAccessibility(largestText: false)
+    }
+
+    @MainActor
+    private func verifyPlaylistAccessibility(largestText: Bool) {
+        continueAfterFailure = false
+        let arguments = largestText ? [
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
+        ] : []
+        let app = launchApp(extraArguments: arguments)
+        signInWithQuickConnect(app)
+
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            let sidebar = app.buttons["ToggleSideBar"]
+            XCTAssertTrue(sidebar.waitForExistence(timeout: 10))
+            sidebar.tap()
+            app.cells["list.star"].tap()
+        } else {
+            let myLists = app.tabBars.buttons["My Lists"]
+            XCTAssertTrue(myLists.waitForExistence(timeout: 10))
+            myLists.tap()
+        }
+        let playlist = app.buttons["playlist-demo-playlist"]
+        if !playlist.exists {
+            app.swipeUp()
+        }
+        XCTAssertTrue(playlist.waitForExistence(timeout: 5))
+        playlist.tap()
+
+        let play = app.buttons["Play The Great Adventure"]
+        XCTAssertTrue(play.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(play.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(play.frame.height, 44)
+
+        if largestText {
+            XCTAssertGreaterThan(play.frame.height, 50)
+            let itemLink = app.buttons.matching(
+                NSPredicate(format: "label BEGINSWITH 'The Great Adventure'")
+            ).firstMatch
+            XCTAssertGreaterThan(itemLink.frame.width, 200)
+        }
+        let itemMenu = app.buttons["More options for The Great Adventure"]
+        XCTAssertTrue(itemMenu.exists)
+        XCTAssertGreaterThanOrEqual(itemMenu.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(itemMenu.frame.height, 44)
+        XCTAssertEqual(app.buttons["playlist-actions"].label, "Playlist options")
+        itemMenu.tap()
+        XCTAssertTrue(app.buttons["Remove from Playlist"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testHomeExplainsLibraryFailureAndRecovers() {
         let app = launchApp(extraArguments: ["-ui-testing-libraries-failure"])
         signInWithQuickConnect(app)
