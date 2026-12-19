@@ -11,11 +11,11 @@ public final class ServerDiscovery: @unchecked Sendable {
 
     public init(
         transport: any ServerDiscoveryTransport = JellyfinUDPDiscoveryTransport(),
-        urlSession: URLSession = .shared,
+        urlSession: URLSession? = nil,
         localCandidates: @escaping @Sendable () -> [URL] = LocalNetworkCandidateProvider.serverURLs
     ) {
         self.transport = transport
-        self.urlSession = urlSession
+        self.urlSession = urlSession ?? JellyfinClient.apiURLSession
         self.localCandidates = localCandidates
     }
 
