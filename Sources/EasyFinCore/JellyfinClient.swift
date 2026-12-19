@@ -81,10 +81,27 @@ public final class JellyfinClient: @unchecked Sendable {
 
     public let session: JellyfinSession
     private let urlSession: URLSession
+    static let apiURLSession = URLSession(configuration: apiURLSessionConfiguration())
 
-    public init(session: JellyfinSession, urlSession: URLSession = .shared) {
+    public init(session: JellyfinSession) {
+        self.session = session
+        urlSession = Self.apiURLSession
+    }
+
+    public init(session: JellyfinSession, urlSession: URLSession) {
         self.session = session
         self.urlSession = urlSession
+    }
+
+    static func apiURLSessionConfiguration() -> URLSessionConfiguration {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        configuration.urlCache = nil
+        configuration.httpCookieStorage = nil
+        configuration.httpShouldSetCookies = false
+        configuration.httpCookieAcceptPolicy = .never
+        configuration.urlCredentialStorage = nil
+        return configuration
     }
 
     /// Headers that authorize media requests made outside this client, such as AVPlayer streams.
@@ -102,8 +119,9 @@ public final class JellyfinClient: @unchecked Sendable {
         username: String,
         password: String,
         deviceID: String,
-        urlSession: URLSession = .shared
+        urlSession: URLSession? = nil
     ) async throws -> JellyfinSession {
+        let urlSession = urlSession ?? apiURLSession
         var request = URLRequest(url: serverURL.appendingPathComponent("Users/AuthenticateByName"))
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -128,8 +146,9 @@ public final class JellyfinClient: @unchecked Sendable {
 
     public static func validateServer(
         at serverURL: URL,
-        urlSession: URLSession = .shared
+        urlSession: URLSession? = nil
     ) async throws -> DiscoveredServer {
+        let urlSession = urlSession ?? apiURLSession
         let request = URLRequest(url: serverURL.appendingPathComponent("System/Info/Public"))
         let info: PublicSystemInfo = try await perform(request, with: urlSession)
         guard let id = info.id,
@@ -149,8 +168,9 @@ public final class JellyfinClient: @unchecked Sendable {
     public static func isQuickConnectEnabled(
         at serverURL: URL,
         deviceID: String,
-        urlSession: URLSession = .shared
+        urlSession: URLSession? = nil
     ) async throws -> Bool {
+        let urlSession = urlSession ?? apiURLSession
         var request = URLRequest(url: serverURL.appendingPathComponent("QuickConnect/Enabled"))
         request.setValue(
             authorizationHeader(token: nil, deviceID: deviceID),
@@ -162,8 +182,9 @@ public final class JellyfinClient: @unchecked Sendable {
     public static func beginQuickConnect(
         at serverURL: URL,
         deviceID: String,
-        urlSession: URLSession = .shared
+        urlSession: URLSession? = nil
     ) async throws -> QuickConnectRequest {
+        let urlSession = urlSession ?? apiURLSession
         var request = URLRequest(url: serverURL.appendingPathComponent("QuickConnect/Initiate"))
         request.httpMethod = "POST"
         request.setValue(
@@ -182,8 +203,9 @@ public final class JellyfinClient: @unchecked Sendable {
         at serverURL: URL,
         secret: String,
         deviceID: String,
-        urlSession: URLSession = .shared
+        urlSession: URLSession? = nil
     ) async throws -> Bool {
+        let urlSession = urlSession ?? apiURLSession
         guard var components = URLComponents(
             url: serverURL.appendingPathComponent("QuickConnect/Connect"),
             resolvingAgainstBaseURL: false
@@ -211,8 +233,9 @@ public final class JellyfinClient: @unchecked Sendable {
         at serverURL: URL,
         secret: String,
         deviceID: String,
-        urlSession: URLSession = .shared
+        urlSession: URLSession? = nil
     ) async throws -> JellyfinSession {
+        let urlSession = urlSession ?? apiURLSession
         var request = URLRequest(
             url: serverURL.appendingPathComponent("Users/AuthenticateWithQuickConnect")
         )

@@ -25,6 +25,18 @@ struct JellyfinClientTests {
     }
 
     @Test
+    func configuresAPIURLSessionWithoutPersistentCredentialsOrCaching() {
+        let configuration = JellyfinClient.apiURLSessionConfiguration()
+
+        #expect(configuration.requestCachePolicy == .reloadIgnoringLocalCacheData)
+        #expect(configuration.urlCache == nil)
+        #expect(configuration.httpCookieStorage == nil)
+        #expect(configuration.httpShouldSetCookies == false)
+        #expect(configuration.httpCookieAcceptPolicy == .never)
+        #expect(configuration.urlCredentialStorage == nil)
+    }
+
+    @Test
     func suggestsStandardJellyfinPortsOnlyWhenPortAndPathAreOmitted() throws {
         let httpURLs = JellyfinURL.serverCandidates(from: "10.175.7.34")
         #expect(httpURLs.map(\.absoluteString) == [
