@@ -120,51 +120,56 @@ struct PlayerView: View {
                 Task { await advancePlaylistIfNeeded() }
             }
         }
+        .accessibilityHidden(isShowingTimeline)
 #if os(iOS)
         .overlay(alignment: .topLeading) {
-            Button {
-                dismiss()
-            } label: {
-                Image(systemName: "xmark.circle.fill")
-                    .font(.largeTitle)
-                    .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(.white)
-                    .padding()
+            if !isShowingTimeline {
+                Button {
+                    dismiss()
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.largeTitle)
+                        .symbolRenderingMode(.hierarchical)
+                        .foregroundStyle(.white)
+                        .padding()
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Close player")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Close player")
         }
 #endif
         .overlay(alignment: .topTrailing) {
-            HStack(spacing: 12) {
+            if !isShowingTimeline {
+                HStack(spacing: 12) {
 #if os(iOS)
-                AirPlayButton()
-                    .frame(width: 44, height: 44)
-                    .accessibilityLabel("Choose playback destination")
-                    .accessibilityIdentifier("airPlayButton")
+                    AirPlayButton()
+                        .frame(width: 44, height: 44)
+                        .accessibilityLabel("Choose playback destination")
+                        .accessibilityIdentifier("airPlayButton")
 #endif
-                if item.type != "Audio", !playbackContext.chapters.isEmpty || playbackContext.trickplay != nil {
-                    Button {
-                        previewSeconds = currentPlaybackSeconds
-                        isShowingTimeline = true
-                    } label: {
-                        Label("Chapters", systemImage: "list.bullet.rectangle")
-                            .font(.headline)
-                            .padding(.horizontal, 18)
-                            .padding(.vertical, 12)
-                            .background(.thinMaterial, in: Capsule())
+                    if item.type != "Audio", !playbackContext.chapters.isEmpty || playbackContext.trickplay != nil {
+                        Button {
+                            previewSeconds = currentPlaybackSeconds
+                            isShowingTimeline = true
+                        } label: {
+                            Label("Chapters", systemImage: "list.bullet.rectangle")
+                                .font(.headline)
+                                .padding(.horizontal, 18)
+                                .padding(.vertical, 12)
+                                .background(.thinMaterial, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("chaptersButton")
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("chaptersButton")
+                    if item.type != "Audio", playbackPlan != nil {
+                        trackMenu
+                    }
                 }
-                if item.type != "Audio", playbackPlan != nil {
-                    trackMenu
-                }
+                .padding(24)
             }
-            .padding(24)
         }
         .overlay(alignment: .bottomTrailing) {
-            if item.type != "Audio", let segment = activeSkipSegment,
+            if !isShowingTimeline, item.type != "Audio", let segment = activeSkipSegment,
                let title = segment.actionTitle {
                 Button {
                     seek(to: Double(segment.endTicks) / 10_000_000)
@@ -522,6 +527,7 @@ struct PlayerView: View {
 
             Text(timeString(previewSeconds))
                 .font(.headline.monospacedDigit())
+                .accessibilityIdentifier("timeline-preview-time")
 
             if let duration = item.runTimeTicks.map({ Double($0) / 10_000_000 }),
                duration > 0 {
@@ -531,6 +537,7 @@ struct PlayerView: View {
                     in: 0...duration,
                     step: Double(playbackContext.trickplay?.intervalMilliseconds ?? 1_000) / 1_000
                 )
+                .accessibilityLabel("Playback position")
                 .onChange(of: previewSeconds) { _, seconds in
                     Task { await loadPreview(at: seconds) }
                 }
@@ -590,6 +597,8 @@ struct PlayerView: View {
         .frame(maxWidth: 640)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24))
         .padding()
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
 #if os(tvOS)
         .focusSection()
         .defaultFocus($isTimelineDoneFocused, true)

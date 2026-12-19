@@ -21,9 +21,17 @@ final class NavigationUITests: XCTestCase {
         XCUIRemote.shared.press(.up)
         XCTAssertTrue(app.staticTexts["Choose a moment"].waitForExistence(timeout: 5))
         assertFocused(app.buttons["timelineDoneButton"])
+        XCTAssertFalse(app.buttons["chaptersButton"].exists)
+        XCUIRemote.shared.press(.down)
+        assertFocused(app.buttons["30 seconds forward"])
+        let previewTime = app.staticTexts["timeline-preview-time"]
+        let previousTime = previewTime.label
+        XCUIRemote.shared.press(.select)
+        XCTAssertNotEqual(previewTime.label, previousTime)
         XCUIRemote.shared.press(.menu)
         XCTAssertFalse(app.staticTexts["Choose a moment"].exists)
         XCTAssertTrue(app.staticTexts["Demo playback"].exists)
+        XCTAssertTrue(app.buttons["chaptersButton"].exists)
         XCUIRemote.shared.press(.menu)
         XCTAssertTrue(resume.waitForExistence(timeout: 10))
         let restored = XCTNSPredicateExpectation(
