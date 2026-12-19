@@ -160,6 +160,25 @@ final class ConnectionUITests: XCTestCase {
     }
 
     @MainActor
+    func testIncompleteServerSetupShowsActionableConnectionError() throws {
+        let app = launchApp(extraArguments: ["-ui-testing-incomplete-setup"])
+        let rejectButton = app.buttons["rejectDiscoveredServerButton"]
+        XCTAssertTrue(rejectButton.waitForExistence(timeout: 5))
+        rejectButton.tap()
+
+        let serverAddress = app.textFields["serverAddressField"]
+        XCTAssertTrue(serverAddress.waitForExistence(timeout: 5))
+        typeText("jellyfin.test", into: serverAddress, app: app)
+        app.buttons["continueButton"].tap()
+
+        XCTAssertTrue(app.staticTexts["We couldn't connect"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.matching(
+            NSPredicate(format: "label CONTAINS 'finish its initial setup'")
+        ).firstMatch.exists)
+        XCTAssertFalse(app.staticTexts["We couldn't read that"].exists)
+    }
+
+    @MainActor
     func testNativeBackNavigationReturnsToServerSetup() throws {
         let app = launchApp()
         let rejectButton = app.buttons["rejectDiscoveredServerButton"]

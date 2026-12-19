@@ -54,7 +54,7 @@ This document is the short, prioritized product roadmap for EasyFin. For detaile
 - [ ] Visible item actions and inline list creation
 - [x] Unified loading, empty, and retry states
 - [x] Recognizable device names for Quick Connect approval and the server's device list
-- [ ] Plain explanation for servers that have not finished first-time setup
+- [x] Plain explanation for servers that have not finished first-time setup
 - [ ] Verify Apple TV focus and Back behavior across all screens and player panels
 - [x] VoiceOver card summaries
 - [ ] Verify Dynamic Type and 44-point touch targets for primary navigation and item actions
@@ -80,4 +80,4 @@ This document is the short, prioritized product roadmap for EasyFin. For detaile
 
 ## Recommended next milestone
 
-Explain servers that have not finished first-time setup, then continue the remaining navigation and music improvements.
+Continue the remaining navigation and music improvements.

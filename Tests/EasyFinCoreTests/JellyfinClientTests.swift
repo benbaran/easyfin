@@ -196,6 +196,21 @@ struct JellyfinClientTests {
     }
 
     @Test
+    func identifiesServerThatHasNotCompletedItsStartupWizard() async {
+        URLProtocolStub.handler = { request in
+            response(
+                to: request,
+                json: #"{"Id":"server-id","ServerName":"Living Room","StartupWizardCompleted":false}"#
+            )
+        }
+        defer { URLProtocolStub.handler = nil }
+
+        await #expect(throws: JellyfinClientError.startupWizardIncomplete) {
+            try await JellyfinClient.validateServer(at: serverURL, urlSession: stubbedURLSession())
+        }
+    }
+
+    @Test
     func mapsQuickConnectAndValidationFailures() async {
         URLProtocolStub.handler = { request in
             if request.url?.path == "/QuickConnect/Initiate" {
@@ -1060,6 +1075,7 @@ struct JellyfinClientTests {
     func describesClientErrors() {
         #expect(JellyfinClientError.invalidServerURL.errorDescription == "Enter a valid HTTP or HTTPS server URL.")
         #expect(JellyfinClientError.invalidResponse.errorDescription == "The server returned an invalid response.")
+        #expect(JellyfinClientError.startupWizardIncomplete.errorDescription?.contains("first-time setup") == true)
         #expect(JellyfinClientError.unauthorized.errorDescription?.contains("Quick Connect") == true)
         #expect(JellyfinClientError.quickConnectDisabled.errorDescription == "Quick Connect is not enabled on this server.")
         #expect(JellyfinClientError.quickConnectExpired.errorDescription?.contains("expired") == true)

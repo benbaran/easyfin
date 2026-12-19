@@ -20,6 +20,7 @@ final class AppState {
     static let isDemoMode = ProcessInfo.processInfo.arguments.contains("-demo-mode")
     static let isFixtureMode = isUITesting || isDemoMode
     static let isUITestingLoginFailure = ProcessInfo.processInfo.arguments.contains("-ui-testing-login-failure")
+    static let isUITestingIncompleteSetup = ProcessInfo.processInfo.arguments.contains("-ui-testing-incomplete-setup")
     static let isUITestingLibrariesFailure = ProcessInfo.processInfo.arguments.contains("-ui-testing-libraries-failure")
     static let isUITestingNoLibraries = ProcessInfo.processInfo.arguments.contains("-ui-testing-no-libraries")
     static let isUITestingSessionExpired = ProcessInfo.processInfo.arguments.contains("-ui-testing-session-expired")
@@ -155,6 +156,9 @@ final class AppState {
 
     func resolveServer(_ value: String) async throws -> DiscoveredServer {
         if Self.isFixtureMode {
+            if Self.isUITestingIncompleteSetup {
+                throw JellyfinClientError.startupWizardIncomplete
+            }
             return Self.uiTestServer
         }
         let candidates = JellyfinURL.serverCandidates(from: value)

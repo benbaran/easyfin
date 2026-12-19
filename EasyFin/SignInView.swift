@@ -41,7 +41,7 @@ struct SignInView: View {
                     }
 
                     if let message = localError ?? appState.errorMessage {
-                        connectionError(message)
+                        connectionError(message, title: "We couldn't connect")
                     }
                 }
                 .padding()
@@ -72,7 +72,7 @@ struct SignInView: View {
                 signInStepHeading(server)
                 authenticationOptions
                 if let message = localError ?? appState.errorMessage {
-                    connectionError(message)
+                    connectionError(message, title: "We couldn't sign you in")
                 }
             }
             .padding()
@@ -307,13 +307,13 @@ struct SignInView: View {
         .padding(.top, 24)
     }
 
-    private func connectionError(_ message: String) -> some View {
+    private func connectionError(_ message: String, title: String) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: "exclamationmark.circle.fill")
                 .foregroundStyle(.red)
                 .font(.title3)
             VStack(alignment: .leading, spacing: 4) {
-                Text(message == AppState.sessionExpiredMessage ? "Please sign in again" : "We couldn't sign you in")
+                Text(message == AppState.sessionExpiredMessage ? "Please sign in again" : title)
                     .font(.headline)
                 Text(message)
                     .font(.subheadline)

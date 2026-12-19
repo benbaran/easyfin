@@ -55,12 +55,14 @@ struct PublicSystemInfo: Decodable {
     let version: String?
     let productName: String?
     let id: String?
+    let startupWizardCompleted: Bool?
 
     enum CodingKeys: String, CodingKey {
         case serverName = "ServerName"
         case version = "Version"
         case productName = "ProductName"
         case id = "Id"
+        case startupWizardCompleted = "StartupWizardCompleted"
     }
 }
 
