@@ -25,9 +25,11 @@ struct JellyfinClientTests {
     }
 
     @Test
-    func configuresAPIURLSessionWithoutPersistentCredentialsOrCaching() {
+    func configuresAPIURLSessionPolicy() {
         let configuration = JellyfinClient.apiURLSessionConfiguration()
 
+        #expect(configuration.timeoutIntervalForRequest == 30)
+        #expect(configuration.timeoutIntervalForResource == 60)
         #expect(configuration.requestCachePolicy == .reloadIgnoringLocalCacheData)
         #expect(configuration.urlCache == nil)
         #expect(configuration.httpCookieStorage == nil)
