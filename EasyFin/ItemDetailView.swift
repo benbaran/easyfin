@@ -18,6 +18,7 @@ struct ItemDetailView: View {
     @State private var isUpdatingState = false
     @State private var isPlayed = false
     @State private var isFavorite = false
+    @State private var showsMoreActions = false
     @State private var actionError: String?
     @State private var actionNotice: String?
 
@@ -152,8 +153,24 @@ struct ItemDetailView: View {
 #endif
             }
 
-            secondaryActions
-            .disabled(isUpdatingState)
+            Button {
+                showsMoreActions.toggle()
+            } label: {
+                Label(
+                    showsMoreActions ? "Show Less" : "More",
+                    systemImage: showsMoreActions ? "chevron.up" : "ellipsis"
+                )
+                .frame(maxWidth: 320)
+                .frame(minHeight: 44)
+            }
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier("moreItemActionsButton")
+            .accessibilityValue(showsMoreActions ? "Expanded" : "Collapsed")
+
+            if showsMoreActions {
+                secondaryActions
+                    .disabled(isUpdatingState)
+            }
         }
     }
 
