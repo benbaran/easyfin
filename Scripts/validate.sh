@@ -51,7 +51,9 @@ echo "==> Testing EasyFinCore with coverage"
 swift test --enable-code-coverage
 "$repo_root/Scripts/check-coverage.sh"
 
-echo "==> Testing iOS UI"
+echo "==> Testing the UI test runner"
+bash "$repo_root/Scripts/test-ui-test-runner.sh"
+
 simulator="$(
     xcrun simctl list devices available -j |
         jq -r '
@@ -68,18 +70,6 @@ if [[ -z "$simulator" || "$simulator" == "null" ]]; then
     exit 1
 fi
 
-xcodebuild \
-    -project EasyFin.xcodeproj \
-    -scheme EasyFin \
-    -configuration Debug \
-    -destination "id=$simulator" \
-    -derivedDataPath "$derived_data/ios" \
-    test \
-    -only-testing:EasyFinUITests \
-    CODE_SIGNING_ALLOWED=NO \
-    COMPILER_INDEX_STORE_ENABLE=NO
-
-echo "==> Testing tvOS UI"
 tvos_simulator="$(
     xcrun simctl list devices available -j |
         jq -r '
@@ -95,15 +85,6 @@ if [[ -z "$tvos_simulator" || "$tvos_simulator" == "null" ]]; then
     exit 1
 fi
 
-xcodebuild \
-    -project EasyFin.xcodeproj \
-    -scheme EasyFinTV \
-    -configuration Debug \
-    -destination "id=$tvos_simulator" \
-    -derivedDataPath "$derived_data/tvos" \
-    test \
-    -only-testing:EasyFinTVUITests \
-    CODE_SIGNING_ALLOWED=NO \
-    COMPILER_INDEX_STORE_ENABLE=NO
+bash "$repo_root/Scripts/run-ui-tests.sh" "$simulator" "$tvos_simulator" "$derived_data"
 
 echo "All EasyFin validation checks passed."
