@@ -101,6 +101,34 @@ final class NavigationUITests: XCTestCase {
     }
 
     @MainActor
+    func testRecentlyAddedShowOpensItsEpisodesWithRemote() {
+        continueAfterFailure = false
+        let app = launchSignedInApp()
+        let show = app.buttons["recently-added-demo-series"]
+        XCTAssertTrue(show.waitForExistence(timeout: 10))
+        focusHomeTab(in: app)
+        moveDownUntilFocused(show)
+        XCUIRemote.shared.press(.select)
+
+        let season = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Season 2'")).firstMatch
+        XCTAssertTrue(season.waitForExistence(timeout: 10))
+        assertFocused(season)
+        XCUIRemote.shared.press(.select)
+        let episode = app.buttons.matching(NSPredicate(format: "label CONTAINS 'A New Beginning'")).firstMatch
+        XCTAssertTrue(episode.waitForExistence(timeout: 10))
+        assertFocused(episode)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout: 10))
+        XCUIRemote.shared.press(.menu)
+        XCTAssertTrue(episode.waitForExistence(timeout: 5))
+        XCUIRemote.shared.press(.menu)
+        XCTAssertTrue(season.waitForExistence(timeout: 5))
+        XCUIRemote.shared.press(.menu)
+        XCTAssertTrue(show.waitForExistence(timeout: 5))
+        assertFocused(show)
+    }
+
+    @MainActor
     func testBrowseAndReturnWithRemote() {
         let app = launchSignedInApp()
         XCTAssertTrue(app.buttons["continue-watching-demo-movie"].waitForExistence(timeout: 10))

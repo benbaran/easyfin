@@ -194,15 +194,18 @@ struct HomeView: View {
                                     ScrollView(.horizontal, showsIndicators: false) {
                                         LazyHStack(spacing: railSpacing) {
                                             ForEach(appState.latestItems) { item in
-                                                Button {
-                                                    appState.play(item)
-                                                } label: {
-                                                    ResumeItemCard(
-                                                        item: item,
-                                                        client: appState.client,
-                                                        showsProgress: false,
-                                                        badgeText: "New"
-                                                    )
+                                                Group {
+                                                    if item.isPlayable {
+                                                        Button {
+                                                            appState.play(item)
+                                                        } label: {
+                                                            recentItemCard(item)
+                                                        }
+                                                    } else {
+                                                        NavigationLink(value: item) {
+                                                            recentItemCard(item)
+                                                        }
+                                                    }
                                                 }
                                                 .buttonStyle(.plain)
                                                 .accessibilityIdentifier("recently-added-\(item.id)")
@@ -275,6 +278,15 @@ struct HomeView: View {
         }
     }
 
+    private func recentItemCard(_ item: JellyfinItem) -> some View {
+        ResumeItemCard(
+            item: item,
+            client: appState.client,
+            showsProgress: false,
+            badgeText: "New"
+        )
+    }
+
     private var railSpacing: CGFloat {
 #if os(tvOS)
         36
@@ -319,11 +331,13 @@ private struct ResumeItemCard: View {
                 LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .center, endPoint: .bottom)
                     .frame(width: cardWidth, height: cardHeight)
 
-                Image(systemName: "play.circle.fill")
-                    .font(.system(size: playIconSize))
-                    .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(.white)
-                    .padding(playIconPadding)
+                if item.isPlayable {
+                    Image(systemName: "play.circle.fill")
+                        .font(.system(size: playIconSize))
+                        .symbolRenderingMode(.hierarchical)
+                        .foregroundStyle(.white)
+                        .padding(playIconPadding)
+                }
 
                 if showsProgress {
                     progressBar
@@ -668,7 +682,7 @@ struct ItemListView: View {
         }
 
         private func filteredDemoItems() -> [JellyfinItem] {
-            var result = appState.demoLibraryItems().filter(matchesFilters)
+            var result = appState.demoLibraryItems(parentID: parentID).filter(matchesFilters)
             result.sort { lhs, rhs in
                 switch filters.sort {
                 case .name:

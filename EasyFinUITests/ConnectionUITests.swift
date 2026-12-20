@@ -89,6 +89,41 @@ final class ConnectionUITests: XCTestCase {
     }
 
     @MainActor
+    func testRecentlyAddedShowOpensItsEpisodes() {
+        let app = launchApp()
+        signInWithQuickConnect(app)
+
+        let show = app.buttons["recently-added-demo-series"]
+        XCTAssertTrue(show.waitForExistence(timeout: 10))
+        show.tap()
+        XCTAssertTrue(app.navigationBars["The Great Story"].waitForExistence(timeout: 5))
+        let season = app.staticTexts["Season 2"]
+        XCTAssertTrue(season.waitForExistence(timeout: 5))
+        season.tap()
+        XCTAssertTrue(app.navigationBars["Season 2"].waitForExistence(timeout: 5))
+        let episode = app.staticTexts["A New Beginning"]
+        XCTAssertTrue(episode.waitForExistence(timeout: 5))
+        episode.tap()
+        XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout: 5))
+        app.buttons["Play"].tap()
+        XCTAssertTrue(app.staticTexts["Demo playback"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor
+    func testRecentlyAddedMovieStillPlaysImmediately() {
+        let app = launchApp()
+        signInWithQuickConnect(app)
+
+        let show = app.buttons["recently-added-demo-series"]
+        XCTAssertTrue(show.waitForExistence(timeout: 10))
+        show.swipeLeft()
+        let movie = app.buttons["recently-added-demo-movie"]
+        XCTAssertTrue(movie.waitForExistence(timeout: 5))
+        movie.tap()
+        XCTAssertTrue(app.staticTexts["Demo playback"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor
     func testManualAddressLoginCompletes() throws {
         let app = launchApp()
         let rejectButton = app.buttons["rejectDiscoveredServerButton"]

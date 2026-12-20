@@ -382,7 +382,7 @@ final class AppState {
         let generation = generation ?? loadGeneration.current
         if Self.isFixtureMode {
             guard loadGeneration.isCurrent(generation) else { return }
-            latestItems = [Self.uiTestDetailItem]
+            latestItems = [Self.uiTestSeries, Self.uiTestDetailItem]
             return
         }
         guard let client else { return }
@@ -561,8 +561,15 @@ final class AppState {
         }
     }
 
-    func demoLibraryItems() -> [JellyfinItem] {
-        [Self.uiTestDetailItem, Self.uiTestNextUpItem, Self.uiTestCollection]
+    func demoLibraryItems(parentID: String? = nil) -> [JellyfinItem] {
+        switch parentID {
+        case Self.uiTestSeries.id:
+            return [Self.uiTestSeason]
+        case Self.uiTestSeason.id:
+            return [Self.uiTestNextUpItem]
+        default:
+            return [Self.uiTestDetailItem, Self.uiTestNextUpItem, Self.uiTestCollection]
+        }
     }
 
     func demoMusicArtists() -> [JellyfinItem] {
@@ -963,6 +970,30 @@ final class AppState {
             played: false,
             playedPercentage: 0
         )
+    )
+
+    private static let uiTestSeries = JellyfinItem(
+        id: "demo-series",
+        name: "The Great Story",
+        type: "Series",
+        overview: "A sample show for UI verification.",
+        productionYear: 2025,
+        runTimeTicks: nil,
+        imageTags: nil,
+        backdropImageTags: nil,
+        userData: nil
+    )
+
+    private static let uiTestSeason = JellyfinItem(
+        id: "demo-season",
+        name: "Season 2",
+        type: "Season",
+        overview: nil,
+        productionYear: 2025,
+        runTimeTicks: nil,
+        imageTags: nil,
+        backdropImageTags: nil,
+        userData: nil
     )
 
     private static let uiTestCollection = JellyfinItem(
