@@ -63,6 +63,7 @@ This document is the short, prioritized product roadmap for EasyFin. For detaile
 - [x] VoiceOver card summaries
 - [x] Accessible playlist action labels and touch targets, with a large-text layout tested on iPhone and iPad
 - [x] Readable item-detail metadata at accessibility text sizes, with primary action touch targets tested on iPhone and iPad
+- [x] Simplify item details with Play or Resume and a labeled More action for watched, favorite, and playlist controls
 - [x] Label the playback timeline seek control and isolate the timeline from other player controls while it is open
 - [ ] Verify Dynamic Type and 44-point touch targets for primary navigation and item actions
 - [ ] Complete a VoiceOver and Apple TV focus-visibility review across core workflows

@@ -208,6 +208,13 @@ final class ConnectionUITests: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.8)).tap()
         XCTAssertTrue(app.staticTexts["The Great Adventure"].waitForExistence(timeout: 5))
         app.staticTexts["The Great Adventure"].tap()
+        let more = app.buttons["moreItemActionsButton"]
+        XCTAssertTrue(more.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Resume"].exists)
+        XCTAssertFalse(app.buttons["watchedActionButton"].exists)
+        XCTAssertFalse(app.buttons["favoriteActionButton"].exists)
+        XCTAssertFalse(app.buttons["addToPlaylistButton"].exists)
+        more.tap()
         XCTAssertTrue(app.buttons["watchedActionButton"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["People"].exists)
         XCTAssertTrue(app.staticTexts["You might also like"].exists)
@@ -219,6 +226,9 @@ final class ConnectionUITests: XCTestCase {
         app.buttons["watchedActionButton"].tap()
         XCTAssertTrue(app.buttons["Mark Unwatched"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Remove Favorite"].exists)
+        more.tap()
+        XCTAssertFalse(app.buttons["watchedActionButton"].exists)
+        XCTAssertTrue(app.buttons["Resume"].exists)
 
         app.tabBars.buttons["Profile"].tap()
         XCTAssertTrue(app.buttons["profile-ui-test-user"].waitForExistence(timeout: 5))
@@ -507,8 +517,8 @@ final class ConnectionUITests: XCTestCase {
         XCTAssertTrue(title.waitForExistence(timeout: 10))
         title.tap()
 
-        let watched = app.buttons["watchedActionButton"]
-        XCTAssertTrue(watched.waitForExistence(timeout: 10))
+        let more = app.buttons["moreItemActionsButton"]
+        XCTAssertTrue(more.waitForExistence(timeout: 10))
         let year = app.staticTexts.matching(identifier: "2025").firstMatch
         XCTAssertTrue(year.exists)
         let font = UIFont.preferredFont(
@@ -517,7 +527,16 @@ final class ConnectionUITests: XCTestCase {
         )
         let yearWidth = ("2025" as NSString).size(withAttributes: [.font: font]).width
         XCTAssertGreaterThanOrEqual(year.frame.width, floor(yearWidth))
-        for action in ["Resume", "watchedActionButton", "favoriteActionButton", "addToPlaylistButton"] {
+        for action in ["Resume", "moreItemActionsButton"] {
+            let button = app.buttons[action]
+            XCTAssertGreaterThanOrEqual(button.frame.width, 44)
+            XCTAssertGreaterThanOrEqual(button.frame.height, 44)
+        }
+        XCTAssertFalse(app.buttons["watchedActionButton"].exists)
+        more.tap()
+        let watched = app.buttons["watchedActionButton"]
+        XCTAssertTrue(watched.waitForExistence(timeout: 5))
+        for action in ["watchedActionButton", "favoriteActionButton", "addToPlaylistButton"] {
             let button = app.buttons[action]
             XCTAssertGreaterThanOrEqual(button.frame.width, 44)
             XCTAssertGreaterThanOrEqual(button.frame.height, 44)

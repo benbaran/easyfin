@@ -18,6 +18,7 @@ A native SwiftUI Jellyfin client for iPhone, iPad, and Apple TV.
 - Playlists with simple creation, ordering, management, and automatic sequential playback
 - Clear Home, Browse, My Lists, Search, and Profile destinations with visible item actions
 - Recently Added opens shows to their seasons and episodes while playable titles start directly
+- Item details keep Play or Resume prominent, with watched, favorite, and playlist actions under More
 - Shared implementation with platform-specific iOS and tvOS presentation
 
 ## Requirements
