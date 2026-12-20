@@ -25,6 +25,10 @@ final class AppState {
     static let isUITestingNoLibraries = ProcessInfo.processInfo.arguments.contains("-ui-testing-no-libraries")
     static let isUITestingSessionExpired = ProcessInfo.processInfo.arguments.contains("-ui-testing-session-expired")
     static let isUITestingSlowDiscovery = ProcessInfo.processInfo.arguments.contains("-ui-testing-slow-discovery")
+    static let isUITestingNoLocalDiscovery = ProcessInfo.processInfo.arguments.contains("-ui-testing-no-local-discovery")
+    static let isUITestingServerUnavailable = ProcessInfo.processInfo.arguments.contains("-ui-testing-server-unavailable")
+    static let isUITestingKeepSavedServers = ProcessInfo.processInfo.arguments.contains("-ui-testing-keep-saved-servers")
+    static let isUITestingDiscoveryFailure = ProcessInfo.processInfo.arguments.contains("-ui-testing-discovery-failure")
     static let sessionExpiredMessage = "For your security, you've been signed out. Sign in again to keep watching."
 
     private(set) var session: JellyfinSession?
@@ -52,7 +56,7 @@ final class AppState {
     var errorMessage: String?
 
     private let credentialStore = CredentialStore()
-    private let savedServerStore = SavedServerStore()
+    private let savedServerStore: SavedServerStore
     private let serverDiscovery = ServerDiscovery()
     private var fixturePlaylistItems: [String: [JellyfinItem]] = [:]
     private var fixtureLibraryFailuresRemaining = AppState.isUITestingLibrariesFailure ? 1 : 0
@@ -64,8 +68,17 @@ final class AppState {
 
     init() {
         if Self.isFixtureMode {
+            let suiteName = Self.isUITesting ? "easyfin.ui-tests.saved-servers" : "easyfin.demo.saved-servers"
+            guard let defaults = UserDefaults(suiteName: suiteName) else {
+                preconditionFailure("Unable to create isolated fixture preferences.")
+            }
+            if Self.isUITesting && !Self.isUITestingKeepSavedServers {
+                defaults.removePersistentDomain(forName: suiteName)
+            }
+            savedServerStore = SavedServerStore(defaults: defaults)
             discoveredServers = [Self.uiTestServer]
         } else {
+            savedServerStore = SavedServerStore()
             do {
                 session = try credentialStore.load()
                 savedProfiles = try credentialStore.loadProfiles()
@@ -111,55 +124,81 @@ final class AppState {
     func discoverServers(automatic: Bool = false) async {
         if isDiscoveringServers { return }
         isDiscoveringServers = true
+        automaticDiscoveryServer = nil
         defer { isDiscoveringServers = false }
 
-        if Self.isFixtureMode {
-            if Self.isUITestingSlowDiscovery {
-                do {
-                    try await Task.sleep(for: .seconds(5))
-                } catch is CancellationError {
-                    return
-                } catch {
-                    errorMessage = UserFacingError.message(for: error)
-                    return
-                }
-            }
-            discoveredServers = [Self.uiTestServer]
-            automaticDiscoveryServer = automatic ? Self.uiTestServer : nil
-            return
-        }
-
-        var candidates: [DiscoveredServer] = []
-        for savedServer in savedServers {
-            if let server = try? await JellyfinClient.validateServer(at: savedServer.address) {
-                candidates.append(server)
-            }
-        }
-
-        discoveredServers = merge(candidates, into: [])
+        discoveredServers = merge(await validatedSavedServers(), into: [])
 
         do {
-            let localServers = try await serverDiscovery.discover()
+            try Task.checkCancellation()
+            let localServers = try await discoverLocalServers()
+            try Task.checkCancellation()
+            for server in localServers {
+                savedServerStore.rememberDiscovered(server)
+            }
+            savedServers = savedServerStore.load()
             discoveredServers = merge(localServers, into: discoveredServers)
             if discoveredServers.isEmpty {
                 automaticDiscoveryServer = nil
-                errorMessage = automatic
-                    ? nil
-                    : "No media server answered. Confirm the server and this device are on the same Wi-Fi. " +
+                if !automatic {
+                    errorMessage = "No media server answered. Confirm the server and this device are on the same Wi-Fi. " +
                         "You can still enter the server address manually."
+                }
             } else {
                 automaticDiscoveryServer = automatic && discoveredServers.count == 1
                     ? discoveredServers.first
                     : nil
-                errorMessage = nil
+                if !automatic { errorMessage = nil }
             }
+        } catch is CancellationError {
+            return
         } catch {
-            automaticDiscoveryServer = nil
-            errorMessage = automatic
-                ? nil
-                : "Automatic discovery isn't available here. \(UserFacingError.message(for: error)) " +
-                    "Enter the server address manually to continue."
+            automaticDiscoveryServer = automatic && discoveredServers.count == 1
+                ? discoveredServers.first
+                : nil
+            if !automatic {
+                errorMessage = discoveredServers.isEmpty
+                    ? "Automatic discovery isn't available here. \(UserFacingError.message(for: error)) " +
+                        "Enter the server address manually to continue."
+                    : nil
+            }
         }
+    }
+
+    private func validatedSavedServers() async -> [DiscoveredServer] {
+        if Self.isFixtureMode {
+            guard !Self.isUITestingServerUnavailable else { return [] }
+            return savedServers.map {
+                DiscoveredServer(id: $0.id, name: $0.name, address: $0.address, version: nil)
+            }
+        }
+        return await withTaskGroup(of: DiscoveredServer?.self, returning: [DiscoveredServer].self) { group in
+            var iterator = savedServers.makeIterator()
+            func addNext() {
+                guard !Task.isCancelled, let savedServer = iterator.next() else { return }
+                group.addTask {
+                    try? await JellyfinClient.validateServer(at: savedServer.address)
+                }
+            }
+            for _ in 0..<8 { addNext() }
+            var candidates: [DiscoveredServer] = []
+            for await server in group {
+                if let server { candidates.append(server) }
+                addNext()
+            }
+            return candidates
+        }
+    }
+
+    private func discoverLocalServers() async throws -> [DiscoveredServer] {
+        guard Self.isFixtureMode else { return try await serverDiscovery.discover() }
+        if Self.isUITestingSlowDiscovery {
+            try await Task.sleep(for: .seconds(5))
+        }
+        if Self.isUITestingDiscoveryFailure {
+            throw JellyfinClientError.transport("Fixture discovery failure")
+        }
+        return Self.isUITestingNoLocalDiscovery || Self.isUITestingServerUnavailable ? [] : [Self.uiTestServer]
     }
 
     func resolveServer(_ value: String) async throws -> DiscoveredServer {

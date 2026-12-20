@@ -8,7 +8,7 @@ This checklist defines the intended EasyFin feature roadmap for iPhone, iPad, an
 - [x] Discover Jellyfin servers automatically whenever the connection screen opens through UDP 7359, with a bounded HTTP 8096 fallback and manual entry available during the search.
 - [x] Validate discovered and manually entered server addresses before authentication.
 - [x] Remember recently connected server addresses.
-- [ ] Remember validated discovered servers before sign-in; keep temporarily unavailable servers saved for later retry without automatically connecting to them.
+- [x] Remember validated discovered servers before sign-in; keep temporarily unavailable servers saved for later retry without automatically connecting to them.
 - [x] Sign in with a username and password.
 - [x] Sign in with Quick Connect.
 - [x] Store the current session securely in Keychain.

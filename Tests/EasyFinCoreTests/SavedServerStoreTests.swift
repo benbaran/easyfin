@@ -56,6 +56,39 @@ struct SavedServerStoreTests {
     }
 
     @Test
+    func keepsDiscoveredServersAcrossStoreInstancesWithoutEvictingOlderOnes() throws {
+        let (store, suiteName) = makeStore()
+        defer { UserDefaults.standard.removePersistentDomain(forName: suiteName) }
+
+        for index in 0..<12 {
+            store.rememberDiscovered(DiscoveredServer(
+                id: "server-\(index)",
+                name: "Server \(index)",
+                address: try #require(URL(string: "http://server-\(index).local:8096")),
+                version: nil
+            ))
+        }
+
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        let reloaded = SavedServerStore(defaults: defaults).load()
+        #expect(Set(reloaded.map(\.id)) == Set((0..<12).map { "server-\($0)" }))
+    }
+
+    @Test
+    func discoveringAgainPreservesTheLastConnectionTime() throws {
+        let (store, suiteName) = makeStore()
+        defer { UserDefaults.standard.removePersistentDomain(forName: suiteName) }
+        let address = try #require(URL(string: "http://server.local:8096"))
+        store.remember(DiscoveredServer(id: "server", name: "Original", address: address, version: nil))
+        let connectedAt = try #require(store.load().first?.lastConnected)
+
+        store.rememberDiscovered(DiscoveredServer(id: "server", name: "Renamed", address: address, version: nil))
+        let saved = try #require(store.load().first)
+        #expect(saved.name == "Renamed")
+        #expect(saved.lastConnected == connectedAt)
+    }
+
+    @Test
     func attemptsInitialDiscoveryOnlyOnce() {
         let (store, suiteName) = makeStore()
         defer { UserDefaults.standard.removePersistentDomain(forName: suiteName) }

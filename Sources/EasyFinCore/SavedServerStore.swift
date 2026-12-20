@@ -18,15 +18,25 @@ public final class SavedServerStore: @unchecked Sendable {
     }
 
     public func remember(_ server: DiscoveredServer) {
+        save(server, connected: true)
+    }
+
+    public func rememberDiscovered(_ server: DiscoveredServer) {
+        save(server, connected: false)
+    }
+
+    private func save(_ server: DiscoveredServer, connected: Bool) {
         var servers = load()
+        let previous = servers.first { $0.id == server.id || $0.address == server.address }
         let saved = SavedServer(
             id: server.id,
             name: server.name,
-            address: server.address
+            address: server.address,
+            lastConnected: connected ? .now : (previous?.lastConnected ?? .distantPast)
         )
         servers.removeAll { $0.id == saved.id || $0.address == saved.address }
         servers.insert(saved, at: 0)
-        save(Array(servers.prefix(10)))
+        save(servers)
     }
 
     public func forget(_ server: SavedServer) {
