@@ -9,6 +9,7 @@ A native SwiftUI Jellyfin client for iPhone, iPad, and Apple TV.
 - Server validation and Quick Connect
 - Username/password sign-in
 - Keychain-backed profiles with fast switching between users and servers
+- Cancel adding another profile without signing out of the current one
 - Library and media browsing
 - Recursive media search
 - Item artwork, metadata, negotiated direct/remux/transcode playback with AVKit, and synchronized resume position

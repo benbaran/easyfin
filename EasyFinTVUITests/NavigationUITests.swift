@@ -10,6 +10,7 @@ final class NavigationUITests: XCTestCase {
         ]
         app.launch()
         XCTAssertTrue(app.buttons["confirmDiscoveredServerButton"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["cancelProfileSetupButton"].exists)
         assertFocused(app.buttons["confirmDiscoveredServerButton"])
     }
 
@@ -176,6 +177,31 @@ final class NavigationUITests: XCTestCase {
         assertFocused(profile)
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(app.buttons["add-profile"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testCancellingProfileSetupReturnsToCurrentProfile() {
+        continueAfterFailure = false
+        let app = launchSignedInApp()
+        focusHomeTab(in: app)
+        for _ in 0..<4 { XCUIRemote.shared.press(.right) }
+        XCUIRemote.shared.press(.select)
+        let addProfile = app.buttons["add-profile"]
+        XCTAssertTrue(addProfile.waitForExistence(timeout: 10))
+        let addProfileCell = app.cells.containing(.button, identifier: "add-profile").firstMatch
+        moveDownUntilFocused(addProfileCell)
+        XCUIRemote.shared.press(.select)
+
+        let server = app.buttons["confirmDiscoveredServerButton"]
+        XCTAssertTrue(server.waitForExistence(timeout: 10))
+        let cancel = app.buttons["cancelProfileSetupButton"]
+        XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+        moveDownUntilFocused(cancel)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(addProfile.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["profile-ui-test-user"].isEnabled)
     }
 
     @MainActor

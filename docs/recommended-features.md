@@ -40,6 +40,7 @@ This document is the short, prioritized product roadmap for EasyFin. For detaile
 - [x] Genre/studio browsing, collections, cast, and similar-title details
 - [x] Sort and watched/favorite/genre/studio/year filters
 - [x] Multi-user and multi-server switching
+- [x] Cancel profile setup without changing the current profile
 
 ## Apple TV polish
 
