@@ -19,8 +19,14 @@ struct SignInView: View {
     @State private var isShowingPasswordSignIn = false
     @State private var isShowingMoreSignInOptions = false
     @State private var localError: String?
+    @State private var authenticationTask: Task<Void, Never>?
     @State private var quickConnectTask: Task<Void, Never>?
     @State private var setupPath: [SetupRoute] = []
+    private let onCancel: (() -> Void)?
+
+    init(onCancel: (() -> Void)? = nil) {
+        self.onCancel = onCancel
+    }
 
     var body: some View {
 #if os(tvOS)
@@ -48,6 +54,13 @@ struct SignInView: View {
             }
             .navigationTitle("Connect")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                if onCancel != nil {
+                    ToolbarItem(placement: .cancellationAction) {
+                        cancelProfileSetupButton
+                    }
+                }
+            }
             .navigationDestination(for: SetupRoute.self) { route in
                 switch route {
                 case .signIn(let server):
@@ -57,7 +70,7 @@ struct SignInView: View {
         }
 
         .onDisappear {
-            quickConnectTask?.cancel()
+            cancelAuthentication()
         }
         .task {
             await appState.discoverServers(automatic: true)
@@ -79,8 +92,15 @@ struct SignInView: View {
         }
         .navigationTitle("Sign In")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if onCancel != nil {
+                ToolbarItem(placement: .cancellationAction) {
+                    cancelProfileSetupButton
+                }
+            }
+        }
         .onDisappear {
-            quickConnectTask?.cancel()
+            cancelAuthentication()
         }
     }
 #endif
@@ -114,6 +134,10 @@ struct SignInView: View {
                                 .multilineTextAlignment(.center)
                                 .frame(maxWidth: 620)
                         }
+
+                        if onCancel != nil {
+                            cancelProfileSetupButton
+                        }
                     }
                     .padding(.vertical, 80)
                 }
@@ -125,7 +149,7 @@ struct SignInView: View {
         }
         .ignoresSafeArea()
         .onDisappear {
-            quickConnectTask?.cancel()
+            cancelAuthentication()
         }
         .task {
             await appState.discoverServers(automatic: true)
@@ -504,7 +528,7 @@ struct SignInView: View {
                     .multilineTextAlignment(.center)
 
                 Button {
-                    Task { await beginQuickConnect() }
+                    authenticationTask = Task { await beginQuickConnect() }
                 } label: {
                     Label("Use Quick Connect", systemImage: "qrcode")
                         .font(.title3.weight(.semibold))
@@ -539,7 +563,7 @@ struct SignInView: View {
                 .textContentType(.password)
 
             Button {
-                Task { await signIn() }
+                authenticationTask = Task { await signIn() }
             } label: {
                 if isWorking {
                     ProgressView()
@@ -565,7 +589,7 @@ struct SignInView: View {
 
             if isShowingMoreSignInOptions {
                 Button {
-                    Task { await beginQuickConnect() }
+                    authenticationTask = Task { await beginQuickConnect() }
                 } label: {
                     Label("Use a code instead", systemImage: "qrcode")
                         .frame(maxWidth: .infinity)
@@ -589,7 +613,7 @@ struct SignInView: View {
             SecureField("Password", text: $password)
                 .accessibilityIdentifier("passwordField")
             Button {
-                Task { await signIn() }
+                authenticationTask = Task { await signIn() }
             } label: {
                 Text("Sign In")
                     .frame(maxWidth: .infinity)
@@ -626,7 +650,7 @@ struct SignInView: View {
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
             ProgressView("Waiting for approval...")
-            Button("Cancel", role: .cancel) {
+            Button(onCancel == nil ? "Cancel" : "Back to sign-in", role: .cancel) {
                 cancelQuickConnect()
             }
             .buttonStyle(.bordered)
@@ -654,6 +678,14 @@ struct SignInView: View {
         return choices.values.sorted {
             $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
         }
+    }
+
+    private var cancelProfileSetupButton: some View {
+        Button("Cancel") {
+            cancelAuthentication()
+            onCancel?()
+        }
+        .accessibilityIdentifier("cancelProfileSetupButton")
     }
 
     private func select(_ candidate: DiscoveredServer) async {
@@ -705,7 +737,9 @@ struct SignInView: View {
             try await appState.signIn(server: server, username: username, password: password)
             password = ""
         } catch {
-            localError = UserFacingError.message(for: error)
+            if !UserFacingError.isCancellation(error) {
+                localError = UserFacingError.message(for: error)
+            }
         }
     }
 
@@ -716,6 +750,7 @@ struct SignInView: View {
         defer { isWorking = false }
         do {
             let request = try await appState.beginQuickConnect(at: resolvedServer.address)
+            try Task.checkCancellation()
             quickConnectCode = request.code
             quickConnectTask = Task {
                 do {
@@ -731,8 +766,16 @@ struct SignInView: View {
                 }
             }
         } catch {
-            localError = UserFacingError.message(for: error)
+            if !UserFacingError.isCancellation(error) {
+                localError = UserFacingError.message(for: error)
+            }
         }
+    }
+
+    private func cancelAuthentication() {
+        authenticationTask?.cancel()
+        authenticationTask = nil
+        cancelQuickConnect()
     }
 
     private func cancelQuickConnect() {

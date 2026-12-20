@@ -9,6 +9,7 @@ final class ConnectionUITests: XCTestCase {
         XCTAssertTrue(app.buttons["confirmDiscoveredServerButton"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.textFields["serverAddressField"].exists)
         XCTAssertTrue(app.buttons["rejectDiscoveredServerButton"].exists)
+        XCTAssertFalse(app.buttons["cancelProfileSetupButton"].exists)
         XCTAssertFalse(app.staticTexts["http://jellyfin.test:8096"].exists)
         app.buttons["showServerDetailsButton"].tap()
         XCTAssertTrue(app.alerts["Connection details"].staticTexts["http://jellyfin.test:8096"].exists)
@@ -255,6 +256,67 @@ final class ConnectionUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(
             NSPredicate(format: "label CONTAINS 'Quick Connect'")
         ).firstMatch.exists)
+    }
+
+    @MainActor
+    func testCancellingProfileSetupKeepsCurrentProfileDuringQuickConnect() {
+        let app = launchApp(extraArguments: ["-ui-testing-slow-profile-authentication"])
+        signInWithQuickConnect(app)
+        app.tabBars.buttons["Profile"].tap()
+        let current = app.buttons["profile-ui-test-kids-user"]
+        XCTAssertTrue(current.waitForExistence(timeout: 10))
+        current.tap()
+        XCTAssertFalse(current.isEnabled)
+
+        let addProfile = app.buttons["add-profile"]
+        addProfile.tap()
+        let cancel = app.buttons["cancelProfileSetupButton"]
+        XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+        cancel.tap()
+        XCTAssertTrue(addProfile.waitForExistence(timeout: 5))
+        XCTAssertFalse(current.isEnabled)
+
+        addProfile.tap()
+        let server = app.buttons["confirmDiscoveredServerButton"]
+        XCTAssertTrue(server.waitForExistence(timeout: 5))
+        server.tap()
+        XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+        app.buttons["moreSignInOptionsButton"].tap()
+        app.buttons["quickConnectButton"].tap()
+        XCTAssertTrue(app.staticTexts["Enter this code on another device"].waitForExistence(timeout: 5))
+        cancel.tap()
+        XCTAssertTrue(addProfile.waitForExistence(timeout: 5))
+        let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: current)
+        changed.isInverted = true
+        XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 8), .completed)
+        XCTAssertFalse(current.isEnabled)
+    }
+
+    @MainActor
+    func testCancellingProfileSetupStopsPendingPasswordSignIn() {
+        let app = launchApp(extraArguments: ["-ui-testing-slow-profile-authentication"])
+        signInWithQuickConnect(app)
+        app.tabBars.buttons["Profile"].tap()
+        let current = app.buttons["profile-ui-test-kids-user"]
+        XCTAssertTrue(current.waitForExistence(timeout: 10))
+        current.tap()
+        XCTAssertFalse(current.isEnabled)
+
+        app.buttons["add-profile"].tap()
+        let server = app.buttons["confirmDiscoveredServerButton"]
+        XCTAssertTrue(server.waitForExistence(timeout: 5))
+        server.tap()
+        let username = app.textFields["usernameField"]
+        XCTAssertTrue(username.waitForExistence(timeout: 5))
+        typeText("Another Viewer", into: username, app: app)
+        typeText("test-password", into: app.secureTextFields["passwordField"], app: app)
+        app.buttons["signInButton"].tap()
+        app.buttons["cancelProfileSetupButton"].tap()
+        XCTAssertTrue(app.buttons["add-profile"].waitForExistence(timeout: 5))
+        let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: current)
+        changed.isInverted = true
+        XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 8), .completed)
+        XCTAssertFalse(current.isEnabled)
     }
 
     @MainActor
