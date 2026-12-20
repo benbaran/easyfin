@@ -24,6 +24,7 @@ final class AppState {
     static let isUITestingLibrariesFailure = ProcessInfo.processInfo.arguments.contains("-ui-testing-libraries-failure")
     static let isUITestingNoLibraries = ProcessInfo.processInfo.arguments.contains("-ui-testing-no-libraries")
     static let isUITestingSessionExpired = ProcessInfo.processInfo.arguments.contains("-ui-testing-session-expired")
+    static let isUITestingSlowDiscovery = ProcessInfo.processInfo.arguments.contains("-ui-testing-slow-discovery")
     static let sessionExpiredMessage = "For your security, you've been signed out. Sign in again to keep watching."
 
     private(set) var session: JellyfinSession?
@@ -108,18 +109,25 @@ final class AppState {
     }
 
     func discoverServers(automatic: Bool = false) async {
+        if isDiscoveringServers { return }
+        isDiscoveringServers = true
+        defer { isDiscoveringServers = false }
+
         if Self.isFixtureMode {
+            if Self.isUITestingSlowDiscovery {
+                do {
+                    try await Task.sleep(for: .seconds(5))
+                } catch is CancellationError {
+                    return
+                } catch {
+                    errorMessage = UserFacingError.message(for: error)
+                    return
+                }
+            }
             discoveredServers = [Self.uiTestServer]
             automaticDiscoveryServer = automatic ? Self.uiTestServer : nil
             return
         }
-        if isDiscoveringServers { return }
-        if automatic {
-            guard savedServerStore.shouldAttemptInitialDiscovery() else { return }
-            savedServerStore.markInitialDiscoveryAttempted()
-        }
-        isDiscoveringServers = true
-        defer { isDiscoveringServers = false }
 
         var candidates: [DiscoveredServer] = []
         for savedServer in savedServers {

@@ -162,6 +162,10 @@ struct SignInView: View {
             Text("This should only take a moment.")
                 .font(.title3)
                 .foregroundStyle(.white.opacity(0.6))
+            Button("Enter details instead") {
+                isShowingServerOptions = true
+            }
+            .accessibilityIdentifier("manualDuringDiscoveryButton")
         }
         .frame(width: 620)
         .foregroundStyle(.white)
@@ -173,6 +177,10 @@ struct SignInView: View {
                 .font(.title3.weight(.semibold))
             Text("This should only take a moment.")
                 .foregroundStyle(.secondary)
+            Button("Enter details instead") {
+                isShowingServerOptions = true
+            }
+            .accessibilityIdentifier("manualDuringDiscoveryButton")
         }
         .padding(.vertical, 48)
         .frame(maxWidth: 560)
@@ -215,6 +223,10 @@ struct SignInView: View {
                 .font(.title3.weight(.semibold))
             Text("This should only take a moment.")
                 .foregroundStyle(.secondary)
+            Button("Enter details instead") {
+                isShowingServerOptions = true
+            }
+            .accessibilityIdentifier("manualDuringDiscoveryButton")
         }
         .padding(.vertical, 48)
         .frame(maxWidth: 560)

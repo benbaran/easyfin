@@ -5,7 +5,7 @@ A native SwiftUI Jellyfin client for iPhone, iPad, and Apple TV.
 ## Features
 
 - Configurable Jellyfin server address
-- First-open local Jellyfin server discovery, including a bounded IPv4 port-8096 fallback, and remembered servers
+- Automatic local Jellyfin server discovery when connecting, including a bounded IPv4 port-8096 fallback, and remembered servers
 - Server validation and Quick Connect
 - Username/password sign-in
 - Keychain-backed profiles with fast switching between users and servers
@@ -30,7 +30,7 @@ A native SwiftUI Jellyfin client for iPhone, iPad, and Apple TV.
 
 Open [EasyFin.xcodeproj](EasyFin.xcodeproj) in Xcode, select either `EasyFin` or `EasyFinTV`, choose a simulator or device, and run.
 
-The sign-in screen accepts a hostname, IP address with port, or full URL. Scheme-less addresses use HTTP so local Jellyfin servers work without extra configuration. HTTPS is recommended when connecting over the internet.
+The connection screen searches for a server each time it opens. You can enter details instead while the search continues. Manual entry accepts a hostname, IP address with port, or full URL. Scheme-less addresses use HTTP so local Jellyfin servers work without extra configuration. HTTPS is recommended when connecting over the internet.
 
 ## Verify
 

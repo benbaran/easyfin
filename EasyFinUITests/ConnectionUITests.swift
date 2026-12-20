@@ -15,6 +15,27 @@ final class ConnectionUITests: XCTestCase {
     }
 
     @MainActor
+    func testPreviouslyAttemptedDiscoveryStillFindsServer() {
+        let app = launchApp(extraArguments: ["-easyfin.initialDiscoveryAttempted.v2", "YES"])
+        XCTAssertTrue(app.buttons["confirmDiscoveredServerButton"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.textFields["serverAddressField"].exists)
+    }
+
+    @MainActor
+    func testCanEnterDetailsWhileDiscoveryContinues() {
+        let app = launchApp(extraArguments: ["-ui-testing-slow-discovery"])
+        let manual = app.buttons["manualDuringDiscoveryButton"]
+        XCTAssertTrue(manual.waitForExistence(timeout: 5))
+        manual.tap()
+        XCTAssertTrue(app.textFields["serverAddressField"].waitForExistence(timeout: 5))
+        let find = app.buttons["findServerButton"]
+        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: find)
+        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 10), .completed)
+        XCTAssertTrue(app.textFields["serverAddressField"].exists)
+        XCTAssertFalse(app.buttons["confirmDiscoveredServerButton"].exists)
+    }
+
+    @MainActor
     func testRejectingDiscoveredServerShowsAdvancedConnectionOptions() throws {
         let app = launchApp()
         let rejectButton = app.buttons["rejectDiscoveredServerButton"]

@@ -2,6 +2,35 @@ import XCTest
 
 final class NavigationUITests: XCTestCase {
     @MainActor
+    func testPreviouslyAttemptedDiscoveryStillFindsServer() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-ui-testing", "-ApplePersistenceIgnoreState", "YES",
+            "-easyfin.initialDiscoveryAttempted.v2", "YES"
+        ]
+        app.launch()
+        XCTAssertTrue(app.buttons["confirmDiscoveredServerButton"].waitForExistence(timeout: 10))
+        assertFocused(app.buttons["confirmDiscoveredServerButton"])
+    }
+
+    @MainActor
+    func testCanEnterDetailsWhileDiscoveryContinues() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-testing", "-ui-testing-slow-discovery", "-ApplePersistenceIgnoreState", "YES"]
+        app.launch()
+        let manual = app.buttons["manualDuringDiscoveryButton"]
+        XCTAssertTrue(manual.waitForExistence(timeout: 5))
+        assertFocused(manual)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.textFields["serverAddressField"].waitForExistence(timeout: 5))
+        let find = app.buttons["findServerButton"]
+        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: find)
+        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 10), .completed)
+        XCTAssertTrue(app.textFields["serverAddressField"].exists)
+        XCTAssertFalse(app.buttons["confirmDiscoveredServerButton"].exists)
+    }
+
+    @MainActor
     func testHomePlaybackAndMenu() {
         let app = launchSignedInApp()
 
