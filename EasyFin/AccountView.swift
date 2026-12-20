@@ -99,7 +99,9 @@ struct AccountView: View {
                 }
             }
             .fullScreenCover(isPresented: $isAddingProfile) {
-                SignInView()
+                SignInView {
+                    isAddingProfile = false
+                }
             }
             .onChange(of: appState.profileRevision) { _, _ in
                 isAddingProfile = false

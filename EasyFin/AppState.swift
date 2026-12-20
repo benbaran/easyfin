@@ -29,6 +29,8 @@ final class AppState {
     static let isUITestingServerUnavailable = ProcessInfo.processInfo.arguments.contains("-ui-testing-server-unavailable")
     static let isUITestingKeepSavedServers = ProcessInfo.processInfo.arguments.contains("-ui-testing-keep-saved-servers")
     static let isUITestingDiscoveryFailure = ProcessInfo.processInfo.arguments.contains("-ui-testing-discovery-failure")
+    static let isUITestingSlowProfileAuthentication =
+        ProcessInfo.processInfo.arguments.contains("-ui-testing-slow-profile-authentication")
     static let sessionExpiredMessage = "For your security, you've been signed out. Sign in again to keep watching."
 
     private(set) var session: JellyfinSession?
@@ -96,6 +98,10 @@ final class AppState {
 
     func signIn(server: String, username: String, password: String) async throws {
         if Self.isFixtureMode {
+            if Self.isUITestingSlowProfileAuthentication, session != nil {
+                try await Task.sleep(for: .seconds(6))
+            }
+            try Task.checkCancellation()
             if Self.isUITestingLoginFailure {
                 throw JellyfinClientError.unauthorized
             }
@@ -118,6 +124,7 @@ final class AppState {
             password: password,
             deviceID: deviceIdentifier()
         )
+        try Task.checkCancellation()
         try completeSignIn(newSession, server: discoveredServer)
     }
 
@@ -249,7 +256,9 @@ final class AppState {
         timeout: TimeInterval = 300
     ) async throws {
         if Self.isFixtureMode {
-            try await Task.sleep(for: .seconds(1))
+            let delay = Self.isUITestingSlowProfileAuthentication && session != nil ? 6 : 1
+            try await Task.sleep(for: .seconds(delay))
+            try Task.checkCancellation()
             completeFixtureSignIn(JellyfinSession(
                 serverURL: serverURL,
                 accessToken: "ui-test-token",
@@ -272,6 +281,7 @@ final class AppState {
                     deviceID: deviceIdentifier()
                 )
                 let server = try await JellyfinClient.validateServer(at: serverURL)
+                try Task.checkCancellation()
                 try completeSignIn(newSession, server: server)
                 return
             }
