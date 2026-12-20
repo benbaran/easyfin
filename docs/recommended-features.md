@@ -8,7 +8,7 @@ This document is the short, prioritized product roadmap for EasyFin. For detaile
 - [x] Local UDP discovery with bounded HTTP fallback
 - [x] Search automatically whenever the connection screen opens, with manual entry available during discovery
 - [x] Saved servers
-- [ ] Remember validated discovered servers before sign-in and retain temporarily unavailable servers for later retry
+- [x] Remember validated discovered servers before sign-in and retain temporarily unavailable servers for later retry
 - [x] Username/password login and Quick Connect
 - [x] Keychain session storage
 - [x] Grandma-friendly connection flow

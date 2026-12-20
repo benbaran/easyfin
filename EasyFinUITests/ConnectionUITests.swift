@@ -36,6 +36,48 @@ final class ConnectionUITests: XCTestCase {
     }
 
     @MainActor
+    func testDiscoveredServerIsRememberedAndRetriedAfterBeingUnavailable() {
+        let app = launchApp()
+        XCTAssertTrue(app.buttons["confirmDiscoveredServerButton"].waitForExistence(timeout: 10))
+        app.terminate()
+
+        app.launchArguments = [
+            "-ui-testing", "-ui-testing-keep-saved-servers", "-ui-testing-server-unavailable",
+            "-ApplePersistenceIgnoreState", "YES"
+        ]
+        app.launch()
+        let find = app.buttons["findServerButton"]
+        XCTAssertTrue(find.waitForExistence(timeout: 10))
+        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: find)
+        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 10), .completed)
+        XCTAssertTrue(app.buttons["server-demo-server"].exists)
+        XCTAssertFalse(app.buttons["confirmDiscoveredServerButton"].exists)
+        XCTAssertFalse(app.staticTexts["http://jellyfin.test:8096"].exists)
+        app.terminate()
+
+        app.launchArguments = [
+            "-ui-testing", "-ui-testing-keep-saved-servers", "-ui-testing-no-local-discovery",
+            "-ApplePersistenceIgnoreState", "YES"
+        ]
+        app.launch()
+        XCTAssertTrue(app.buttons["confirmDiscoveredServerButton"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor
+    func testReachableSavedServerIsOfferedWhenDiscoveryFails() {
+        let app = launchApp()
+        XCTAssertTrue(app.buttons["confirmDiscoveredServerButton"].waitForExistence(timeout: 10))
+        app.terminate()
+
+        app.launchArguments = [
+            "-ui-testing", "-ui-testing-keep-saved-servers", "-ui-testing-discovery-failure",
+            "-ApplePersistenceIgnoreState", "YES"
+        ]
+        app.launch()
+        XCTAssertTrue(app.buttons["confirmDiscoveredServerButton"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor
     func testRejectingDiscoveredServerShowsAdvancedConnectionOptions() throws {
         let app = launchApp()
         let rejectButton = app.buttons["rejectDiscoveredServerButton"]

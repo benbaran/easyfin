@@ -365,9 +365,6 @@ struct SignInView: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(candidate.name)
                                     .font(.headline)
-                                Text(candidate.address.absoluteString)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
                             }
                             Spacer()
                             Image(systemName: "chevron.right")
