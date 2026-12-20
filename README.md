@@ -93,6 +93,8 @@ The iOS app, Apple TV app, and Top Shelf extension include privacy manifests for
 
 These API declarations do not complete App Store privacy disclosures. Before submission, review data sent to the user's media server, publish an accessible privacy policy and support information, and complete App Store Connect's privacy questions. Distribution signing, physical-device testing, store assets, and working App Review access are still required. See [Apple's privacy manifest guidance](https://developer.apple.com/documentation/bundleresources/privacy-manifest-files).
 
+The static support and privacy website lives in `docs/`. Publish it with GitHub Pages from `main` and `/docs`; `.nojekyll` keeps it dependency-free. The intended support address is `https://benbaran.github.io/easyfin/#support`, and the privacy policy is `https://benbaran.github.io/easyfin/privacy.html`. Verify both pages are publicly reachable before using them in App Store Connect. In-app access remains a separate implementation step.
+
 ## Scope
 
 This release negotiates direct play, direct stream, remux, and HLS transcoding with Jellyfin. Music browsing includes artists, albums, songs, and a simple playback queue, verified with Jellyfin 10.11.6 on iOS and tvOS simulators. Sign-in and server requests use the standard Jellyfin `Authorization` header, verified against Jellyfin 10.11.6 and 12.4.0. Offline downloads and Live TV are not yet implemented.
