@@ -54,6 +54,9 @@ swift test --enable-code-coverage
 echo "==> Testing the UI test runner"
 bash "$repo_root/Scripts/test-ui-test-runner.sh"
 
+echo "==> Testing privacy manifest validation"
+bash "$repo_root/Scripts/test-privacy-manifests.sh"
+
 simulator="$(
     xcrun simctl list devices available -j |
         jq -r '
@@ -86,5 +89,8 @@ if [[ -z "$tvos_simulator" || "$tvos_simulator" == "null" ]]; then
 fi
 
 bash "$repo_root/Scripts/run-ui-tests.sh" "$simulator" "$tvos_simulator" "$derived_data"
+
+echo "==> Checking bundled privacy manifests"
+bash "$repo_root/Scripts/check-privacy-manifests.sh" "$derived_data"
 
 echo "All EasyFin validation checks passed."

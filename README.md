@@ -87,6 +87,12 @@ These fixture-based tests are included in `make validate` and require an availab
 Dependency automation and security reporting are documented in [.github/dependabot.yml](.github/dependabot.yml) and [.github/SECURITY.md](.github/SECURITY.md).
 Open Dependabot pull requests are automatically configured for squash auto-merge. Stale Dependabot branches are asked to rebase so a fresh required validation run is performed before merge.
 
+## App Store preparation
+
+The iOS app, Apple TV app, and Top Shelf extension include privacy manifests for their required-reason API use. `CA92.1` covers app-only UserDefaults settings, saved servers, filters, and device identification. The Apple TV app and extension also declare `1C8F.1` for their shared App Group Top Shelf snapshot. `make validate` verifies that the built bundles contain the expected manifests.
+
+These API declarations do not complete App Store privacy disclosures. Before submission, review data sent to the user's media server, publish an accessible privacy policy and support information, and complete App Store Connect's privacy questions. Distribution signing, physical-device testing, store assets, and working App Review access are still required. See [Apple's privacy manifest guidance](https://developer.apple.com/documentation/bundleresources/privacy-manifest-files).
+
 ## Scope
 
 This release negotiates direct play, direct stream, remux, and HLS transcoding with Jellyfin. Music browsing includes artists, albums, songs, and a simple playback queue, verified with Jellyfin 10.11.6 on iOS and tvOS simulators. Sign-in and server requests use the standard Jellyfin `Authorization` header, verified against Jellyfin 10.11.6 and 12.4.0. Offline downloads and Live TV are not yet implemented.

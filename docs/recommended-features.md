@@ -89,4 +89,11 @@ This document is the short, prioritized product roadmap for EasyFin. For detaile
 
 ## Recommended next milestone
 
-Continue the remaining navigation and music improvements.
+Complete App Store readiness while keeping the compact-layout improvements queued.
+
+## App Store readiness
+
+- [x] Required-reason API privacy manifests bundled in both apps and the Top Shelf extension
+- [ ] Accessible privacy policy and support information
+- [ ] Reviewed data disclosures, distribution signing, and store assets
+- [ ] Physical-device TestFlight testing and working App Review access

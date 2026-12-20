@@ -173,6 +173,15 @@ This checklist defines the intended EasyFin feature roadmap for iPhone, iPad, an
 - [ ] Document new permissions, background modes, entitlements, and App Store privacy implications.
 - [ ] Test each playback change against representative direct-play, remux, transcode, subtitle, and audio fixtures.
 
+## App Store readiness
+
+- [x] Bundle approved UserDefaults API reasons in iOS, tvOS, and Top Shelf, with automated build-output verification.
+- [ ] Publish a privacy policy and support information accessible inside the app.
+- [ ] Review data sent to media servers and complete App Store privacy disclosures.
+- [ ] Validate distribution signing, App Group capabilities, and complete store icon assets.
+- [ ] Test release builds on physical iPhone, iPad, and Apple TV devices through TestFlight.
+- [ ] Prepare authorized review media, working reviewer access, screenshots, and store metadata.
+
 ## Verified Jellyfin references
 
 - [Stable Jellyfin OpenAPI specification](https://api.jellyfin.org/openapi/jellyfin-openapi-stable.json)
