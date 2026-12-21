@@ -63,7 +63,7 @@ Every push will then run the same checks used by GitHub Actions. Run them manual
 make validate
 ```
 
-The validation gate checks patch whitespace, runs SwiftLint, enforces at least 85% line coverage for the testable `EasyFinCore` sources, runs the iOS and Apple TV UI tests, and checks their bundled privacy manifests. Locally, the UI suites run concurrently on separate simulators. GitHub Actions runs core, iOS, and Apple TV checks as parallel jobs with separate logs; the required `Validate iOS and Apple TV` check passes only when all three succeed. The platform-specific Keychain and UDP adapters are excluded from coverage because they require device integration rather than unit-testable logic.
+The validation gate checks patch whitespace, runs SwiftLint, enforces at least 85% line coverage for the testable `EasyFinCore` sources, runs the iOS and Apple TV UI tests, and checks their bundled privacy manifests. Locally, the UI suites run concurrently on separate simulators. GitHub Actions runs core, two complementary iOS test groups, and Apple TV checks as parallel jobs with separate logs; the required `Validate iOS and Apple TV` check passes only when all four succeed. Newly added iOS tests automatically run in the remaining-tests group. The platform-specific Keychain and UDP adapters are excluded from coverage because they require device integration rather than unit-testable logic.
 
 The pre-push hook already runs the full local gate, so a separate `make validate` immediately before pushing repeats the same work.
 

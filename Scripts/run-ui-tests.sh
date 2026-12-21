@@ -6,8 +6,9 @@ ios_simulator="$1"
 tvos_simulator="$2"
 derived_data="$3"
 mode="${4:-all}"
-if [[ $# -gt 4 ]] || [[ "$mode" != all && "$mode" != ios && "$mode" != tvos ]]; then
-    echo "Usage: $0 IOS_SIMULATOR TVOS_SIMULATOR DERIVED_DATA [all|ios|tvos]" >&2
+if [[ $# -gt 4 ]] || [[ "$mode" != all && "$mode" != ios && "$mode" != ios-long &&
+    "$mode" != ios-rest && "$mode" != tvos ]]; then
+    echo "Usage: $0 IOS_SIMULATOR TVOS_SIMULATOR DERIVED_DATA [all|ios|ios-long|ios-rest|tvos]" >&2
     exit 1
 fi
 ios_pid=""
@@ -24,6 +25,28 @@ cleanup() {
 trap cleanup EXIT
 
 run_ios() {
+    # New tests run in the complementary shard unless explicitly listed here.
+    local -a long_tests=(
+        EasyFinUITests/ConnectionUITests/testCancellingProfileSetupKeepsCurrentProfileDuringQuickConnect
+        EasyFinUITests/ConnectionUITests/testCancellingProfileSetupStopsPendingPasswordSignIn
+        EasyFinUITests/ConnectionUITests/testManualAddressLoginCompletes
+        EasyFinUITests/ConnectionUITests/testMusicBrowsingAndQueue
+    )
+    local -a selections=()
+    local test_id
+    if [[ "$mode" == ios-long ]]; then
+        for test_id in "${long_tests[@]}"; do
+            selections+=("-only-testing:$test_id")
+        done
+    else
+        selections+=("-only-testing:EasyFinUITests")
+        if [[ "$mode" == ios-rest ]]; then
+            for test_id in "${long_tests[@]}"; do
+                selections+=("-skip-testing:$test_id")
+            done
+        fi
+    fi
+
     exec xcodebuild \
         -project EasyFin.xcodeproj \
         -scheme EasyFin \
@@ -31,7 +54,7 @@ run_ios() {
         -destination "id=$ios_simulator" \
         -derivedDataPath "$derived_data/ios" \
         test \
-        -only-testing:EasyFinUITests \
+        "${selections[@]}" \
         CODE_SIGNING_ALLOWED=NO \
         COMPILER_INDEX_STORE_ENABLE=NO
 }
@@ -49,8 +72,8 @@ run_tvos() {
         COMPILER_INDEX_STORE_ENABLE=NO
 }
 
-if [[ "$mode" == ios ]]; then
-    echo "==> Testing iOS UI"
+if [[ "$mode" == ios* ]]; then
+    echo "==> Testing $mode UI"
     run_ios
     exit 0
 elif [[ "$mode" == tvos ]]; then

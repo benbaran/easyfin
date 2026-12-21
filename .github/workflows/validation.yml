@@ -27,8 +27,8 @@ jobs:
       - name: Run core validation
         run: ./Scripts/validate.sh core
 
-  ios:
-    name: iPhone UI tests
+  ios_long:
+    name: iPhone longer UI tests
     runs-on: macos-15
     timeout-minutes: 30
     steps:
@@ -36,8 +36,20 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install development tools
         run: brew bundle
-      - name: Run iOS validation
-        run: ./Scripts/validate.sh ios
+      - name: Run longer iOS tests
+        run: ./Scripts/validate.sh ios-long
+
+  ios_rest:
+    name: iPhone remaining UI tests
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install development tools
+        run: brew bundle
+      - name: Run remaining iOS tests
+        run: ./Scripts/validate.sh ios-rest
 
   tvos:
     name: Apple TV UI tests
@@ -54,7 +66,7 @@ jobs:
   validate:
     name: Validate iOS and Apple TV
     if: always()
-    needs: [core, ios, tvos]
+    needs: [core, ios_long, ios_rest, tvos]
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -62,6 +74,7 @@ jobs:
       - name: Require all validation jobs
         env:
           CORE_RESULT: ${{ needs.core.result }}
-          IOS_RESULT: ${{ needs.ios.result }}
+          IOS_LONG_RESULT: ${{ needs.ios_long.result }}
+          IOS_REST_RESULT: ${{ needs.ios_rest.result }}
           TVOS_RESULT: ${{ needs.tvos.result }}
-        run: bash ./Scripts/check-validation-results.sh "$CORE_RESULT" "$IOS_RESULT" "$TVOS_RESULT"
+        run: bash ./Scripts/check-validation-results.sh "$CORE_RESULT" "$IOS_LONG_RESULT" "$IOS_REST_RESULT" "$TVOS_RESULT"
