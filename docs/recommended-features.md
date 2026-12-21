@@ -94,7 +94,7 @@ Complete App Store readiness while keeping the compact-layout improvements queue
 ## App Store readiness
 
 - [x] Required-reason API privacy manifests bundled in both apps and the Top Shelf extension
-- [ ] Verify the public support and privacy website prepared for GitHub Pages
+- [x] Verify the public support and privacy website published with GitHub Pages
 - [ ] Accessible privacy policy and support information
 - [ ] Reviewed data disclosures, distribution signing, and store assets
 - [ ] Physical-device TestFlight testing and working App Review access

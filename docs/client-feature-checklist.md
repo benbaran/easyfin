@@ -176,7 +176,7 @@ This checklist defines the intended EasyFin feature roadmap for iPhone, iPad, an
 ## App Store readiness
 
 - [x] Bundle approved UserDefaults API reasons in iOS, tvOS, and Top Shelf, with automated build-output verification.
-- [ ] Verify the public GitHub Pages support and privacy pages prepared in `docs/`.
+- [x] Verify the public GitHub Pages support and privacy pages published from `docs/`.
 - [ ] Publish a privacy policy and support information accessible inside the app.
 - [ ] Review data sent to media servers and complete App Store privacy disclosures.
 - [ ] Validate distribution signing, App Group capabilities, and complete store icon assets.
