@@ -15,8 +15,50 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: Classify changes
+    runs-on: ubuntu-latest
+    outputs:
+      docs_only: ${{ steps.classify.outputs.docs_only }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Classify pull request changes
+        id: classify
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            docs_only="$(bash ./Scripts/docs-only-changes.sh "$BASE_SHA" "$(git rev-parse HEAD)")"
+          else
+            docs_only=false
+          fi
+          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
+
+  docs:
+    name: Documentation checks
+    needs: changes
+    if: needs.changes.outputs.docs_only == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Check documentation changes
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git diff --check "$BASE_SHA" HEAD --
+          bash ./Scripts/test-docs-only-changes.sh
+          bash ./Scripts/test-validation-results.sh
+
   core:
     name: Lint and core tests
+    needs: changes
+    if: needs.changes.outputs.docs_only == 'false'
     runs-on: macos-15
     timeout-minutes: 30
     steps:
@@ -29,6 +71,8 @@ jobs:
 
   ios_long:
     name: iPhone longer UI tests
+    needs: changes
+    if: needs.changes.outputs.docs_only == 'false'
     runs-on: macos-15
     timeout-minutes: 30
     steps:
@@ -41,6 +85,8 @@ jobs:
 
   ios_rest:
     name: iPhone remaining UI tests
+    needs: changes
+    if: needs.changes.outputs.docs_only == 'false'
     runs-on: macos-15
     timeout-minutes: 30
     steps:
@@ -53,6 +99,8 @@ jobs:
 
   tvos:
     name: Apple TV UI tests
+    needs: changes
+    if: needs.changes.outputs.docs_only == 'false'
     runs-on: macos-15
     timeout-minutes: 30
     steps:
@@ -66,15 +114,21 @@ jobs:
   validate:
     name: Validate iOS and Apple TV
     if: always()
-    needs: [core, ios_long, ios_rest, tvos]
+    needs: [changes, docs, core, ios_long, ios_rest, tvos]
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Require all validation jobs
         env:
+          DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          DOCS_RESULT: ${{ needs.docs.result }}
           CORE_RESULT: ${{ needs.core.result }}
           IOS_LONG_RESULT: ${{ needs.ios_long.result }}
           IOS_REST_RESULT: ${{ needs.ios_rest.result }}
           TVOS_RESULT: ${{ needs.tvos.result }}
-        run: bash ./Scripts/check-validation-results.sh "$CORE_RESULT" "$IOS_LONG_RESULT" "$IOS_REST_RESULT" "$TVOS_RESULT"
+        run: >-
+          bash ./Scripts/check-validation-results.sh
+          "$DOCS_ONLY" "$CHANGES_RESULT" "$DOCS_RESULT" "$CORE_RESULT"
+          "$IOS_LONG_RESULT" "$IOS_REST_RESULT" "$TVOS_RESULT"
