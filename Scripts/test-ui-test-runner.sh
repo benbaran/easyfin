@@ -19,13 +19,15 @@ else
     other="EasyFin"
 fi
 touch "$MOCK_DIR/$scheme.started"
-for _ in {1..100}; do
-    [[ -f "$MOCK_DIR/$other.started" ]] && break
-    sleep 0.05
-done
-if [[ ! -f "$MOCK_DIR/$other.started" ]]; then
-    echo "$scheme did not run concurrently" >&2
-    exit 1
+if [[ "${MOCK_EXPECT_CONCURRENCY:-0}" == 1 ]]; then
+    for _ in {1..100}; do
+        [[ -f "$MOCK_DIR/$other.started" ]] && break
+        sleep 0.05
+    done
+    if [[ ! -f "$MOCK_DIR/$other.started" ]]; then
+        echo "$scheme did not run concurrently" >&2
+        exit 1
+    fi
 fi
 echo "$scheme finished"
 [[ "${MOCK_FAIL_SCHEME:-}" != "$scheme" ]]
@@ -37,7 +39,7 @@ run_case() {
     local fail_scheme="$2"
     local case_dir="$test_dir/$name"
     mkdir "$case_dir"
-    if PATH="$test_dir/bin:$PATH" MOCK_DIR="$case_dir" MOCK_FAIL_SCHEME="$fail_scheme" \
+    if PATH="$test_dir/bin:$PATH" MOCK_DIR="$case_dir" MOCK_FAIL_SCHEME="$fail_scheme" MOCK_EXPECT_CONCURRENCY=1 \
         bash "$repo_root/Scripts/run-ui-tests.sh" ios tvos "$case_dir" >"$case_dir/output" 2>&1; then
         if [[ -n "$fail_scheme" ]]; then
             echo "$name: expected the runner to fail" >&2
@@ -56,7 +58,40 @@ run_case() {
     done
 }
 
+run_single_case() {
+    local mode="$1"
+    local scheme="$2"
+    local other="$3"
+    local fail_scheme="$4"
+    local case_dir="$test_dir/$mode-${fail_scheme:-success}"
+    mkdir "$case_dir"
+    if PATH="$test_dir/bin:$PATH" MOCK_DIR="$case_dir" MOCK_FAIL_SCHEME="$fail_scheme" \
+        bash "$repo_root/Scripts/run-ui-tests.sh" ios tvos "$case_dir" "$mode" >"$case_dir/output" 2>&1; then
+        if [[ -n "$fail_scheme" ]]; then
+            echo "$mode: expected the runner to fail" >&2
+            exit 1
+        fi
+    elif [[ -z "$fail_scheme" ]]; then
+        cat "$case_dir/output" >&2
+        echo "$mode: expected the runner to succeed" >&2
+        exit 1
+    fi
+    if [[ ! -f "$case_dir/$scheme.started" || -f "$case_dir/$other.started" ]] ||
+        ! grep -q "$scheme finished" "$case_dir/output"; then
+        echo "$mode: unexpected platform execution or output" >&2
+        exit 1
+    fi
+}
+
 run_case success ""
 run_case ios-failure EasyFin
 run_case tvos-failure EasyFinTV
+run_single_case ios EasyFin EasyFinTV ""
+run_single_case ios EasyFin EasyFinTV EasyFin
+run_single_case tvos EasyFinTV EasyFin ""
+run_single_case tvos EasyFinTV EasyFin EasyFinTV
+if bash "$repo_root/Scripts/run-ui-tests.sh" ios tvos "$test_dir" invalid >"$test_dir/output" 2>&1; then
+    echo "Expected the runner to reject an invalid platform." >&2
+    exit 1
+fi
 echo "UI test runner checks passed."

@@ -5,92 +5,118 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_root"
 
-derived_data="$(mktemp -d "${TMPDIR:-/tmp}/easyfin-validation.XXXXXX")"
-trap 'rm -rf "$derived_data"' EXIT
-
-command -v swift >/dev/null || {
-    echo "Swift is required to run validation." >&2
+mode="${1:-all}"
+if [[ $# -gt 1 ]] || [[ "$mode" != all && "$mode" != core && "$mode" != ios && "$mode" != tvos ]]; then
+    echo "Usage: $0 [all|core|ios|tvos]" >&2
     exit 1
-}
+fi
+
+if [[ "$mode" == all || "$mode" == core ]]; then
+    command -v swift >/dev/null || {
+        echo "Swift is required to run validation." >&2
+        exit 1
+    }
+
+    echo "==> Checking patch whitespace"
+    git diff --check
+
+    command -v swiftlint >/dev/null || {
+        echo "SwiftLint is required. Run 'brew bundle' to install development tools." >&2
+        exit 1
+    }
+
+    echo "==> Linting Swift"
+    swiftlint lint --strict
+
+    echo "==> Checking App Transport Security settings"
+    for plist in EasyFin/Info-iOS.plist EasyFin/Info-tvOS.plist; do
+        if [[ "$(
+            /usr/libexec/PlistBuddy -c \
+                "Print :NSAppTransportSecurity:NSAllowsLocalNetworking" \
+                "$plist" 2>/dev/null
+        )" != "true" ]]; then
+            echo "$plist must allow local-network HTTP with NSAllowsLocalNetworking." >&2
+            exit 1
+        fi
+        if /usr/libexec/PlistBuddy -c \
+            "Print :NSAppTransportSecurity:NSAllowsArbitraryLoads" \
+            "$plist" >/dev/null 2>&1; then
+            echo "$plist must not allow arbitrary cleartext HTTP loads." >&2
+            exit 1
+        fi
+    done
+
+    echo "==> Testing EasyFinCore with coverage"
+    swift test --enable-code-coverage
+    "$repo_root/Scripts/check-coverage.sh"
+
+    echo "==> Testing the UI test runner"
+    bash "$repo_root/Scripts/test-ui-test-runner.sh"
+
+    echo "==> Testing privacy manifest validation"
+    bash "$repo_root/Scripts/test-privacy-manifests.sh"
+
+    echo "==> Testing required validation results"
+    bash "$repo_root/Scripts/test-validation-results.sh"
+fi
+
+if [[ "$mode" == core ]]; then
+    echo "EasyFin core validation checks passed."
+    exit 0
+fi
 
 command -v xcodebuild >/dev/null || {
     echo "Xcode is required to run validation." >&2
     exit 1
 }
 
-echo "==> Checking patch whitespace"
-git diff --check
+derived_data="$(mktemp -d "${TMPDIR:-/tmp}/easyfin-validation.XXXXXX")"
+trap 'rm -rf "$derived_data"' EXIT
 
-command -v swiftlint >/dev/null || {
-    echo "SwiftLint is required. Run 'brew bundle' to install development tools." >&2
-    exit 1
-}
-
-echo "==> Linting Swift"
-swiftlint lint --strict
-
-echo "==> Checking App Transport Security settings"
-for plist in EasyFin/Info-iOS.plist EasyFin/Info-tvOS.plist; do
-    if [[ "$(
-        /usr/libexec/PlistBuddy -c \
-            "Print :NSAppTransportSecurity:NSAllowsLocalNetworking" \
-            "$plist" 2>/dev/null
-    )" != "true" ]]; then
-        echo "$plist must allow local-network HTTP with NSAllowsLocalNetworking." >&2
+simulator=""
+if [[ "$mode" == all || "$mode" == ios ]]; then
+    simulator="$(
+        xcrun simctl list devices available -j |
+            jq -r '
+                [.devices[][] | select(
+                    .isAvailable and
+                    ((.name == "EasyFin Demo") or (.name | startswith("iPhone")))
+                )] |
+                sort_by(.name != "EasyFin Demo") |
+                .[0].udid
+            '
+    )"
+    if [[ -z "$simulator" || "$simulator" == "null" ]]; then
+        echo "No iPhone simulator is available for UI tests." >&2
         exit 1
     fi
-    if /usr/libexec/PlistBuddy -c \
-        "Print :NSAppTransportSecurity:NSAllowsArbitraryLoads" \
-        "$plist" >/dev/null 2>&1; then
-        echo "$plist must not allow arbitrary cleartext HTTP loads." >&2
+fi
+
+tvos_simulator=""
+if [[ "$mode" == all || "$mode" == tvos ]]; then
+    tvos_simulator="$(
+        xcrun simctl list devices available -j |
+            jq -r '
+                [.devices[][] | select(
+                    .isAvailable and (.name | startswith("Apple TV"))
+                )] |
+                sort_by(.name) |
+                .[0].udid
+            '
+    )"
+    if [[ -z "$tvos_simulator" || "$tvos_simulator" == "null" ]]; then
+        echo "No Apple TV simulator is available for UI tests." >&2
         exit 1
     fi
-done
-
-echo "==> Testing EasyFinCore with coverage"
-swift test --enable-code-coverage
-"$repo_root/Scripts/check-coverage.sh"
-
-echo "==> Testing the UI test runner"
-bash "$repo_root/Scripts/test-ui-test-runner.sh"
-
-echo "==> Testing privacy manifest validation"
-bash "$repo_root/Scripts/test-privacy-manifests.sh"
-
-simulator="$(
-    xcrun simctl list devices available -j |
-        jq -r '
-            [.devices[][] | select(
-                .isAvailable and
-                ((.name == "EasyFin Demo") or (.name | startswith("iPhone")))
-            )] |
-            sort_by(.name != "EasyFin Demo") |
-            .[0].udid
-        '
-)"
-if [[ -z "$simulator" || "$simulator" == "null" ]]; then
-    echo "No iPhone simulator is available for UI tests." >&2
-    exit 1
 fi
 
-tvos_simulator="$(
-    xcrun simctl list devices available -j |
-        jq -r '
-            [.devices[][] | select(
-                .isAvailable and (.name | startswith("Apple TV"))
-            )] |
-            sort_by(.name) |
-            .[0].udid
-        '
-)"
-if [[ -z "$tvos_simulator" || "$tvos_simulator" == "null" ]]; then
-    echo "No Apple TV simulator is available for UI tests." >&2
-    exit 1
-fi
-
-bash "$repo_root/Scripts/run-ui-tests.sh" "$simulator" "$tvos_simulator" "$derived_data"
+bash "$repo_root/Scripts/run-ui-tests.sh" "$simulator" "$tvos_simulator" "$derived_data" "$mode"
 
 echo "==> Checking bundled privacy manifests"
-bash "$repo_root/Scripts/check-privacy-manifests.sh" "$derived_data"
+bash "$repo_root/Scripts/check-privacy-manifests.sh" "$derived_data" "$mode"
 
-echo "All EasyFin validation checks passed."
+if [[ "$mode" == all ]]; then
+    echo "All EasyFin validation checks passed."
+else
+    echo "EasyFin $mode validation checks passed."
+fi

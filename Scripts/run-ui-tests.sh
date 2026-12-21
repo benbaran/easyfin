@@ -5,6 +5,11 @@ set -euo pipefail
 ios_simulator="$1"
 tvos_simulator="$2"
 derived_data="$3"
+mode="${4:-all}"
+if [[ $# -gt 4 ]] || [[ "$mode" != all && "$mode" != ios && "$mode" != tvos ]]; then
+    echo "Usage: $0 IOS_SIMULATOR TVOS_SIMULATOR DERIVED_DATA [all|ios|tvos]" >&2
+    exit 1
+fi
 ios_pid=""
 tvos_pid=""
 
@@ -18,29 +23,46 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "==> Testing iOS and tvOS UI in parallel"
-xcodebuild \
-    -project EasyFin.xcodeproj \
-    -scheme EasyFin \
-    -configuration Debug \
-    -destination "id=$ios_simulator" \
-    -derivedDataPath "$derived_data/ios" \
-    test \
-    -only-testing:EasyFinUITests \
-    CODE_SIGNING_ALLOWED=NO \
-    COMPILER_INDEX_STORE_ENABLE=NO >"$derived_data/ios.log" 2>&1 &
-ios_pid=$!
+run_ios() {
+    exec xcodebuild \
+        -project EasyFin.xcodeproj \
+        -scheme EasyFin \
+        -configuration Debug \
+        -destination "id=$ios_simulator" \
+        -derivedDataPath "$derived_data/ios" \
+        test \
+        -only-testing:EasyFinUITests \
+        CODE_SIGNING_ALLOWED=NO \
+        COMPILER_INDEX_STORE_ENABLE=NO
+}
 
-xcodebuild \
-    -project EasyFin.xcodeproj \
-    -scheme EasyFinTV \
-    -configuration Debug \
-    -destination "id=$tvos_simulator" \
-    -derivedDataPath "$derived_data/tvos" \
-    test \
-    -only-testing:EasyFinTVUITests \
-    CODE_SIGNING_ALLOWED=NO \
-    COMPILER_INDEX_STORE_ENABLE=NO >"$derived_data/tvos.log" 2>&1 &
+run_tvos() {
+    exec xcodebuild \
+        -project EasyFin.xcodeproj \
+        -scheme EasyFinTV \
+        -configuration Debug \
+        -destination "id=$tvos_simulator" \
+        -derivedDataPath "$derived_data/tvos" \
+        test \
+        -only-testing:EasyFinTVUITests \
+        CODE_SIGNING_ALLOWED=NO \
+        COMPILER_INDEX_STORE_ENABLE=NO
+}
+
+if [[ "$mode" == ios ]]; then
+    echo "==> Testing iOS UI"
+    run_ios
+    exit 0
+elif [[ "$mode" == tvos ]]; then
+    echo "==> Testing tvOS UI"
+    run_tvos
+    exit 0
+fi
+
+echo "==> Testing iOS and tvOS UI in parallel"
+run_ios >"$derived_data/ios.log" 2>&1 &
+ios_pid=$!
+run_tvos >"$derived_data/tvos.log" 2>&1 &
 tvos_pid=$!
 
 tvos_status=0

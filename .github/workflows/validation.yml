@@ -15,17 +15,53 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  validate:
-    name: Validate iOS and Apple TV
+  core:
+    name: Lint and core tests
     runs-on: macos-15
     timeout-minutes: 30
-
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
       - name: Install development tools
         run: brew bundle
+      - name: Run core validation
+        run: ./Scripts/validate.sh core
 
-      - name: Run validation
-        run: ./Scripts/validate.sh
+  ios:
+    name: iPhone UI tests
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install development tools
+        run: brew bundle
+      - name: Run iOS validation
+        run: ./Scripts/validate.sh ios
+
+  tvos:
+    name: Apple TV UI tests
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install development tools
+        run: brew bundle
+      - name: Run tvOS validation
+        run: ./Scripts/validate.sh tvos
+
+  validate:
+    name: Validate iOS and Apple TV
+    if: always()
+    needs: [core, ios, tvos]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Require all validation jobs
+        env:
+          CORE_RESULT: ${{ needs.core.result }}
+          IOS_RESULT: ${{ needs.ios.result }}
+          TVOS_RESULT: ${{ needs.tvos.result }}
+        run: bash ./Scripts/check-validation-results.sh "$CORE_RESULT" "$IOS_RESULT" "$TVOS_RESULT"
