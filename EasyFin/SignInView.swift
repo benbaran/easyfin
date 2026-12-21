@@ -187,7 +187,7 @@ struct SignInView: View {
                 .font(.title3)
                 .foregroundStyle(.white.opacity(0.6))
             Button("Enter details instead") {
-                isShowingServerOptions = true
+                showManualServerOptions()
             }
             .accessibilityIdentifier("manualDuringDiscoveryButton")
         }
@@ -202,7 +202,7 @@ struct SignInView: View {
             Text("This should only take a moment.")
                 .foregroundStyle(.secondary)
             Button("Enter details instead") {
-                isShowingServerOptions = true
+                showManualServerOptions()
             }
             .accessibilityIdentifier("manualDuringDiscoveryButton")
         }
@@ -248,7 +248,7 @@ struct SignInView: View {
             Text("This should only take a moment.")
                 .foregroundStyle(.secondary)
             Button("Enter details instead") {
-                isShowingServerOptions = true
+                showManualServerOptions()
             }
             .accessibilityIdentifier("manualDuringDiscoveryButton")
         }
@@ -256,6 +256,11 @@ struct SignInView: View {
         .frame(maxWidth: 560)
     }
 #endif
+
+    private func showManualServerOptions() {
+        isShowingServerOptions = true
+        appState.finishFixtureDiscoveryAfterManualEntry()
+    }
 
     private func automaticDiscoveryConfirmation(_ server: DiscoveredServer) -> some View {
         VStack(spacing: 20) {
