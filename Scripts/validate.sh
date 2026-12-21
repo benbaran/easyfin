@@ -6,8 +6,9 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_root"
 
 mode="${1:-all}"
-if [[ $# -gt 1 ]] || [[ "$mode" != all && "$mode" != core && "$mode" != ios && "$mode" != tvos ]]; then
-    echo "Usage: $0 [all|core|ios|tvos]" >&2
+if [[ $# -gt 1 ]] || [[ "$mode" != all && "$mode" != core && "$mode" != ios &&
+    "$mode" != ios-long && "$mode" != ios-rest && "$mode" != tvos ]]; then
+    echo "Usage: $0 [all|core|ios|ios-long|ios-rest|tvos]" >&2
     exit 1
 fi
 
@@ -74,7 +75,7 @@ derived_data="$(mktemp -d "${TMPDIR:-/tmp}/easyfin-validation.XXXXXX")"
 trap 'rm -rf "$derived_data"' EXIT
 
 simulator=""
-if [[ "$mode" == all || "$mode" == ios ]]; then
+if [[ "$mode" == all || "$mode" == ios* ]]; then
     simulator="$(
         xcrun simctl list devices available -j |
             jq -r '
@@ -113,7 +114,11 @@ fi
 bash "$repo_root/Scripts/run-ui-tests.sh" "$simulator" "$tvos_simulator" "$derived_data" "$mode"
 
 echo "==> Checking bundled privacy manifests"
-bash "$repo_root/Scripts/check-privacy-manifests.sh" "$derived_data" "$mode"
+privacy_mode="$mode"
+if [[ "$mode" == ios-* ]]; then
+    privacy_mode=ios
+fi
+bash "$repo_root/Scripts/check-privacy-manifests.sh" "$derived_data" "$privacy_mode"
 
 if [[ "$mode" == all ]]; then
     echo "All EasyFin validation checks passed."
