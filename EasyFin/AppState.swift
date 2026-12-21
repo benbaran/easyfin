@@ -63,6 +63,7 @@ final class AppState {
     private var fixturePlaylistItems: [String: [JellyfinItem]] = [:]
     private var fixtureLibraryFailuresRemaining = AppState.isUITestingLibrariesFailure ? 1 : 0
     private var isFixtureSessionExpiryPending = AppState.isUITestingSessionExpired
+    private let fixtureDiscoveryGate = AsyncStream<Void>.makeStream()
     private var loadGeneration = RequestGeneration()
 #if os(tvOS)
     private let topShelfStore = TopShelfStore()
@@ -200,12 +201,20 @@ final class AppState {
     private func discoverLocalServers() async throws -> [DiscoveredServer] {
         guard Self.isFixtureMode else { return try await serverDiscovery.discover() }
         if Self.isUITestingSlowDiscovery {
-            try await Task.sleep(for: .seconds(5))
+            var events = fixtureDiscoveryGate.stream.makeAsyncIterator()
+            _ = await events.next()
+            try Task.checkCancellation()
         }
         if Self.isUITestingDiscoveryFailure {
             throw JellyfinClientError.transport("Fixture discovery failure")
         }
         return Self.isUITestingNoLocalDiscovery || Self.isUITestingServerUnavailable ? [] : [Self.uiTestServer]
+    }
+
+    func finishFixtureDiscoveryAfterManualEntry() {
+        guard Self.isFixtureMode, Self.isUITestingSlowDiscovery else { return }
+        fixtureDiscoveryGate.continuation.yield(())
+        fixtureDiscoveryGate.continuation.finish()
     }
 
     func resolveServer(_ value: String) async throws -> DiscoveredServer {
