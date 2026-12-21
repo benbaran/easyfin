@@ -5,18 +5,29 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 checker="$repo_root/Scripts/check-validation-results.sh"
 
-bash "$checker" success success success success >/dev/null
-for results in "failure success success success" "success failure success success" \
-    "success success failure success" "success success success failure" \
-    "skipped success success success" "success cancelled success success" \
-    "success success skipped success" "success success success skipped"; do
-    read -r core ios_long ios_rest tvos <<<"$results"
-    if bash "$checker" "$core" "$ios_long" "$ios_rest" "$tvos" >/dev/null 2>&1; then
+bash "$checker" false success skipped success success success success >/dev/null
+bash "$checker" true success success skipped skipped skipped skipped >/dev/null
+for results in \
+    "false failure skipped success success success success" \
+    "false success success success success success success" \
+    "false success skipped failure success success success" \
+    "false success skipped success cancelled success success" \
+    "false success skipped success success skipped success" \
+    "false success skipped success success success failure" \
+    "true success failure skipped skipped skipped skipped" \
+    "true success skipped skipped skipped skipped skipped" \
+    "true success success failure skipped skipped skipped" \
+    "true success success skipped cancelled skipped skipped" \
+    "true success success skipped skipped success skipped" \
+    "true success success skipped skipped skipped failure" \
+    "invalid success skipped success success success success"; do
+    read -r mode changes docs core ios_long ios_rest tvos <<<"$results"
+    if bash "$checker" "$mode" "$changes" "$docs" "$core" "$ios_long" "$ios_rest" "$tvos" >/dev/null 2>&1; then
         echo "Expected validation to reject: $results" >&2
         exit 1
     fi
 done
-if bash "$checker" success success success >/dev/null 2>&1; then
+if bash "$checker" false success skipped success success success >/dev/null 2>&1; then
     echo "Expected validation to reject missing results." >&2
     exit 1
 fi

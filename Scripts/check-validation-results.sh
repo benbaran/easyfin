@@ -2,13 +2,21 @@
 
 set -euo pipefail
 
-if [[ $# -ne 4 ]]; then
-    echo "Usage: $0 CORE_RESULT IOS_LONG_RESULT IOS_REST_RESULT TVOS_RESULT" >&2
+if [[ $# -ne 7 ]]; then
+    echo "Usage: $0 DOCS_ONLY CHANGES_RESULT DOCS_RESULT CORE_RESULT IOS_LONG_RESULT IOS_REST_RESULT TVOS_RESULT" >&2
     exit 1
 fi
 
-echo "Core: $1; iOS long: $2; iOS rest: $3; tvOS: $4"
-if [[ "$1" != success || "$2" != success || "$3" != success || "$4" != success ]]; then
-    echo "All validation jobs must succeed." >&2
-    exit 1
+echo "Docs only: $1; changes: $2; docs: $3; core: $4; iOS long: $5; iOS rest: $6; tvOS: $7"
+if [[ "$2" == success ]]; then
+    if [[ "$1" == true && "$3" == success && "$4" == skipped &&
+        "$5" == skipped && "$6" == skipped && "$7" == skipped ]]; then
+        exit 0
+    fi
+    if [[ "$1" == false && "$3" == skipped && "$4" == success &&
+        "$5" == success && "$6" == success && "$7" == success ]]; then
+        exit 0
+    fi
 fi
+echo "The required validation jobs did not all succeed." >&2
+exit 1
