@@ -62,6 +62,9 @@ if [[ "$mode" == all || "$mode" == core ]]; then
 
     echo "==> Testing documentation change classification"
     bash "$repo_root/Scripts/test-docs-only-changes.sh"
+
+    echo "==> Testing release archive validation"
+    bash "$repo_root/Scripts/test-release-archives.sh"
 fi
 
 if [[ "$mode" == core ]]; then
@@ -124,6 +127,7 @@ fi
 bash "$repo_root/Scripts/check-privacy-manifests.sh" "$derived_data" "$privacy_mode"
 
 if [[ "$mode" == all ]]; then
+    bash "$repo_root/Scripts/validate-release.sh"
     echo "All EasyFin validation checks passed."
 else
     echo "EasyFin $mode validation checks passed."

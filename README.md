@@ -23,7 +23,7 @@ A native SwiftUI Jellyfin client for iPhone, iPad, and Apple TV.
 
 ## Requirements
 
-- Xcode 16 or newer
+- Xcode 27.2 or newer for the validated development and release toolchain
 - A Jellyfin server
 - iOS/iPadOS 17+ or tvOS 17+
 - Automatic UDP discovery works only when signed with Apple’s multicast networking entitlement; personal-team builds still support bounded HTTP discovery, manual entry, and Quick Connect
@@ -63,7 +63,9 @@ Every push will then run the same checks used by GitHub Actions. Run them manual
 make validate
 ```
 
-The validation gate checks patch whitespace, runs SwiftLint, enforces at least 85% line coverage for the testable `EasyFinCore` sources, runs the iOS and Apple TV UI tests, and checks their bundled privacy manifests. Locally, the UI suites run concurrently on separate simulators. GitHub Actions normally runs core, two complementary iOS test groups, and Apple TV checks as parallel jobs with separate logs; the required `Validate iOS and Apple TV` check passes only when all four succeed. Newly added iOS tests automatically run in the remaining-tests group. The platform-specific Keychain and UDP adapters are excluded from coverage because they require device integration rather than unit-testable logic.
+The validation gate checks patch whitespace, runs SwiftLint, enforces at least 85% line coverage for the testable `EasyFinCore` sources, runs the iOS and Apple TV UI tests, checks their bundled privacy manifests, and creates unsigned Release archives for both platforms. Locally, the UI suites run concurrently on separate simulators. GitHub Actions uses Xcode 27.2 and normally runs core, two complementary iOS test groups, Apple TV checks, and release archives as parallel jobs with separate logs; the required `Validate iOS and Apple TV` check passes only when all five succeed. Newly added iOS tests automatically run in the remaining-tests group. The platform-specific Keychain and UDP adapters are excluded from coverage because they require device integration rather than unit-testable logic.
+
+To check only the unsigned Release archives, run `make validate-release`. This verifies that both archives use the iOS or tvOS 27 SDK or newer; it does not sign or upload them. App Store distribution still requires correctly signed archives and App Store Connect validation.
 
 For pull requests changing only the [allowlisted documentation and website files](Scripts/docs-only-changes.sh), GitHub instead checks patch whitespace and its validation scripts; it does not run the app tests or check page rendering and links. Preview website changes separately. Changes to other files, including new documentation files, workflow files, and scripts, use the full CI gate. Pushes to `main` and manually triggered runs also use the full gate. The required check fails if classification or the applicable checks fail.
 

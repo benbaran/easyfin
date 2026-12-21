@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$repo_root"
+
+archive_dir="$(mktemp -d "${TMPDIR:-/tmp}/easyfin-release.XXXXXX")"
+trap 'rm -rf "$archive_dir"' EXIT
+
+archive_app() {
+    local scheme="$1"
+    local platform="$2"
+    local sdk_prefix="$3"
+    local archive="$archive_dir/$scheme.xcarchive"
+    local sdk
+
+    echo "==> Archiving $scheme for $platform without signing"
+    xcodebuild -quiet \
+        -project EasyFin.xcodeproj \
+        -scheme "$scheme" \
+        -configuration Release \
+        -destination "generic/platform=$platform" \
+        -archivePath "$archive" \
+        -derivedDataPath "$archive_dir/$scheme-build" \
+        archive \
+        CODE_SIGNING_ALLOWED=NO \
+        COMPILER_INDEX_STORE_ENABLE=NO
+
+    sdk="$(/usr/libexec/PlistBuddy -c 'Print :DTSDKName' \
+        "$archive/Products/Applications/$scheme.app/Info.plist")"
+    if [[ ! "$sdk" =~ ^${sdk_prefix}([0-9]+)(\.[0-9]+)*$ ]] ||
+        (( 10#${BASH_REMATCH[1]} < 27 )); then
+        echo "$scheme must be archived with the $platform 27 SDK or newer; found $sdk." >&2
+        exit 1
+    fi
+    echo "Verified $scheme archive SDK: $sdk"
+}
+
+archive_app EasyFin iOS iphoneos
+archive_app EasyFinTV tvOS appletvos
+echo "Unsigned release archive checks passed."
