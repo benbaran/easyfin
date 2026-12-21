@@ -4,6 +4,11 @@ set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 derived_data="${1:?Usage: check-privacy-manifests.sh DERIVED_DATA}"
+mode="${2:-all}"
+if [[ $# -gt 2 ]] || [[ "$mode" != all && "$mode" != ios && "$mode" != tvos ]]; then
+    echo "Usage: $0 DERIVED_DATA [all|ios|tvos]" >&2
+    exit 1
+fi
 
 check_manifest() {
     local source="$1"
@@ -23,9 +28,13 @@ check_manifest() {
     echo "Verified privacy manifest: $bundled"
 }
 
-check_manifest "$repo_root/EasyFin/PrivacyInfo.xcprivacy" \
-    "$derived_data/ios/Build/Products/Debug-iphonesimulator/EasyFin.app/PrivacyInfo.xcprivacy"
-check_manifest "$repo_root/EasyFinTopShelf/PrivacyInfo.xcprivacy" \
-    "$derived_data/tvos/Build/Products/Debug-appletvsimulator/EasyFinTV.app/PrivacyInfo.xcprivacy"
-check_manifest "$repo_root/EasyFinTopShelf/PrivacyInfo.xcprivacy" \
-    "$derived_data/tvos/Build/Products/Debug-appletvsimulator/EasyFinTV.app/PlugIns/EasyFinTopShelf.appex/PrivacyInfo.xcprivacy"
+if [[ "$mode" == all || "$mode" == ios ]]; then
+    check_manifest "$repo_root/EasyFin/PrivacyInfo.xcprivacy" \
+        "$derived_data/ios/Build/Products/Debug-iphonesimulator/EasyFin.app/PrivacyInfo.xcprivacy"
+fi
+if [[ "$mode" == all || "$mode" == tvos ]]; then
+    check_manifest "$repo_root/EasyFinTopShelf/PrivacyInfo.xcprivacy" \
+        "$derived_data/tvos/Build/Products/Debug-appletvsimulator/EasyFinTV.app/PrivacyInfo.xcprivacy"
+    check_manifest "$repo_root/EasyFinTopShelf/PrivacyInfo.xcprivacy" \
+        "$derived_data/tvos/Build/Products/Debug-appletvsimulator/EasyFinTV.app/PlugIns/EasyFinTopShelf.appex/PrivacyInfo.xcprivacy"
+fi

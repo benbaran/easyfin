@@ -27,11 +27,46 @@ for manifest in "$ios_manifest" "$tv_manifest" "$extension_manifest"; do
     mv "$manifest.saved" "$manifest"
 done
 
+mv "$tv_manifest" "$tv_manifest.saved"
+bash "$repo_root/Scripts/check-privacy-manifests.sh" "$test_dir" ios >"$test_dir/output" 2>&1
+if bash "$repo_root/Scripts/check-privacy-manifests.sh" "$test_dir" tvos >"$test_dir/output" 2>&1; then
+    echo "Expected tvOS validation to reject a missing app manifest." >&2
+    exit 1
+fi
+grep -Fq "Required privacy manifest is missing: $tv_manifest" "$test_dir/output"
+mv "$tv_manifest.saved" "$tv_manifest"
+
+mv "$extension_manifest" "$extension_manifest.saved"
+if bash "$repo_root/Scripts/check-privacy-manifests.sh" "$test_dir" tvos >"$test_dir/output" 2>&1; then
+    echo "Expected tvOS validation to reject a missing extension manifest." >&2
+    exit 1
+fi
+grep -Fq "Required privacy manifest is missing: $extension_manifest" "$test_dir/output"
+mv "$extension_manifest.saved" "$extension_manifest"
+
+mv "$ios_manifest" "$ios_manifest.saved"
+bash "$repo_root/Scripts/check-privacy-manifests.sh" "$test_dir" tvos >"$test_dir/output" 2>&1
+if bash "$repo_root/Scripts/check-privacy-manifests.sh" "$test_dir" ios >"$test_dir/output" 2>&1; then
+    echo "Expected iOS validation to reject a missing app manifest." >&2
+    exit 1
+fi
+grep -Fq "Required privacy manifest is missing: $ios_manifest" "$test_dir/output"
+mv "$ios_manifest.saved" "$ios_manifest"
+
 cp "$repo_root/EasyFin/PrivacyInfo.xcprivacy" "$extension_manifest"
 if bash "$repo_root/Scripts/check-privacy-manifests.sh" "$test_dir" >"$test_dir/output" 2>&1; then
     echo "Expected validation to reject incorrect extension declarations." >&2
     exit 1
 fi
 grep -Fq "Bundled privacy manifest differs from its source: $extension_manifest" "$test_dir/output"
+if bash "$repo_root/Scripts/check-privacy-manifests.sh" "$test_dir" tvos >"$test_dir/output" 2>&1; then
+    echo "Expected tvOS validation to reject incorrect extension declarations." >&2
+    exit 1
+fi
+grep -Fq "Bundled privacy manifest differs from its source: $extension_manifest" "$test_dir/output"
+if bash "$repo_root/Scripts/check-privacy-manifests.sh" "$test_dir" invalid >"$test_dir/output" 2>&1; then
+    echo "Expected validation to reject an invalid platform." >&2
+    exit 1
+fi
 
 echo "Privacy manifest validation tests passed."

@@ -57,13 +57,15 @@ Install the local pre-push gate once per clone:
 make install-hooks
 ```
 
-Every push will then run the same validation used by GitHub Actions. Run it manually at any time:
+Every push will then run the same checks used by GitHub Actions. Run them manually at any time:
 
 ```sh
 make validate
 ```
 
-The validation gate checks patch whitespace, runs SwiftLint, enforces at least 85% line coverage for the testable `EasyFinCore` sources, and runs the iOS and Apple TV UI tests concurrently on separate simulators. The platform-specific Keychain and UDP adapters are excluded from the coverage calculation because they require device integration rather than unit-testable logic. `main` requires the `Validate iOS and Apple TV` GitHub Actions check to pass before merge.
+The validation gate checks patch whitespace, runs SwiftLint, enforces at least 85% line coverage for the testable `EasyFinCore` sources, runs the iOS and Apple TV UI tests, and checks their bundled privacy manifests. Locally, the UI suites run concurrently on separate simulators. GitHub Actions runs core, iOS, and Apple TV checks as parallel jobs with separate logs; the required `Validate iOS and Apple TV` check passes only when all three succeed. The platform-specific Keychain and UDP adapters are excluded from coverage because they require device integration rather than unit-testable logic.
+
+The pre-push hook already runs the full local gate, so a separate `make validate` immediately before pushing repeats the same work.
 
 To run the Apple TV remote navigation tests, choose an available tvOS simulator from `xcrun simctl list devices available` and substitute its identifier:
 
