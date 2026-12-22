@@ -114,4 +114,67 @@ if bash "$repo_root/Scripts/run-ui-tests.sh" ios tvos "$test_dir" invalid >"$tes
     echo "Expected the runner to reject an invalid platform." >&2
     exit 1
 fi
+
+mkdir "$test_dir/selection-bin"
+cat >"$test_dir/devices.json" <<'EOF'
+{
+  "devices": {
+    "com.apple.CoreSimulator.SimRuntime.iOS-27-0": [
+      {"name": "EasyFin Demo", "udid": "demo", "isAvailable": true}
+    ],
+    "com.apple.CoreSimulator.SimRuntime.iOS-27-2": [
+      {"name": "iPhone 17", "udid": "new", "isAvailable": true}
+    ]
+  }
+}
+EOF
+cat >"$test_dir/selection-bin/xcrun" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+[[ "$*" == "simctl list devices available -j" ]]
+cat "$MOCK_DEVICES"
+EOF
+cat >"$test_dir/selection-bin/xcodebuild" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        -destination) echo "$2" >"$MOCK_DESTINATION"; shift ;;
+        -derivedDataPath) derived_data="$2"; shift ;;
+    esac
+    shift
+done
+manifest="$derived_data/Build/Products/Debug-iphonesimulator/EasyFin.app/PrivacyInfo.xcprivacy"
+mkdir -p "$(dirname "$manifest")"
+cp "$MOCK_REPO/EasyFin/PrivacyInfo.xcprivacy" "$manifest"
+EOF
+chmod +x "$test_dir/selection-bin/xcrun" "$test_dir/selection-bin/xcodebuild"
+
+run_selection_case() {
+    local name="$1"
+    local runtime="$2"
+    local destination="$3"
+    local output="$test_dir/$name.output"
+    if PATH="$test_dir/selection-bin:$PATH" MOCK_DEVICES="$test_dir/devices.json" \
+        MOCK_DESTINATION="$test_dir/$name.destination" MOCK_REPO="$repo_root" \
+        EASYFIN_IOS_SIMULATOR_RUNTIME="$runtime" \
+        bash "$repo_root/Scripts/validate.sh" ios >"$output" 2>&1; then
+        if [[ -z "$destination" ]] || [[ "$(cat "$test_dir/$name.destination")" != "id=$destination" ]]; then
+            echo "$name: selected the wrong simulator." >&2
+            exit 1
+        fi
+    elif [[ -n "$destination" ]]; then
+        cat "$output" >&2
+        echo "$name: expected simulator validation to succeed." >&2
+        exit 1
+    elif ! grep -Fq "No iPhone simulator is available for UI tests with runtime $runtime." "$output"; then
+        cat "$output" >&2
+        echo "$name: missing runtime error." >&2
+        exit 1
+    fi
+}
+
+run_selection_case default "" demo
+run_selection_case pinned com.apple.CoreSimulator.SimRuntime.iOS-27-2 new
+run_selection_case unavailable com.apple.CoreSimulator.SimRuntime.iOS-27-3 ""
 echo "UI test runner checks passed."

@@ -84,8 +84,9 @@ simulator=""
 if [[ "$mode" == all || "$mode" == ios* ]]; then
     simulator="$(
         xcrun simctl list devices available -j |
-            jq -r '
-                [.devices[][] | select(
+            jq -r --arg runtime "${EASYFIN_IOS_SIMULATOR_RUNTIME:-}" '
+                [.devices | to_entries[] |
+                select($runtime == "" or .key == $runtime) | .value[] | select(
                     .isAvailable and
                     ((.name == "EasyFin Demo") or (.name | startswith("iPhone")))
                 )] |
@@ -94,9 +95,10 @@ if [[ "$mode" == all || "$mode" == ios* ]]; then
             '
     )"
     if [[ -z "$simulator" || "$simulator" == "null" ]]; then
-        echo "No iPhone simulator is available for UI tests." >&2
+        echo "No iPhone simulator is available for UI tests${EASYFIN_IOS_SIMULATOR_RUNTIME:+ with runtime $EASYFIN_IOS_SIMULATOR_RUNTIME}." >&2
         exit 1
     fi
+    echo "==> Using iPhone simulator: $simulator"
 fi
 
 tvos_simulator=""
