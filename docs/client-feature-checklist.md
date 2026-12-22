@@ -180,6 +180,7 @@ Work through these groups in order; mark items complete only after verification.
 ### 1. Stabilize validation
 
 - [ ] Investigate and resolve intermittent iPhone simulator launch failures and Apple TV focus-test failures; verify reliable required CI checks.
+  - iPhone test steps have a shorter timeout than their jobs to leave cleanup time; this does not resolve the underlying failures.
 
 ### 2. Finish the user experience
 

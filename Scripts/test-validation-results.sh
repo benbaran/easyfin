@@ -34,4 +34,21 @@ if bash "$checker" false success skipped success success success success >/dev/n
     echo "Expected validation to reject missing results." >&2
     exit 1
 fi
+ruby - "$repo_root/.github/workflows/validation.yml" <<'RUBY'
+require "yaml"
+
+jobs = YAML.load_file(ARGV.fetch(0)).fetch("jobs")
+{ "ios_long" => "ios-long", "ios_rest" => "ios-rest" }.each do |name, mode|
+  job = jobs.fetch(name)
+  step = job.fetch("steps").find { |item| item["run"] == "./Scripts/validate.sh #{mode}" }
+  abort "#{name}: missing iPhone validation step" unless step
+
+  job_timeout = job.fetch("timeout-minutes")
+  step_timeout = step.fetch("timeout-minutes")
+  unless job_timeout.is_a?(Integer) && step_timeout.is_a?(Integer) &&
+      step_timeout.positive? && job_timeout - step_timeout >= 5 && !step["continue-on-error"]
+    abort "#{name}: validation must fail on timeout and leave at least five minutes for cleanup"
+  end
+end
+RUBY
 echo "Validation result checks passed."
