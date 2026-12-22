@@ -97,6 +97,7 @@ Work through the [MVP submission checklist](client-feature-checklist.md#mvp-app-
 in order and update it as work is verified.
 
 - [ ] Stabilize required CI, including intermittent iPhone launch and Apple TV focus-test failures
+  - iPhone test steps have a bounded timeout; the intermittent failures still need investigation
 - [ ] Finish in-app privacy and support access, core workflows, layouts, and accessibility
 - [ ] Sign and upload distribution builds and test them on physical devices through TestFlight
 - [ ] Complete privacy disclosures, store metadata, and App Review access
