@@ -49,6 +49,7 @@ struct SignInView: View {
                     if let message = localError ?? appState.errorMessage {
                         connectionError(message, title: "We couldn't connect")
                     }
+                    HelpAndPrivacyButton()
                 }
                 .padding()
             }
@@ -87,6 +88,7 @@ struct SignInView: View {
                 if let message = localError ?? appState.errorMessage {
                     connectionError(message, title: "We couldn't sign you in")
                 }
+                HelpAndPrivacyButton()
             }
             .padding()
         }
@@ -138,6 +140,7 @@ struct SignInView: View {
                         if onCancel != nil {
                             cancelProfileSetupButton
                         }
+                        HelpAndPrivacyButton()
                     }
                     .padding(.vertical, 80)
                 }
