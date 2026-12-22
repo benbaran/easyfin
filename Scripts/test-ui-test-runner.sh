@@ -2,6 +2,8 @@
 
 set -euo pipefail
 
+unset EASYFIN_UI_TEST_RESULTS_DIR
+
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 test_dir="$(mktemp -d "${TMPDIR:-/tmp}/easyfin-ui-runner-test.XXXXXX")"
 trap 'rm -rf "$test_dir"' EXIT
@@ -16,6 +18,14 @@ if [[ "${MOCK_EXPECT_CONCURRENCY:-0}" != 1 ]]; then
 fi
 while [[ "$1" != "-scheme" ]]; do shift; done
 scheme="$2"
+if [[ -n "${EASYFIN_UI_TEST_RESULTS_DIR:-}" ]]; then
+    case "$scheme" in
+        EasyFin) result="$EASYFIN_UI_TEST_RESULTS_DIR/ios.xcresult" ;;
+        EasyFinTV) result="$EASYFIN_UI_TEST_RESULTS_DIR/tvos.xcresult" ;;
+    esac
+    mkdir "$result"
+    echo "test result" >"$result/data"
+fi
 if [[ "$scheme" == "EasyFin" ]]; then
     other="EasyFinTV"
 else
@@ -97,6 +107,35 @@ run_single_case ios-rest EasyFin EasyFinTV ""
 run_single_case ios-rest EasyFin EasyFinTV EasyFin
 run_single_case tvos EasyFinTV EasyFin ""
 run_single_case tvos EasyFinTV EasyFin EasyFinTV
+for mode in ios-long ios-rest tvos; do
+    case_dir="$test_dir/results-$mode"
+    mkdir "$case_dir"
+    result_dir="$case_dir/results"
+    if [[ "$mode" == tvos ]]; then
+        scheme=EasyFinTV
+        bundle=tvos.xcresult
+    else
+        scheme=EasyFin
+        bundle=ios.xcresult
+    fi
+    if PATH="$test_dir/bin:$PATH" MOCK_DIR="$case_dir" MOCK_FAIL_SCHEME="$scheme" \
+        EASYFIN_UI_TEST_RESULTS_DIR="$result_dir" \
+        bash "$repo_root/Scripts/run-ui-tests.sh" ios tvos "$case_dir" "$mode" >"$case_dir/output" 2>&1; then
+        echo "$mode: expected failed tests to remain failed." >&2
+        exit 1
+    fi
+    if [[ ! -f "$result_dir/$bundle/data" ]] ||
+        ! grep -Fxq -- '-resultBundlePath' "$case_dir/args" ||
+        ! grep -Fxq -- "$result_dir/$bundle" "$case_dir/args"; then
+        echo "$mode: missing retained test result." >&2
+        exit 1
+    fi
+done
+if grep -Fxq -- '-resultBundlePath' "$test_dir/ios-success/args" ||
+    grep -Fxq -- '-resultBundlePath' "$test_dir/tvos-success/args"; then
+    echo "UI test results should use Xcode's default location unless configured." >&2
+    exit 1
+fi
 if ! grep -Fxq -- '-only-testing:EasyFinUITests' "$test_dir/ios-success/args" ||
     grep -q '^-skip-testing:' "$test_dir/ios-success/args"; then
     echo "Full iPhone validation must run the complete suite." >&2

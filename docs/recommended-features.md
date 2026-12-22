@@ -98,6 +98,7 @@ in order and update it as work is verified.
 
 - [ ] Stabilize required CI, including intermittent iPhone launch and Apple TV focus-test failures
   - iPhone test steps have a bounded timeout; the intermittent failures still need investigation
+  - Capture failed UI test result bundles when available to help identify the remaining failures
 - [x] Make privacy and support information accessible before sign-in and under Profile on iPhone, iPad, and Apple TV
 - [ ] Verify core workflows, layouts, and accessibility
 - [ ] Sign and upload distribution builds and test them on physical devices through TestFlight

@@ -86,8 +86,19 @@ jobs:
       - name: Install development tools
         run: brew bundle
       - name: Run longer iOS tests
+        id: ui_tests
         timeout-minutes: 25
+        env:
+          EASYFIN_UI_TEST_RESULTS_DIR: ${{ runner.temp }}/easyfin-ui-results
         run: ./Scripts/validate.sh ios-long
+      - name: Upload failed iPhone test results
+        if: failure() && steps.ui_tests.outcome == 'failure'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: iphone-longer-ui-test-results
+          path: ${{ runner.temp }}/easyfin-ui-results/
+          retention-days: 7
+          if-no-files-found: warn
 
   ios_rest:
     name: iPhone remaining UI tests
@@ -104,8 +115,19 @@ jobs:
       - name: Install development tools
         run: brew bundle
       - name: Run remaining iOS tests
+        id: ui_tests
         timeout-minutes: 25
+        env:
+          EASYFIN_UI_TEST_RESULTS_DIR: ${{ runner.temp }}/easyfin-ui-results
         run: ./Scripts/validate.sh ios-rest
+      - name: Upload failed iPhone test results
+        if: failure() && steps.ui_tests.outcome == 'failure'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: iphone-remaining-ui-test-results
+          path: ${{ runner.temp }}/easyfin-ui-results/
+          retention-days: 7
+          if-no-files-found: warn
 
   tvos:
     name: Apple TV UI tests
@@ -121,7 +143,19 @@ jobs:
       - name: Install development tools
         run: brew bundle
       - name: Run tvOS validation
+        id: ui_tests
+        timeout-minutes: 25
+        env:
+          EASYFIN_UI_TEST_RESULTS_DIR: ${{ runner.temp }}/easyfin-ui-results
         run: ./Scripts/validate.sh tvos
+      - name: Upload failed Apple TV test results
+        if: failure() && steps.ui_tests.outcome == 'failure'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: apple-tv-ui-test-results
+          path: ${{ runner.temp }}/easyfin-ui-results/
+          retention-days: 7
+          if-no-files-found: warn
 
   release:
     name: Unsigned release archives

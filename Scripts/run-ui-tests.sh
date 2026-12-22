@@ -24,6 +24,10 @@ cleanup() {
 }
 trap cleanup EXIT
 
+if [[ -n "${EASYFIN_UI_TEST_RESULTS_DIR:-}" ]]; then
+    mkdir -p "$EASYFIN_UI_TEST_RESULTS_DIR"
+fi
+
 run_ios() {
     # New tests run in the complementary shard unless explicitly listed here.
     local -a long_tests=(
@@ -33,7 +37,11 @@ run_ios() {
         EasyFinUITests/ConnectionUITests/testMusicBrowsingAndQueue
     )
     local -a selections=()
+    local -a result_args=()
     local test_id
+    if [[ -n "${EASYFIN_UI_TEST_RESULTS_DIR:-}" ]]; then
+        result_args=(-resultBundlePath "$EASYFIN_UI_TEST_RESULTS_DIR/ios.xcresult")
+    fi
     if [[ "$mode" == ios-long ]]; then
         for test_id in "${long_tests[@]}"; do
             selections+=("-only-testing:$test_id")
@@ -55,11 +63,16 @@ run_ios() {
         -derivedDataPath "$derived_data/ios" \
         test \
         "${selections[@]}" \
+        ${result_args[@]+"${result_args[@]}"} \
         CODE_SIGNING_ALLOWED=NO \
         COMPILER_INDEX_STORE_ENABLE=NO
 }
 
 run_tvos() {
+    local -a result_args=()
+    if [[ -n "${EASYFIN_UI_TEST_RESULTS_DIR:-}" ]]; then
+        result_args=(-resultBundlePath "$EASYFIN_UI_TEST_RESULTS_DIR/tvos.xcresult")
+    fi
     exec xcodebuild \
         -project EasyFin.xcodeproj \
         -scheme EasyFinTV \
@@ -68,6 +81,7 @@ run_tvos() {
         -derivedDataPath "$derived_data/tvos" \
         test \
         -only-testing:EasyFinTVUITests \
+        ${result_args[@]+"${result_args[@]}"} \
         CODE_SIGNING_ALLOWED=NO \
         COMPILER_INDEX_STORE_ENABLE=NO
 }
