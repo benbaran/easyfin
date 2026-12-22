@@ -62,6 +62,9 @@ if [[ "$mode" == all || "$mode" == core ]]; then
 
     echo "==> Testing documentation change classification"
     bash "$repo_root/Scripts/test-docs-only-changes.sh"
+
+    echo "==> Testing release archive validation"
+    bash "$repo_root/Scripts/test-release-archives.sh"
 fi
 
 if [[ "$mode" == core ]]; then
@@ -81,8 +84,9 @@ simulator=""
 if [[ "$mode" == all || "$mode" == ios* ]]; then
     simulator="$(
         xcrun simctl list devices available -j |
-            jq -r '
-                [.devices[][] | select(
+            jq -r --arg runtime "${EASYFIN_IOS_SIMULATOR_RUNTIME:-}" '
+                [.devices | to_entries[] |
+                select($runtime == "" or .key == $runtime) | .value[] | select(
                     .isAvailable and
                     ((.name == "EasyFin Demo") or (.name | startswith("iPhone")))
                 )] |
@@ -91,9 +95,10 @@ if [[ "$mode" == all || "$mode" == ios* ]]; then
             '
     )"
     if [[ -z "$simulator" || "$simulator" == "null" ]]; then
-        echo "No iPhone simulator is available for UI tests." >&2
+        echo "No iPhone simulator is available for UI tests${EASYFIN_IOS_SIMULATOR_RUNTIME:+ with runtime $EASYFIN_IOS_SIMULATOR_RUNTIME}." >&2
         exit 1
     fi
+    echo "==> Using iPhone simulator: $simulator"
 fi
 
 tvos_simulator=""
@@ -124,6 +129,7 @@ fi
 bash "$repo_root/Scripts/check-privacy-manifests.sh" "$derived_data" "$privacy_mode"
 
 if [[ "$mode" == all ]]; then
+    bash "$repo_root/Scripts/validate-release.sh"
     echo "All EasyFin validation checks passed."
 else
     echo "EasyFin $mode validation checks passed."

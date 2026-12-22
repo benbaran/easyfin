@@ -97,4 +97,5 @@ Complete App Store readiness while keeping the compact-layout improvements queue
 - [x] Verify the public support and privacy website published with GitHub Pages
 - [ ] Accessible privacy policy and support information
 - [ ] Reviewed data disclosures, distribution signing, and store assets
+- [ ] Sign and upload iPhone and Apple TV distribution archives using a current App Store SDK
 - [ ] Physical-device TestFlight testing and working App Review access

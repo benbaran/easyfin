@@ -180,6 +180,7 @@ This checklist defines the intended EasyFin feature roadmap for iPhone, iPad, an
 - [ ] Publish a privacy policy and support information accessible inside the app.
 - [ ] Review data sent to media servers and complete App Store privacy disclosures.
 - [ ] Validate distribution signing, App Group capabilities, and complete store icon assets.
+- [ ] Sign and upload iOS and tvOS distribution archives using an SDK accepted by App Store Connect.
 - [ ] Test release builds on physical iPhone, iPad, and Apple TV devices through TestFlight.
 - [ ] Prepare authorized review media, working reviewer access, screenshots, and store metadata.
 
