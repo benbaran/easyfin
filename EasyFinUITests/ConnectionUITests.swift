@@ -3,6 +3,57 @@ import XCTest
 
 final class ConnectionUITests: XCTestCase {
     @MainActor
+    func testHelpAndPrivacyBeforeAndAfterSignIn() {
+        let app = launchApp()
+        let help = app.buttons["helpAndPrivacyButton"]
+        XCTAssertTrue(help.waitForExistence(timeout: 10))
+        help.tap()
+        XCTAssertTrue(app.buttons["helpLink-support"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["helpLink-privacy"].exists)
+        app.buttons["helpDoneButton"].tap()
+
+        app.buttons["confirmDiscoveredServerButton"].tap()
+        XCTAssertTrue(help.waitForExistence(timeout: 5))
+        help.tap()
+        XCTAssertTrue(app.buttons["helpLink-privacy"].waitForExistence(timeout: 5))
+        app.buttons["helpDoneButton"].tap()
+        app.buttons["moreSignInOptionsButton"].tap()
+        app.buttons["quickConnectButton"].tap()
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            let sidebar = app.buttons["ToggleSideBar"]
+            XCTAssertTrue(sidebar.waitForExistence(timeout: 10))
+            sidebar.tap()
+            app.cells["person.crop.circle"].tap()
+        } else {
+            app.tabBars.buttons["Profile"].tap()
+        }
+        XCTAssertTrue(help.waitForExistence(timeout: 10))
+        if !help.isHittable { app.swipeUp() }
+        help.tap()
+        XCTAssertTrue(app.buttons["helpLink-support"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["helpLink-privacy"].exists)
+        app.buttons["helpDoneButton"].tap()
+    }
+
+    @MainActor
+    func testHelpDoesNotInterruptPendingSignIn() {
+        let app = launchApp(extraArguments: ["-ui-testing-slow-profile-authentication"])
+        signInWithQuickConnect(app)
+        app.tabBars.buttons["Profile"].tap()
+        let addProfile = app.buttons["add-profile"]
+        XCTAssertTrue(addProfile.waitForExistence(timeout: 10))
+        addProfile.tap()
+        app.buttons["confirmDiscoveredServerButton"].tap()
+        app.buttons["moreSignInOptionsButton"].tap()
+        app.buttons["quickConnectButton"].tap()
+        XCTAssertTrue(app.staticTexts["Enter this code on another device"].waitForExistence(timeout: 5))
+        app.scrollViews.buttons["helpAndPrivacyButton"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["helpLink-support"].waitForExistence(timeout: 5))
+        app.buttons["helpDoneButton"].tap()
+        XCTAssertTrue(addProfile.waitForExistence(timeout: 15))
+    }
+
+    @MainActor
     func testFirstOpenShowsDeterministicDiscoveredServer() throws {
         let app = launchApp()
 

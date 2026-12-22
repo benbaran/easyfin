@@ -185,7 +185,7 @@ Work through these groups in order; mark items complete only after verification.
 ### 2. Finish the user experience
 
 - [x] Verify the public GitHub Pages support and privacy pages published from `docs/`.
-- [ ] Make privacy and support information accessible in the app, including before sign-in and on Apple TV.
+- [x] Make privacy and support information accessible in the app, including before sign-in and on Apple TV.
 - [ ] Verify sign-in, browsing, playback, recovery, and compact layouts across supported devices.
 - [ ] Review Dynamic Type, touch targets, VoiceOver, and Apple TV remote navigation across core workflows.
 

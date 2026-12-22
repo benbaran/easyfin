@@ -75,6 +75,10 @@ struct AccountView: View {
                         isConfirmingSignOut = true
                     }
                 }
+
+                Section {
+                    HelpAndPrivacyButton()
+                }
             }
             .navigationTitle("Profile")
             .confirmationDialog(

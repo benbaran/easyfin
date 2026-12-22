@@ -33,6 +33,7 @@
 		100000000000000000000018 /* EasyFin/BrowseViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000023 /* EasyFin/BrowseViews.swift */; };
 		100000000000000000000019 /* Sources/EasyFinCore/UserFacingError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000024 /* Sources/EasyFinCore/UserFacingError.swift */; };
 		10000000000000000000001A /* Sources/EasyFinCore/ClientIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000027 /* Sources/EasyFinCore/ClientIdentity.swift */; };
+		10000000000000000000001B /* EasyFin/HelpAndPrivacyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000002A /* EasyFin/HelpAndPrivacyView.swift */; };
 		110000000000000000000001 /* EasyFin/EasyFinApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000001 /* EasyFin/EasyFinApp.swift */; };
 		110000000000000000000002 /* EasyFin/AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000002 /* EasyFin/AppState.swift */; };
 		110000000000000000000003 /* EasyFin/ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000003 /* EasyFin/ContentView.swift */; };
@@ -59,6 +60,7 @@
 		110000000000000000000018 /* EasyFin/BrowseViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000023 /* EasyFin/BrowseViews.swift */; };
 		110000000000000000000019 /* Sources/EasyFinCore/UserFacingError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000024 /* Sources/EasyFinCore/UserFacingError.swift */; };
 		11000000000000000000001A /* Sources/EasyFinCore/ClientIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000027 /* Sources/EasyFinCore/ClientIdentity.swift */; };
+		11000000000000000000001B /* EasyFin/HelpAndPrivacyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000002A /* EasyFin/HelpAndPrivacyView.swift */; };
 		120000000000000000000001 /* EasyFinUITests/ConnectionUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000016 /* EasyFinUITests/ConnectionUITests.swift */; };
 		120000000000000000000002 /* EasyFinTVUITests/NavigationUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000025 /* EasyFinTVUITests/NavigationUITests.swift */; };
 		130000000000000000000001 /* EasyFin/Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000019 /* EasyFin/Assets.xcassets */; };
@@ -107,6 +109,7 @@
 		200000000000000000000007 /* EasyFin/PlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EasyFin/PlayerView.swift; sourceTree = SOURCE_ROOT; };
 		200000000000000000000008 /* EasyFin/SearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EasyFin/SearchView.swift; sourceTree = SOURCE_ROOT; };
 		200000000000000000000009 /* EasyFin/AccountView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EasyFin/AccountView.swift; sourceTree = SOURCE_ROOT; };
+		20000000000000000000002A /* EasyFin/HelpAndPrivacyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EasyFin/HelpAndPrivacyView.swift; sourceTree = SOURCE_ROOT; };
 		20000000000000000000000A /* Sources/EasyFinCore/Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/EasyFinCore/Models.swift; sourceTree = SOURCE_ROOT; };
 		20000000000000000000000B /* Sources/EasyFinCore/JellyfinClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/EasyFinCore/JellyfinClient.swift; sourceTree = SOURCE_ROOT; };
 		20000000000000000000000C /* Sources/EasyFinCore/CredentialStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/EasyFinCore/CredentialStore.swift; sourceTree = SOURCE_ROOT; };
@@ -207,6 +210,7 @@
 				200000000000000000000007 /* EasyFin/PlayerView.swift */,
 				200000000000000000000008 /* EasyFin/SearchView.swift */,
 				200000000000000000000009 /* EasyFin/AccountView.swift */,
+				20000000000000000000002A /* EasyFin/HelpAndPrivacyView.swift */,
 				200000000000000000000019 /* EasyFin/Assets.xcassets */,
 				200000000000000000000022 /* EasyFin/PlaylistViews.swift */,
 				200000000000000000000023 /* EasyFin/BrowseViews.swift */,
@@ -452,6 +456,7 @@
 				100000000000000000000007 /* EasyFin/PlayerView.swift in Sources */,
 				100000000000000000000008 /* EasyFin/SearchView.swift in Sources */,
 				100000000000000000000009 /* EasyFin/AccountView.swift in Sources */,
+				10000000000000000000001B /* EasyFin/HelpAndPrivacyView.swift in Sources */,
 				10000000000000000000000A /* Sources/EasyFinCore/Models.swift in Sources */,
 				10000000000000000000000B /* Sources/EasyFinCore/JellyfinClient.swift in Sources */,
 				10000000000000000000000C /* Sources/EasyFinCore/CredentialStore.swift in Sources */,
@@ -485,6 +490,7 @@
 				110000000000000000000007 /* EasyFin/PlayerView.swift in Sources */,
 				110000000000000000000008 /* EasyFin/SearchView.swift in Sources */,
 				110000000000000000000009 /* EasyFin/AccountView.swift in Sources */,
+				11000000000000000000001B /* EasyFin/HelpAndPrivacyView.swift in Sources */,
 				11000000000000000000000A /* Sources/EasyFinCore/Models.swift in Sources */,
 				11000000000000000000000B /* Sources/EasyFinCore/JellyfinClient.swift in Sources */,
 				11000000000000000000000C /* Sources/EasyFinCore/CredentialStore.swift in Sources */,

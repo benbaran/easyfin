@@ -1,6 +1,46 @@
+import CoreImage
+import UIKit
 import XCTest
 
 final class NavigationUITests: XCTestCase {
+    @MainActor
+    func testHelpAndPrivacyBeforeAndAfterSignIn() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-testing", "-ApplePersistenceIgnoreState", "YES"]
+        app.launch()
+        let server = app.buttons["confirmDiscoveredServerButton"]
+        XCTAssertTrue(server.waitForExistence(timeout: 10))
+        let help = app.buttons["helpAndPrivacyButton"]
+        moveDownUntilFocused(help)
+        XCUIRemote.shared.press(.select)
+
+        let support = app.images["helpCode-support"]
+        let privacy = app.images["helpCode-privacy"]
+        XCTAssertTrue(support.waitForExistence(timeout: 10))
+        XCTAssertTrue(privacy.exists)
+        XCTAssertEqual(try decodedCode(support), "https://benbaran.github.io/easyfin/#support")
+        XCTAssertEqual(try decodedCode(privacy), "https://benbaran.github.io/easyfin/privacy.html")
+        XCTAssertFalse(app.staticTexts["https://benbaran.github.io/easyfin/privacy.html"].exists)
+        let details = app.buttons["helpDetailsButton"]
+        moveDownUntilFocused(details)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.staticTexts["helpAddress-privacy"].waitForExistence(timeout: 5))
+        XCUIRemote.shared.press(.menu)
+
+        moveUpUntilFocused(server)
+        XCUIRemote.shared.press(.select)
+        focusHomeTab(in: app)
+        for _ in 0..<4 { XCUIRemote.shared.press(.right) }
+        assertFocused(app.buttons["Profile"])
+        let helpCell = app.cells.containing(.button, identifier: "helpAndPrivacyButton").firstMatch
+        moveDownUntilFocused(helpCell)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.images["helpCode-support"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.images["helpCode-privacy"].exists)
+        XCUIRemote.shared.press(.menu)
+    }
+
     @MainActor
     func testPreviouslyAttemptedDiscoveryStillFindsServer() {
         let app = XCUIApplication()
@@ -320,6 +360,17 @@ final class NavigationUITests: XCTestCase {
         XCTAssertTrue(app.buttons["confirmDiscoveredServerButton"].waitForExistence(timeout: 10))
         XCUIRemote.shared.press(.select)
         return app
+    }
+
+    @MainActor
+    private func decodedCode(_ element: XCUIElement) throws -> String? {
+        let image = try XCTUnwrap(element.screenshot().image.cgImage)
+        let detector = try XCTUnwrap(CIDetector(
+            ofType: CIDetectorTypeQRCode,
+            context: nil,
+            options: [CIDetectorAccuracy: CIDetectorAccuracyHigh]
+        ))
+        return (detector.features(in: CIImage(cgImage: image)).first as? CIQRCodeFeature)?.messageString
     }
 
     @MainActor
