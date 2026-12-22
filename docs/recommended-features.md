@@ -93,9 +93,10 @@ Complete App Store readiness while keeping the compact-layout improvements queue
 
 ## App Store readiness
 
-- [x] Required-reason API privacy manifests bundled in both apps and the Top Shelf extension
-- [x] Verify the public support and privacy website published with GitHub Pages
-- [ ] Accessible privacy policy and support information
-- [ ] Reviewed data disclosures, distribution signing, and store assets
-- [ ] Sign and upload iPhone and Apple TV distribution archives using a current App Store SDK
-- [ ] Physical-device TestFlight testing and working App Review access
+Work through the [MVP submission checklist](client-feature-checklist.md#mvp-app-store-submission-checklist)
+in order and update it as work is verified.
+
+- [ ] Stabilize required CI, including intermittent iPhone launch and Apple TV focus-test failures
+- [ ] Finish in-app privacy and support access, core workflows, layouts, and accessibility
+- [ ] Sign and upload distribution builds and test them on physical devices through TestFlight
+- [ ] Complete privacy disclosures, store metadata, and App Review access

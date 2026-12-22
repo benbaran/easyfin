@@ -164,7 +164,7 @@ This checklist defines the intended EasyFin feature roadmap for iPhone, iPad, an
 
 - [ ] Maintain at least 85% line coverage for testable `EasyFinCore` code.
 - [ ] Keep SwiftLint clean in strict mode.
-- [x] Keep automated iOS UI tests for connection and critical user journeys passing in CI.
+- [ ] Keep automated iOS UI tests for connection and critical user journeys reliable in CI.
 - [ ] Keep `make demo` current with the latest user-visible features and run it without real credentials.
 - [x] Run iOS UI tests and Apple TV remote navigation UI tests in every required CI validation.
 - [ ] Never log credentials, access tokens, private server URLs, or playback URLs containing secrets.
@@ -173,16 +173,34 @@ This checklist defines the intended EasyFin feature roadmap for iPhone, iPad, an
 - [ ] Document new permissions, background modes, entitlements, and App Store privacy implications.
 - [ ] Test each playback change against representative direct-play, remux, transcode, subtitle, and audio fixtures.
 
-## App Store readiness
+## MVP App Store submission checklist
 
-- [x] Bundle approved UserDefaults API reasons in iOS, tvOS, and Top Shelf, with automated build-output verification.
+Work through these groups in order; mark items complete only after verification.
+
+### 1. Stabilize validation
+
+- [ ] Investigate and resolve intermittent iPhone simulator launch failures and Apple TV focus-test failures; verify reliable required CI checks.
+
+### 2. Finish the user experience
+
 - [x] Verify the public GitHub Pages support and privacy pages published from `docs/`.
-- [ ] Publish a privacy policy and support information accessible inside the app.
-- [ ] Review data sent to media servers and complete App Store privacy disclosures.
+- [ ] Make privacy and support information accessible in the app, including before sign-in and on Apple TV.
+- [ ] Verify sign-in, browsing, playback, recovery, and compact layouts across supported devices.
+- [ ] Review Dynamic Type, touch targets, VoiceOver, and Apple TV remote navigation across core workflows.
+
+### 3. Prepare release builds
+
+- [x] Build unsigned iOS and tvOS Release archives and check their SDK versions in validation.
 - [ ] Validate distribution signing, App Group capabilities, and complete store icon assets.
 - [ ] Sign and upload iOS and tvOS distribution archives using an SDK accepted by App Store Connect.
 - [ ] Test release builds on physical iPhone, iPad, and Apple TV devices through TestFlight.
-- [ ] Prepare authorized review media, working reviewer access, screenshots, and store metadata.
+
+### 4. Prepare the submission
+
+- [x] Bundle approved UserDefaults API reasons in iOS, tvOS, and Top Shelf, with automated build-output verification.
+- [ ] Review data sent to media servers and complete App Store privacy disclosures.
+- [ ] Prepare screenshots, descriptions, and other required store metadata.
+- [ ] Prepare authorized review media and working App Review access.
 
 ## Verified Jellyfin references
 
