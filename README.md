@@ -65,7 +65,7 @@ make validate
 
 The validation gate checks patch whitespace, runs SwiftLint, enforces at least 85% line coverage for the testable `EasyFinCore` sources, runs the iOS and Apple TV UI tests, checks their bundled privacy manifests, and creates unsigned Release archives for both platforms. Locally, the UI suites run concurrently on separate simulators. GitHub Actions uses Xcode 27.2 and the iOS 27.2 simulator runtime, and normally runs core, two complementary iOS test groups, Apple TV checks, and release archives as parallel jobs with separate logs; the required `Validate iOS and Apple TV` check passes only when all five succeed. Newly added iOS tests automatically run in the remaining-tests group. The platform-specific Keychain and UDP adapters are excluded from coverage because they require device integration rather than unit-testable logic.
 
-Each GitHub iPhone test step times out after 25 minutes, leaving time within the 30-minute job limit for cleanup. A timeout fails the required check; it does not retry or skip tests.
+Each GitHub UI test step times out after 25 minutes, leaving time within the 30-minute job limit for cleanup. A timeout fails the required check; it does not retry or skip tests. When a UI test step fails, CI uploads its Xcode result bundle as a seven-day workflow artifact if one was produced. A timeout or early failure may leave no usable bundle. The tests use demo fixtures; do not put real credentials or private server details in them.
 
 To check only the unsigned Release archives, run `make validate-release`. This verifies that both archives use the iOS or tvOS 27 SDK or newer; it does not sign or upload them. App Store distribution still requires correctly signed archives and App Store Connect validation.
 
