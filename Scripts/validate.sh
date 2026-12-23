@@ -6,9 +6,13 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_root"
 
 mode="${1:-all}"
-if [[ $# -gt 1 ]] || [[ "$mode" != all && "$mode" != core && "$mode" != ios &&
-    "$mode" != ios-long && "$mode" != ios-rest && "$mode" != tvos ]]; then
-    echo "Usage: $0 [all|core|ios|ios-long|ios-rest|tvos]" >&2
+phase="${2:-all}"
+phase_started=$SECONDS
+if [[ $# -gt 2 ]] || [[ "$mode" != all && "$mode" != core && "$mode" != ios &&
+    "$mode" != ios-long && "$mode" != ios-rest && "$mode" != tvos ]] ||
+    [[ "$phase" != all && "$phase" != prepare && "$phase" != build && "$phase" != test && "$phase" != privacy ]] ||
+    [[ "$phase" != all && ("$mode" == all || "$mode" == core) ]]; then
+    echo "Usage: $0 [all|core|ios|ios-long|ios-rest|tvos] [prepare|build|test|privacy]" >&2
     exit 1
 fi
 
@@ -63,6 +67,9 @@ if [[ "$mode" == all || "$mode" == core ]]; then
     echo "==> Testing documentation change classification"
     bash "$repo_root/Scripts/test-docs-only-changes.sh"
 
+    echo "==> Testing main-branch protection"
+    bash "$repo_root/Scripts/test-pre-push-hook.sh"
+
     echo "==> Testing release archive validation"
     bash "$repo_root/Scripts/test-release-archives.sh"
 fi
@@ -77,11 +84,65 @@ command -v xcodebuild >/dev/null || {
     exit 1
 }
 
-derived_data="$(mktemp -d "${TMPDIR:-/tmp}/easyfin-validation.XXXXXX")"
-trap 'rm -rf "$derived_data"' EXIT
+owns_derived_data=0
+if [[ "$phase" == all ]]; then
+    derived_data="$(mktemp -d "${TMPDIR:-/tmp}/easyfin-validation.XXXXXX")"
+    owns_derived_data=1
+else
+    if [[ -z "${EASYFIN_UI_DERIVED_DATA:-}" ]]; then
+        echo "EASYFIN_UI_DERIVED_DATA is required to share build output between validation phases." >&2
+        exit 1
+    fi
+    derived_data="$EASYFIN_UI_DERIVED_DATA"
+    mkdir -p "$derived_data"
+fi
+finish_validation() {
+    local status=$?
+    local result=passed
+    [[ "$status" == 0 ]] || result=failed
+    if [[ "$owns_derived_data" == 1 ]]; then
+        rm -rf "$derived_data"
+    fi
+    if [[ "$phase" != all ]]; then
+        echo "==> $mode / $phase $result in $((SECONDS - phase_started)) seconds"
+        if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
+            printf '### %s / %s\n\n- Result: %s\n- Duration: %s seconds\n\n' \
+                "$mode" "$phase" "$result" "$((SECONDS - phase_started))" >>"$GITHUB_STEP_SUMMARY"
+        fi
+    fi
+}
+trap finish_validation EXIT
 
 simulator=""
-if [[ "$mode" == all || "$mode" == ios* ]]; then
+tvos_simulator=""
+if [[ "$phase" == prepare ]]; then
+    rm -f "$derived_data/.easyfin-ui-state" "$derived_data/.easyfin-ui-build"
+fi
+if [[ "$phase" != all && "$phase" != prepare ]]; then
+    if [[ ! -f "$derived_data/.easyfin-ui-state" ]]; then
+        echo "Simulator preparation must succeed before running $phase." >&2
+        exit 1
+    fi
+    if [[ ("$phase" == test || "$phase" == privacy) && ! -f "$derived_data/.easyfin-ui-build" ]]; then
+        echo "Building must succeed before running $phase." >&2
+        exit 1
+    fi
+    if ! {
+        IFS= read -r prepared_mode &&
+            IFS= read -r simulator &&
+            IFS= read -r tvos_simulator
+    } <"$derived_data/.easyfin-ui-state"; then
+        echo "The saved simulator preparation is incomplete; rerun the prepare phase." >&2
+        exit 1
+    fi
+    if [[ "$prepared_mode" != "$mode" ]] ||
+        [[ "$mode" == ios* && -z "$simulator" ]] ||
+        [[ "$mode" == tvos && -z "$tvos_simulator" ]]; then
+        echo "The saved simulator preparation does not match $mode; rerun the prepare phase." >&2
+        exit 1
+    fi
+fi
+if [[ ("$phase" == all || "$phase" == prepare) && ("$mode" == all || "$mode" == ios*) ]]; then
     simulator="$(
         xcrun simctl list devices available -j |
             jq -r --arg runtime "${EASYFIN_IOS_SIMULATOR_RUNTIME:-}" '
@@ -99,7 +160,7 @@ if [[ "$mode" == all || "$mode" == ios* ]]; then
         exit 1
     fi
     echo "==> Using iPhone simulator: $simulator"
-    if [[ "${EASYFIN_IOS_WAIT_FOR_BOOT:-0}" == 1 ]]; then
+    if [[ "$phase" == prepare || "${EASYFIN_IOS_WAIT_FOR_BOOT:-0}" == 1 ]]; then
         echo "==> Waiting for iPhone simulator to finish booting"
         if ! xcrun simctl bootstatus "$simulator" -b; then
             echo "iPhone simulator failed to boot; UI tests were not run." >&2
@@ -108,8 +169,7 @@ if [[ "$mode" == all || "$mode" == ios* ]]; then
     fi
 fi
 
-tvos_simulator=""
-if [[ "$mode" == all || "$mode" == tvos ]]; then
+if [[ ("$phase" == all || "$phase" == prepare) && ("$mode" == all || "$mode" == tvos) ]]; then
     tvos_simulator="$(
         xcrun simctl list devices available -j |
             jq -r '
@@ -124,9 +184,29 @@ if [[ "$mode" == all || "$mode" == tvos ]]; then
         echo "No Apple TV simulator is available for UI tests." >&2
         exit 1
     fi
+    if [[ "$phase" == prepare ]]; then
+        echo "==> Waiting for Apple TV simulator to finish booting"
+        if ! xcrun simctl bootstatus "$tvos_simulator" -b; then
+            echo "Apple TV simulator failed to boot; UI tests were not run." >&2
+            exit 1
+        fi
+    fi
 fi
 
-bash "$repo_root/Scripts/run-ui-tests.sh" "$simulator" "$tvos_simulator" "$derived_data" "$mode"
+if [[ "$phase" == prepare ]]; then
+    printf '%s\n' "$mode" "$simulator" "$tvos_simulator" >"$derived_data/.easyfin-ui-state"
+    exit 0
+elif [[ "$phase" == build ]]; then
+    rm -f "$derived_data/.easyfin-ui-build"
+    bash "$repo_root/Scripts/run-ui-tests.sh" "$simulator" "$tvos_simulator" "$derived_data" "$mode" build-for-testing
+    touch "$derived_data/.easyfin-ui-build"
+    exit 0
+elif [[ "$phase" == test ]]; then
+    bash "$repo_root/Scripts/run-ui-tests.sh" "$simulator" "$tvos_simulator" "$derived_data" "$mode" test-without-building
+    exit 0
+elif [[ "$phase" == all ]]; then
+    bash "$repo_root/Scripts/run-ui-tests.sh" "$simulator" "$tvos_simulator" "$derived_data" "$mode"
+fi
 
 echo "==> Checking bundled privacy manifests"
 privacy_mode="$mode"

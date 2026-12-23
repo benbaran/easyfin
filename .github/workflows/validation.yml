@@ -72,7 +72,7 @@ jobs:
         run: ./Scripts/validate.sh core
 
   ios_long:
-    name: iPhone longer UI tests
+    name: iPhone UI tests (group 1)
     needs: changes
     if: needs.changes.outputs.docs_only == 'false'
     runs-on: xcode-27
@@ -86,14 +86,29 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install development tools
         run: brew bundle
-      - name: Run longer iOS tests
-        id: ui_tests
-        timeout-minutes: 25
+      - name: Prepare iPhone simulator
+        timeout-minutes: 5
         env:
+          EASYFIN_UI_DERIVED_DATA: ${{ runner.temp }}/easyfin-ui-build
+        run: ./Scripts/validate.sh ios-long prepare
+      - name: Build iPhone app and UI tests
+        timeout-minutes: 10
+        env:
+          EASYFIN_UI_DERIVED_DATA: ${{ runner.temp }}/easyfin-ui-build
+        run: ./Scripts/validate.sh ios-long build
+      - name: Run iPhone UI tests (group 1)
+        id: ui_tests
+        timeout-minutes: 20
+        env:
+          EASYFIN_UI_DERIVED_DATA: ${{ runner.temp }}/easyfin-ui-build
           EASYFIN_UI_TEST_RESULTS_DIR: ${{ runner.temp }}/easyfin-ui-results
-        run: ./Scripts/validate.sh ios-long
+        run: ./Scripts/validate.sh ios-long test
+      - name: Check iPhone privacy manifests
+        env:
+          EASYFIN_UI_DERIVED_DATA: ${{ runner.temp }}/easyfin-ui-build
+        run: ./Scripts/validate.sh ios-long privacy
       - name: Upload failed iPhone test results
-        if: failure() && steps.ui_tests.outcome == 'failure'
+        if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: iphone-longer-ui-test-results
@@ -102,7 +117,7 @@ jobs:
           if-no-files-found: warn
 
   ios_rest:
-    name: iPhone remaining UI tests
+    name: iPhone UI tests (group 2)
     needs: changes
     if: needs.changes.outputs.docs_only == 'false'
     runs-on: xcode-27
@@ -116,14 +131,29 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install development tools
         run: brew bundle
-      - name: Run remaining iOS tests
-        id: ui_tests
-        timeout-minutes: 25
+      - name: Prepare iPhone simulator
+        timeout-minutes: 5
         env:
+          EASYFIN_UI_DERIVED_DATA: ${{ runner.temp }}/easyfin-ui-build
+        run: ./Scripts/validate.sh ios-rest prepare
+      - name: Build iPhone app and UI tests
+        timeout-minutes: 10
+        env:
+          EASYFIN_UI_DERIVED_DATA: ${{ runner.temp }}/easyfin-ui-build
+        run: ./Scripts/validate.sh ios-rest build
+      - name: Run iPhone UI tests (group 2)
+        id: ui_tests
+        timeout-minutes: 20
+        env:
+          EASYFIN_UI_DERIVED_DATA: ${{ runner.temp }}/easyfin-ui-build
           EASYFIN_UI_TEST_RESULTS_DIR: ${{ runner.temp }}/easyfin-ui-results
-        run: ./Scripts/validate.sh ios-rest
+        run: ./Scripts/validate.sh ios-rest test
+      - name: Check iPhone privacy manifests
+        env:
+          EASYFIN_UI_DERIVED_DATA: ${{ runner.temp }}/easyfin-ui-build
+        run: ./Scripts/validate.sh ios-rest privacy
       - name: Upload failed iPhone test results
-        if: failure() && steps.ui_tests.outcome == 'failure'
+        if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: iphone-remaining-ui-test-results
@@ -144,14 +174,29 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install development tools
         run: brew bundle
-      - name: Run tvOS validation
-        id: ui_tests
-        timeout-minutes: 25
+      - name: Prepare Apple TV simulator
+        timeout-minutes: 5
         env:
+          EASYFIN_UI_DERIVED_DATA: ${{ runner.temp }}/easyfin-ui-build
+        run: ./Scripts/validate.sh tvos prepare
+      - name: Build Apple TV app and UI tests
+        timeout-minutes: 10
+        env:
+          EASYFIN_UI_DERIVED_DATA: ${{ runner.temp }}/easyfin-ui-build
+        run: ./Scripts/validate.sh tvos build
+      - name: Run Apple TV UI tests
+        id: ui_tests
+        timeout-minutes: 20
+        env:
+          EASYFIN_UI_DERIVED_DATA: ${{ runner.temp }}/easyfin-ui-build
           EASYFIN_UI_TEST_RESULTS_DIR: ${{ runner.temp }}/easyfin-ui-results
-        run: ./Scripts/validate.sh tvos
+        run: ./Scripts/validate.sh tvos test
+      - name: Check Apple TV privacy manifests
+        env:
+          EASYFIN_UI_DERIVED_DATA: ${{ runner.temp }}/easyfin-ui-build
+        run: ./Scripts/validate.sh tvos privacy
       - name: Upload failed Apple TV test results
-        if: failure() && steps.ui_tests.outcome == 'failure'
+        if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: apple-tv-ui-test-results

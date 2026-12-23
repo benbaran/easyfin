@@ -6,9 +6,11 @@ ios_simulator="$1"
 tvos_simulator="$2"
 derived_data="$3"
 mode="${4:-all}"
-if [[ $# -gt 4 ]] || [[ "$mode" != all && "$mode" != ios && "$mode" != ios-long &&
-    "$mode" != ios-rest && "$mode" != tvos ]]; then
-    echo "Usage: $0 IOS_SIMULATOR TVOS_SIMULATOR DERIVED_DATA [all|ios|ios-long|ios-rest|tvos]" >&2
+action="${5:-test}"
+if [[ $# -gt 5 ]] || [[ "$mode" != all && "$mode" != ios && "$mode" != ios-long &&
+    "$mode" != ios-rest && "$mode" != tvos ]] ||
+    [[ "$action" != test && "$action" != build-for-testing && "$action" != test-without-building ]]; then
+    echo "Usage: $0 IOS_SIMULATOR TVOS_SIMULATOR DERIVED_DATA [all|ios|ios-long|ios-rest|tvos] [test|build-for-testing|test-without-building]" >&2
     exit 1
 fi
 ios_pid=""
@@ -29,17 +31,20 @@ if [[ -n "${EASYFIN_UI_TEST_RESULTS_DIR:-}" ]]; then
 fi
 
 run_ios() {
-    # New tests run in the complementary shard unless explicitly listed here.
+    # Recorded durations balance these tests with the complementary shard.
     local -a long_tests=(
         EasyFinUITests/ConnectionUITests/testCancellingProfileSetupKeepsCurrentProfileDuringQuickConnect
         EasyFinUITests/ConnectionUITests/testCancellingProfileSetupStopsPendingPasswordSignIn
         EasyFinUITests/ConnectionUITests/testManualAddressLoginCompletes
         EasyFinUITests/ConnectionUITests/testMusicBrowsingAndQueue
+        EasyFinUITests/ConnectionUITests/testHelpDoesNotInterruptPendingSignIn
+        EasyFinUITests/ConnectionUITests/testIncompleteServerSetupShowsActionableConnectionError
+        EasyFinUITests/ConnectionUITests/testItemDetailsAtLargestTextSize
     )
     local -a selections=()
     local -a result_args=()
     local test_id
-    if [[ -n "${EASYFIN_UI_TEST_RESULTS_DIR:-}" ]]; then
+    if [[ -n "${EASYFIN_UI_TEST_RESULTS_DIR:-}" && "$action" != build-for-testing ]]; then
         result_args=(-resultBundlePath "$EASYFIN_UI_TEST_RESULTS_DIR/ios.xcresult")
     fi
     if [[ "$mode" == ios-long ]]; then
@@ -61,7 +66,8 @@ run_ios() {
         -configuration Debug \
         -destination "id=$ios_simulator" \
         -derivedDataPath "$derived_data/ios" \
-        test \
+        "$action" \
+        -showBuildTimingSummary \
         "${selections[@]}" \
         ${result_args[@]+"${result_args[@]}"} \
         CODE_SIGNING_ALLOWED=NO \
@@ -70,7 +76,7 @@ run_ios() {
 
 run_tvos() {
     local -a result_args=()
-    if [[ -n "${EASYFIN_UI_TEST_RESULTS_DIR:-}" ]]; then
+    if [[ -n "${EASYFIN_UI_TEST_RESULTS_DIR:-}" && "$action" != build-for-testing ]]; then
         result_args=(-resultBundlePath "$EASYFIN_UI_TEST_RESULTS_DIR/tvos.xcresult")
     fi
     exec xcodebuild \
@@ -79,7 +85,8 @@ run_tvos() {
         -configuration Debug \
         -destination "id=$tvos_simulator" \
         -derivedDataPath "$derived_data/tvos" \
-        test \
+        "$action" \
+        -showBuildTimingSummary \
         -only-testing:EasyFinTVUITests \
         ${result_args[@]+"${result_args[@]}"} \
         CODE_SIGNING_ALLOWED=NO \

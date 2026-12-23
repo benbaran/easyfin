@@ -51,21 +51,23 @@ Install the pinned local development tools:
 brew bundle
 ```
 
-Install the local pre-push gate once per clone:
+Install the lightweight main-branch protection hook once per clone:
 
 ```sh
 make install-hooks
 ```
 
-Every push will then run the same checks used by GitHub Actions. Run them manually at any time:
+Feature-branch pushes do not run local builds or tests. Required validation runs on the pull request and must pass before merging. To run the full checks locally when needed:
 
 ```sh
 make validate
 ```
 
-The validation gate checks patch whitespace, runs SwiftLint, enforces at least 85% line coverage for the testable `EasyFinCore` sources, runs the iOS and Apple TV UI tests, checks their bundled privacy manifests, and creates unsigned Release archives for both platforms. Locally, the UI suites run concurrently on separate simulators. GitHub Actions uses Xcode 27.2 and the iOS 27.2 simulator runtime, and normally runs core, two complementary iOS test groups, Apple TV checks, and release archives as parallel jobs with separate logs; the required `Validate iOS and Apple TV` check passes only when all five succeed. Newly added iOS tests automatically run in the remaining-tests group. The platform-specific Keychain and UDP adapters are excluded from coverage because they require device integration rather than unit-testable logic.
+The validation gate checks patch whitespace, runs SwiftLint, enforces at least 85% line coverage for the testable `EasyFinCore` sources, runs the iOS and Apple TV UI tests, checks their bundled privacy manifests, and creates unsigned Release archives for both platforms. Locally, the UI suites run concurrently on separate simulators. GitHub Actions uses Xcode 27.2 and the iOS 27.2 simulator runtime, and normally runs core, two complementary iOS test groups, Apple TV checks, and release archives as parallel jobs with separate logs; the required `Validate iOS and Apple TV` check passes only when all five succeed. Newly added iOS tests automatically run in group 2. The platform-specific Keychain and UDP adapters are excluded from coverage because they require device integration rather than unit-testable logic.
 
-Each GitHub UI test step times out after 25 minutes, leaving time within the 30-minute job limit for cleanup. A timeout fails the required check; it does not retry or skip tests. When a UI test step fails, CI uploads its Xcode result bundle as a seven-day workflow artifact if one was produced. A timeout or early failure may leave no usable bundle. The tests use demo fixtures; do not put real credentials or private server details in them.
+Each GitHub UI job shows separate simulator preparation, build, test, and privacy-check steps, with phase durations and results in the job summary. `build-for-testing` and `test-without-building` share the same simulator and build directory within that job; tests do not rebuild the app. Xcode also reports build timings. Preparation has a five-minute limit, building ten minutes, and testing twenty minutes, within the unchanged thirty-minute job limit. A timeout fails the required check; it does not retry or skip tests. When any UI-job phase fails, CI uploads its Xcode result bundle as a seven-day workflow artifact if one was produced. A timeout or early failure may leave no usable bundle. The tests use demo fixtures; do not put real credentials or private server details in them.
+
+The iPhone groups are balanced using test durations from [validation run 51208414290](https://github.com/benbaran/easyfin/actions/runs/51208414290): moving three tests changes the recorded test-body workloads from approximately 335/602 seconds to 475/462 seconds. This is not a guarantee of shorter jobs. In that run, group 2 also spent about 84 seconds booting, 5 minutes 45 seconds between starting Xcode and starting the test suite, and 3 minutes 41 seconds between the last test and Xcode finishing. The new phases expose preparation and building separately; the test step still includes XCTest launch and teardown. Their underlying delays and the intermittent profile-cancellation failure remain under investigation.
 
 GitHub's iPhone jobs explicitly wait for the selected simulator to finish booting before building and running UI tests. This is a candidate mitigation for slow simulator startup, not a confirmed fix for intermittent launch failures; a boot failure still fails validation.
 
@@ -73,7 +75,7 @@ To check only the unsigned Release archives, run `make validate-release`. This v
 
 For pull requests changing only the [allowlisted documentation and website files](Scripts/docs-only-changes.sh), GitHub instead checks patch whitespace and its validation scripts; it does not run the app tests or check page rendering and links. Preview website changes separately. Changes to other files, including new documentation files, workflow files, and scripts, use the full CI gate. Pushes to `main` and manually triggered runs also use the full gate. The required check fails if classification or the applicable checks fail.
 
-The pre-push hook already runs the full local gate, so a separate `make validate` immediately before pushing repeats the same work.
+The pre-push hook only blocks pushes from `main`; it does not run validation. Local `make validate` remains available for troubleshooting and explicit verification, but is not required before pushing or opening a pull request. GitHub's required validation, coverage threshold, and branch protection remain unchanged.
 
 To run the Apple TV remote navigation tests, choose an available tvOS simulator from `xcrun simctl list devices available` and substitute its identifier:
 

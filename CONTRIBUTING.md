@@ -15,19 +15,19 @@ Direct pushes and force pushes to `main` are not permitted. Do not merge a pull 
 
 ## Before opening a pull request
 
-Install the shared local validation gate once per clone:
+Install development tools and the lightweight main-branch protection hook once per clone:
 
 ```sh
 brew bundle
 make install-hooks
 ```
 
-Run the full validation suite before opening a pull request:
+Push your feature branch and open the pull request without waiting for local builds or tests. GitHub runs the required validation before merge. For explicit local verification or troubleshooting, run:
 
 ```sh
 make validate
 ```
 
-This is the same command invoked by GitHub Actions and the local pre-push hook. It runs SwiftLint, enforces 85% line coverage for testable `EasyFinCore` sources, and runs the iOS and Apple TV UI tests concurrently on separate simulators. GitHub requires the `Validate iOS and Apple TV` check to pass before a pull request can be merged.
+The local suite runs SwiftLint, enforces 85% line coverage for testable `EasyFinCore` sources, and runs the iOS and Apple TV UI tests concurrently on separate simulators. The pre-push hook only blocks pushes from `main`; it does not run the suite. GitHub requires the `Validate iOS and Apple TV` check to pass before a pull request can be merged.
 
 Keep pull requests focused and describe both the reason for the change and how it was verified.
