@@ -13,4 +13,4 @@ if [[ -n "$current_hooks_path" && "$current_hooks_path" != ".githooks" ]]; then
 fi
 
 git config core.hooksPath .githooks
-echo "EasyFin validation hooks installed."
+echo "EasyFin main-branch protection hook installed."

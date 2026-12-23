@@ -184,7 +184,7 @@ Work through these groups in order; mark items complete only after verification.
   - Failed UI test result bundles are retained for diagnosis when available; verify the artifacts on a real failure before relying on them.
   - The captured iPhone failure timed out while Xcode was initiating its first app launch. CI now waits for the selected simulator to finish booting before testing; determine whether this improves reliability across repeated runs.
   - Investigate a separate profile-cancellation UI test failure observed on unchanged `main`; the test's six-second authentication fixture may finish before a slow runner can cancel it.
-  - [x] Avoid repeating successful full local validation at push time when the tested files and environment are unchanged; keep GitHub's required checks independent.
+  - [x] Remove automatic local validation from feature-branch pushes; require full GitHub PR validation before merge.
 
 ### 2. Finish the user experience
 

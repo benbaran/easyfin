@@ -5,11 +5,11 @@ These requirements apply to every automated or human-led change in this reposito
 ## Required change workflow
 
 1. Begin from the latest `main`.
-2. Create a new, descriptively named branch for every change.
+2. Create a new, descriptively named branch for every change; never reuse a branch from a previous change.
 3. Never commit, amend, rebase, or push changes directly to `main`.
 4. Keep each branch and pull request focused on one change.
-5. Run all relevant validation before opening the pull request.
-6. Push the branch and open a pull request targeting `main`.
+5. Run focused checks when useful; do not wait for full local validation before pushing or opening the pull request. Required GitHub validation must pass before merge.
+6. Automatically push the branch and open a pull request targeting `main` without asking for additional permission.
 7. Resolve all review conversations before merging.
 8. Merge only through GitHub pull requests; do not bypass branch protection.
 9. Never force-push or delete `main`.
@@ -17,7 +17,7 @@ These requirements apply to every automated or human-led change in this reposito
 
 Suggested branch prefixes are `feature/`, `fix/`, `chore/`, and `docs/`.
 
-When all required checks pass and review conversations are resolved, agents may enable GitHub auto-merge or merge the pull request automatically. Automatic completion must still use the GitHub pull request and must not bypass branch protection.
+When all required checks pass and review conversations are resolved, agents must automatically complete the pull request by merging it through GitHub or enabling GitHub auto-merge, without asking for additional permission. Do not stop after pushing the branch or opening the pull request. Verify that it merged and complete branch cleanup before starting the next change. If validation, review, or branch protection blocks completion, report the blocker and keep the pull request open; never bypass a failing check or branch protection.
 
 Dependabot pull requests may be automatically rebase-requested when stale and may have squash auto-merge enabled. Their required validation checks and all branch protection requirements must still pass before GitHub merges them.
 
@@ -59,13 +59,13 @@ Dependabot pull requests may be automatically rebase-requested when stale and ma
 
 ## Required validation
 
-Run the smallest checks that cover the change. For all development work, use the repository's canonical local validation gate:
+Required validation runs on GitHub pull requests. Do not run the full suite automatically on push or require it before opening a pull request. Run the smallest local checks that cover the change when useful. The full local suite remains available for explicit verification or troubleshooting:
 
 ```sh
 make validate
 ```
 
-This checks patch whitespace, runs SwiftLint, enforces at least 85% line coverage for the testable `EasyFinCore` sources, executes the iOS UI tests, and builds tvOS. Platform-specific Keychain and UDP adapters are excluded from coverage because they require device integration. Install development tools with `brew bundle` and the matching pre-push gate with `make install-hooks` in each clone. Do not bypass a failing local or GitHub validation gate.
+This checks patch whitespace, runs SwiftLint, enforces at least 85% line coverage for the testable `EasyFinCore` sources, executes the iOS UI tests, and builds tvOS. Platform-specific Keychain and UDP adapters are excluded from coverage because they require device integration. Install development tools with `brew bundle` and the lightweight main-branch protection hook with `make install-hooks` in each clone. Do not bypass a failing GitHub validation gate; local failures must be investigated, not hidden.
 
 ## Pull request requirements
 

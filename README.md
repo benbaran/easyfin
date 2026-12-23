@@ -51,13 +51,13 @@ Install the pinned local development tools:
 brew bundle
 ```
 
-Install the local pre-push gate once per clone:
+Install the lightweight main-branch protection hook once per clone:
 
 ```sh
 make install-hooks
 ```
 
-Every push must then have successful full local validation for the files and environment being pushed. Run the checks manually at any time:
+Feature-branch pushes do not run local builds or tests. Required validation runs on the pull request and must pass before merging. To run the full checks locally when needed:
 
 ```sh
 make validate
@@ -73,7 +73,7 @@ To check only the unsigned Release archives, run `make validate-release`. This v
 
 For pull requests changing only the [allowlisted documentation and website files](Scripts/docs-only-changes.sh), GitHub instead checks patch whitespace and its validation scripts; it does not run the app tests or check page rendering and links. Preview website changes separately. Changes to other files, including new documentation files, workflow files, and scripts, use the full CI gate. Pushes to `main` and manually triggered runs also use the full gate. The required check fails if classification or the applicable checks fail.
 
-`make validate` always runs the full local gate and records a successful snapshot inside Git's local metadata. Both it and the pre-push hook use Xcode's command environment. The hook reuses that success only when all tracked and non-ignored untracked files, executable bits, environment variables (except invocation bookkeeping), tool versions, and simulator configurations still match. Committing the tested files does not invalidate their unchanged contents. Ignored build artifacts and simulator boot state do not affect the snapshot. Changed inputs, a failed validation, or a missing or invalid receipt trigger the full gate again; changes during validation prevent recording reusable success. Missing tools or unreadable inputs fail explicitly. The hook rejects pushes of a different commit or with uncommitted tracked changes so it tests the commit being pushed. GitHub's required checks still run independently.
+The pre-push hook only blocks pushes from `main`; it does not run validation. Local `make validate` remains available for troubleshooting and explicit verification, but is not required before pushing or opening a pull request. GitHub's required validation, coverage threshold, and branch protection remain unchanged.
 
 To run the Apple TV remote navigation tests, choose an available tvOS simulator from `xcrun simctl list devices available` and substitute its identifier:
 
