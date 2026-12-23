@@ -10,6 +10,11 @@ fi
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_root"
+git_exec_path="$(git --exec-path)"
+# Git prepends its helper directory for hooks; match it for manual validation.
+if [[ "$PATH" != "$git_exec_path:"* ]]; then
+    export PATH="$git_exec_path:$PATH"
+fi
 receipt="$(git rev-parse --git-path easyfin-validation-success)"
 receipt_tmp=""
 cleanup() {

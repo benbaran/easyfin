@@ -29,7 +29,7 @@ set -euo pipefail
 case "$*" in
     bash\ *)
         shift
-        exec /usr/bin/xcrun /usr/bin/env PATH="$MOCK_PATH" bash "$@"
+        exec /usr/bin/xcrun /bin/bash "$@"
         ;;
     "--find swift") echo "$MOCK_ROOT/bin/swift" ;;
     "simctl list runtimes -j") cat "$MOCK_ROOT/runtimes" ;;
@@ -55,7 +55,6 @@ printf 'source\n' >"$test_dir/repo/source.swift"
 printf 'ignored/\n' >"$test_dir/repo/.gitignore"
 export MOCK_ROOT="$test_dir"
 export PATH="$test_dir/bin:$PATH"
-export MOCK_PATH="$PATH"
 cd "$test_dir/repo"
 git init -q
 git checkout -qb feature/test
