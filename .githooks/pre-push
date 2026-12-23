@@ -9,4 +9,16 @@ if [[ "$branch" == "main" ]]; then
 fi
 
 repo_root="$(git rev-parse --show-toplevel)"
-"$repo_root/Scripts/validate.sh"
+cd "$repo_root"
+head="$(git rev-parse HEAD)"
+while read -r local_ref local_sha remote_ref remote_sha; do
+    if [[ "$local_sha" != 0000000000000000000000000000000000000000 && "$local_sha" != "$head" ]]; then
+        echo "Push blocked: check out the commit being pushed so local validation tests that commit." >&2
+        exit 1
+    fi
+done
+if ! git diff --quiet HEAD --; then
+    echo "Push blocked: commit or stash tracked changes so local validation tests the pushed commit." >&2
+    exit 1
+fi
+xcrun bash "$repo_root/Scripts/validate-local.sh" reuse

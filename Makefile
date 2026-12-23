@@ -1,7 +1,8 @@
 .PHONY: demo install-hooks validate validate-release
 
 validate:
-	./Scripts/validate.sh
+	# Match the Xcode tool environment inherited by macOS Git hooks.
+	xcrun bash ./Scripts/validate-local.sh fresh
 
 validate-release:
 	bash ./Scripts/validate-release.sh

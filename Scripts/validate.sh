@@ -63,6 +63,9 @@ if [[ "$mode" == all || "$mode" == core ]]; then
     echo "==> Testing documentation change classification"
     bash "$repo_root/Scripts/test-docs-only-changes.sh"
 
+    echo "==> Testing local validation reuse"
+    bash "$repo_root/Scripts/test-local-validation.sh"
+
     echo "==> Testing release archive validation"
     bash "$repo_root/Scripts/test-release-archives.sh"
 fi

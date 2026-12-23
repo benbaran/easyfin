@@ -57,7 +57,7 @@ Install the local pre-push gate once per clone:
 make install-hooks
 ```
 
-Every push will then run the same checks used by GitHub Actions. Run them manually at any time:
+Every push must then have successful full local validation for the files and environment being pushed. Run the checks manually at any time:
 
 ```sh
 make validate
@@ -73,7 +73,7 @@ To check only the unsigned Release archives, run `make validate-release`. This v
 
 For pull requests changing only the [allowlisted documentation and website files](Scripts/docs-only-changes.sh), GitHub instead checks patch whitespace and its validation scripts; it does not run the app tests or check page rendering and links. Preview website changes separately. Changes to other files, including new documentation files, workflow files, and scripts, use the full CI gate. Pushes to `main` and manually triggered runs also use the full gate. The required check fails if classification or the applicable checks fail.
 
-The pre-push hook already runs the full local gate, so a separate `make validate` immediately before pushing repeats the same work.
+`make validate` always runs the full local gate and records a successful snapshot inside Git's local metadata. Both it and the pre-push hook use Xcode's command environment. The hook reuses that success only when all tracked and non-ignored untracked files, executable bits, environment variables (except invocation bookkeeping), tool versions, and simulator configurations still match. Committing the tested files does not invalidate their unchanged contents. Ignored build artifacts and simulator boot state do not affect the snapshot. Changed inputs, a failed validation, or a missing or invalid receipt trigger the full gate again; changes during validation prevent recording reusable success. Missing tools or unreadable inputs fail explicitly. The hook rejects pushes of a different commit or with uncommitted tracked changes so it tests the commit being pushed. GitHub's required checks still run independently.
 
 To run the Apple TV remote navigation tests, choose an available tvOS simulator from `xcrun simctl list devices available` and substitute its identifier:
 

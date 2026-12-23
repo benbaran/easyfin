@@ -101,6 +101,7 @@ in order and update it as work is verified.
   - Capture failed UI test result bundles when available to help identify the remaining failures
   - Evaluate explicit iPhone simulator boot readiness across repeated CI runs; it is not yet a verified fix
   - Investigate the separate profile-cancellation UI test failure and its timing-sensitive authentication fixture
+  - [x] Reuse successful full local validation for an unchanged push without skipping required GitHub checks
 - [x] Make privacy and support information accessible before sign-in and under Profile on iPhone, iPad, and Apple TV
 - [ ] Verify core workflows, layouts, and accessibility
 - [ ] Sign and upload distribution builds and test them on physical devices through TestFlight
