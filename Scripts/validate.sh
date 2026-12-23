@@ -71,6 +71,7 @@ if [[ "$mode" == all || "$mode" == core ]]; then
     bash "$repo_root/Scripts/test-pre-push-hook.sh"
 
     echo "==> Testing release archive validation"
+    bash "$repo_root/Scripts/test-release-configuration.sh"
     bash "$repo_root/Scripts/test-release-archives.sh"
 fi
 

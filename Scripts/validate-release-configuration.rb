@@ -1,0 +1,92 @@
+require "json"
+require "open3"
+
+root = ARGV.fetch(0)
+
+def check(condition, message)
+  abort(message) unless condition
+end
+
+def plist(path)
+  output, error, status = Open3.capture3("plutil", "-convert", "json", "-o", "-", path)
+  check(status.success?, "Cannot read #{path}: #{output}#{error}")
+  JSON.parse(output)
+end
+
+def image(path, width, height, opaque: false)
+  check(File.file?(path), "Missing icon image: #{path}")
+  output, error, status = Open3.capture3(
+    "sips", "-g", "pixelWidth", "-g", "pixelHeight", "-g", "hasAlpha", path
+  )
+  check(status.success?, "Cannot inspect #{path}: #{output}#{error}")
+  properties = output.scan(/^\s*(pixelWidth|pixelHeight|hasAlpha):\s*(\S+)\s*$/).to_h
+  check(
+    properties["pixelWidth"] == width.to_s && properties["pixelHeight"] == height.to_s,
+    "Icon image must be #{width}x#{height}: #{path}"
+  )
+  check(!opaque || properties["hasAlpha"] == "no", "Icon image must have no alpha: #{path}")
+end
+
+objects = plist(File.join(root, "EasyFin.xcodeproj/project.pbxproj")).fetch("objects")
+teams = []
+%w[EasyFin EasyFinTV EasyFinTopShelf].each do |name|
+  target = objects.values.find { |object| object["isa"] == "PBXNativeTarget" && object["name"] == name }
+  check(target, "Missing shipping target: #{name}")
+  configurations = objects.fetch(target.fetch("buildConfigurationList")).fetch("buildConfigurations")
+  configurations.each do |identifier|
+    configuration = objects.fetch(identifier)
+    settings = configuration.fetch("buildSettings")
+    label = "#{name} #{configuration.fetch('name')}"
+    team = settings["DEVELOPMENT_TEAM"]
+    check(team.is_a?(String) && !team.empty?, "#{label} must have a signing team.")
+    check(settings["CODE_SIGN_STYLE"] == "Automatic", "#{label} must use automatic signing.")
+    teams << team
+    if name != "EasyFin"
+      entitlements = plist(File.join(root, settings.fetch("CODE_SIGN_ENTITLEMENTS")))
+      source = File.read(File.join(root, "Sources/EasyFinCore/TopShelfStore.swift"))
+      group = source[/static let appGroupIdentifier = "([^"]+)"/, 1]
+      check(group, "Cannot find the shared Top Shelf App Group identifier.")
+      check(
+        entitlements["com.apple.security.application-groups"] == [group],
+        "#{label} App Group must match TopShelfStore."
+      )
+    end
+    icon = { "EasyFin" => "AppIcon", "EasyFinTV" => "TVAppIcon" }[name]
+    if icon
+      check(settings["ASSETCATALOG_COMPILER_APPICON_NAME"] == icon, "#{label} must use #{icon}.")
+    end
+  end
+end
+check(teams.uniq.length == 1, "All shipping targets must use the same signing team.")
+
+catalog = File.join(root, "EasyFin/Assets.xcassets")
+ios = File.join(catalog, "AppIcon.appiconset")
+entry = JSON.parse(File.read(File.join(ios, "Contents.json"))).fetch("images").find do |item|
+  item["size"] == "1024x1024" && item["platform"] == "ios" && item["idiom"] == "universal"
+end
+check(entry, "Missing 1024x1024 iOS store icon.")
+image(File.join(ios, entry.fetch("filename")), 1024, 1024, opaque: true)
+
+tv = File.join(catalog, "TVAppIcon.brandassets")
+assets = JSON.parse(File.read(File.join(tv, "Contents.json"))).fetch("assets")
+%w[400x240 1280x768].each do |size|
+  entry = assets.find do |item|
+    item["idiom"] == "tv" && item["role"] == "primary-app-icon" && item["size"] == size
+  end
+  check(entry, "Missing #{size} Apple TV icon stack.")
+  stack = File.join(tv, entry.fetch("filename"))
+  layers = JSON.parse(File.read(File.join(stack, "Contents.json"))).fetch("layers")
+  check(!layers.empty?, "Apple TV icon stack must contain layers: #{stack}")
+  layers.each_with_index do |layer, index|
+    imageset = File.join(stack, layer.fetch("filename"), "Content.imageset")
+    images = JSON.parse(File.read(File.join(imageset, "Contents.json"))).fetch("images")
+    scales = size == "400x240" ? [1, 2] : [1]
+    scales.each do |scale|
+      entry = images.find { |item| item["idiom"] == "tv" && item["scale"] == "#{scale}x" }
+      check(entry, "Missing #{scale}x Apple TV icon layer: #{imageset}")
+      width, height = size.split("x").map { |dimension| dimension.to_i * scale }
+      image(File.join(imageset, entry.fetch("filename")), width, height, opaque: index == layers.length - 1)
+    end
+  end
+end
+puts "Release signing configuration, shared App Groups, and icon assets passed (not signed export)."

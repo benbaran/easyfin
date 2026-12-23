@@ -200,6 +200,10 @@ Work through these groups in order; mark items complete only after verification.
 
 - [x] Build unsigned iOS and tvOS Release archives and check their SDK versions in validation.
 - [ ] Validate distribution signing, App Group capabilities, and complete store icon assets.
+  - [x] Configure automatic signing with a consistent team for iOS, Apple TV, and Top Shelf, and check the app/extension App Groups against shared storage.
+  - [x] Supply and check the opaque 1024×1024 iOS store icon, 400×240 Apple TV home-icon layers at 1x/2x, and 1280×768 Apple TV store-icon layers.
+  - [ ] Verify Apple Developer identifier/App Group registration, distribution certificates and provisioning profiles, and signed archive export. The repository checks and unsigned archives do not verify these; no distribution identity was available during the local audit.
+  - [ ] Review the resized Apple TV store artwork in App Store Connect and verify home-icon/Top Shelf rendering on a physical Apple TV.
 - [ ] Sign and upload iOS and tvOS distribution archives using an SDK accepted by App Store Connect.
 - [ ] Test release builds on physical iPhone, iPad, and Apple TV devices through TestFlight.
 
