@@ -58,6 +58,7 @@ final class ConnectionUITests: XCTestCase {
         let app = launchApp()
 
         XCTAssertTrue(app.buttons["confirmDiscoveredServerButton"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Cinewisp"].exists)
         XCTAssertFalse(app.textFields["serverAddressField"].exists)
         XCTAssertTrue(app.buttons["rejectDiscoveredServerButton"].exists)
         XCTAssertFalse(app.buttons["cancelProfileSetupButton"].exists)

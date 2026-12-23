@@ -33,7 +33,7 @@ struct UserFacingErrorTests {
 
         let presentation = UserFacingError.presentation(for: ExampleFailure())
         #expect(presentation.title == "Something went wrong")
-        #expect(presentation.message == "EasyFin couldn't finish that request. Try again in a moment.")
+        #expect(presentation.message == "Cinewisp couldn't finish that request. Try again in a moment.")
     }
 
     @Test

@@ -627,7 +627,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = io.github.benbaran.easyfin.tv;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.benbaran.easyfin;
 				PRODUCT_NAME = EasyFinTV;
 				SDKROOT = appletvos;
 				SUPPORTED_PLATFORMS = "appletvos appletvsimulator";
@@ -653,7 +653,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = io.github.benbaran.easyfin.tv;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.benbaran.easyfin;
 				PRODUCT_NAME = EasyFinTV;
 				SDKROOT = appletvos;
 				SUPPORTED_PLATFORMS = "appletvos appletvsimulator";
@@ -798,7 +798,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = io.github.benbaran.easyfin.tv.topshelf;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.benbaran.easyfin.topshelf;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = appletvos;
 				SUPPORTED_PLATFORMS = "appletvos appletvsimulator";
@@ -822,7 +822,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = io.github.benbaran.easyfin.tv.topshelf;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.benbaran.easyfin.topshelf;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = appletvos;
 				SUPPORTED_PLATFORMS = "appletvos appletvsimulator";

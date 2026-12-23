@@ -5,7 +5,7 @@ struct ContentView: View {
 
     var body: some View {
         if appState.isRestoringSession {
-            ProgressView("Loading EasyFin...")
+            ProgressView("Loading \(ClientIdentity.applicationName)...")
         } else if appState.session == nil {
             SignInView()
         } else {

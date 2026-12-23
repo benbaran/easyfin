@@ -606,7 +606,7 @@ final class AppState {
     func demoFilterOptions() -> LibraryFilterOptions {
         LibraryFilterOptions(
             genres: ["Adventure", "Drama", "Family"],
-            studios: ["EasyFin Studios"],
+            studios: ["\(ClientIdentity.applicationName) Studios"],
             years: [2025, 2024]
         )
     }
@@ -1117,7 +1117,7 @@ final class AppState {
         communityRating: 8.7,
         genres: ["Adventure", "Family"],
         studios: [
-            JellyfinStudio(id: "demo-studio", name: "EasyFin Studios")
+            JellyfinStudio(id: "demo-studio", name: "\(ClientIdentity.applicationName) Studios")
         ],
         people: [
             JellyfinPerson(

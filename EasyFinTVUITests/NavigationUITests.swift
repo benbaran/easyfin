@@ -50,6 +50,7 @@ final class NavigationUITests: XCTestCase {
         ]
         app.launch()
         XCTAssertTrue(app.buttons["confirmDiscoveredServerButton"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Cinewisp"].exists)
         XCTAssertFalse(app.buttons["cancelProfileSetupButton"].exists)
         assertFocused(app.buttons["confirmDiscoveredServerButton"])
     }

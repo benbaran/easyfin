@@ -1,11 +1,11 @@
 import Foundation
 
-/// How EasyFin introduces itself to a Jellyfin server.
+/// How Cinewisp introduces itself to a Jellyfin server.
 ///
 /// The device name appears when a family member approves a Quick Connect request and in the
 /// server's device list, so it names the kind of device ("iPad", "Apple TV") in plain words.
 public enum ClientIdentity {
-    public static let applicationName = "EasyFin"
+    public static let applicationName = "Cinewisp"
     public static let deviceName = deviceName(forModelIdentifier: currentModelIdentifier())
     public static let applicationVersion = applicationVersion(from: Bundle.main.infoDictionary)
 

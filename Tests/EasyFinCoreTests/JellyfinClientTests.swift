@@ -68,7 +68,7 @@ struct JellyfinClientTests {
             #expect(request.httpMethod == "POST")
             let authorization = request.value(forHTTPHeaderField: "Authorization")
             #expect(authorization?.hasPrefix("MediaBrowser ") == true)
-            #expect(authorization?.contains("Client=\"EasyFin\"") == true)
+            #expect(authorization?.contains("Client=\"Cinewisp\"") == true)
             #expect(authorization?.contains("Device=\"\(ClientIdentity.deviceName)\"") == true)
             #expect(authorization?.contains("Device=\"Apple\"") == false)
             #expect(authorization?.contains("Version=\"\(ClientIdentity.applicationVersion)\"") == true)
@@ -575,7 +575,7 @@ struct JellyfinClientTests {
         #expect(Set(headers.keys) == ["Authorization"])
         let authorization = try #require(headers["Authorization"])
         #expect(authorization.hasPrefix("MediaBrowser "))
-        #expect(authorization.contains("Client=\"EasyFin\""))
+        #expect(authorization.contains("Client=\"Cinewisp\""))
         #expect(authorization.contains("Token=\"secret token\""))
     }
 
