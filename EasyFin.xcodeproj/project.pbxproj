@@ -565,6 +565,7 @@
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_WEAK = YES;
 				CODE_SIGN_ENTITLEMENTS = EasyFin/EasyFin.entitlements;
+				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_LANGUAGE = en;
 				DEVELOPMENT_TEAM = 6AL74BDQ9V;
 				ENABLE_PREVIEWS = YES;
@@ -591,6 +592,7 @@
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_WEAK = YES;
 				CODE_SIGN_ENTITLEMENTS = EasyFin/EasyFin.entitlements;
+				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_LANGUAGE = en;
 				DEVELOPMENT_TEAM = 6AL74BDQ9V;
 				INFOPLIST_FILE = "EasyFin/Info-iOS.plist";
@@ -616,7 +618,9 @@
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_WEAK = YES;
 				CODE_SIGN_ENTITLEMENTS = EasyFin/EasyFinTV.entitlements;
+				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_LANGUAGE = en;
+				DEVELOPMENT_TEAM = 6AL74BDQ9V;
 				ENABLE_PREVIEWS = YES;
 				INFOPLIST_FILE = "EasyFin/Info-tvOS.plist";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -641,7 +645,9 @@
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_WEAK = YES;
 				CODE_SIGN_ENTITLEMENTS = EasyFin/EasyFinTV.entitlements;
+				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_LANGUAGE = en;
+				DEVELOPMENT_TEAM = 6AL74BDQ9V;
 				INFOPLIST_FILE = "EasyFin/Info-tvOS.plist";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -784,6 +790,8 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_ENTITLEMENTS = EasyFinTopShelf/EasyFinTopShelf.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 6AL74BDQ9V;
 				INFOPLIST_FILE = EasyFinTopShelf/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -806,6 +814,8 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_ENTITLEMENTS = EasyFinTopShelf/EasyFinTopShelf.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 6AL74BDQ9V;
 				INFOPLIST_FILE = EasyFinTopShelf/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

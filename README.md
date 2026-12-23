@@ -105,6 +105,22 @@ The iOS app, Apple TV app, and Top Shelf extension include privacy manifests for
 
 These API declarations do not complete App Store privacy disclosures. Before submission, review data sent to the user's media server and complete App Store Connect's privacy questions. Distribution signing, physical-device testing, store assets, and working App Review access are still required. See [Apple's privacy manifest guidance](https://developer.apple.com/documentation/bundleresources/privacy-manifest-files).
 
+### Signing and icons
+
+All three shipping targets use automatic signing with the same configured team. The Apple TV app and Top Shelf extension share `group.io.github.benbaran.easyfin`, matching the shared snapshot storage. The asset catalog includes an opaque 1024×1024 iPhone/iPad store icon, the existing 400×240 Apple TV home icon with 1x/2x layers, and a 1280×768 Apple TV store icon using the same artwork.
+
+`make validate-release` checks these repository settings and image dimensions/opacity before building unsigned iOS and tvOS Release archives. For a quick configuration-only check, run `ruby Scripts/validate-release-configuration.rb "$PWD"`. Neither command verifies distribution certificates, provisioning profiles, registered App Groups, or a signed export.
+
+Before submitting:
+
+1. In Xcode, sign in to the Apple Developer account for the configured team and confirm it supports App Store distribution.
+2. In Certificates, Identifiers & Profiles, register the iOS app, Apple TV app, and embedded Top Shelf extension using their existing bundle identifiers. Register the shared App Group and enable it for both Apple TV identifiers.
+3. Allow Xcode to create or download the required distribution certificate and provisioning profiles. No distribution identity was available during the local repository audit; do not put certificates, private keys, or profiles in this repository.
+4. Archive both app schemes with signing enabled, then use Organizer's **Distribute App → App Store Connect** workflow to validate and upload each app. Confirm the Apple TV archive includes the signed Top Shelf extension and both components' provisioning profiles authorize the shared App Group.
+5. Verify the icons and dynamic Top Shelf display on a physical Apple TV, and test the uploaded builds through TestFlight on iPhone, iPad, and Apple TV. Simulator/unsigned archive success is not evidence that this account and device work is complete.
+
+The Apple TV store artwork is resized from the existing home-icon layers; the home icon and Demo Mode behavior are unchanged. Review its final rendering in App Store Connect before submission.
+
 The static support and privacy website lives in `docs/`. Publish it with GitHub Pages from `main` and `/docs`; `.nojekyll` keeps it dependency-free. The intended support address is `https://benbaran.github.io/easyfin/#support`, and the privacy policy is `https://benbaran.github.io/easyfin/privacy.html`. Verify both pages are publicly reachable before using them in App Store Connect. In the app and Demo Mode, choose Help & Privacy before sign-in or under Profile. On Apple TV, scan a code with another device or choose Details for the addresses.
 
 ## Scope

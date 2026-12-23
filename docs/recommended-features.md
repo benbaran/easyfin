@@ -107,5 +107,10 @@ in order and update it as work is verified.
   - Verify end-to-end timing improvements and investigate remaining XCTest startup and teardown overhead
 - [x] Make privacy and support information accessible before sign-in and under Profile on iPhone, iPad, and Apple TV
 - [ ] Verify core workflows, layouts, and accessibility
+- [ ] Validate distribution signing, App Group capabilities, and complete store icon assets
+  - [x] Configure and check consistent automatic signing and app/extension App Groups against shared storage
+  - [x] Supply and check the iOS store icon, Apple TV home-icon layers at 1x/2x, and 1280×768 Apple TV store-icon layers
+  - [ ] Verify Apple Developer identifier/App Group registration, distribution certificates/profiles, and signed export; no local distribution identity was available during the audit
+  - [ ] Review the resized Apple TV store artwork in App Store Connect and verify physical Apple TV icon/Top Shelf rendering
 - [ ] Sign and upload distribution builds and test them on physical devices through TestFlight
 - [ ] Complete privacy disclosures, store metadata, and App Review access
