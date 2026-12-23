@@ -79,6 +79,7 @@ jobs:
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       EASYFIN_IOS_SIMULATOR_RUNTIME: com.apple.CoreSimulator.SimRuntime.iOS-27-2
+      EASYFIN_IOS_WAIT_FOR_BOOT: "1"
     timeout-minutes: 30
     steps:
       - name: Check out repository
@@ -108,6 +109,7 @@ jobs:
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       EASYFIN_IOS_SIMULATOR_RUNTIME: com.apple.CoreSimulator.SimRuntime.iOS-27-2
+      EASYFIN_IOS_WAIT_FOR_BOOT: "1"
     timeout-minutes: 30
     steps:
       - name: Check out repository

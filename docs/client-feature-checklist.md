@@ -182,6 +182,8 @@ Work through these groups in order; mark items complete only after verification.
 - [ ] Investigate and resolve intermittent iPhone simulator launch failures and Apple TV focus-test failures; verify reliable required CI checks.
   - iPhone test steps have a shorter timeout than their jobs to leave cleanup time; this does not resolve the underlying failures.
   - Failed UI test result bundles are retained for diagnosis when available; verify the artifacts on a real failure before relying on them.
+  - The captured iPhone failure timed out while Xcode was initiating its first app launch. CI now waits for the selected simulator to finish booting before testing; determine whether this improves reliability across repeated runs.
+  - Investigate a separate profile-cancellation UI test failure observed on unchanged `main`; the test's six-second authentication fixture may finish before a slow runner can cancel it.
 
 ### 2. Finish the user experience
 

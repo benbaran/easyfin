@@ -3,6 +3,7 @@
 set -euo pipefail
 
 unset EASYFIN_UI_TEST_RESULTS_DIR
+unset EASYFIN_IOS_WAIT_FOR_BOOT
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 test_dir="$(mktemp -d "${TMPDIR:-/tmp}/easyfin-ui-runner-test.XXXXXX")"
@@ -170,12 +171,26 @@ EOF
 cat >"$test_dir/selection-bin/xcrun" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
-[[ "$*" == "simctl list devices available -j" ]]
-cat "$MOCK_DEVICES"
+if [[ "$*" == "simctl list devices available -j" ]]; then
+    cat "$MOCK_DEVICES"
+elif [[ "$*" == "simctl bootstatus new -b" ]]; then
+    echo "$*" >"$MOCK_BOOT_CALL"
+    if [[ "${MOCK_FAIL_BOOT:-0}" == 1 ]]; then
+        exit 1
+    fi
+    touch "$MOCK_BOOTED"
+else
+    echo "Unexpected xcrun arguments: $*" >&2
+    exit 1
+fi
 EOF
 cat >"$test_dir/selection-bin/xcodebuild" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
+if [[ "${EASYFIN_IOS_WAIT_FOR_BOOT:-0}" == 1 && ! -f "$MOCK_BOOTED" ]]; then
+    echo "xcodebuild started before the simulator finished booting." >&2
+    exit 1
+fi
 while [[ $# -gt 0 ]]; do
     case "$1" in
         -destination) echo "$2" >"$MOCK_DESTINATION"; shift ;;
@@ -216,4 +231,36 @@ run_selection_case() {
 run_selection_case default "" demo
 run_selection_case pinned com.apple.CoreSimulator.SimRuntime.iOS-27-2 new
 run_selection_case unavailable com.apple.CoreSimulator.SimRuntime.iOS-27-3 ""
+
+for boot_mode in ios-long ios-rest; do
+    for boot_result in success failure; do
+        boot_call="$test_dir/$boot_mode-$boot_result.boot-call"
+        booted="$test_dir/$boot_mode-$boot_result.booted"
+        destination="$test_dir/$boot_mode-$boot_result.boot-destination"
+        output="$test_dir/$boot_mode-$boot_result.boot-output"
+        fail_boot=0
+        [[ "$boot_result" == failure ]] && fail_boot=1
+        if PATH="$test_dir/selection-bin:$PATH" MOCK_DEVICES="$test_dir/devices.json" \
+            MOCK_DESTINATION="$destination" MOCK_REPO="$repo_root" \
+            MOCK_BOOT_CALL="$boot_call" MOCK_BOOTED="$booted" MOCK_FAIL_BOOT="$fail_boot" \
+            EASYFIN_IOS_SIMULATOR_RUNTIME=com.apple.CoreSimulator.SimRuntime.iOS-27-2 \
+            EASYFIN_IOS_WAIT_FOR_BOOT=1 \
+            bash "$repo_root/Scripts/validate.sh" "$boot_mode" >"$output" 2>&1; then
+            if [[ "$boot_result" != success || "$(cat "$destination")" != "id=new" ]]; then
+                echo "$boot_mode $boot_result: unexpected simulator validation success." >&2
+                exit 1
+            fi
+        elif [[ "$boot_result" != failure ]] ||
+            [[ -e "$destination" ]] ||
+            ! grep -Fq "iPhone simulator failed to boot; UI tests were not run." "$output"; then
+            cat "$output" >&2
+            echo "$boot_mode $boot_result: simulator boot failure was not handled correctly." >&2
+            exit 1
+        fi
+        if [[ ! -f "$boot_call" ]] || [[ "$(cat "$boot_call")" != "simctl bootstatus new -b" ]]; then
+            echo "$boot_mode $boot_result: expected a boot-status check for the selected simulator." >&2
+            exit 1
+        fi
+    done
+done
 echo "UI test runner checks passed."

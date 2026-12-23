@@ -99,6 +99,13 @@ if [[ "$mode" == all || "$mode" == ios* ]]; then
         exit 1
     fi
     echo "==> Using iPhone simulator: $simulator"
+    if [[ "${EASYFIN_IOS_WAIT_FOR_BOOT:-0}" == 1 ]]; then
+        echo "==> Waiting for iPhone simulator to finish booting"
+        if ! xcrun simctl bootstatus "$simulator" -b; then
+            echo "iPhone simulator failed to boot; UI tests were not run." >&2
+            exit 1
+        fi
+    fi
 fi
 
 tvos_simulator=""

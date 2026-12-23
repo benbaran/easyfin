@@ -67,6 +67,8 @@ The validation gate checks patch whitespace, runs SwiftLint, enforces at least 8
 
 Each GitHub UI test step times out after 25 minutes, leaving time within the 30-minute job limit for cleanup. A timeout fails the required check; it does not retry or skip tests. When a UI test step fails, CI uploads its Xcode result bundle as a seven-day workflow artifact if one was produced. A timeout or early failure may leave no usable bundle. The tests use demo fixtures; do not put real credentials or private server details in them.
 
+GitHub's iPhone jobs explicitly wait for the selected simulator to finish booting before building and running UI tests. This is a candidate mitigation for slow simulator startup, not a confirmed fix for intermittent launch failures; a boot failure still fails validation.
+
 To check only the unsigned Release archives, run `make validate-release`. This verifies that both archives use the iOS or tvOS 27 SDK or newer; it does not sign or upload them. App Store distribution still requires correctly signed archives and App Store Connect validation.
 
 For pull requests changing only the [allowlisted documentation and website files](Scripts/docs-only-changes.sh), GitHub instead checks patch whitespace and its validation scripts; it does not run the app tests or check page rendering and links. Preview website changes separately. Changes to other files, including new documentation files, workflow files, and scripts, use the full CI gate. Pushes to `main` and manually triggered runs also use the full gate. The required check fails if classification or the applicable checks fail.
