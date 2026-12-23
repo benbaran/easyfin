@@ -14,6 +14,8 @@ prepare_case() {
     plutil -convert xml1 "$fixture/EasyFin.xcodeproj/project.pbxproj"
     cp "$repo_root/EasyFin/EasyFinTV.entitlements" "$fixture/EasyFin/"
     cp "$repo_root/EasyFinTopShelf/EasyFinTopShelf.entitlements" "$fixture/EasyFinTopShelf/"
+    cp "$repo_root/EasyFin/Info-iOS.plist" "$repo_root/EasyFin/Info-tvOS.plist" "$fixture/EasyFin/"
+    cp "$repo_root/EasyFinTopShelf/Info.plist" "$fixture/EasyFinTopShelf/"
     cp "$repo_root/Sources/EasyFinCore/TopShelfStore.swift" "$fixture/Sources/EasyFinCore/"
     cp -R "$repo_root/EasyFin/Assets.xcassets/AppIcon.appiconset" \
         "$repo_root/EasyFin/Assets.xcassets/TVAppIcon.brandassets" "$fixture/EasyFin/Assets.xcassets/"
@@ -82,5 +84,19 @@ ruby -rzlib -e '
   File.binwrite(ARGV.fetch(0), png)
 ' "$fixture/EasyFin/Assets.xcassets/AppIcon.appiconset/AppIcon-iOS.png"
 expect_failure "Icon image must have no alpha"
+
+prepare_case separate-tv-identifier
+plutil -replace objects.900000000000000000000004.buildSettings.PRODUCT_BUNDLE_IDENTIFIER \
+    -string io.github.benbaran.easyfin.tv "$fixture/EasyFin.xcodeproj/project.pbxproj"
+expect_failure "EasyFinTV Release must use io.github.benbaran.easyfin for the shared App Store listing."
+
+prepare_case nested-extension-identifier
+plutil -replace objects.90000000000000000000000A.buildSettings.PRODUCT_BUNDLE_IDENTIFIER \
+    -string io.github.benbaran.easyfin.tv.topshelf "$fixture/EasyFin.xcodeproj/project.pbxproj"
+expect_failure "EasyFinTopShelf Release must use io.github.benbaran.easyfin.topshelf for the shared App Store listing."
+
+prepare_case old-display-name
+/usr/libexec/PlistBuddy -c 'Set :CFBundleDisplayName EasyFin' "$fixture/EasyFin/Info-tvOS.plist"
+expect_failure "EasyFinTV Debug must use Cinewisp as its display name."
 
 echo "Release configuration validation tests passed."

@@ -1,6 +1,6 @@
 # Recommended Features
 
-This document is the short, prioritized product roadmap for EasyFin. For detailed implementation tasks and exit criteria, see [client-feature-checklist.md](client-feature-checklist.md).
+This document is the short, prioritized product roadmap for Cinewisp. For detailed implementation tasks and exit criteria, see [client-feature-checklist.md](client-feature-checklist.md).
 
 ## Completed
 
@@ -108,9 +108,13 @@ in order and update it as work is verified.
 - [x] Make privacy and support information accessible before sign-in and under Profile on iPhone, iPad, and Apple TV
 - [ ] Verify core workflows, layouts, and accessibility
 - [ ] Validate distribution signing, App Group capabilities, and complete store icon assets
+  - [x] Use Cinewisp branding in the app, Demo Mode, and public support/privacy pages, with a shared iOS/Apple TV identifier for one listing
   - [x] Configure and check consistent automatic signing and app/extension App Groups against shared storage
   - [x] Supply and check the iOS store icon, Apple TV home-icon layers at 1x/2x, and 1280×768 Apple TV store-icon layers
-  - [ ] Verify Apple Developer identifier/App Group registration, distribution certificates/profiles, and signed export; no local distribution identity was available during the audit
+  - [x] Verify the registered shared app identifier and one Cinewisp App Store Connect record covering iOS and tvOS
+  - [ ] Register the new `.topshelf` extension identifier and assign the shared App Group; Apple rejects the old multi-component `.tv.topshelf` suffix under the unified app identifier
+  - [ ] Verify distribution certificates/profiles and signed export; no local distribution identity was available during the audit
+  - Apple TV prerelease builds under the former `.tv` identifier do not automatically migrate private settings/default Keychain access; sign in again in the unified build
   - [ ] Review the resized Apple TV store artwork in App Store Connect and verify physical Apple TV icon/Top Shelf rendering
 - [ ] Sign and upload distribution builds and test them on physical devices through TestFlight
 - [ ] Complete privacy disclosures, store metadata, and App Review access

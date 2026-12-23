@@ -55,6 +55,16 @@ fi
 app="$archive/Products/Applications/$scheme.app"
 mkdir -p "$app"
 /usr/libexec/PlistBuddy -c "Add :DTSDKName string $sdk" "$app/Info.plist" >/dev/null
+bundle_id=io.github.benbaran.easyfin
+display_name=Cinewisp
+if [[ "${MOCK_CASE:-}" == wrong-bundle-id && "$scheme" == EasyFinTV ]]; then
+    bundle_id=io.github.benbaran.easyfin.tv
+fi
+if [[ "${MOCK_CASE:-}" == wrong-display-name && "$scheme" == EasyFinTV ]]; then
+    display_name=EasyFin
+fi
+/usr/libexec/PlistBuddy -c "Add :CFBundleIdentifier string $bundle_id" "$app/Info.plist" >/dev/null
+/usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string $display_name" "$app/Info.plist" >/dev/null
 EOF
 chmod +x "$test_dir/bin/xcodebuild"
 
@@ -88,4 +98,8 @@ grep -Fq 'must be archived with the tvOS 27 SDK or newer' "$test_dir/wrong-platf
 run_case future-sdk success
 run_case missing-app failure
 run_case fail-tvos failure
+run_case wrong-bundle-id failure
+grep -Fq 'archive must use io.github.benbaran.easyfin' "$test_dir/wrong-bundle-id.output"
+run_case wrong-display-name failure
+grep -Fq 'archive must display Cinewisp' "$test_dir/wrong-display-name.output"
 echo "Release archive validation tests passed."

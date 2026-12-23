@@ -1,6 +1,8 @@
-# EasyFin
+# Cinewisp
 
 A native SwiftUI Jellyfin client for iPhone, iPad, and Apple TV.
+
+The public app name is Cinewisp. The repository, Xcode targets, and `EasyFinCore` module retain their existing EasyFin names.
 
 ## Features
 
@@ -107,9 +109,13 @@ These API declarations do not complete App Store privacy disclosures. Before sub
 
 ### Signing and icons
 
+The Cinewisp App Store Connect record includes iOS and tvOS under `io.github.benbaran.easyfin`. Both app targets use that identifier for one listing; the embedded Top Shelf extension uses `io.github.benbaran.easyfin.topshelf`. Apple requires the extension identifier to add exactly one component to its parent; the former `.tv.topshelf` suffix cannot install under the shared app identifier. Register the new extension identifier and associate it with the existing App Group before signing. Distribution certificates, provisioning profiles, and signed uploads remain unverified.
+
 All three shipping targets use automatic signing with the same configured team. The Apple TV app and Top Shelf extension share `group.io.github.benbaran.easyfin`, matching the shared snapshot storage. The asset catalog includes an opaque 1024×1024 iPhone/iPad store icon, the existing 400×240 Apple TV home icon with 1x/2x layers, and a 1280×768 Apple TV store icon using the same artwork.
 
-`make validate-release` checks these repository settings and image dimensions/opacity before building unsigned iOS and tvOS Release archives. For a quick configuration-only check, run `ruby Scripts/validate-release-configuration.rb "$PWD"`. Neither command verifies distribution certificates, provisioning profiles, registered App Groups, or a signed export.
+`make validate-release` checks these repository settings and image dimensions/opacity before building unsigned iOS and tvOS Release archives, then checks the compiled app identifiers and Cinewisp display names. For a quick configuration-only check, run `ruby Scripts/validate-release-configuration.rb "$PWD"`. Neither command verifies distribution certificates, provisioning profiles, registered App Groups, or a signed export.
+
+The iPhone/iPad identifier, Keychain service names, settings keys, App Group, and `easyfin` playback links are unchanged. Apple TV builds installed under the previous separate `.tv` identifier are a different app installation: their private settings and default Keychain access group do not automatically migrate. Those prerelease users must sign in again in the unified build; do not uninstall an old build until its information is no longer needed.
 
 Before submitting:
 

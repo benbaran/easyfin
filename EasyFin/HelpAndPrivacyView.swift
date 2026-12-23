@@ -53,7 +53,7 @@ private struct HelpAndPrivacyView: View {
             VStack(spacing: 24) {
                 Text("Help & Privacy")
                     .font(.largeTitle.bold())
-                Text("Find answers or learn how EasyFin handles your information.")
+                Text("Find answers or learn how \(ClientIdentity.applicationName) handles your information.")
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.secondary)
 #if os(tvOS)

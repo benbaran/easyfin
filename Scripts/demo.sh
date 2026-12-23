@@ -55,4 +55,4 @@ xcrun simctl install \
 xcrun simctl launch "$device" io.github.benbaran.easyfin -demo-mode
 
 open "/Applications/Xcode.app/Contents/Applications/DeviceHub.app"
-echo "EasyFin Demo is running on $device."
+echo "Cinewisp Demo is running on $device."

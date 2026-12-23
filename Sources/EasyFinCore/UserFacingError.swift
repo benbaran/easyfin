@@ -45,7 +45,7 @@ public struct UserFacingError: Equatable, Sendable {
         }
         return UserFacingError(
             title: "Something went wrong",
-            message: "EasyFin couldn't finish that request. Try again in a moment."
+            message: "\(ClientIdentity.applicationName) couldn't finish that request. Try again in a moment."
         )
     }
 
@@ -88,7 +88,7 @@ public struct UserFacingError: Equatable, Sendable {
         case .invalidResponse, .decodingFailed:
             return UserFacingError(
                 title: "We couldn't read that",
-                message: "Your library sent something EasyFin couldn't read. Try again in a moment."
+                message: "Your library sent something \(ClientIdentity.applicationName) couldn't read. Try again in a moment."
             )
         case .requestFailed:
             return UserFacingError(

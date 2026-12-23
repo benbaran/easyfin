@@ -40,6 +40,18 @@ teams = []
     team = settings["DEVELOPMENT_TEAM"]
     check(team.is_a?(String) && !team.empty?, "#{label} must have a signing team.")
     check(settings["CODE_SIGN_STYLE"] == "Automatic", "#{label} must use automatic signing.")
+    bundle_id = "io.github.benbaran.easyfin"
+    bundle_id += ".topshelf" if name == "EasyFinTopShelf"
+    check(
+      settings["PRODUCT_BUNDLE_IDENTIFIER"] == bundle_id,
+      "#{label} must use #{bundle_id} for the shared App Store listing."
+    )
+    display_name = name == "EasyFinTopShelf" ? "Cinewisp Top Shelf" : "Cinewisp"
+    info = plist(File.join(root, settings.fetch("INFOPLIST_FILE")))
+    check(
+      info["CFBundleDisplayName"] == display_name,
+      "#{label} must use #{display_name} as its display name."
+    )
     teams << team
     if name != "EasyFin"
       entitlements = plist(File.join(root, settings.fetch("CODE_SIGN_ENTITLEMENTS")))

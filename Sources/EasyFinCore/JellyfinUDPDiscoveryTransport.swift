@@ -36,7 +36,7 @@ public struct JellyfinUDPDiscoveryTransport: ServerDiscoveryTransport {
             socklen_t(MemoryLayout<Int>.size)
         ) == 0 else {
             throw JellyfinClientError.transport(
-                "EasyFin couldn't use automatic broadcast discovery. It will keep looking for Jellyfin on the local network."
+                "\(ClientIdentity.applicationName) couldn't use automatic broadcast discovery. It will keep looking for Jellyfin on the local network."
             )
         }
 

@@ -15,6 +15,7 @@ archive_app() {
     local platform="$2"
     local sdk_prefix="$3"
     local archive="$archive_dir/$scheme.xcarchive"
+    local info="$archive/Products/Applications/$scheme.app/Info.plist"
     local sdk
 
     echo "==> Archiving $scheme for $platform without signing"
@@ -30,10 +31,18 @@ archive_app() {
         COMPILER_INDEX_STORE_ENABLE=NO
 
     sdk="$(/usr/libexec/PlistBuddy -c 'Print :DTSDKName' \
-        "$archive/Products/Applications/$scheme.app/Info.plist")"
+        "$info")"
     if [[ ! "$sdk" =~ ^${sdk_prefix}([0-9]+)(\.[0-9]+)*$ ]] ||
         (( 10#${BASH_REMATCH[1]} < 27 )); then
         echo "$scheme must be archived with the $platform 27 SDK or newer; found $sdk." >&2
+        exit 1
+    fi
+    if [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$info")" != io.github.benbaran.easyfin ]]; then
+        echo "$scheme archive must use io.github.benbaran.easyfin for the shared App Store listing." >&2
+        exit 1
+    fi
+    if [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$info")" != Cinewisp ]]; then
+        echo "$scheme archive must display Cinewisp." >&2
         exit 1
     fi
     echo "Verified $scheme archive SDK: $sdk"

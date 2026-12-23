@@ -1,6 +1,6 @@
 # Jellyfin Client Feature Checklist
 
-This checklist defines the intended EasyFin feature roadmap for iPhone, iPad, and Apple TV. Items marked complete are implemented; all other items are planned.
+This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, and Apple TV. Items marked complete are implemented; all other items are planned.
 
 ## Phase 0: Current baseline
 
@@ -200,9 +200,13 @@ Work through these groups in order; mark items complete only after verification.
 
 - [x] Build unsigned iOS and tvOS Release archives and check their SDK versions in validation.
 - [ ] Validate distribution signing, App Group capabilities, and complete store icon assets.
+  - [x] Use Cinewisp branding in the app, Demo Mode, and support/privacy pages; share the registered app identifier between iOS and Apple TV for one App Store listing.
   - [x] Configure automatic signing with a consistent team for iOS, Apple TV, and Top Shelf, and check the app/extension App Groups against shared storage.
   - [x] Supply and check the opaque 1024×1024 iOS store icon, 400×240 Apple TV home-icon layers at 1x/2x, and 1280×768 Apple TV store-icon layers.
-  - [ ] Verify Apple Developer identifier/App Group registration, distribution certificates and provisioning profiles, and signed archive export. The repository checks and unsigned archives do not verify these; no distribution identity was available during the local audit.
+  - [x] Verify the shared app identifier and one Cinewisp App Store Connect record with iOS and tvOS.
+  - [ ] Register `io.github.benbaran.easyfin.topshelf` and associate it with the shared App Group; the old `.tv.topshelf` identifier has an invalid multi-component suffix under the unified app identifier.
+  - [ ] Verify distribution certificates and provisioning profiles, and signed archive export. The repository checks and unsigned archives do not verify these; no distribution identity was available during the local audit.
+  - Apple TV prerelease installations using the former separate `.tv` identifier require a fresh sign-in; private settings and default Keychain access do not automatically migrate to the shared identifier.
   - [ ] Review the resized Apple TV store artwork in App Store Connect and verify home-icon/Top Shelf rendering on a physical Apple TV.
 - [ ] Sign and upload iOS and tvOS distribution archives using an SDK accepted by App Store Connect.
 - [ ] Test release builds on physical iPhone, iPad, and Apple TV devices through TestFlight.
@@ -223,4 +227,4 @@ Work through these groups in order; mark items complete only after verification.
 - [Jellyfin Swiftfin player documentation](https://github.com/jellyfin/Swiftfin/blob/main/Documentation/players.md)
 - [Jellyfin Swiftfin library support](https://github.com/jellyfin/Swiftfin/blob/main/Documentation/libraries.md)
 
-API availability does not imply that EasyFin should implement every endpoint immediately. Phases prioritize reliability and table-stakes usability before differentiating features.
+API availability does not imply that Cinewisp should implement every endpoint immediately. Phases prioritize reliability and table-stakes usability before differentiating features.
