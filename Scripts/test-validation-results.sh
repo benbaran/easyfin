@@ -47,8 +47,10 @@ jobs = YAML.load_file(ARGV.fetch(0)).fetch("jobs")
     abort "#{name}: #{phase} must not skip or ignore failure" if step["if"] || step["continue-on-error"]
     step
   end
+  paths = phases.map { |step| step.fetch("env", {}).fetch("EASYFIN_UI_DERIVED_DATA", "") }
   unless phases.map { |step| steps.index(step) }.each_cons(2).all? { |first, second| first < second } &&
-      job.fetch("env").fetch("EASYFIN_UI_DERIVED_DATA", "").include?("runner.temp")
+      paths.uniq.length == 1 && paths.first.include?("runner.temp") &&
+      !job.fetch("env", {}).fetch("EASYFIN_UI_DERIVED_DATA", "").include?("runner.")
     abort "#{name}: phases must run in order with shared job-local build output"
   end
 
