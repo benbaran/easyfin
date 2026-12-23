@@ -38,17 +38,28 @@ ruby - "$repo_root/.github/workflows/validation.yml" <<'RUBY'
 require "yaml"
 
 jobs = YAML.load_file(ARGV.fetch(0)).fetch("jobs")
-{ "ios_long" => "ios-long", "ios_rest" => "ios-rest" }.each do |name, mode|
+{ "ios_long" => "ios-long", "ios_rest" => "ios-rest", "tvos" => "tvos" }.each do |name, mode|
   job = jobs.fetch(name)
-  step = job.fetch("steps").find { |item| item["run"] == "./Scripts/validate.sh #{mode}" }
-  abort "#{name}: missing iPhone validation step" unless step
+  steps = job.fetch("steps")
+  phases = %w[prepare build test privacy].map do |phase|
+    step = steps.find { |item| item["run"] == "./Scripts/validate.sh #{mode} #{phase}" }
+    abort "#{name}: missing #{phase} validation step" unless step
+    abort "#{name}: #{phase} must not skip or ignore failure" if step["if"] || step["continue-on-error"]
+    step
+  end
+  unless phases.map { |step| steps.index(step) }.each_cons(2).all? { |first, second| first < second } &&
+      job.fetch("env").fetch("EASYFIN_UI_DERIVED_DATA", "").include?("runner.temp")
+    abort "#{name}: phases must run in order with shared job-local build output"
+  end
 
   job_timeout = job.fetch("timeout-minutes")
-  step_timeout = step.fetch("timeout-minutes")
+  step_timeout = phases.fetch(2).fetch("timeout-minutes")
   unless job_timeout.is_a?(Integer) && step_timeout.is_a?(Integer) &&
-      step_timeout.positive? && job_timeout - step_timeout >= 5 && !step["continue-on-error"]
+      step_timeout.positive? && job_timeout - step_timeout >= 5
     abort "#{name}: validation must fail on timeout and leave at least five minutes for cleanup"
   end
+  upload = steps.find { |step| step["uses"].to_s.start_with?("actions/upload-artifact@") }
+  abort "#{name}: retain results after any phase failure" unless upload && upload["if"] == "failure()"
 end
 RUBY
 echo "Validation result checks passed."

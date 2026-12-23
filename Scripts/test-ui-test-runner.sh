@@ -4,6 +4,7 @@ set -euo pipefail
 
 unset EASYFIN_UI_TEST_RESULTS_DIR
 unset EASYFIN_IOS_WAIT_FOR_BOOT
+unset EASYFIN_UI_DERIVED_DATA
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 test_dir="$(mktemp -d "${TMPDIR:-/tmp}/easyfin-ui-runner-test.XXXXXX")"
@@ -164,6 +165,9 @@ cat >"$test_dir/devices.json" <<'EOF'
     ],
     "com.apple.CoreSimulator.SimRuntime.iOS-27-2": [
       {"name": "iPhone 17", "udid": "new", "isAvailable": true}
+    ],
+    "com.apple.CoreSimulator.SimRuntime.tvOS-27-2": [
+      {"name": "Apple TV", "udid": "tv", "isAvailable": true}
     ]
   }
 }
@@ -173,7 +177,7 @@ cat >"$test_dir/selection-bin/xcrun" <<'EOF'
 set -euo pipefail
 if [[ "$*" == "simctl list devices available -j" ]]; then
     cat "$MOCK_DEVICES"
-elif [[ "$*" == "simctl bootstatus new -b" ]]; then
+elif [[ "$*" == "simctl bootstatus new -b" || "$*" == "simctl bootstatus tv -b" ]]; then
     echo "$*" >"$MOCK_BOOT_CALL"
     if [[ "${MOCK_FAIL_BOOT:-0}" == 1 ]]; then
         exit 1
@@ -191,16 +195,48 @@ if [[ "${EASYFIN_IOS_WAIT_FOR_BOOT:-0}" == 1 && ! -f "$MOCK_BOOTED" ]]; then
     echo "xcodebuild started before the simulator finished booting." >&2
     exit 1
 fi
+action=""
+scheme=""
+result=""
 while [[ $# -gt 0 ]]; do
     case "$1" in
         -destination) echo "$2" >"$MOCK_DESTINATION"; shift ;;
         -derivedDataPath) derived_data="$2"; shift ;;
+        -scheme) scheme="$2"; shift ;;
+        -resultBundlePath) result="$2"; shift ;;
+        test|build-for-testing|test-without-building) action="$1" ;;
     esac
     shift
 done
-manifest="$derived_data/Build/Products/Debug-iphonesimulator/EasyFin.app/PrivacyInfo.xcprivacy"
+if [[ -n "${MOCK_ACTION_LOG:-}" ]]; then
+    printf '%s:%s\n' "$action" "$derived_data" >>"$MOCK_ACTION_LOG"
+fi
+if [[ "$action" == test-without-building && ! -f "$derived_data/prepared-build" ]]; then
+    echo "Tests did not reuse the prepared build." >&2
+    exit 1
+fi
+if [[ "$scheme" == EasyFin ]]; then
+    manifest="$derived_data/Build/Products/Debug-iphonesimulator/EasyFin.app/PrivacyInfo.xcprivacy"
+    source="$MOCK_REPO/EasyFin/PrivacyInfo.xcprivacy"
+else
+    manifest="$derived_data/Build/Products/Debug-appletvsimulator/EasyFinTV.app/PrivacyInfo.xcprivacy"
+    source="$MOCK_REPO/EasyFinTopShelf/PrivacyInfo.xcprivacy"
+    extension="$(dirname "$manifest")/PlugIns/EasyFinTopShelf.appex/PrivacyInfo.xcprivacy"
+    mkdir -p "$(dirname "$extension")"
+    cp "$source" "$extension"
+fi
 mkdir -p "$(dirname "$manifest")"
-cp "$MOCK_REPO/EasyFin/PrivacyInfo.xcprivacy" "$manifest"
+cp "$source" "$manifest"
+if [[ "$action" == build-for-testing ]]; then
+    touch "$derived_data/prepared-build"
+elif [[ -n "$result" ]]; then
+    mkdir "$result"
+    echo result >"$result/data"
+fi
+if [[ "${MOCK_FAIL_PHASE:-}" == "$action" ]]; then
+    echo "Mock $action failure" >&2
+    exit 1
+fi
 EOF
 chmod +x "$test_dir/selection-bin/xcrun" "$test_dir/selection-bin/xcodebuild"
 
@@ -263,4 +299,94 @@ for boot_mode in ios-long ios-rest; do
         fi
     done
 done
+
+run_phase() {
+    local phase="$1"
+    PATH="$test_dir/selection-bin:$PATH" MOCK_DEVICES="$test_dir/devices.json" \
+        MOCK_DESTINATION="$phase_dir/destination" MOCK_REPO="$repo_root" \
+        MOCK_BOOT_CALL="$phase_dir/boot-call" MOCK_BOOTED="$phase_dir/booted" \
+        MOCK_ACTION_LOG="$phase_dir/actions" MOCK_FAIL_PHASE="${fail_phase:-}" \
+        MOCK_FAIL_BOOT="${phase_fail_boot:-0}" \
+        EASYFIN_IOS_SIMULATOR_RUNTIME=com.apple.CoreSimulator.SimRuntime.iOS-27-2 \
+        EASYFIN_IOS_WAIT_FOR_BOOT=1 EASYFIN_UI_DERIVED_DATA="$phase_dir/build" \
+        EASYFIN_UI_TEST_RESULTS_DIR="$phase_dir/results" GITHUB_STEP_SUMMARY="$phase_dir/summary" \
+        bash "$repo_root/Scripts/validate.sh" "$phase_mode" "$phase" >"$phase_dir/$phase.output" 2>&1
+}
+
+for phase_mode in ios-long ios-rest tvos; do
+    phase_dir="$test_dir/phases-$phase_mode"
+    mkdir "$phase_dir"
+    fail_phase=""
+    if run_phase test; then
+        echo "$phase_mode: tests must require simulator preparation." >&2
+        exit 1
+    fi
+    if [[ -f "$phase_dir/actions" ]]; then
+        echo "$phase_mode: xcodebuild ran before preparation." >&2
+        exit 1
+    fi
+    phase_fail_boot=1
+    if run_phase prepare || [[ -f "$phase_dir/build/.easyfin-ui-state" ]]; then
+        echo "$phase_mode: failed preparation must not leave reusable state." >&2
+        exit 1
+    fi
+    phase_fail_boot=0
+    platform=ios
+    [[ "$phase_mode" == tvos ]] && platform=tvos
+    for phase in prepare build test privacy; do
+        run_phase "$phase" || {
+            cat "$phase_dir/$phase.output" >&2
+            exit 1
+        }
+        if [[ "$phase" == prepare ]] && run_phase test; then
+            echo "$phase_mode: tests must require a successful build." >&2
+            exit 1
+        fi
+        if [[ "$phase" == build && -d "$phase_dir/results/$platform.xcresult" ]]; then
+            echo "$phase_mode: building must not create the test result bundle." >&2
+            exit 1
+        fi
+    done
+    if [[ "$(cat "$phase_dir/actions")" != \
+        "$(printf 'build-for-testing:%s/%s\ntest-without-building:%s/%s' \
+            "$phase_dir/build" "$platform" "$phase_dir/build" "$platform")" ]] ||
+        [[ ! -f "$phase_dir/results/$platform.xcresult/data" ]] ||
+        ! grep -q "$phase_mode / privacy" "$phase_dir/summary"; then
+        echo "$phase_mode: phase execution, result retention, or timing summary is incorrect." >&2
+        exit 1
+    fi
+    fail_phase=test-without-building
+    rm -f "$phase_dir/results/$platform.xcresult/data"
+    rmdir "$phase_dir/results/$platform.xcresult"
+    if run_phase test; then
+        echo "$phase_mode: failed test execution must fail the phase." >&2
+        exit 1
+    fi
+    if [[ ! -f "$phase_dir/results/$platform.xcresult/data" ]] ||
+        ! grep -q 'Result: failed' "$phase_dir/summary"; then
+        echo "$phase_mode: failed test results and timing must remain available." >&2
+        exit 1
+    fi
+    fail_phase=build-for-testing
+    if run_phase build; then
+        echo "$phase_mode: failed compilation must fail the phase." >&2
+        exit 1
+    fi
+    if [[ -f "$phase_dir/build/.easyfin-ui-build" ]] || run_phase test; then
+        echo "$phase_mode: failed builds must not permit stale test execution." >&2
+        exit 1
+    fi
+    fail_phase=""
+    rm "$phase_dir/build/.easyfin-ui-state"
+    printf 'wrong-mode\nnew\ntv\n' >"$phase_dir/build/.easyfin-ui-state"
+    if run_phase build; then
+        echo "$phase_mode: a mismatched preparation must be rejected." >&2
+        exit 1
+    fi
+done
+if bash "$repo_root/Scripts/validate.sh" ios-long build >"$test_dir/no-build-dir.output" 2>&1 ||
+    bash "$repo_root/Scripts/validate.sh" core build >"$test_dir/invalid-phase.output" 2>&1; then
+    echo "Invalid or unshared validation phases must be rejected." >&2
+    exit 1
+fi
 echo "UI test runner checks passed."

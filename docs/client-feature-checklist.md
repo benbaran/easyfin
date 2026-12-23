@@ -185,6 +185,9 @@ Work through these groups in order; mark items complete only after verification.
   - The captured iPhone failure timed out while Xcode was initiating its first app launch. CI now waits for the selected simulator to finish booting before testing; determine whether this improves reliability across repeated runs.
   - Investigate a separate profile-cancellation UI test failure observed on unchanged `main`; the test's six-second authentication fixture may finish before a slow runner can cancel it.
   - [x] Remove automatic local validation from feature-branch pushes; require full GitHub PR validation before merge.
+  - [x] Show simulator preparation, building, testing, and privacy verification as separate CI steps with phase timing summaries; reuse each job's build without rebuilding for tests.
+  - [x] Balance the existing iPhone shards using recorded test durations, preserving complementary selections and automatic inclusion of new tests.
+  - Measure the new CI durations before claiming a speedup. A prior successful run included substantial Xcode startup and teardown time in addition to test execution; separate phases make these delays easier to diagnose but do not establish their cause.
 
 ### 2. Finish the user experience
 
