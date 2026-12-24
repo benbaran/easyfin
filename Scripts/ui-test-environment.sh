@@ -8,7 +8,7 @@ if [[ $# -ne 1 ]]; then
 fi
 
 case "$1" in
-    pull_request | push)
+    pull_request)
         runner=macos-15
         xcode=16.4
         runtime=18-5
