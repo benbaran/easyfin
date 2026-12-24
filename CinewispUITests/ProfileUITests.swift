@@ -48,7 +48,7 @@ final class ProfileUITests: UITestCase {
         XCTAssertTrue(addProfile.appears(within: 5))
         let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: current)
         changed.isInverted = true
-        XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 8), .completed)
+        XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 14), .completed)
         XCTAssertFalse(current.isEnabled)
     }
 
@@ -74,7 +74,7 @@ final class ProfileUITests: UITestCase {
         XCTAssertTrue(app.buttons["add-profile"].appears(within: 5))
         let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: current)
         changed.isInverted = true
-        XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 8), .completed)
+        XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 14), .completed)
         XCTAssertFalse(current.isEnabled)
     }
 

@@ -32,6 +32,8 @@ final class AppState {
     static let isUITestingDiscoveryFailure = ProcessInfo.processInfo.arguments.contains("-ui-testing-discovery-failure")
     static let isUITestingSlowProfileAuthentication =
         ProcessInfo.processInfo.arguments.contains("-ui-testing-slow-profile-authentication")
+    /// Long enough for a slow test machine to act while sign-in is still pending.
+    private static let slowProfileAuthenticationSeconds = 12
     static let sessionExpiredMessage = "For your security, you've been signed out. Sign in again to keep watching."
 
     private(set) var session: JellyfinSession?
@@ -109,7 +111,7 @@ final class AppState {
     func signIn(server: String, username: String, password: String) async throws {
         if Self.isFixtureMode {
             if Self.isUITestingSlowProfileAuthentication, session != nil {
-                try await Task.sleep(for: .seconds(6))
+                try await Task.sleep(for: .seconds(Self.slowProfileAuthenticationSeconds))
             }
             try Task.checkCancellation()
             if Self.isUITestingLoginFailure {
@@ -274,7 +276,8 @@ final class AppState {
         timeout: TimeInterval = 300
     ) async throws {
         if Self.isFixtureMode {
-            let delay = Self.isUITestingSlowProfileAuthentication && session != nil ? 6 : 1
+            let delay = Self.isUITestingSlowProfileAuthentication && session != nil
+                ? Self.slowProfileAuthenticationSeconds : 1
             try await Task.sleep(for: .seconds(delay))
             try Task.checkCancellation()
             completeFixtureSignIn(JellyfinSession(
