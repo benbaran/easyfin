@@ -201,6 +201,7 @@ Work through these groups in order; mark items complete only after verification.
   - [x] Run pull request UI tests on the faster `macos-15` runner and cover the Xcode 27 simulators nightly.
   - [x] Stop repeating full validation after merges; pull requests must already pass while up to date with `main`.
   - [x] Skip fixed UI test pauses when the expected element is already on screen.
+  - [x] Start iPhone UI tests signed in unless they cover sign-in; keep password, Quick Connect, and sign-out coverage.
   - Check nightly validation results: iOS and tvOS 27 UI problems can surface there after merge.
   - Measure the new CI durations before claiming a speedup. A prior successful run included substantial Xcode startup and teardown time in addition to test execution; separate phases make these delays easier to diagnose but do not establish their cause.
 

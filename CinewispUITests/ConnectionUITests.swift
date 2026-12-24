@@ -28,8 +28,7 @@ final class ConnectionUITests: XCTestCase {
     @MainActor
     func testPlaylistEditorCreatesRenamesAndCancels() {
         continueAfterFailure = false
-        let app = launchApp()
-        signInWithQuickConnect(app)
+        let app = launchApp(signedIn: true)
         if UIDevice.current.userInterfaceIdiom == .pad {
             let sidebar = app.buttons["ToggleSideBar"]
             XCTAssertTrue(sidebar.appears(within: 10))
@@ -107,8 +106,7 @@ final class ConnectionUITests: XCTestCase {
 
     @MainActor
     func testHelpDoesNotInterruptPendingSignIn() {
-        let app = launchApp(extraArguments: ["-ui-testing-slow-profile-authentication"])
-        signInWithQuickConnect(app)
+        let app = launchApp(signedIn: true, extraArguments: ["-ui-testing-slow-profile-authentication"])
         app.tabBars.buttons["Profile"].tap()
         let addProfile = app.buttons["add-profile"]
         XCTAssertTrue(addProfile.appears(within: 10))
@@ -213,8 +211,7 @@ final class ConnectionUITests: XCTestCase {
 
     @MainActor
     func testRecentlyAddedShowOpensItsEpisodes() {
-        let app = launchApp()
-        signInWithQuickConnect(app)
+        let app = launchApp(signedIn: true)
 
         let show = app.buttons["recently-added-demo-series"]
         XCTAssertTrue(show.appears(within: 10))
@@ -234,8 +231,7 @@ final class ConnectionUITests: XCTestCase {
 
     @MainActor
     func testRecentlyAddedMovieStillPlaysImmediately() {
-        let app = launchApp()
-        signInWithQuickConnect(app)
+        let app = launchApp(signedIn: true)
 
         let show = app.buttons["recently-added-demo-series"]
         XCTAssertTrue(show.appears(within: 10))
@@ -248,8 +244,7 @@ final class ConnectionUITests: XCTestCase {
 
     @MainActor
     func testPlaybackArtworkSurvivesBackgrounding() {
-        let app = launchApp()
-        signInWithQuickConnect(app)
+        let app = launchApp(signedIn: true)
         app.buttons["continue-watching-demo-movie"].tap()
         XCTAssertTrue(app.staticTexts["Demo playback"].appears(within: 10))
 
@@ -407,8 +402,7 @@ final class ConnectionUITests: XCTestCase {
 
     @MainActor
     func testCancellingProfileSetupKeepsCurrentProfileDuringQuickConnect() {
-        let app = launchApp(extraArguments: ["-ui-testing-slow-profile-authentication"])
-        signInWithQuickConnect(app)
+        let app = launchApp(signedIn: true, extraArguments: ["-ui-testing-slow-profile-authentication"])
         app.tabBars.buttons["Profile"].tap()
         let current = app.buttons["profile-ui-test-kids-user"]
         XCTAssertTrue(current.appears(within: 10))
@@ -441,8 +435,7 @@ final class ConnectionUITests: XCTestCase {
 
     @MainActor
     func testCancellingProfileSetupStopsPendingPasswordSignIn() {
-        let app = launchApp(extraArguments: ["-ui-testing-slow-profile-authentication"])
-        signInWithQuickConnect(app)
+        let app = launchApp(signedIn: true, extraArguments: ["-ui-testing-slow-profile-authentication"])
         app.tabBars.buttons["Profile"].tap()
         let current = app.buttons["profile-ui-test-kids-user"]
         XCTAssertTrue(current.appears(within: 10))
@@ -564,16 +557,9 @@ final class ConnectionUITests: XCTestCase {
     @MainActor
     private func verifyMusicBrowsingAndQueue(largestText: Bool) {
         continueAfterFailure = false
-        let app = launchApp(extraArguments: largestText ? [
+        let app = launchApp(signedIn: true, extraArguments: largestText ? [
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
         ] : [])
-        let server = app.buttons["confirmDiscoveredServerButton"]
-        XCTAssertTrue(server.appears(within: 5))
-        server.tap()
-        let options = app.buttons["moreSignInOptionsButton"]
-        XCTAssertTrue(options.appears(within: 5))
-        options.tap()
-        app.buttons["quickConnectButton"].tap()
         let browse = app.tabBars.buttons["Browse"]
         XCTAssertTrue(browse.appears(within: 10))
         browse.tap()
@@ -633,10 +619,9 @@ final class ConnectionUITests: XCTestCase {
     @MainActor
     func testPlayerControlsFitAtLargestTextSize() {
         continueAfterFailure = false
-        let app = launchApp(extraArguments: [
+        let app = launchApp(signedIn: true, extraArguments: [
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
         ])
-        signInWithQuickConnect(app)
         let resume = app.buttons["continue-watching-demo-movie"]
         XCTAssertTrue(resume.appears(within: 10))
         resume.tap()
@@ -669,8 +654,7 @@ final class ConnectionUITests: XCTestCase {
     @MainActor
     func testTimelineProvidesAccessibleSeekControl() {
         continueAfterFailure = false
-        let app = launchApp()
-        signInWithQuickConnect(app)
+        let app = launchApp(signedIn: true)
 
         let resume = app.buttons["continue-watching-demo-movie"]
         XCTAssertTrue(resume.appears(within: 10))
@@ -726,10 +710,9 @@ final class ConnectionUITests: XCTestCase {
     @MainActor
     func testItemDetailsAtLargestTextSize() {
         continueAfterFailure = false
-        let app = launchApp(extraArguments: [
+        let app = launchApp(signedIn: true, extraArguments: [
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
         ])
-        signInWithQuickConnect(app)
 
         if UIDevice.current.userInterfaceIdiom == .pad {
             let sidebar = app.buttons["ToggleSideBar"]
@@ -783,8 +766,7 @@ final class ConnectionUITests: XCTestCase {
         let arguments = largestText ? [
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
         ] : []
-        let app = launchApp(extraArguments: arguments)
-        signInWithQuickConnect(app)
+        let app = launchApp(signedIn: true, extraArguments: arguments)
 
         if UIDevice.current.userInterfaceIdiom == .pad {
             let sidebar = app.buttons["ToggleSideBar"]
@@ -826,8 +808,7 @@ final class ConnectionUITests: XCTestCase {
 
     @MainActor
     func testHomeExplainsLibraryFailureAndRecovers() {
-        let app = launchApp(extraArguments: ["-ui-testing-libraries-failure"])
-        signInWithQuickConnect(app)
+        let app = launchApp(signedIn: true, extraArguments: ["-ui-testing-libraries-failure"])
 
         XCTAssertTrue(app.staticTexts["Library unavailable"].appears(within: 10))
         XCTAssertTrue(app.staticTexts.matching(
@@ -842,8 +823,7 @@ final class ConnectionUITests: XCTestCase {
 
     @MainActor
     func testHomeExplainsEmptyLibrary() {
-        let app = launchApp(extraArguments: ["-ui-testing-no-libraries"])
-        signInWithQuickConnect(app)
+        let app = launchApp(signedIn: true, extraArguments: ["-ui-testing-no-libraries"])
 
         XCTAssertTrue(app.staticTexts["Nothing to watch yet"].appears(within: 10))
         XCTAssertTrue(app.buttons["empty-library-retry"].exists)
@@ -852,8 +832,7 @@ final class ConnectionUITests: XCTestCase {
 
     @MainActor
     func testRejectedSavedSignInReturnsToSignInWithExplanation() {
-        let app = launchApp(extraArguments: ["-ui-testing-session-expired"])
-        signInWithQuickConnect(app)
+        let app = launchApp(signedIn: true, extraArguments: ["-ui-testing-session-expired"])
 
         XCTAssertTrue(app.staticTexts.matching(
             NSPredicate(format: "label CONTAINS 'signed out'")
@@ -867,8 +846,7 @@ final class ConnectionUITests: XCTestCase {
 
     @MainActor
     func testSigningOutReturnsToWorkingSignIn() {
-        let app = launchApp()
-        signInWithQuickConnect(app)
+        let app = launchApp(signedIn: true)
         let profileTab = app.tabBars.buttons["Profile"]
         XCTAssertTrue(profileTab.appears(within: 10))
         profileTab.tap()
@@ -891,6 +869,7 @@ final class ConnectionUITests: XCTestCase {
 
     @MainActor
     private func launchApp(
+        signedIn: Bool = false,
         failingLogin: Bool = false,
         extraArguments: [String] = []
     ) -> XCUIApplication {
@@ -900,6 +879,9 @@ final class ConnectionUITests: XCTestCase {
             "-ApplePersistenceIgnoreState",
             "YES"
         ]
+        if signedIn {
+            arguments.append("-ui-testing-signed-in")
+        }
         if failingLogin {
             arguments.append("-ui-testing-login-failure")
         }

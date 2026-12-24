@@ -117,6 +117,7 @@ in order and update it as work is verified.
   - [x] Use faster runners for pull request UI tests, with nightly Xcode 27 simulator coverage
   - [x] Avoid repeating full validation after each merge
   - [x] Remove needless pauses from UI tests
+  - [x] Start UI tests signed in when sign-in is not under test
   - Verify end-to-end timing improvements and investigate remaining XCTest startup and teardown overhead
 - [x] Make privacy and support information accessible before sign-in and under Profile on iPhone, iPad, and Apple TV
 - [ ] Verify core workflows, layouts, and accessibility

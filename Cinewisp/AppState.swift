@@ -19,6 +19,7 @@ final class AppState {
     static let isUITesting = ProcessInfo.processInfo.arguments.contains("-ui-testing")
     static let isDemoMode = ProcessInfo.processInfo.arguments.contains("-demo-mode")
     static let isFixtureMode = isUITesting || isDemoMode
+    static let isUITestingSignedIn = ProcessInfo.processInfo.arguments.contains("-ui-testing-signed-in")
     static let isUITestingLoginFailure = ProcessInfo.processInfo.arguments.contains("-ui-testing-login-failure")
     static let isUITestingIncompleteSetup = ProcessInfo.processInfo.arguments.contains("-ui-testing-incomplete-setup")
     static let isUITestingLibrariesFailure = ProcessInfo.processInfo.arguments.contains("-ui-testing-libraries-failure")
@@ -91,6 +92,14 @@ final class AppState {
         }
         savedServers = savedServerStore.load()
         isRestoringSession = false
+        if Self.isUITesting && Self.isUITestingSignedIn {
+            completeFixtureSignIn(JellyfinSession(
+                serverURL: Self.uiTestServer.address,
+                accessToken: "ui-test-token",
+                userID: "ui-test-user",
+                username: "Quick Connect User"
+            ))
+        }
     }
 
     var client: JellyfinClient? {
