@@ -109,19 +109,37 @@ These API declarations do not complete App Store privacy disclosures. Before sub
 
 ### Signing and icons
 
-The Cinewisp App Store Connect record includes iOS and tvOS under `io.github.benbaran.easyfin`. Both app targets use that identifier for one listing; the embedded Top Shelf extension uses `io.github.benbaran.easyfin.topshelf`. Apple requires the extension identifier to add exactly one component to its parent; the former `.tv.topshelf` suffix cannot install under the shared app identifier. Register the new extension identifier and associate it with the existing App Group before signing. Distribution certificates, provisioning profiles, and signed uploads remain unverified.
+The Cinewisp App Store Connect record includes iOS and tvOS under `io.github.benbaran.easyfin`. Both app targets use that identifier for one listing; the embedded Top Shelf extension uses `io.github.benbaran.easyfin.topshelf`. Apple requires the extension identifier to add exactly one component to its parent; the former `.tv.topshelf` suffix cannot install under the shared app identifier. The corrected extension is registered and its existing App Group association has been verified. A usable Apple Distribution identity and local App Store exports for both platforms have been verified, including the signed Apple TV app and Top Shelf App Group entitlements and their provisioning profiles. Upload, App Store Connect validation, and physical-device testing remain unverified.
 
 All three shipping targets use automatic signing with the same configured team. The Apple TV app and Top Shelf extension share `group.io.github.benbaran.easyfin`, matching the shared snapshot storage. The asset catalog includes an opaque 1024×1024 iPhone/iPad store icon, the existing 400×240 Apple TV home icon with 1x/2x layers, and a 1280×768 Apple TV store icon using the same artwork.
 
 `make validate-release` checks these repository settings and image dimensions/opacity before building unsigned iOS and tvOS Release archives, then checks the compiled app identifiers and Cinewisp display names. For a quick configuration-only check, run `ruby Scripts/validate-release-configuration.rb "$PWD"`. Neither command verifies distribution certificates, provisioning profiles, registered App Groups, or a signed export.
+
+Automatic Apple TV development signing requires a registered Apple TV. For App Store archiving without one, create manually managed **tvOS App Store Connect** profiles for the main app and Top Shelf, using the same Apple Distribution certificate. The verified profiles are named `Cinewisp EasyFinTV App Store` and `Cinewisp EasyFinTopShelf App Store`. Xcode-managed profiles cannot be used for manual archive signing.
+
+Keep the repository's automatic signing defaults. Use a temporary configuration outside the repository for this distribution-only archive:
+
+```xcconfig
+CODE_SIGN_STYLE = Manual
+CODE_SIGN_IDENTITY = Apple Distribution
+PROVISIONING_PROFILE_SPECIFIER = Cinewisp $(TARGET_NAME) App Store
+```
+
+```sh
+xcodebuild -project EasyFin.xcodeproj -scheme EasyFinTV -configuration Release \
+  -destination 'generic/platform=tvOS' -xcconfig /path/to/tvos-distribution.xcconfig \
+  -archivePath /path/to/CinewispTV.xcarchive -allowProvisioningUpdates archive
+```
+
+Export this manually signed archive with manual signing and both profiles selected. Do not substitute an unsigned Apple TV archive: a tested export reported success but omitted the App Group from the signed app. Before upload, verify the actual signed entitlements with `codesign -d --entitlements - --xml` and confirm that both the app and Top Shelf, and both embedded profiles, authorize `group.io.github.benbaran.easyfin`.
 
 The iPhone/iPad identifier, Keychain service names, settings keys, App Group, and `easyfin` playback links are unchanged. Apple TV builds installed under the previous separate `.tv` identifier are a different app installation: their private settings and default Keychain access group do not automatically migrate. Those prerelease users must sign in again in the unified build; do not uninstall an old build until its information is no longer needed.
 
 Before submitting:
 
 1. In Xcode, sign in to the Apple Developer account for the configured team and confirm it supports App Store distribution.
-2. In Certificates, Identifiers & Profiles, register the iOS app, Apple TV app, and embedded Top Shelf extension using their existing bundle identifiers. Register the shared App Group and enable it for both Apple TV identifiers.
-3. Allow Xcode to create or download the required distribution certificate and provisioning profiles. No distribution identity was available during the local repository audit; do not put certificates, private keys, or profiles in this repository.
+2. In Certificates, Identifiers & Profiles, verify the shared main app identifier and embedded Top Shelf identifier. Register the shared App Group and enable it for both Apple TV identifiers.
+3. Allow Xcode to create or download the required distribution certificate and provisioning profiles. Local distribution signing and export are now verified; do not put certificates, private keys, or profiles in this repository.
 4. Archive both app schemes with signing enabled, then use Organizer's **Distribute App → App Store Connect** workflow to validate and upload each app. Confirm the Apple TV archive includes the signed Top Shelf extension and both components' provisioning profiles authorize the shared App Group.
 5. Verify the icons and dynamic Top Shelf display on a physical Apple TV, and test the uploaded builds through TestFlight on iPhone, iPad, and Apple TV. Simulator/unsigned archive success is not evidence that this account and device work is complete.
 
