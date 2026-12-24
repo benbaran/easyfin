@@ -35,7 +35,7 @@ if bash "$checker" false success skipped success success success success >/dev/n
     exit 1
 fi
 environment="$repo_root/Scripts/ui-test-environment.sh"
-for expected in "pull_request macos-15 16.4 18-5" "push macos-15 16.4 18-5" \
+for expected in "pull_request macos-15 16.4 18-5" \
     "schedule xcode-27 27.2 27-2" "workflow_dispatch xcode-27 27.2 27-2"; do
     read -r event runner xcode runtime <<<"$expected"
     if [[ "$(bash "$environment" "$event")" != "runner=$runner
@@ -57,6 +57,7 @@ workflow = YAML.load_file(ARGV.fetch(0))
 jobs = workflow.fetch("jobs")
 # YAML 1.1 parses the bare "on" key as true.
 abort "Nightly validation must cover the release toolchain" unless workflow.fetch(true).key?("schedule")
+abort "Merged code was already validated on its pull request" if workflow.fetch(true).key?("push")
 abort "Release archives must use the Xcode 27 runner" unless jobs.fetch("release")["runs-on"] == "xcode-27"
 { "ios_long" => "ios-long", "ios_rest" => "ios-rest", "tvos" => "tvos" }.each do |name, mode|
   job = jobs.fetch(name)
