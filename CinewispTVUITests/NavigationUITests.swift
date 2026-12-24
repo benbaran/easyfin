@@ -185,8 +185,10 @@ final class NavigationUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Play"].exists)
         XCUIRemote.shared.press(.menu)
         XCTAssertTrue(episode.appears(within: 5))
+        assertFocused(episode)
         XCUIRemote.shared.press(.menu)
         XCTAssertTrue(season.appears(within: 5))
+        assertFocused(season)
         XCUIRemote.shared.press(.menu)
         XCTAssertTrue(show.appears(within: 5))
         assertFocused(show)
@@ -248,6 +250,7 @@ final class NavigationUITests: XCTestCase {
         let app = launchSignedInApp()
         focusHomeTab(in: app)
         for _ in 0..<4 { XCUIRemote.shared.press(.right) }
+        assertFocused(app.buttons["Profile"])
         XCUIRemote.shared.press(.select)
         let addProfile = app.buttons["add-profile"]
         XCTAssertTrue(addProfile.appears(within: 10))
@@ -259,7 +262,9 @@ final class NavigationUITests: XCTestCase {
         XCTAssertTrue(server.appears(within: 10))
         let cancel = app.buttons["cancelProfileSetupButton"]
         XCTAssertTrue(cancel.appears(within: 5))
+        assertFocused(server)
         XCUIRemote.shared.press(.select)
+        XCTAssertTrue(server.waitForNonExistence(timeout: 5))
         XCTAssertTrue(cancel.appears(within: 5))
         moveDownUntilFocused(cancel)
         XCUIRemote.shared.press(.select)
@@ -349,6 +354,7 @@ final class NavigationUITests: XCTestCase {
 
         let server = app.buttons["confirmDiscoveredServerButton"]
         XCTAssertTrue(server.appears(within: 10))
+        assertFocused(server)
         XCUIRemote.shared.press(.select)
 
         let setupMessage = app.staticTexts.matching(
@@ -362,7 +368,9 @@ final class NavigationUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-ui-testing", "-ApplePersistenceIgnoreState", "YES"]
         app.launch()
-        XCTAssertTrue(app.buttons["confirmDiscoveredServerButton"].appears(within: 10))
+        let server = app.buttons["confirmDiscoveredServerButton"]
+        XCTAssertTrue(server.appears(within: 10))
+        assertFocused(server)
         XCUIRemote.shared.press(.select)
         return app
     }
@@ -401,11 +409,21 @@ final class NavigationUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [focused], timeout: 5), .completed, "Expected focus on \(element.identifier)")
     }
 
+    /// Focus moves shortly after a press. Checking too early sends an extra press that overshoots the target.
+    @MainActor
+    private func waitBriefly(for element: XCUIElement) {
+        let deadline = Date(timeIntervalSinceNow: 0.5)
+        while !element.hasFocus && Date() < deadline {
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05))
+        }
+    }
+
     @MainActor
     private func moveDownUntilFocused(_ element: XCUIElement) {
         for _ in 0..<6 {
             if element.hasFocus { return }
             XCUIRemote.shared.press(.down)
+            waitBriefly(for: element)
         }
         assertFocused(element)
     }
@@ -415,6 +433,7 @@ final class NavigationUITests: XCTestCase {
         for _ in 0..<6 {
             if element.hasFocus { return }
             XCUIRemote.shared.press(.up)
+            waitBriefly(for: element)
         }
         assertFocused(element)
     }
