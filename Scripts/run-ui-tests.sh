@@ -43,7 +43,9 @@ run_ios() {
     if [[ -n "${CINEWISP_UI_TEST_RESULTS_DIR:-}" && "$action" != build-for-testing ]]; then
         result_args=(-resultBundlePath "$CINEWISP_UI_TEST_RESULTS_DIR/ios.xcresult")
     fi
-    if [[ "$mode" == ios-long ]]; then
+    if [[ -n "${CINEWISP_UI_TEST:-}" ]]; then
+        selections+=("-only-testing:CinewispUITests/$CINEWISP_UI_TEST")
+    elif [[ "$mode" == ios-long ]]; then
         for test_id in "${long_tests[@]}"; do
             selections+=("-only-testing:$test_id")
         done
@@ -83,7 +85,7 @@ run_tvos() {
         -derivedDataPath "$derived_data/tvos" \
         "$action" \
         -showBuildTimingSummary \
-        -only-testing:CinewispTVUITests \
+        "-only-testing:CinewispTVUITests${CINEWISP_UI_TEST:+/$CINEWISP_UI_TEST}" \
         ${result_args[@]+"${result_args[@]}"} \
         CODE_SIGNING_ALLOWED=NO \
         COMPILER_INDEX_STORE_ENABLE=NO

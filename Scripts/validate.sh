@@ -85,10 +85,10 @@ command -v xcodebuild >/dev/null || {
     exit 1
 }
 
-owns_derived_data=0
 if [[ "$phase" == all ]]; then
-    derived_data="$(mktemp -d "${TMPDIR:-/tmp}/cinewisp-validation.XXXXXX")"
-    owns_derived_data=1
+    # Keep build output between local runs so only changed code is rebuilt.
+    derived_data="${CINEWISP_LOCAL_DERIVED_DATA:-$repo_root/.build/ui-validation}"
+    mkdir -p "$derived_data"
 else
     if [[ -z "${CINEWISP_UI_DERIVED_DATA:-}" ]]; then
         echo "CINEWISP_UI_DERIVED_DATA is required to share build output between validation phases." >&2
@@ -101,9 +101,6 @@ finish_validation() {
     local status=$?
     local result=passed
     [[ "$status" == 0 ]] || result=failed
-    if [[ "$owns_derived_data" == 1 ]]; then
-        rm -rf "$derived_data"
-    fi
     if [[ "$phase" != all ]]; then
         echo "==> $mode / $phase $result in $((SECONDS - phase_started)) seconds"
         if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
@@ -161,7 +158,8 @@ if [[ ("$phase" == all || "$phase" == prepare) && ("$mode" == all || "$mode" == 
         exit 1
     fi
     echo "==> Using iPhone simulator: $simulator"
-    if [[ "$phase" == prepare || "${CINEWISP_IOS_WAIT_FOR_BOOT:-0}" == 1 ]]; then
+    # A simulator booted here stays running, so later runs skip its slow startup.
+    if [[ "$phase" == all || "$phase" == prepare ]]; then
         echo "==> Waiting for iPhone simulator to finish booting"
         if ! xcrun simctl bootstatus "$simulator" -b; then
             echo "iPhone simulator failed to boot; UI tests were not run." >&2
@@ -186,7 +184,7 @@ if [[ ("$phase" == all || "$phase" == prepare) && ("$mode" == all || "$mode" == 
         echo "No Apple TV simulator is available for UI tests${CINEWISP_TVOS_SIMULATOR_RUNTIME:+ with runtime $CINEWISP_TVOS_SIMULATOR_RUNTIME}." >&2
         exit 1
     fi
-    if [[ "$phase" == prepare ]]; then
+    if [[ "$phase" == all || "$phase" == prepare ]]; then
         echo "==> Waiting for Apple TV simulator to finish booting"
         if ! xcrun simctl bootstatus "$tvos_simulator" -b; then
             echo "Apple TV simulator failed to boot; UI tests were not run." >&2

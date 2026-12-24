@@ -119,6 +119,7 @@ in order and update it as work is verified.
   - [x] Remove needless pauses from UI tests
   - [x] Start UI tests signed in when sign-in is not under test
   - [x] Organize iPhone UI tests by feature and rebalance the CI groups
+  - [x] Speed up local validation and add focused test commands
   - Verify end-to-end timing improvements and investigate remaining XCTest startup and teardown overhead
 - [x] Make privacy and support information accessible before sign-in and under Profile on iPhone, iPad, and Apple TV
 - [ ] Verify core workflows, layouts, and accessibility
