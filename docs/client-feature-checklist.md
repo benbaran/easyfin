@@ -104,7 +104,9 @@ This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, a
 - [x] Keep Demo Mode and automated UI coverage current for the first navigation change.
 - [x] Verify profile switching on iPad with test fixtures, including tapping the center of a profile row.
 - [x] Apply a shared accent color, a fixed accessible iOS Help toolbar dismissal, matching item-action widths, and native playlist editor actions with visible saving feedback; verify large-text Help and item actions plus playlist create/rename/cancel journeys on iPhone and iPad.
-- [ ] Review long genre/studio rows, crowded player overlays, and unsaved-edit dismissal on compact screens.
+- [x] Use one non-overlapping iPhone/iPad player control row with accessible icon labels and 44-point targets; verify video controls in portrait/landscape and compact iPhone music controls at normal and largest text sizes. Retain Apple TV's labeled controls.
+- [ ] Review long genre/studio and music-queue rows, chapter-panel and bottom-player layouts, and unsaved-edit dismissal on compact screens.
+- [ ] Make the Recently Added movie UI journey scroll Home before swiping its rail on compact phones; the current test assumes the rail is already visible on the standard validation device.
 
 **Design guidance:** use Apple's [Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons),
 [Toolbars](https://developer.apple.com/design/human-interface-guidelines/toolbars), and
