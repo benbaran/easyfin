@@ -184,6 +184,64 @@ Apple TV's remote-friendly controls rather than copying iPhone toolbar layouts.
 - [ ] Document new permissions, background modes, entitlements, and App Store privacy implications.
 - [ ] Test each playback change against representative direct-play, remux, transcode, subtitle, and audio fixtures.
 
+## Project review follow-ups (December 2026)
+
+Findings from a review of the code and CI history at `74f5e4f`. The app was not run as part of the review.
+Items marked **Verify first** were inferred from the code and need confirmation with a real server or device
+before changing behavior. Work already planned in other phases is not repeated here.
+
+### Playback and interface fixes
+
+- [ ] Show the Next Episode prompt near the end of every episode. It is currently nested inside the Skip button, so it appears only during a skippable segment.
+- [ ] Resume from the last position when Try Again follows a mid-playback failure, instead of the position where that session began.
+- [ ] **Verify first:** make audio and subtitle choices take effect during direct play. The app requests the same file again without selecting a track in AVPlayer or loading external subtitles.
+- [ ] **Verify first:** use the server's `TranscodingUrl` for direct streams. The app currently requests the original container, which AVPlayer may not support (for example, MKV).
+- [ ] Show a placeholder when artwork is missing or fails to load, instead of an endless spinner.
+- [ ] Give the subtitle appearance menu its own name; two player menus are both called "Subtitles".
+- [ ] Label recap and preview skip buttons accurately instead of "Skip Intro".
+- [ ] Describe songs as music on the lock screen, with artist and next/previous controls.
+
+### CI and release automation
+
+- [ ] Find and fix the Dependabot automation startup failure on `pull_request_target`; all 33 such runs reviewed failed, while push and scheduled runs succeeded.
+- [ ] Get the full UI suite passing on the Xcode 27 simulators used by nightly and manual validation.
+- [ ] Open or update an issue automatically when nightly validation fails.
+- [ ] Add a small Xcode 27 UI smoke test to pull requests, which otherwise run UI tests with Xcode 16.4 and iOS/tvOS 18.5.
+- [ ] Automate signed TestFlight uploads, including entitlement and embedded-profile checks.
+- [ ] Automate build numbers, release tags, and release notes.
+- [ ] Include `CinewispTVUITests` and `CinewispTopShelf` in SwiftLint.
+- [ ] Update `actions/upload-artifact` to a release that supports the current GitHub Actions Node.js runtime.
+
+### Security and repository settings
+
+- [ ] Enable secret scanning, push protection, code scanning, and private vulnerability reporting; then update `SECURITY.md`.
+- [ ] End the server session when a user signs out or removes a profile, while still signing out locally if the server is unreachable.
+- [ ] Decide whether saved sign-ins should stay on one device instead of moving through device backups.
+- [ ] Choose and add a license.
+
+### Code quality
+
+- [ ] Move playback logic from `PlayerView` into a testable controller and split the remaining interface into smaller views.
+- [ ] Split `AppState` into focused session, discovery, home, and playlist components.
+- [ ] Move demo and test fixtures behind a protocol and exclude them from Release builds, keeping `make demo` working.
+- [ ] Add unit tests for app-level logic outside `CinewispCore`.
+- [ ] Add privacy-safe diagnostic logging and review silently ignored failures.
+- [ ] Remove the unused initial-discovery methods from `SavedServerStore`.
+
+### Performance
+
+- [ ] Load library, music, and search results in pages instead of all at once.
+- [ ] Cache artwork in memory and on disk, separated by profile and cleared at sign-out.
+- [ ] Allow HEVC in the streaming profile to avoid unnecessary H.264 conversion; coordinate with the Phase 4 HDR work.
+
+### Feature additions
+
+- [ ] Search as the user types, cancel outdated requests, and group results by type.
+- [ ] Automatically play the next episode after a short countdown, with a setting to turn it off.
+- [ ] Remember preferred audio and subtitle languages.
+- [ ] Offer plain-language video quality choices such as Automatic, Save Data, and Best.
+- [ ] Show album artwork in music and add a mini player for browsing while listening.
+
 ## MVP App Store submission checklist
 
 Work through these groups in order; mark items complete only after verification.
