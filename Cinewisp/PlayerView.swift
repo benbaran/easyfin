@@ -1214,11 +1214,18 @@ private final class PlaybackRemoteControls: ObservableObject {
 
     private func loadArtwork(client: JellyfinClient, item: JellyfinItem) {
         Task {
-            guard let data = try? await client.imageData(for: item, type: "Primary", maxWidth: 1200),
-                  let image = UIImage(data: data) else {
+            let image: UIImage?
+            if AppState.isFixtureMode {
+                image = UIImage(systemName: "play.rectangle.fill")
+            } else if let data = try? await client.imageData(for: item, type: "Primary", maxWidth: 1200) {
+                image = UIImage(data: data)
+            } else {
                 return
             }
-            let artwork = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
+            guard let image else {
+                return
+            }
+            let artwork = MPMediaItemArtwork(boundsSize: image.size) { @Sendable _ in image }
             var info = MPNowPlayingInfoCenter.default().nowPlayingInfo ?? [:]
             info[MPMediaItemPropertyArtwork] = artwork
             MPNowPlayingInfoCenter.default().nowPlayingInfo = info

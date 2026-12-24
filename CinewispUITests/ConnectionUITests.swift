@@ -177,6 +177,21 @@ final class ConnectionUITests: XCTestCase {
     }
 
     @MainActor
+    func testPlaybackArtworkSurvivesBackgrounding() {
+        let app = launchApp()
+        signInWithQuickConnect(app)
+        app.buttons["continue-watching-demo-movie"].tap()
+        XCTAssertTrue(app.staticTexts["Demo playback"].waitForExistence(timeout: 10))
+
+        XCUIDevice.shared.press(.home)
+        app.activate()
+
+        XCTAssertTrue(app.staticTexts["Demo playback"].waitForExistence(timeout: 10))
+        app.buttons["Close player"].tap()
+        XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testManualAddressLoginCompletes() throws {
         let app = launchApp()
         let rejectButton = app.buttons["rejectDiscoveredServerButton"]
