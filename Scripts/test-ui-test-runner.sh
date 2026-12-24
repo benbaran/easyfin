@@ -3,15 +3,16 @@
 set -euo pipefail
 
 unset CINEWISP_UI_TEST_RESULTS_DIR
-unset CINEWISP_IOS_WAIT_FOR_BOOT
 unset CINEWISP_IOS_SIMULATOR_RUNTIME
 unset CINEWISP_TVOS_SIMULATOR_RUNTIME
 unset CINEWISP_UI_DERIVED_DATA
+unset CINEWISP_UI_TEST
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 test_dir="$(mktemp -d "${TMPDIR:-/tmp}/cinewisp-ui-runner-test.XXXXXX")"
 trap 'rm -rf "$test_dir"' EXIT
 mkdir "$test_dir/bin"
+export CINEWISP_LOCAL_DERIVED_DATA="$test_dir/local-build"
 
 cat >"$test_dir/bin/xcodebuild" <<'EOF'
 #!/usr/bin/env bash
@@ -153,6 +154,17 @@ if [[ ! -s "$test_dir/long" ]] || ! cmp -s "$test_dir/long" "$test_dir/skipped" 
     echo "iPhone shards must select complementary test sets." >&2
     exit 1
 fi
+export CINEWISP_UI_TEST=SomeTests/testExample
+for expected in "ios Cinewisp CinewispTV CinewispUITests" "tvos CinewispTV Cinewisp CinewispTVUITests"; do
+    read -r mode scheme other bundle <<<"$expected"
+    rm -rf "$test_dir/$mode-success"
+    run_single_case "$mode" "$scheme" "$other" ""
+    if [[ "$(grep '^-only-testing:' "$test_dir/$mode-success/args")" != "-only-testing:$bundle/$CINEWISP_UI_TEST" ]]; then
+        echo "$mode: expected only the requested test to be selected." >&2
+        exit 1
+    fi
+done
+unset CINEWISP_UI_TEST
 if bash "$repo_root/Scripts/run-ui-tests.sh" ios tvos "$test_dir" invalid >"$test_dir/output" 2>&1; then
     echo "Expected the runner to reject an invalid platform." >&2
     exit 1
@@ -179,7 +191,7 @@ cat >"$test_dir/selection-bin/xcrun" <<'EOF'
 set -euo pipefail
 if [[ "$*" == "simctl list devices available -j" ]]; then
     cat "$MOCK_DEVICES"
-elif [[ "$*" == "simctl bootstatus new -b" || "$*" == "simctl bootstatus tv -b" ]]; then
+elif [[ "$*" == "simctl bootstatus new -b" || "$*" == "simctl bootstatus demo -b" || "$*" == "simctl bootstatus tv -b" ]]; then
     echo "$*" >"$MOCK_BOOT_CALL"
     if [[ "${MOCK_FAIL_BOOT:-0}" == 1 ]]; then
         exit 1
@@ -193,7 +205,7 @@ EOF
 cat >"$test_dir/selection-bin/xcodebuild" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
-if [[ "${CINEWISP_IOS_WAIT_FOR_BOOT:-0}" == 1 && ! -f "$MOCK_BOOTED" ]]; then
+if [[ ! -f "$MOCK_BOOTED" ]]; then
     echo "xcodebuild started before the simulator finished booting." >&2
     exit 1
 fi
@@ -249,6 +261,7 @@ run_selection_case() {
     local output="$test_dir/$name.output"
     if PATH="$test_dir/selection-bin:$PATH" MOCK_DEVICES="$test_dir/devices.json" \
         MOCK_DESTINATION="$test_dir/$name.destination" MOCK_REPO="$repo_root" \
+        MOCK_BOOT_CALL="$test_dir/$name.boot-call" MOCK_BOOTED="$test_dir/$name.booted" \
         CINEWISP_IOS_SIMULATOR_RUNTIME="$runtime" \
         bash "$repo_root/Scripts/validate.sh" ios >"$output" 2>&1; then
         if [[ -z "$destination" ]] || [[ "$(cat "$test_dir/$name.destination")" != "id=$destination" ]]; then
@@ -267,6 +280,10 @@ run_selection_case() {
 }
 
 run_selection_case default "" demo
+if [[ ! -d "$CINEWISP_LOCAL_DERIVED_DATA/ios" ]]; then
+    echo "Local validation must keep build output for the next run." >&2
+    exit 1
+fi
 run_selection_case pinned com.apple.CoreSimulator.SimRuntime.iOS-27-2 new
 run_selection_case unavailable com.apple.CoreSimulator.SimRuntime.iOS-27-3 ""
 
@@ -275,6 +292,7 @@ for tvos_runtime in tvOS-27-2 tvOS-27-3; do
     status=0
     PATH="$test_dir/selection-bin:$PATH" MOCK_DEVICES="$test_dir/devices.json" \
         MOCK_DESTINATION="$test_dir/$tvos_runtime.destination" MOCK_REPO="$repo_root" \
+        MOCK_BOOT_CALL="$test_dir/$tvos_runtime.boot-call" MOCK_BOOTED="$test_dir/$tvos_runtime.booted" \
         CINEWISP_TVOS_SIMULATOR_RUNTIME="com.apple.CoreSimulator.SimRuntime.$tvos_runtime" \
         bash "$repo_root/Scripts/validate.sh" tvos >"$output" 2>&1 || status=$?
     if [[ "$tvos_runtime" == tvOS-27-2 ]]; then
@@ -303,7 +321,6 @@ for boot_mode in ios-long ios-rest; do
             MOCK_DESTINATION="$destination" MOCK_REPO="$repo_root" \
             MOCK_BOOT_CALL="$boot_call" MOCK_BOOTED="$booted" MOCK_FAIL_BOOT="$fail_boot" \
             CINEWISP_IOS_SIMULATOR_RUNTIME=com.apple.CoreSimulator.SimRuntime.iOS-27-2 \
-            CINEWISP_IOS_WAIT_FOR_BOOT=1 \
             bash "$repo_root/Scripts/validate.sh" "$boot_mode" >"$output" 2>&1; then
             if [[ "$boot_result" != success || "$(cat "$destination")" != "id=new" ]]; then
                 echo "$boot_mode $boot_result: unexpected simulator validation success." >&2
@@ -331,7 +348,7 @@ run_phase() {
         MOCK_ACTION_LOG="$phase_dir/actions" MOCK_FAIL_PHASE="${fail_phase:-}" \
         MOCK_FAIL_BOOT="${phase_fail_boot:-0}" \
         CINEWISP_IOS_SIMULATOR_RUNTIME=com.apple.CoreSimulator.SimRuntime.iOS-27-2 \
-        CINEWISP_IOS_WAIT_FOR_BOOT=1 CINEWISP_UI_DERIVED_DATA="$phase_dir/build" \
+        CINEWISP_UI_DERIVED_DATA="$phase_dir/build" \
         CINEWISP_UI_TEST_RESULTS_DIR="$phase_dir/results" GITHUB_STEP_SUMMARY="$phase_dir/summary" \
         bash "$repo_root/Scripts/validate.sh" "$phase_mode" "$phase" >"$phase_dir/$phase.output" 2>&1
 }

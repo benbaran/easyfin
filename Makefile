@@ -1,10 +1,19 @@
-.PHONY: demo install-hooks validate validate-release
+.PHONY: demo install-hooks test ui-test validate validate-release
 
 validate:
 	./Scripts/validate.sh
 
 validate-release:
 	bash ./Scripts/validate-release.sh
+
+test:
+	./Scripts/validate.sh core
+
+# Example: make ui-test TEST=ConnectionUITests/testManualAddressLoginCompletes
+# Add PLATFORM=tvos for Apple TV. Omit TEST to run the whole suite.
+PLATFORM ?= ios
+ui-test:
+	CINEWISP_UI_TEST="$(TEST)" ./Scripts/validate.sh $(PLATFORM)
 
 install-hooks:
 	./Scripts/install-hooks.sh

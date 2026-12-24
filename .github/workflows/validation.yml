@@ -86,7 +86,6 @@ jobs:
     env:
       DEVELOPER_DIR: ${{ needs.changes.outputs.ui_developer_dir }}
       CINEWISP_IOS_SIMULATOR_RUNTIME: ${{ needs.changes.outputs.ios_runtime }}
-      CINEWISP_IOS_WAIT_FOR_BOOT: "1"
     timeout-minutes: 30
     steps:
       - name: Check out repository
@@ -131,7 +130,6 @@ jobs:
     env:
       DEVELOPER_DIR: ${{ needs.changes.outputs.ui_developer_dir }}
       CINEWISP_IOS_SIMULATOR_RUNTIME: ${{ needs.changes.outputs.ios_runtime }}
-      CINEWISP_IOS_WAIT_FOR_BOOT: "1"
     timeout-minutes: 30
     steps:
       - name: Check out repository

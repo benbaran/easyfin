@@ -79,14 +79,17 @@ For pull requests changing only the [allowlisted documentation and website files
 
 The pre-push hook only blocks pushes from `main`; it does not run validation. Local `make validate` remains available for troubleshooting and explicit verification, but is not required before pushing or opening a pull request. GitHub's required validation, coverage threshold, and branch protection remain unchanged.
 
-To run the Apple TV remote navigation tests, choose an available tvOS simulator from `xcrun simctl list devices available` and substitute its identifier:
+For quicker feedback while working, run only what you need:
 
 ```sh
-xcodebuild -project Cinewisp.xcodeproj -scheme CinewispTV -destination 'id=SIMULATOR_UDID' \
-  test -only-testing:CinewispTVUITests CODE_SIGNING_ALLOWED=NO
+make test                                                             # lint, core tests, and script checks
+make ui-test TEST=ConnectionUITests/testManualAddressLoginCompletes   # one iPhone UI test
+make ui-test PLATFORM=tvos                                            # all Apple TV UI tests
 ```
 
-These fixture-based tests are included in `make validate` and require an available Apple TV simulator.
+Local UI runs keep their build output in `.build/ui-validation` and leave their simulators running, so later runs skip a full rebuild and simulator startup. Delete that folder for a clean build, and run `xcrun simctl shutdown all` to stop every running simulator. Do not run two local UI validations in the same checkout at once.
+
+Apple TV UI tests are included in `make validate` and require an available Apple TV simulator.
 
 ## Project structure
 
