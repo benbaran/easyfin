@@ -94,6 +94,8 @@ struct PlaylistView: View {
                     }
                 } label: {
                     Image(systemName: "ellipsis")
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                 }
                 .accessibilityLabel("Playlist options")
                 .accessibilityIdentifier("playlist-actions")
