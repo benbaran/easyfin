@@ -88,5 +88,9 @@ abort "Release archives must use the Xcode 27 runner" unless jobs.fetch("release
   upload = steps.find { |step| step["uses"].to_s.start_with?("actions/upload-artifact@") }
   abort "#{name}: retain results after any phase failure" unless upload && upload["if"] == "failure()"
 end
+ipad = jobs.fetch("ios_long").fetch("steps").find { |step| step["run"].to_s.include?("./Scripts/validate.sh ipad") }
+unless ipad && ipad["if"] == "github.event_name != 'pull_request'" && !ipad["continue-on-error"]
+  abort "iPad-only UI tests must run, and be able to fail, outside pull requests"
+end
 RUBY
 echo "Validation result checks passed."
