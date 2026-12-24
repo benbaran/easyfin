@@ -65,7 +65,7 @@ abort "Release archives must use the Xcode 27 runner" unless jobs.fetch("release
       job.dig("env", "DEVELOPER_DIR") == "${{ needs.changes.outputs.ui_developer_dir }}"
     abort "#{name}: runner and Xcode must come from the same UI test environment"
   end
-  phases = %w[prepare build test privacy].map do |phase|
+  phases = %w[build prepare test privacy].map do |phase|
     step = steps.find { |item| item["run"] == "./Scripts/validate.sh #{mode} #{phase}" }
     abort "#{name}: missing #{phase} validation step" unless step
     abort "#{name}: #{phase} must not skip or ignore failure" if step["if"] || step["continue-on-error"]

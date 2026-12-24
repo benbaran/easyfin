@@ -96,16 +96,16 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install development tools
         run: brew bundle
-      - name: Prepare iPhone simulator
-        timeout-minutes: 5
-        env:
-          CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
-        run: ./Scripts/validate.sh ios-long prepare
       - name: Build iPhone app and UI tests
         timeout-minutes: 10
         env:
           CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
         run: ./Scripts/validate.sh ios-long build
+      - name: Prepare iPhone simulator
+        timeout-minutes: 5
+        env:
+          CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
+        run: ./Scripts/validate.sh ios-long prepare
       - name: Run iPhone UI tests (group 1)
         id: ui_tests
         timeout-minutes: 20
@@ -141,16 +141,16 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install development tools
         run: brew bundle
-      - name: Prepare iPhone simulator
-        timeout-minutes: 5
-        env:
-          CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
-        run: ./Scripts/validate.sh ios-rest prepare
       - name: Build iPhone app and UI tests
         timeout-minutes: 10
         env:
           CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
         run: ./Scripts/validate.sh ios-rest build
+      - name: Prepare iPhone simulator
+        timeout-minutes: 5
+        env:
+          CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
+        run: ./Scripts/validate.sh ios-rest prepare
       - name: Run iPhone UI tests (group 2)
         id: ui_tests
         timeout-minutes: 20
@@ -185,16 +185,16 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install development tools
         run: brew bundle
-      - name: Prepare Apple TV simulator
-        timeout-minutes: 5
-        env:
-          CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
-        run: ./Scripts/validate.sh tvos prepare
       - name: Build Apple TV app and UI tests
         timeout-minutes: 10
         env:
           CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
         run: ./Scripts/validate.sh tvos build
+      - name: Prepare Apple TV simulator
+        timeout-minutes: 5
+        env:
+          CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
+        run: ./Scripts/validate.sh tvos prepare
       - name: Run Apple TV UI tests
         id: ui_tests
         timeout-minutes: 20

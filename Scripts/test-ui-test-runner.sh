@@ -193,7 +193,7 @@ EOF
 cat >"$test_dir/selection-bin/xcodebuild" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
-if [[ "${CINEWISP_IOS_WAIT_FOR_BOOT:-0}" == 1 && ! -f "$MOCK_BOOTED" ]]; then
+if [[ "${CINEWISP_IOS_WAIT_FOR_BOOT:-0}" == 1 && ! -f "$MOCK_BOOTED" && " $* " != *" build-for-testing "* ]]; then
     echo "xcodebuild started before the simulator finished booting." >&2
     exit 1
 fi
@@ -341,11 +341,11 @@ for phase_mode in ios-long ios-rest tvos; do
     mkdir "$phase_dir"
     fail_phase=""
     if run_phase test; then
-        echo "$phase_mode: tests must require simulator preparation." >&2
+        echo "$phase_mode: tests must require a successful build." >&2
         exit 1
     fi
     if [[ -f "$phase_dir/actions" ]]; then
-        echo "$phase_mode: xcodebuild ran before preparation." >&2
+        echo "$phase_mode: xcodebuild ran without a build." >&2
         exit 1
     fi
     phase_fail_boot=1
@@ -356,14 +356,22 @@ for phase_mode in ios-long ios-rest tvos; do
     phase_fail_boot=0
     platform=ios
     [[ "$phase_mode" == tvos ]] && platform=tvos
-    for phase in prepare build test privacy; do
+    for phase in build prepare test privacy; do
         run_phase "$phase" || {
             cat "$phase_dir/$phase.output" >&2
             exit 1
         }
-        if [[ "$phase" == prepare ]] && run_phase test; then
-            echo "$phase_mode: tests must require a successful build." >&2
-            exit 1
+        if [[ "$phase" == build ]]; then
+            generic="generic/platform=iOS Simulator"
+            [[ "$platform" == tvos ]] && generic="generic/platform=tvOS Simulator"
+            if [[ "$(cat "$phase_dir/destination")" != "$generic" || -f "$phase_dir/booted" ]]; then
+                echo "$phase_mode: building must not need a simulator." >&2
+                exit 1
+            fi
+            if run_phase test; then
+                echo "$phase_mode: tests must require simulator preparation." >&2
+                exit 1
+            fi
         fi
         if [[ "$phase" == build && -d "$phase_dir/results/$platform.xcresult" ]]; then
             echo "$phase_mode: building must not create the test result bundle." >&2
@@ -401,9 +409,16 @@ for phase_mode in ios-long ios-rest tvos; do
     fi
     fail_phase=""
     rm "$phase_dir/build/.cinewisp-ui-state"
+    echo "$phase_mode" >"$phase_dir/build/.cinewisp-ui-build"
     printf 'wrong-mode\nnew\ntv\n' >"$phase_dir/build/.cinewisp-ui-state"
-    if run_phase build; then
+    if run_phase test; then
         echo "$phase_mode: a mismatched preparation must be rejected." >&2
+        exit 1
+    fi
+    printf '%s\nnew\ntv\n' "$phase_mode" >"$phase_dir/build/.cinewisp-ui-state"
+    echo wrong-mode >"$phase_dir/build/.cinewisp-ui-build"
+    if run_phase test || run_phase privacy; then
+        echo "$phase_mode: a mismatched build must be rejected." >&2
         exit 1
     fi
 done

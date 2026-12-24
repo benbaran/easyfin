@@ -13,6 +13,15 @@ if [[ $# -gt 5 ]] || [[ "$mode" != all && "$mode" != ios && "$mode" != ios-long 
     echo "Usage: $0 IOS_SIMULATOR TVOS_SIMULATOR DERIVED_DATA [all|ios|ios-long|ios-rest|tvos] [test|build-for-testing|test-without-building]" >&2
     exit 1
 fi
+ios_destination="id=$ios_simulator"
+tvos_destination="id=$tvos_simulator"
+arch_args=()
+if [[ "$action" == build-for-testing ]]; then
+    ios_destination="generic/platform=iOS Simulator"
+    tvos_destination="generic/platform=tvOS Simulator"
+    # Generic destinations otherwise build for every simulator architecture.
+    arch_args=("ARCHS=$(uname -m)")
+fi
 ios_pid=""
 tvos_pid=""
 
@@ -64,12 +73,13 @@ run_ios() {
         -project Cinewisp.xcodeproj \
         -scheme Cinewisp \
         -configuration Debug \
-        -destination "id=$ios_simulator" \
+        -destination "$ios_destination" \
         -derivedDataPath "$derived_data/ios" \
         "$action" \
         -showBuildTimingSummary \
         "${selections[@]}" \
         ${result_args[@]+"${result_args[@]}"} \
+        ${arch_args[@]+"${arch_args[@]}"} \
         CODE_SIGNING_ALLOWED=NO \
         COMPILER_INDEX_STORE_ENABLE=NO
 }
@@ -83,12 +93,13 @@ run_tvos() {
         -project Cinewisp.xcodeproj \
         -scheme CinewispTV \
         -configuration Debug \
-        -destination "id=$tvos_simulator" \
+        -destination "$tvos_destination" \
         -derivedDataPath "$derived_data/tvos" \
         "$action" \
         -showBuildTimingSummary \
         -only-testing:CinewispTVUITests \
         ${result_args[@]+"${result_args[@]}"} \
+        ${arch_args[@]+"${arch_args[@]}"} \
         CODE_SIGNING_ALLOWED=NO \
         COMPILER_INDEX_STORE_ENABLE=NO
 }

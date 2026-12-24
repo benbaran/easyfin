@@ -117,15 +117,21 @@ trap finish_validation EXIT
 simulator=""
 tvos_simulator=""
 if [[ "$phase" == prepare ]]; then
-    rm -f "$derived_data/.cinewisp-ui-state" "$derived_data/.cinewisp-ui-build"
+    rm -f "$derived_data/.cinewisp-ui-state"
 fi
-if [[ "$phase" != all && "$phase" != prepare ]]; then
-    if [[ ! -f "$derived_data/.cinewisp-ui-state" ]]; then
-        echo "Simulator preparation must succeed before running $phase." >&2
+if [[ "$phase" == test || "$phase" == privacy ]]; then
+    if [[ ! -f "$derived_data/.cinewisp-ui-build" ]]; then
+        echo "Building must succeed before running $phase." >&2
         exit 1
     fi
-    if [[ ("$phase" == test || "$phase" == privacy) && ! -f "$derived_data/.cinewisp-ui-build" ]]; then
-        echo "Building must succeed before running $phase." >&2
+    if [[ "$(cat "$derived_data/.cinewisp-ui-build")" != "$mode" ]]; then
+        echo "The saved build does not match $mode; rerun the build phase." >&2
+        exit 1
+    fi
+fi
+if [[ "$phase" == test ]]; then
+    if [[ ! -f "$derived_data/.cinewisp-ui-state" ]]; then
+        echo "Simulator preparation must succeed before running $phase." >&2
         exit 1
     fi
     if ! {
@@ -200,8 +206,9 @@ if [[ "$phase" == prepare ]]; then
     exit 0
 elif [[ "$phase" == build ]]; then
     rm -f "$derived_data/.cinewisp-ui-build"
-    bash "$repo_root/Scripts/run-ui-tests.sh" "$simulator" "$tvos_simulator" "$derived_data" "$mode" build-for-testing
-    touch "$derived_data/.cinewisp-ui-build"
+    # Build before booting a simulator so the two do not compete for the runner.
+    bash "$repo_root/Scripts/run-ui-tests.sh" "" "" "$derived_data" "$mode" build-for-testing
+    echo "$mode" >"$derived_data/.cinewisp-ui-build"
     exit 0
 elif [[ "$phase" == test ]]; then
     bash "$repo_root/Scripts/run-ui-tests.sh" "$simulator" "$tvos_simulator" "$derived_data" "$mode" test-without-building
