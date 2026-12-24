@@ -34,13 +34,37 @@ if bash "$checker" false success skipped success success success success >/dev/n
     echo "Expected validation to reject missing results." >&2
     exit 1
 fi
+environment="$repo_root/Scripts/ui-test-environment.sh"
+for expected in "pull_request macos-15 16.4 18-5" "push macos-15 16.4 18-5" \
+    "schedule xcode-27 27.2 27-2" "workflow_dispatch xcode-27 27.2 27-2"; do
+    read -r event runner xcode runtime <<<"$expected"
+    if [[ "$(bash "$environment" "$event")" != "runner=$runner
+developer_dir=/Applications/Xcode_$xcode.app/Contents/Developer
+ios_runtime=com.apple.CoreSimulator.SimRuntime.iOS-$runtime
+tvos_runtime=com.apple.CoreSimulator.SimRuntime.tvOS-$runtime" ]]; then
+        echo "Unexpected UI test environment for $event." >&2
+        exit 1
+    fi
+done
+if bash "$environment" unknown >/dev/null 2>&1; then
+    echo "Expected an unknown workflow event to be rejected." >&2
+    exit 1
+fi
 ruby - "$repo_root/.github/workflows/validation.yml" <<'RUBY'
 require "yaml"
 
-jobs = YAML.load_file(ARGV.fetch(0)).fetch("jobs")
+workflow = YAML.load_file(ARGV.fetch(0))
+jobs = workflow.fetch("jobs")
+# YAML 1.1 parses the bare "on" key as true.
+abort "Nightly validation must cover the release toolchain" unless workflow.fetch(true).key?("schedule")
+abort "Release archives must use the Xcode 27 runner" unless jobs.fetch("release")["runs-on"] == "xcode-27"
 { "ios_long" => "ios-long", "ios_rest" => "ios-rest", "tvos" => "tvos" }.each do |name, mode|
   job = jobs.fetch(name)
   steps = job.fetch("steps")
+  unless job["runs-on"] == "${{ needs.changes.outputs.ui_runner }}" &&
+      job.dig("env", "DEVELOPER_DIR") == "${{ needs.changes.outputs.ui_developer_dir }}"
+    abort "#{name}: runner and Xcode must come from the same UI test environment"
+  end
   phases = %w[prepare build test privacy].map do |phase|
     step = steps.find { |item| item["run"] == "./Scripts/validate.sh #{mode} #{phase}" }
     abort "#{name}: missing #{phase} validation step" unless step
