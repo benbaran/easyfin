@@ -204,6 +204,7 @@ Work through these groups in order; mark items complete only after verification.
   - [x] Start iPhone UI tests signed in unless they cover sign-in; keep password, Quick Connect, and sign-out coverage.
   - [x] Split iPhone UI tests into connection, profile, library, and playback classes, and balance the CI groups by class.
   - [x] Reuse local UI build output and running simulators, and add `make test` and `make ui-test` for focused checks.
+  - [x] Run the iPad-only UI tests nightly; they were previously always skipped in GitHub validation.
   - Check nightly validation results: iOS and tvOS 27 UI problems can surface there after merge.
   - Measure the new CI durations before claiming a speedup. A prior successful run included substantial Xcode startup and teardown time in addition to test execution; separate phases make these delays easier to diagnose but do not establish their cause.
 

@@ -9,10 +9,10 @@ mode="${1:-all}"
 phase="${2:-all}"
 phase_started=$SECONDS
 if [[ $# -gt 2 ]] || [[ "$mode" != all && "$mode" != core && "$mode" != ios &&
-    "$mode" != ios-long && "$mode" != ios-rest && "$mode" != tvos ]] ||
+    "$mode" != ios-long && "$mode" != ios-rest && "$mode" != ipad && "$mode" != tvos ]] ||
     [[ "$phase" != all && "$phase" != prepare && "$phase" != build && "$phase" != test && "$phase" != privacy ]] ||
-    [[ "$phase" != all && ("$mode" == all || "$mode" == core) ]]; then
-    echo "Usage: $0 [all|core|ios|ios-long|ios-rest|tvos] [prepare|build|test|privacy]" >&2
+    [[ "$phase" != all && ("$mode" == all || "$mode" == core || "$mode" == ipad) ]]; then
+    echo "Usage: $0 [all|core|ios|ios-long|ios-rest|ipad|tvos] [prepare|build|test|privacy]" >&2
     exit 1
 fi
 
@@ -140,29 +140,31 @@ if [[ "$phase" != all && "$phase" != prepare ]]; then
         exit 1
     fi
 fi
-if [[ ("$phase" == all || "$phase" == prepare) && ("$mode" == all || "$mode" == ios*) ]]; then
+if [[ ("$phase" == all || "$phase" == prepare) && ("$mode" == all || "$mode" == ios* || "$mode" == ipad) ]]; then
+    device=iPhone
+    [[ "$mode" == ipad ]] && device=iPad
     simulator="$(
         xcrun simctl list devices available -j |
-            jq -r --arg runtime "${CINEWISP_IOS_SIMULATOR_RUNTIME:-}" '
+            jq -r --arg runtime "${CINEWISP_IOS_SIMULATOR_RUNTIME:-}" --arg device "$device" '
                 [.devices | to_entries[] |
                 select($runtime == "" or .key == $runtime) | .value[] | select(
                     .isAvailable and
-                    ((.name == "Cinewisp Demo") or (.name | startswith("iPhone")))
+                    (($device == "iPhone" and .name == "Cinewisp Demo") or (.name | startswith($device)))
                 )] |
                 sort_by(.name != "Cinewisp Demo") |
                 .[0].udid
             '
     )"
     if [[ -z "$simulator" || "$simulator" == "null" ]]; then
-        echo "No iPhone simulator is available for UI tests${CINEWISP_IOS_SIMULATOR_RUNTIME:+ with runtime $CINEWISP_IOS_SIMULATOR_RUNTIME}." >&2
+        echo "No $device simulator is available for UI tests${CINEWISP_IOS_SIMULATOR_RUNTIME:+ with runtime $CINEWISP_IOS_SIMULATOR_RUNTIME}." >&2
         exit 1
     fi
-    echo "==> Using iPhone simulator: $simulator"
+    echo "==> Using $device simulator: $simulator"
     # A simulator booted here stays running, so later runs skip its slow startup.
     if [[ "$phase" == all || "$phase" == prepare ]]; then
-        echo "==> Waiting for iPhone simulator to finish booting"
+        echo "==> Waiting for $device simulator to finish booting"
         if ! xcrun simctl bootstatus "$simulator" -b; then
-            echo "iPhone simulator failed to boot; UI tests were not run." >&2
+            echo "$device simulator failed to boot; UI tests were not run." >&2
             exit 1
         fi
     fi
@@ -210,7 +212,7 @@ fi
 
 echo "==> Checking bundled privacy manifests"
 privacy_mode="$mode"
-if [[ "$mode" == ios-* ]]; then
+if [[ "$mode" == ios-* || "$mode" == ipad ]]; then
     privacy_mode=ios
 fi
 bash "$repo_root/Scripts/check-privacy-manifests.sh" "$derived_data" "$privacy_mode"

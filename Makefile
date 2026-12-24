@@ -10,7 +10,7 @@ test:
 	./Scripts/validate.sh core
 
 # Example: make ui-test TEST=ConnectionUITests/testManualAddressLoginCompletes
-# Add PLATFORM=tvos for Apple TV. Omit TEST to run the whole suite.
+# Add PLATFORM=tvos for Apple TV or PLATFORM=ipad for the iPad-only tests. Omit TEST to run the whole suite.
 PLATFORM ?= ios
 ui-test:
 	CINEWISP_UI_TEST="$(TEST)" ./Scripts/validate.sh $(PLATFORM)
