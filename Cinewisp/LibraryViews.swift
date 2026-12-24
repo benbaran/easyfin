@@ -260,7 +260,7 @@ struct HomeView: View {
                 }
             }
             .navigationTitle("Home")
-            .easyFinNavigationDestination()
+            .cinewispNavigationDestination()
 #if os(tvOS)
             .defaultFocus($focusedCardID, appState.resumeItems.first?.id)
 #endif
@@ -524,7 +524,7 @@ struct ItemListView: View {
             await filterLoad
             await itemLoad
         }
-        .easyFinNavigationDestination()
+        .cinewispNavigationDestination()
     }
 
     private func load() async {

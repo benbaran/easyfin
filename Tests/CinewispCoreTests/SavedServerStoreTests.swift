@@ -1,4 +1,4 @@
-@testable import EasyFinCore
+@testable import CinewispCore
 import Foundation
 import Testing
 
@@ -33,6 +33,23 @@ struct SavedServerStoreTests {
         let saved = store.load()
         #expect(saved.map(\.id) == ["older", "newer"])
         #expect(saved.first?.name == "Renamed")
+    }
+
+    @Test
+    func loadsExistingSavedServersAndDiscoveryState() throws {
+        let (store, suiteName) = makeStore()
+        defer { UserDefaults.standard.removePersistentDomain(forName: suiteName) }
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        let server = SavedServer(
+            id: "existing",
+            name: "Home",
+            address: try #require(URL(string: "https://home.example"))
+        )
+        defaults.set(try JSONEncoder().encode([server]), forKey: "easyfin.savedServers")
+        defaults.set(true, forKey: "easyfin.initialDiscoveryAttempted.v2")
+
+        #expect(store.load() == [server])
+        #expect(!store.shouldAttemptInitialDiscovery())
     }
 
     @Test
@@ -109,7 +126,7 @@ struct SavedServerStoreTests {
     }
 
     private func makeStore() -> (SavedServerStore, String) {
-        let suiteName = "EasyFinTests.\(UUID().uuidString)"
+        let suiteName = "CinewispTests.\(UUID().uuidString)"
         guard let defaults = UserDefaults(suiteName: suiteName) else {
             fatalError("Unable to create isolated user defaults.")
         }

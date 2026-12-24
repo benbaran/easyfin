@@ -3,13 +3,13 @@
 import PackageDescription
 
 let package = Package(
-    name: "EasyFin",
+    name: "Cinewisp",
     platforms: [.iOS(.v17), .tvOS(.v17), .macOS(.v13)],
     products: [
-        .library(name: "EasyFinCore", targets: ["EasyFinCore"])
+        .library(name: "CinewispCore", targets: ["CinewispCore"])
     ],
     targets: [
-        .target(name: "EasyFinCore"),
-        .testTarget(name: "EasyFinCoreTests", dependencies: ["EasyFinCore"])
+        .target(name: "CinewispCore"),
+        .testTarget(name: "CinewispCoreTests", dependencies: ["CinewispCore"])
     ]
 )

@@ -6,7 +6,7 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 while IFS= read -r variable; do
     unset "$variable"
 done < <(git rev-parse --local-env-vars)
-test_dir="$(mktemp -d "${TMPDIR:-/tmp}/easyfin-pre-push-test.XXXXXX")"
+test_dir="$(mktemp -d "${TMPDIR:-/tmp}/cinewisp-pre-push-test.XXXXXX")"
 trap 'rm -rf "$test_dir"' EXIT
 mkdir -p "$test_dir/repo/.githooks" "$test_dir/repo/Scripts"
 cp "$repo_root/.githooks/pre-push" "$test_dir/repo/.githooks/"

@@ -162,7 +162,7 @@ This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, a
 
 ## Cross-cutting quality requirements
 
-- [ ] Maintain at least 85% line coverage for testable `EasyFinCore` code.
+- [ ] Maintain at least 85% line coverage for testable `CinewispCore` code.
 - [ ] Keep SwiftLint clean in strict mode.
 - [ ] Keep automated iOS UI tests for connection and critical user journeys reliable in CI.
 - [ ] Keep `make demo` current with the latest user-visible features and run it without real credentials.
@@ -201,6 +201,7 @@ Work through these groups in order; mark items complete only after verification.
 - [x] Build unsigned iOS and tvOS Release archives and check their SDK versions in validation.
 - [ ] Validate distribution signing, App Group capabilities, and complete store icon assets.
   - [x] Use Cinewisp branding in the app, Demo Mode, and support/privacy pages; share the registered app identifier between iOS and Apple TV for one App Store listing.
+  - [x] Use Cinewisp names for the project, targets, schemes, core module, source folders, Demo Mode simulator, and validation tooling while preserving Apple identifiers and saved-storage keys.
   - [x] Configure automatic signing with a consistent team for iOS, Apple TV, and Top Shelf, and check the app/extension App Groups against shared storage.
   - [x] Supply and check the opaque 1024×1024 iOS store icon, 400×240 Apple TV home-icon layers at 1x/2x, and 1280×768 Apple TV store-icon layers.
   - [x] Verify the shared app identifier and one Cinewisp App Store Connect record with iOS and tvOS.

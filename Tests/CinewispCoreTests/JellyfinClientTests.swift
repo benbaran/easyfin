@@ -1,4 +1,4 @@
-@testable import EasyFinCore
+@testable import CinewispCore
 import Foundation
 #if canImport(FoundationNetworking)
 import FoundationNetworking
@@ -451,7 +451,7 @@ struct JellyfinClientTests {
             if request.url?.path == "/Items" {
                 let query = request.url?.query() ?? ""
                 #expect(query.contains("genres=Adventure"))
-                #expect(query.contains("studios=EasyFin%20Studios"))
+                #expect(query.contains("studios=Cinewisp%20Studios"))
                 #expect(query.contains("years=2025"))
                 #expect(query.contains("isFavorite=true"))
                 #expect(query.contains("isPlayed=false"))
@@ -475,7 +475,7 @@ struct JellyfinClientTests {
             watch: .unwatched,
             favoritesOnly: true,
             genre: "Adventure",
-            studio: "EasyFin Studios",
+            studio: "Cinewisp Studios",
             year: 2025,
             collectionsOnly: true
         )

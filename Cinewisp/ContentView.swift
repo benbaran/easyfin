@@ -63,7 +63,7 @@ struct ContentView: View {
     }
 }
 
-struct EasyFinItemDestination: View {
+struct CinewispItemDestination: View {
     let item: JellyfinItem
 
     var body: some View {
@@ -78,9 +78,9 @@ struct EasyFinItemDestination: View {
 }
 
 extension View {
-    func easyFinNavigationDestination() -> some View {
+    func cinewispNavigationDestination() -> some View {
         navigationDestination(for: JellyfinItem.self) { item in
-            EasyFinItemDestination(item: item)
+            CinewispItemDestination(item: item)
         }
     }
 }

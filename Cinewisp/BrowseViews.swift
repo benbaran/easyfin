@@ -55,7 +55,7 @@ struct BrowseView: View {
                 }
             }
             .navigationTitle("Browse")
-            .easyFinNavigationDestination()
+            .cinewispNavigationDestination()
 #if os(tvOS)
             .defaultFocus($focusedLibraryID, appState.libraries.first?.id)
 #endif
@@ -289,7 +289,7 @@ struct MyListsView: View {
                 }
             }
             .navigationTitle("My Lists")
-            .easyFinNavigationDestination()
+            .cinewispNavigationDestination()
 #if os(tvOS)
             .defaultFocus($isNewPlaylistFocused, true)
 #endif

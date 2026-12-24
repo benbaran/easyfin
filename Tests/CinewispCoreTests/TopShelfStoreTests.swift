@@ -1,4 +1,4 @@
-@testable import EasyFinCore
+@testable import CinewispCore
 import Foundation
 import Testing
 
@@ -27,6 +27,23 @@ struct TopShelfStoreTests {
         #expect(store.load() == snapshot)
         store.clear()
         #expect(store.load() == nil)
+    }
+
+    @Test
+    func loadsExistingSharedTopShelfSnapshot() throws {
+        let suite = "TopShelfStoreTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let snapshot = TopShelfSnapshot(
+            profileID: "existing-profile",
+            continueWatching: [
+                TopShelfEntry(id: "movie", title: "Movie", subtitle: "12m left", imageFileName: nil)
+            ],
+            nextUp: []
+        )
+        defaults.set(try JSONEncoder().encode(snapshot), forKey: "easyfin.topShelf.snapshot.v1")
+
+        #expect(TopShelfStore(defaults: defaults, imageDirectory: nil).load() == snapshot)
     }
 
     @Test

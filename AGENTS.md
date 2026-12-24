@@ -52,7 +52,7 @@ Dependabot pull requests may be automatically rebase-requested when stale and ma
 
 ## iOS and tvOS requirements
 
-- Keep shared app behavior in the existing SwiftUI and `EasyFinCore` source areas.
+- Keep shared app behavior in the existing SwiftUI and `CinewispCore` source areas.
 - Use platform conditionals only for behavior or APIs that genuinely differ.
 - Keep both the iOS and tvOS targets buildable for every source change.
 - Preserve Keychain-backed storage for Jellyfin sessions.
@@ -65,7 +65,7 @@ Required validation runs on GitHub pull requests. Do not run the full suite auto
 make validate
 ```
 
-This checks patch whitespace, runs SwiftLint, enforces at least 85% line coverage for the testable `EasyFinCore` sources, executes the iOS UI tests, and builds tvOS. Platform-specific Keychain and UDP adapters are excluded from coverage because they require device integration. Install development tools with `brew bundle` and the lightweight main-branch protection hook with `make install-hooks` in each clone. Do not bypass a failing GitHub validation gate; local failures must be investigated, not hidden.
+This checks patch whitespace, runs SwiftLint, enforces at least 85% line coverage for the testable `CinewispCore` sources, executes the iOS UI tests, and builds tvOS. Platform-specific Keychain and UDP adapters are excluded from coverage because they require device integration. Install development tools with `brew bundle` and the lightweight main-branch protection hook with `make install-hooks` in each clone. Do not bypass a failing GitHub validation gate; local failures must be investigated, not hidden.
 
 ## Pull request requirements
 
@@ -74,7 +74,7 @@ Every pull request must:
 - Explain what changed and why.
 - List the validation performed.
 - Use the repository pull request template.
-- Meet the required 85% `EasyFinCore` line coverage threshold.
+- Meet the required 85% `CinewispCore` line coverage threshold.
 - Pass the required `Validate iOS and Apple TV` GitHub Actions check.
 - Remain open until all applicable checks pass and conversations are resolved.
 

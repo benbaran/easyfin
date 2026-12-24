@@ -5,16 +5,15 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 minimum_coverage=85
 
-profile="$(find "$repo_root/.build" -type f -name default.profdata -print | head -1)"
+build_dir="$(swift build --package-path "$repo_root" --show-bin-path)"
+profile="$build_dir/codecov/default.profdata"
 test_binary="$(
-    find "$repo_root/.build" \
-        -type f \
-        -path "*.xctest/Contents/MacOS/*" \
-        -perm -111 \
-        -print | head -1
+    find "$build_dir" -type f \
+        -path "*/Cinewisp*Tests.xctest/Contents/MacOS/*" \
+        -perm -111 -print | head -1
 )"
 
-if [[ -z "$profile" || -z "$test_binary" ]]; then
+if [[ ! -f "$profile" || ! -x "$test_binary" ]]; then
     echo "Coverage data was not found. Run swift test with coverage enabled." >&2
     exit 1
 fi
@@ -23,7 +22,7 @@ report="$(
     xcrun llvm-cov report \
         "$test_binary" \
         -instr-profile="$profile" \
-        -ignore-filename-regex='Tests/|EasyFinCoreTests-p|KeychainCredentialDataStore|JellyfinUDPDiscoveryTransport|LocalNetworkCandidateProvider'
+        -ignore-filename-regex='Tests/|CinewispCoreTests-p|KeychainCredentialDataStore|JellyfinUDPDiscoveryTransport|LocalNetworkCandidateProvider'
 )"
 coverage="$(
     printf '%s\n' "$report" |
@@ -35,7 +34,7 @@ if [[ -z "$coverage" ]]; then
     exit 1
 fi
 
-echo "EasyFinCore line coverage: ${coverage}% (required: ${minimum_coverage}%)"
+echo "CinewispCore line coverage: ${coverage}% (required: ${minimum_coverage}%)"
 awk -v coverage="$coverage" -v minimum="$minimum_coverage" '
     BEGIN {
         if (coverage + 0 < minimum + 0) {

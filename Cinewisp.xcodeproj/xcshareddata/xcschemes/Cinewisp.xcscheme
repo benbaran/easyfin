@@ -16,9 +16,9 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "500000000000000000000001"
-               BuildableName = "EasyFin.app"
-               BlueprintName = "EasyFin"
-               ReferencedContainer = "container:EasyFin.xcodeproj">
+               BuildableName = "Cinewisp.app"
+               BlueprintName = "Cinewisp"
+               ReferencedContainer = "container:Cinewisp.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -34,9 +34,9 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "500000000000000000000003"
-               BuildableName = "EasyFinUITests.xctest"
-               BlueprintName = "EasyFinUITests"
-               ReferencedContainer = "container:EasyFin.xcodeproj">
+               BuildableName = "CinewispUITests.xctest"
+               BlueprintName = "CinewispUITests"
+               ReferencedContainer = "container:Cinewisp.xcodeproj">
             </BuildableReference>
          </TestableReference>
       </Testables>
@@ -56,9 +56,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "500000000000000000000001"
-            BuildableName = "EasyFin.app"
-            BlueprintName = "EasyFin"
-            ReferencedContainer = "container:EasyFin.xcodeproj">
+            BuildableName = "Cinewisp.app"
+            BlueprintName = "Cinewisp"
+            ReferencedContainer = "container:Cinewisp.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>
@@ -73,9 +73,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "500000000000000000000001"
-            BuildableName = "EasyFin.app"
-            BlueprintName = "EasyFin"
-            ReferencedContainer = "container:EasyFin.xcodeproj">
+            BuildableName = "Cinewisp.app"
+            BlueprintName = "Cinewisp"
+            ReferencedContainer = "container:Cinewisp.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>

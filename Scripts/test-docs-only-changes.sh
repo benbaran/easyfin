@@ -3,7 +3,7 @@
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-test_dir="$(mktemp -d "${TMPDIR:-/tmp}/easyfin-docs-classifier-test.XXXXXX")"
+test_dir="$(mktemp -d "${TMPDIR:-/tmp}/cinewisp-docs-classifier-test.XXXXXX")"
 trap 'rm -rf "$test_dir"' EXIT
 classifier="$repo_root/Scripts/docs-only-changes.sh"
 

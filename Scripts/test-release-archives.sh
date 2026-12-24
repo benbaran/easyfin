@@ -3,7 +3,7 @@
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-test_dir="$(mktemp -d "${TMPDIR:-/tmp}/easyfin-release-test.XXXXXX")"
+test_dir="$(mktemp -d "${TMPDIR:-/tmp}/cinewisp-release-test.XXXXXX")"
 trap 'rm -rf "$test_dir"' EXIT
 mkdir "$test_dir/bin"
 
@@ -32,24 +32,24 @@ if [[ "$configuration" != Release || "$signing" != NO || "$action" != archive ||
     exit 1
 fi
 case "$scheme:$platform" in
-    EasyFin:generic/platform=iOS) sdk=iphoneos27.2 ;;
-    EasyFinTV:generic/platform=tvOS) sdk=appletvos27.2 ;;
+    Cinewisp:generic/platform=iOS) sdk=iphoneos27.2 ;;
+    CinewispTV:generic/platform=tvOS) sdk=appletvos27.2 ;;
     *) echo "Unexpected scheme or platform." >&2; exit 1 ;;
 esac
 echo "$scheme" >>"$MOCK_LOG"
-if [[ "${MOCK_CASE:-}" == fail-tvos && "$scheme" == EasyFinTV ]]; then
+if [[ "${MOCK_CASE:-}" == fail-tvos && "$scheme" == CinewispTV ]]; then
     exit 1
 fi
-if [[ "${MOCK_CASE:-}" == old-sdk && "$scheme" == EasyFin ]]; then
+if [[ "${MOCK_CASE:-}" == old-sdk && "$scheme" == Cinewisp ]]; then
     sdk=iphoneos26.5
 fi
-if [[ "${MOCK_CASE:-}" == wrong-platform && "$scheme" == EasyFinTV ]]; then
+if [[ "${MOCK_CASE:-}" == wrong-platform && "$scheme" == CinewispTV ]]; then
     sdk=iphoneos27.2
 fi
 if [[ "${MOCK_CASE:-}" == future-sdk ]]; then
     sdk="${sdk%27.2}28.0"
 fi
-if [[ "${MOCK_CASE:-}" == missing-app && "$scheme" == EasyFinTV ]]; then
+if [[ "${MOCK_CASE:-}" == missing-app && "$scheme" == CinewispTV ]]; then
     exit 0
 fi
 app="$archive/Products/Applications/$scheme.app"
@@ -57,11 +57,11 @@ mkdir -p "$app"
 /usr/libexec/PlistBuddy -c "Add :DTSDKName string $sdk" "$app/Info.plist" >/dev/null
 bundle_id=io.github.benbaran.easyfin
 display_name=Cinewisp
-if [[ "${MOCK_CASE:-}" == wrong-bundle-id && "$scheme" == EasyFinTV ]]; then
+if [[ "${MOCK_CASE:-}" == wrong-bundle-id && "$scheme" == CinewispTV ]]; then
     bundle_id=io.github.benbaran.easyfin.tv
 fi
-if [[ "${MOCK_CASE:-}" == wrong-display-name && "$scheme" == EasyFinTV ]]; then
-    display_name=EasyFin
+if [[ "${MOCK_CASE:-}" == wrong-display-name && "$scheme" == CinewispTV ]]; then
+    display_name='Previous App'
 fi
 /usr/libexec/PlistBuddy -c "Add :CFBundleIdentifier string $bundle_id" "$app/Info.plist" >/dev/null
 /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string $display_name" "$app/Info.plist" >/dev/null
@@ -87,7 +87,7 @@ run_case() {
 }
 
 run_case success success
-if [[ "$(cat "$test_dir/success.log")" != $'EasyFin\nEasyFinTV' ]]; then
+if [[ "$(cat "$test_dir/success.log")" != $'Cinewisp\nCinewispTV' ]]; then
     echo "Both platform archives must be built." >&2
     exit 1
 fi

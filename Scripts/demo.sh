@@ -21,13 +21,13 @@ fi
 device="$(
     xcrun simctl list devices -j |
         jq -r --arg runtime "$runtime" \
-            '.devices[$runtime][]? | select(.name == "EasyFin Demo") | .udid' |
+            '.devices[$runtime][]? | select(.name == "Cinewisp Demo") | .udid' |
         head -1
 )"
 if [[ -z "$device" ]]; then
     device="$(
         xcrun simctl create \
-            "EasyFin Demo" \
+            "Cinewisp Demo" \
             "com.apple.CoreSimulator.SimDeviceType.iPhone-17" \
             "$runtime"
     )"
@@ -38,10 +38,10 @@ fi
 xcrun simctl erase "$device"
 xcrun simctl boot "$device"
 
-derived_data="$(mktemp -d "${TMPDIR:-/tmp}/easyfin-demo.XXXXXX")"
+derived_data="$(mktemp -d "${TMPDIR:-/tmp}/cinewisp-demo.XXXXXX")"
 xcodebuild \
-    -project EasyFin.xcodeproj \
-    -scheme EasyFin \
+    -project Cinewisp.xcodeproj \
+    -scheme Cinewisp \
     -configuration Debug \
     -destination "id=$device" \
     -derivedDataPath "$derived_data" \
@@ -51,7 +51,7 @@ xcodebuild \
 
 xcrun simctl install \
     "$device" \
-    "$derived_data/Build/Products/Debug-iphonesimulator/EasyFin.app"
+    "$derived_data/Build/Products/Debug-iphonesimulator/Cinewisp.app"
 xcrun simctl launch "$device" io.github.benbaran.easyfin -demo-mode
 
 open "/Applications/Xcode.app/Contents/Applications/DeviceHub.app"

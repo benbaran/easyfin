@@ -26,33 +26,33 @@ cleanup() {
 }
 trap cleanup EXIT
 
-if [[ -n "${EASYFIN_UI_TEST_RESULTS_DIR:-}" ]]; then
-    mkdir -p "$EASYFIN_UI_TEST_RESULTS_DIR"
+if [[ -n "${CINEWISP_UI_TEST_RESULTS_DIR:-}" ]]; then
+    mkdir -p "$CINEWISP_UI_TEST_RESULTS_DIR"
 fi
 
 run_ios() {
     # Recorded durations balance these tests with the complementary shard.
     local -a long_tests=(
-        EasyFinUITests/ConnectionUITests/testCancellingProfileSetupKeepsCurrentProfileDuringQuickConnect
-        EasyFinUITests/ConnectionUITests/testCancellingProfileSetupStopsPendingPasswordSignIn
-        EasyFinUITests/ConnectionUITests/testManualAddressLoginCompletes
-        EasyFinUITests/ConnectionUITests/testMusicBrowsingAndQueue
-        EasyFinUITests/ConnectionUITests/testHelpDoesNotInterruptPendingSignIn
-        EasyFinUITests/ConnectionUITests/testIncompleteServerSetupShowsActionableConnectionError
-        EasyFinUITests/ConnectionUITests/testItemDetailsAtLargestTextSize
+        CinewispUITests/ConnectionUITests/testCancellingProfileSetupKeepsCurrentProfileDuringQuickConnect
+        CinewispUITests/ConnectionUITests/testCancellingProfileSetupStopsPendingPasswordSignIn
+        CinewispUITests/ConnectionUITests/testManualAddressLoginCompletes
+        CinewispUITests/ConnectionUITests/testMusicBrowsingAndQueue
+        CinewispUITests/ConnectionUITests/testHelpDoesNotInterruptPendingSignIn
+        CinewispUITests/ConnectionUITests/testIncompleteServerSetupShowsActionableConnectionError
+        CinewispUITests/ConnectionUITests/testItemDetailsAtLargestTextSize
     )
     local -a selections=()
     local -a result_args=()
     local test_id
-    if [[ -n "${EASYFIN_UI_TEST_RESULTS_DIR:-}" && "$action" != build-for-testing ]]; then
-        result_args=(-resultBundlePath "$EASYFIN_UI_TEST_RESULTS_DIR/ios.xcresult")
+    if [[ -n "${CINEWISP_UI_TEST_RESULTS_DIR:-}" && "$action" != build-for-testing ]]; then
+        result_args=(-resultBundlePath "$CINEWISP_UI_TEST_RESULTS_DIR/ios.xcresult")
     fi
     if [[ "$mode" == ios-long ]]; then
         for test_id in "${long_tests[@]}"; do
             selections+=("-only-testing:$test_id")
         done
     else
-        selections+=("-only-testing:EasyFinUITests")
+        selections+=("-only-testing:CinewispUITests")
         if [[ "$mode" == ios-rest ]]; then
             for test_id in "${long_tests[@]}"; do
                 selections+=("-skip-testing:$test_id")
@@ -61,8 +61,8 @@ run_ios() {
     fi
 
     exec xcodebuild \
-        -project EasyFin.xcodeproj \
-        -scheme EasyFin \
+        -project Cinewisp.xcodeproj \
+        -scheme Cinewisp \
         -configuration Debug \
         -destination "id=$ios_simulator" \
         -derivedDataPath "$derived_data/ios" \
@@ -76,18 +76,18 @@ run_ios() {
 
 run_tvos() {
     local -a result_args=()
-    if [[ -n "${EASYFIN_UI_TEST_RESULTS_DIR:-}" && "$action" != build-for-testing ]]; then
-        result_args=(-resultBundlePath "$EASYFIN_UI_TEST_RESULTS_DIR/tvos.xcresult")
+    if [[ -n "${CINEWISP_UI_TEST_RESULTS_DIR:-}" && "$action" != build-for-testing ]]; then
+        result_args=(-resultBundlePath "$CINEWISP_UI_TEST_RESULTS_DIR/tvos.xcresult")
     fi
     exec xcodebuild \
-        -project EasyFin.xcodeproj \
-        -scheme EasyFinTV \
+        -project Cinewisp.xcodeproj \
+        -scheme CinewispTV \
         -configuration Debug \
         -destination "id=$tvos_simulator" \
         -derivedDataPath "$derived_data/tvos" \
         "$action" \
         -showBuildTimingSummary \
-        -only-testing:EasyFinTVUITests \
+        -only-testing:CinewispTVUITests \
         ${result_args[@]+"${result_args[@]}"} \
         CODE_SIGNING_ALLOWED=NO \
         COMPILER_INDEX_STORE_ENABLE=NO
