@@ -8,9 +8,9 @@ derived_data="$3"
 mode="${4:-all}"
 action="${5:-test}"
 if [[ $# -gt 5 ]] || [[ "$mode" != all && "$mode" != ios && "$mode" != ios-long &&
-    "$mode" != ios-rest && "$mode" != tvos ]] ||
+    "$mode" != ios-rest && "$mode" != ipad && "$mode" != tvos ]] ||
     [[ "$action" != test && "$action" != build-for-testing && "$action" != test-without-building ]]; then
-    echo "Usage: $0 IOS_SIMULATOR TVOS_SIMULATOR DERIVED_DATA [all|ios|ios-long|ios-rest|tvos] [test|build-for-testing|test-without-building]" >&2
+    echo "Usage: $0 IOS_SIMULATOR TVOS_SIMULATOR DERIVED_DATA [all|ios|ios-long|ios-rest|ipad|tvos] [test|build-for-testing|test-without-building]" >&2
     exit 1
 fi
 ios_pid=""
@@ -40,11 +40,25 @@ run_ios() {
     local -a selections=()
     local -a result_args=()
     local test_id
+    local platform=ios
+    [[ "$mode" == ipad ]] && platform=ipad
     if [[ -n "${CINEWISP_UI_TEST_RESULTS_DIR:-}" && "$action" != build-for-testing ]]; then
-        result_args=(-resultBundlePath "$CINEWISP_UI_TEST_RESULTS_DIR/ios.xcresult")
+        result_args=(-resultBundlePath "$CINEWISP_UI_TEST_RESULTS_DIR/$platform.xcresult")
     fi
     if [[ -n "${CINEWISP_UI_TEST:-}" ]]; then
         selections+=("-only-testing:CinewispUITests/$CINEWISP_UI_TEST")
+    elif [[ "$mode" == ipad ]]; then
+        # Tests named testIPad... are skipped on iPhone, so new ones are picked up here automatically.
+        while IFS= read -r test_id; do
+            selections+=("-only-testing:CinewispUITests/$test_id")
+        done < <(
+            cd "$(dirname "${BASH_SOURCE[0]}")/../CinewispUITests" &&
+                grep -oE 'func testIPad[A-Za-z0-9_]+' ./*.swift | sed -E 's|^\./(.*)\.swift:func |\1/|'
+        )
+        if [[ "${#selections[@]}" == 0 ]]; then
+            echo "No iPad UI tests were found." >&2
+            exit 1
+        fi
     elif [[ "$mode" == ios-long ]]; then
         for test_id in "${long_tests[@]}"; do
             selections+=("-only-testing:$test_id")
@@ -91,7 +105,7 @@ run_tvos() {
         COMPILER_INDEX_STORE_ENABLE=NO
 }
 
-if [[ "$mode" == ios* ]]; then
+if [[ "$mode" == ios* || "$mode" == ipad ]]; then
     echo "==> Testing $mode UI"
     run_ios
     exit 0

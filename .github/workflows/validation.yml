@@ -109,6 +109,14 @@ jobs:
           CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
           CINEWISP_UI_TEST_RESULTS_DIR: ${{ runner.temp }}/cinewisp-ui-results
         run: ./Scripts/validate.sh ios-long test
+      - name: Run iPad UI tests
+        # Reuses the iPhone build. Pull requests skip this to stay fast.
+        if: github.event_name != 'pull_request'
+        timeout-minutes: 10
+        env:
+          CINEWISP_LOCAL_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
+          CINEWISP_UI_TEST_RESULTS_DIR: ${{ runner.temp }}/cinewisp-ui-results
+        run: ./Scripts/validate.sh ipad
       - name: Check iPhone privacy manifests
         env:
           CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build

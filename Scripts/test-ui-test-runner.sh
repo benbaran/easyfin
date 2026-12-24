@@ -25,7 +25,12 @@ while [[ "$1" != "-scheme" ]]; do shift; done
 scheme="$2"
 if [[ -n "${CINEWISP_UI_TEST_RESULTS_DIR:-}" ]]; then
     case "$scheme" in
-        Cinewisp) result="$CINEWISP_UI_TEST_RESULTS_DIR/ios.xcresult" ;;
+        Cinewisp)
+            result="$CINEWISP_UI_TEST_RESULTS_DIR/ios.xcresult"
+            if grep -q '^-only-testing:.*/testIPad' "$MOCK_DIR/args"; then
+                result="$CINEWISP_UI_TEST_RESULTS_DIR/ipad.xcresult"
+            fi
+            ;;
         CinewispTV) result="$CINEWISP_UI_TEST_RESULTS_DIR/tvos.xcresult" ;;
     esac
     mkdir "$result"
@@ -110,9 +115,11 @@ run_single_case ios-long Cinewisp CinewispTV ""
 run_single_case ios-long Cinewisp CinewispTV Cinewisp
 run_single_case ios-rest Cinewisp CinewispTV ""
 run_single_case ios-rest Cinewisp CinewispTV Cinewisp
+run_single_case ipad Cinewisp CinewispTV ""
+run_single_case ipad Cinewisp CinewispTV Cinewisp
 run_single_case tvos CinewispTV Cinewisp ""
 run_single_case tvos CinewispTV Cinewisp CinewispTV
-for mode in ios-long ios-rest tvos; do
+for mode in ios-long ios-rest ipad tvos; do
     case_dir="$test_dir/results-$mode"
     mkdir "$case_dir"
     result_dir="$case_dir/results"
@@ -122,6 +129,7 @@ for mode in ios-long ios-rest tvos; do
     else
         scheme=Cinewisp
         bundle=ios.xcresult
+        [[ "$mode" == ipad ]] && bundle=ipad.xcresult
     fi
     if PATH="$test_dir/bin:$PATH" MOCK_DIR="$case_dir" MOCK_FAIL_SCHEME="$scheme" \
         CINEWISP_UI_TEST_RESULTS_DIR="$result_dir" \
@@ -154,6 +162,12 @@ if [[ ! -s "$test_dir/long" ]] || ! cmp -s "$test_dir/long" "$test_dir/skipped" 
     echo "iPhone shards must select complementary test sets." >&2
     exit 1
 fi
+# iPad-only tests are skipped on iPhone, so the iPad run must select every one of them.
+if [[ "$(grep -c '^-only-testing:CinewispUITests/[A-Za-z]*/testIPad' "$test_dir/ipad-success/args")" != \
+    "$(grep -h 'userInterfaceIdiom == .pad else' "$repo_root"/CinewispUITests/*.swift | wc -l | tr -d ' ')" ]]; then
+    echo "The iPad run must select every iPad-only test; name them testIPad..." >&2
+    exit 1
+fi
 export CINEWISP_UI_TEST=SomeTests/testExample
 for expected in "ios Cinewisp CinewispTV CinewispUITests" "tvos CinewispTV Cinewisp CinewispTVUITests"; do
     read -r mode scheme other bundle <<<"$expected"
@@ -178,6 +192,7 @@ cat >"$test_dir/devices.json" <<'EOF'
       {"name": "Cinewisp Demo", "udid": "demo", "isAvailable": true}
     ],
     "com.apple.CoreSimulator.SimRuntime.iOS-27-2": [
+      {"name": "iPad (A16)", "udid": "pad", "isAvailable": true},
       {"name": "iPhone 17", "udid": "new", "isAvailable": true}
     ],
     "com.apple.CoreSimulator.SimRuntime.tvOS-27-2": [
@@ -191,7 +206,8 @@ cat >"$test_dir/selection-bin/xcrun" <<'EOF'
 set -euo pipefail
 if [[ "$*" == "simctl list devices available -j" ]]; then
     cat "$MOCK_DEVICES"
-elif [[ "$*" == "simctl bootstatus new -b" || "$*" == "simctl bootstatus demo -b" || "$*" == "simctl bootstatus tv -b" ]]; then
+elif [[ "$*" == "simctl bootstatus new -b" || "$*" == "simctl bootstatus demo -b" || "$*" == "simctl bootstatus tv -b" ||
+    "$*" == "simctl bootstatus pad -b" ]]; then
     echo "$*" >"$MOCK_BOOT_CALL"
     if [[ "${MOCK_FAIL_BOOT:-0}" == 1 ]]; then
         exit 1
@@ -258,12 +274,13 @@ run_selection_case() {
     local name="$1"
     local runtime="$2"
     local destination="$3"
+    local mode="${4:-ios}"
     local output="$test_dir/$name.output"
     if PATH="$test_dir/selection-bin:$PATH" MOCK_DEVICES="$test_dir/devices.json" \
         MOCK_DESTINATION="$test_dir/$name.destination" MOCK_REPO="$repo_root" \
         MOCK_BOOT_CALL="$test_dir/$name.boot-call" MOCK_BOOTED="$test_dir/$name.booted" \
         CINEWISP_IOS_SIMULATOR_RUNTIME="$runtime" \
-        bash "$repo_root/Scripts/validate.sh" ios >"$output" 2>&1; then
+        bash "$repo_root/Scripts/validate.sh" "$mode" >"$output" 2>&1; then
         if [[ -z "$destination" ]] || [[ "$(cat "$test_dir/$name.destination")" != "id=$destination" ]]; then
             echo "$name: selected the wrong simulator." >&2
             exit 1
@@ -285,6 +302,7 @@ if [[ ! -d "$CINEWISP_LOCAL_DERIVED_DATA/ios" ]]; then
     exit 1
 fi
 run_selection_case pinned com.apple.CoreSimulator.SimRuntime.iOS-27-2 new
+run_selection_case ipad com.apple.CoreSimulator.SimRuntime.iOS-27-2 pad ipad
 run_selection_case unavailable com.apple.CoreSimulator.SimRuntime.iOS-27-3 ""
 
 for tvos_runtime in tvOS-27-2 tvOS-27-3; do
