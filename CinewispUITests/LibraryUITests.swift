@@ -1,0 +1,227 @@
+import UIKit
+import XCTest
+
+final class LibraryUITests: UITestCase {
+    @MainActor
+    func testPlaylistEditorCreatesRenamesAndCancels() {
+        continueAfterFailure = false
+        let app = launchApp(signedIn: true)
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            let sidebar = app.buttons["ToggleSideBar"]
+            XCTAssertTrue(sidebar.appears(within: 10))
+            sidebar.tap()
+            app.cells["list.star"].tap()
+        } else {
+            app.tabBars.buttons["My Lists"].tap()
+        }
+
+        let create = app.buttons["new-playlist-button"]
+        XCTAssertTrue(create.appears(within: 10))
+        create.tap()
+        let save = app.navigationBars.buttons["savePlaylistButton"]
+        XCTAssertTrue(save.appears(within: 5))
+        XCTAssertFalse(save.isEnabled)
+        app.navigationBars.buttons["cancelPlaylistButton"].tap()
+        XCTAssertTrue(create.appears(within: 5))
+
+        create.tap()
+        typeText("Weekend Movies", into: app.textFields["playlistNameField"], app: app)
+        XCTAssertTrue(save.isEnabled)
+        save.tap()
+        let playlist = app.buttons["Weekend Movies"]
+        XCTAssertTrue(playlist.appears(within: 5))
+        playlist.tap()
+        let actions = app.buttons["playlist-actions"]
+        XCTAssertTrue(actions.appears(within: 5))
+        XCTAssertTrue(actions.isHittable)
+        actions.tap()
+        app.buttons["Rename"].tap()
+        XCTAssertTrue(app.textFields["playlistNameField"].appears(within: 5))
+        typeText(" Together", into: app.textFields["playlistNameField"], app: app)
+        app.navigationBars.buttons["cancelPlaylistButton"].tap()
+        XCTAssertTrue(app.navigationBars["Weekend Movies"].appears(within: 5))
+
+        app.buttons["playlist-actions"].tap()
+        app.buttons["Rename"].tap()
+        typeText(" Together", into: app.textFields["playlistNameField"], app: app)
+        save.tap()
+        XCTAssertTrue(app.navigationBars["Weekend Movies Together"].appears(within: 5))
+    }
+
+    @MainActor
+    func testRecentlyAddedShowOpensItsEpisodes() {
+        let app = launchApp(signedIn: true)
+
+        let show = app.buttons["recently-added-demo-series"]
+        XCTAssertTrue(show.appears(within: 10))
+        show.tap()
+        XCTAssertTrue(app.navigationBars["The Great Story"].appears(within: 5))
+        let season = app.staticTexts["Season 2"]
+        XCTAssertTrue(season.appears(within: 5))
+        season.tap()
+        XCTAssertTrue(app.navigationBars["Season 2"].appears(within: 5))
+        let episode = app.staticTexts["A New Beginning"]
+        XCTAssertTrue(episode.appears(within: 5))
+        episode.tap()
+        XCTAssertTrue(app.buttons["Play"].appears(within: 5))
+        app.buttons["Play"].tap()
+        XCTAssertTrue(app.staticTexts["Demo playback"].appears(within: 10))
+    }
+
+    @MainActor
+    func testIPadSidebarNavigation() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else {
+            throw XCTSkip("Sidebar navigation is available on iPad.")
+        }
+        let app = launchApp()
+        let server = app.buttons["confirmDiscoveredServerButton"]
+        XCTAssertTrue(server.appears(within: 5))
+        server.tap()
+        let options = app.buttons["moreSignInOptionsButton"]
+        XCTAssertTrue(options.appears(within: 5))
+        options.tap()
+        app.buttons["quickConnectButton"].tap()
+        let sidebarToggle = app.buttons["ToggleSideBar"]
+        XCTAssertTrue(sidebarToggle.appears(within: 10))
+        sidebarToggle.tap()
+        app.cells["square.grid.2x2"].tap()
+        XCTAssertTrue(app.buttons["browse-library-demo-library"].appears(within: 5))
+        app.buttons["browse-library-demo-library"].tap()
+        XCTAssertTrue(app.staticTexts["The Great Adventure"].appears(within: 5))
+        app.navigationBars.buttons["Browse"].tap()
+        XCTAssertTrue(app.buttons["browse-library-demo-library"].appears(within: 5))
+    }
+
+    @MainActor
+    func testPlaylistActionsAreAccessibleAtLargestTextSize() {
+        verifyPlaylistAccessibility(largestText: true)
+    }
+
+    @MainActor
+    func testPlaylistActionsHaveAccessibleTouchTargets() {
+        verifyPlaylistAccessibility(largestText: false)
+    }
+
+    @MainActor
+    func testItemDetailsAtLargestTextSize() {
+        continueAfterFailure = false
+        let app = launchApp(signedIn: true, extraArguments: [
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
+        ])
+
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            let sidebar = app.buttons["ToggleSideBar"]
+            XCTAssertTrue(sidebar.appears(within: 10))
+            sidebar.tap()
+            app.cells["square.grid.2x2"].tap()
+        } else {
+            let browse = app.tabBars.buttons["Browse"]
+            XCTAssertTrue(browse.appears(within: 10))
+            browse.tap()
+        }
+        let library = app.buttons["browse-library-demo-library"]
+        XCTAssertTrue(library.appears(within: 10))
+        library.tap()
+        let title = app.staticTexts["The Great Adventure"]
+        XCTAssertTrue(title.appears(within: 10))
+        title.tap()
+
+        let more = app.buttons["moreItemActionsButton"]
+        XCTAssertTrue(more.appears(within: 10))
+        let year = app.staticTexts.matching(identifier: "2025").firstMatch
+        XCTAssertTrue(year.exists)
+        let font = UIFont.preferredFont(
+            forTextStyle: .body,
+            compatibleWith: UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge)
+        )
+        let yearWidth = ("2025" as NSString).size(withAttributes: [.font: font]).width
+        XCTAssertGreaterThanOrEqual(year.frame.width, floor(yearWidth))
+        for action in ["Resume", "moreItemActionsButton"] {
+            let button = app.buttons[action]
+            XCTAssertGreaterThanOrEqual(button.frame.width, 44)
+            XCTAssertGreaterThanOrEqual(button.frame.height, 44)
+        }
+        XCTAssertFalse(app.buttons["watchedActionButton"].exists)
+        more.tap()
+        let watched = app.buttons["watchedActionButton"]
+        XCTAssertTrue(watched.appears(within: 5))
+        for action in ["watchedActionButton", "favoriteActionButton", "addToPlaylistButton"] {
+            let button = app.buttons[action]
+            XCTAssertGreaterThanOrEqual(button.frame.width, 44)
+            XCTAssertGreaterThanOrEqual(button.frame.height, 44)
+            XCTAssertEqual(button.frame.width, more.frame.width, accuracy: 1)
+        }
+        watched.tap()
+        XCTAssertTrue(app.buttons["Mark Unwatched"].appears(within: 5))
+    }
+
+    @MainActor
+    private func verifyPlaylistAccessibility(largestText: Bool) {
+        continueAfterFailure = false
+        let arguments = largestText ? [
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
+        ] : []
+        let app = launchApp(signedIn: true, extraArguments: arguments)
+
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            let sidebar = app.buttons["ToggleSideBar"]
+            XCTAssertTrue(sidebar.appears(within: 10))
+            sidebar.tap()
+            app.cells["list.star"].tap()
+        } else {
+            let myLists = app.tabBars.buttons["My Lists"]
+            XCTAssertTrue(myLists.appears(within: 10))
+            myLists.tap()
+        }
+        let playlist = app.buttons["playlist-demo-playlist"]
+        if !playlist.exists {
+            app.swipeUp()
+        }
+        XCTAssertTrue(playlist.appears(within: 5))
+        playlist.tap()
+
+        let play = app.buttons["Play The Great Adventure"]
+        XCTAssertTrue(play.appears(within: 5))
+        XCTAssertGreaterThanOrEqual(play.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(play.frame.height, 44)
+
+        if largestText {
+            XCTAssertGreaterThan(play.frame.height, 50)
+            let itemLink = app.buttons.matching(
+                NSPredicate(format: "label BEGINSWITH 'The Great Adventure'")
+            ).firstMatch
+            XCTAssertGreaterThan(itemLink.frame.width, 200)
+        }
+        let itemMenu = app.buttons["More options for The Great Adventure"]
+        XCTAssertTrue(itemMenu.exists)
+        XCTAssertGreaterThanOrEqual(itemMenu.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(itemMenu.frame.height, 44)
+        XCTAssertEqual(app.buttons["playlist-actions"].label, "Playlist options")
+        itemMenu.tap()
+        XCTAssertTrue(app.buttons["Remove from Playlist"].appears(within: 5))
+    }
+
+    @MainActor
+    func testHomeExplainsLibraryFailureAndRecovers() {
+        let app = launchApp(signedIn: true, extraArguments: ["-ui-testing-libraries-failure"])
+
+        XCTAssertTrue(app.staticTexts["Library unavailable"].appears(within: 10))
+        XCTAssertTrue(app.staticTexts.matching(
+            NSPredicate(format: "label CONTAINS 'Wi-Fi'")
+        ).firstMatch.exists)
+        XCTAssertFalse(app.staticTexts["Loading libraries..."].exists)
+
+        app.buttons["Try Again"].tap()
+        XCTAssertTrue(app.staticTexts["Continue Watching"].appears(within: 5))
+        XCTAssertFalse(app.otherElements["home-notice"].exists)
+    }
+
+    @MainActor
+    func testHomeExplainsEmptyLibrary() {
+        let app = launchApp(signedIn: true, extraArguments: ["-ui-testing-no-libraries"])
+
+        XCTAssertTrue(app.staticTexts["Nothing to watch yet"].appears(within: 10))
+        XCTAssertTrue(app.buttons["empty-library-retry"].exists)
+        XCTAssertFalse(app.staticTexts["Loading libraries..."].exists)
+    }
+}
