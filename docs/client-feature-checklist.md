@@ -196,6 +196,7 @@ Work through these groups in order; mark items complete only after verification.
 - [ ] Verify sign-in, browsing, playback, recovery, and compact layouts across supported devices.
   - A real-library iPhone simulator test reproduced a playback artwork crash: the system requested the image on a background queue while the callback was main-actor isolated. A sendable callback restored picture and sound in the simulator; verify the updated build on physical devices before closing playback readiness.
   - Demo Mode supplies playback artwork so UI tests exercise the system's background artwork requests rather than skipping this integration.
+  - Physical-iPhone diagnostics showed audio-session setup failing before playback because the playback category was explicitly given incompatible routing options. Use the category's implicit AirPlay and Bluetooth routing, and verify video, music, and external audio on physical devices.
 - [ ] Review Dynamic Type, touch targets, VoiceOver, and Apple TV remote navigation across core workflows.
 
 ### 3. Prepare release builds
@@ -215,7 +216,7 @@ Work through these groups in order; mark items complete only after verification.
   - [ ] Review the resized Apple TV store artwork in App Store Connect and verify home-icon/Top Shelf rendering on a physical Apple TV.
 - [ ] Sign and upload iOS and tvOS distribution archives using an SDK accepted by App Store Connect.
   - [x] Upload iOS version 1.0, build 1, and verify that it finished TestFlight processing.
-  - Build 1 failed playback on a physical iPhone. Upload and verify a new build containing the artwork callback fix; the simulator result does not establish physical-device compatibility.
+  - Build 1 failed playback on a physical iPhone. Build 2 included the artwork callback fix but still failed on that phone; upload and verify a build containing the audio-session correction.
 - [ ] Test release builds on physical iPhone, iPad, and Apple TV devices through TestFlight.
 
 ### 4. Prepare the submission
