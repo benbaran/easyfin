@@ -101,6 +101,23 @@ use standard controls and symbols, one prominent primary action, consistent acti
 
 Complete App Store readiness while keeping the compact-layout improvements queued.
 
+## Project review follow-ups
+
+Prioritized from the December 2026 review. See the
+[detailed follow-ups](client-feature-checklist.md#project-review-follow-ups-december-2026) for the full list and
+the items that need confirmation first.
+
+- [ ] Fix the Next Episode prompt and keep the viewer's place after Try Again
+- [ ] Confirm audio/subtitle switching and direct streaming with real media, then fix any failures
+- [ ] Fix missing-artwork, player-menu, skip-button, and lock-screen music labels
+- [ ] Repair Dependabot automation and make nightly Xcode 27 UI failures visible
+- [ ] Automate TestFlight uploads and build numbers
+- [ ] Enable GitHub security features and end server sessions at sign-out
+- [ ] Load large libraries in pages and cache artwork
+- [ ] Make player and app-state logic easier to test
+- [ ] Search as you type, autoplay the next episode, and remember language choices
+- [ ] Simple video quality choices, album artwork, and a music mini player
+
 ## App Store readiness
 
 Work through the [MVP submission checklist](client-feature-checklist.md#mvp-app-store-submission-checklist)
