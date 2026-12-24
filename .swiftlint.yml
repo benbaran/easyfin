@@ -1,6 +1,6 @@
 included:
-  - EasyFin
-  - EasyFinUITests
+  - Cinewisp
+  - CinewispUITests
   - Sources
   - Tests
 

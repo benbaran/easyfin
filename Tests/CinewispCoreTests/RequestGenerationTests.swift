@@ -1,4 +1,4 @@
-@testable import EasyFinCore
+@testable import CinewispCore
 import Testing
 
 @Suite(.serialized)

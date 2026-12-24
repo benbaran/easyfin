@@ -49,7 +49,7 @@ struct SearchView: View {
                     errorMessage = nil
                 }
             }
-            .easyFinNavigationDestination()
+            .cinewispNavigationDestination()
         }
     }
 

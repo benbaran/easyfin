@@ -27,9 +27,9 @@ def image(path, width, height, opaque: false)
   check(!opaque || properties["hasAlpha"] == "no", "Icon image must have no alpha: #{path}")
 end
 
-objects = plist(File.join(root, "EasyFin.xcodeproj/project.pbxproj")).fetch("objects")
+objects = plist(File.join(root, "Cinewisp.xcodeproj/project.pbxproj")).fetch("objects")
 teams = []
-%w[EasyFin EasyFinTV EasyFinTopShelf].each do |name|
+%w[Cinewisp CinewispTV CinewispTopShelf].each do |name|
   target = objects.values.find { |object| object["isa"] == "PBXNativeTarget" && object["name"] == name }
   check(target, "Missing shipping target: #{name}")
   configurations = objects.fetch(target.fetch("buildConfigurationList")).fetch("buildConfigurations")
@@ -41,21 +41,21 @@ teams = []
     check(team.is_a?(String) && !team.empty?, "#{label} must have a signing team.")
     check(settings["CODE_SIGN_STYLE"] == "Automatic", "#{label} must use automatic signing.")
     bundle_id = "io.github.benbaran.easyfin"
-    bundle_id += ".topshelf" if name == "EasyFinTopShelf"
+    bundle_id += ".topshelf" if name == "CinewispTopShelf"
     check(
       settings["PRODUCT_BUNDLE_IDENTIFIER"] == bundle_id,
       "#{label} must use #{bundle_id} for the shared App Store listing."
     )
-    display_name = name == "EasyFinTopShelf" ? "Cinewisp Top Shelf" : "Cinewisp"
+    display_name = name == "CinewispTopShelf" ? "Cinewisp Top Shelf" : "Cinewisp"
     info = plist(File.join(root, settings.fetch("INFOPLIST_FILE")))
     check(
       info["CFBundleDisplayName"] == display_name,
       "#{label} must use #{display_name} as its display name."
     )
     teams << team
-    if name != "EasyFin"
+    if name != "Cinewisp"
       entitlements = plist(File.join(root, settings.fetch("CODE_SIGN_ENTITLEMENTS")))
-      source = File.read(File.join(root, "Sources/EasyFinCore/TopShelfStore.swift"))
+      source = File.read(File.join(root, "Sources/CinewispCore/TopShelfStore.swift"))
       group = source[/static let appGroupIdentifier = "([^"]+)"/, 1]
       check(group, "Cannot find the shared Top Shelf App Group identifier.")
       check(
@@ -63,7 +63,7 @@ teams = []
         "#{label} App Group must match TopShelfStore."
       )
     end
-    icon = { "EasyFin" => "AppIcon", "EasyFinTV" => "TVAppIcon" }[name]
+    icon = { "Cinewisp" => "AppIcon", "CinewispTV" => "TVAppIcon" }[name]
     if icon
       check(settings["ASSETCATALOG_COMPILER_APPICON_NAME"] == icon, "#{label} must use #{icon}.")
     end
@@ -71,7 +71,7 @@ teams = []
 end
 check(teams.uniq.length == 1, "All shipping targets must use the same signing team.")
 
-catalog = File.join(root, "EasyFin/Assets.xcassets")
+catalog = File.join(root, "Cinewisp/Assets.xcassets")
 ios = File.join(catalog, "AppIcon.appiconset")
 entry = JSON.parse(File.read(File.join(ios, "Contents.json"))).fetch("images").find do |item|
   item["size"] == "1024x1024" && item["platform"] == "ios" && item["idiom"] == "universal"

@@ -28,6 +28,6 @@ Push your feature branch and open the pull request without waiting for local bui
 make validate
 ```
 
-The local suite runs SwiftLint, enforces 85% line coverage for testable `EasyFinCore` sources, and runs the iOS and Apple TV UI tests concurrently on separate simulators. The pre-push hook only blocks pushes from `main`; it does not run the suite. GitHub requires the `Validate iOS and Apple TV` check to pass before a pull request can be merged.
+The local suite runs SwiftLint, enforces 85% line coverage for testable `CinewispCore` sources, and runs the iOS and Apple TV UI tests concurrently on separate simulators. The pre-push hook only blocks pushes from `main`; it does not run the suite. GitHub requires the `Validate iOS and Apple TV` check to pass before a pull request can be merged.
 
 Keep pull requests focused and describe both the reason for the change and how it was verified.

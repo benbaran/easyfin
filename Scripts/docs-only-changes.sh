@@ -14,7 +14,7 @@ if ! git merge-base --is-ancestor "$base" "$head"; then
     exit 1
 fi
 
-changes="$(mktemp "${TMPDIR:-/tmp}/easyfin-docs-changes.XXXXXX")"
+changes="$(mktemp "${TMPDIR:-/tmp}/cinewisp-docs-changes.XXXXXX")"
 trap 'rm -f "$changes"' EXIT
 git diff --no-renames --name-status -z "$base" "$head" -- >"$changes"
 

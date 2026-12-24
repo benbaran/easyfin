@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct EasyFinApp: App {
+struct CinewispApp: App {
     @State private var appState = AppState()
 
     var body: some Scene {

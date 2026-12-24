@@ -2,12 +2,12 @@
 
 set -euo pipefail
 
-unset EASYFIN_UI_TEST_RESULTS_DIR
-unset EASYFIN_IOS_WAIT_FOR_BOOT
-unset EASYFIN_UI_DERIVED_DATA
+unset CINEWISP_UI_TEST_RESULTS_DIR
+unset CINEWISP_IOS_WAIT_FOR_BOOT
+unset CINEWISP_UI_DERIVED_DATA
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-test_dir="$(mktemp -d "${TMPDIR:-/tmp}/easyfin-ui-runner-test.XXXXXX")"
+test_dir="$(mktemp -d "${TMPDIR:-/tmp}/cinewisp-ui-runner-test.XXXXXX")"
 trap 'rm -rf "$test_dir"' EXIT
 mkdir "$test_dir/bin"
 
@@ -20,18 +20,18 @@ if [[ "${MOCK_EXPECT_CONCURRENCY:-0}" != 1 ]]; then
 fi
 while [[ "$1" != "-scheme" ]]; do shift; done
 scheme="$2"
-if [[ -n "${EASYFIN_UI_TEST_RESULTS_DIR:-}" ]]; then
+if [[ -n "${CINEWISP_UI_TEST_RESULTS_DIR:-}" ]]; then
     case "$scheme" in
-        EasyFin) result="$EASYFIN_UI_TEST_RESULTS_DIR/ios.xcresult" ;;
-        EasyFinTV) result="$EASYFIN_UI_TEST_RESULTS_DIR/tvos.xcresult" ;;
+        Cinewisp) result="$CINEWISP_UI_TEST_RESULTS_DIR/ios.xcresult" ;;
+        CinewispTV) result="$CINEWISP_UI_TEST_RESULTS_DIR/tvos.xcresult" ;;
     esac
     mkdir "$result"
     echo "test result" >"$result/data"
 fi
-if [[ "$scheme" == "EasyFin" ]]; then
-    other="EasyFinTV"
+if [[ "$scheme" == "Cinewisp" ]]; then
+    other="CinewispTV"
 else
-    other="EasyFin"
+    other="Cinewisp"
 fi
 touch "$MOCK_DIR/$scheme.started"
 if [[ "${MOCK_EXPECT_CONCURRENCY:-0}" == 1 ]]; then
@@ -65,7 +65,7 @@ run_case() {
         echo "$name: expected the runner to succeed" >&2
         exit 1
     fi
-    for scheme in EasyFin EasyFinTV; do
+    for scheme in Cinewisp CinewispTV; do
         if ! grep -q "$scheme finished" "$case_dir/output"; then
             echo "$name: missing $scheme output" >&2
             exit 1
@@ -99,29 +99,29 @@ run_single_case() {
 }
 
 run_case success ""
-run_case ios-failure EasyFin
-run_case tvos-failure EasyFinTV
-run_single_case ios EasyFin EasyFinTV ""
-run_single_case ios EasyFin EasyFinTV EasyFin
-run_single_case ios-long EasyFin EasyFinTV ""
-run_single_case ios-long EasyFin EasyFinTV EasyFin
-run_single_case ios-rest EasyFin EasyFinTV ""
-run_single_case ios-rest EasyFin EasyFinTV EasyFin
-run_single_case tvos EasyFinTV EasyFin ""
-run_single_case tvos EasyFinTV EasyFin EasyFinTV
+run_case ios-failure Cinewisp
+run_case tvos-failure CinewispTV
+run_single_case ios Cinewisp CinewispTV ""
+run_single_case ios Cinewisp CinewispTV Cinewisp
+run_single_case ios-long Cinewisp CinewispTV ""
+run_single_case ios-long Cinewisp CinewispTV Cinewisp
+run_single_case ios-rest Cinewisp CinewispTV ""
+run_single_case ios-rest Cinewisp CinewispTV Cinewisp
+run_single_case tvos CinewispTV Cinewisp ""
+run_single_case tvos CinewispTV Cinewisp CinewispTV
 for mode in ios-long ios-rest tvos; do
     case_dir="$test_dir/results-$mode"
     mkdir "$case_dir"
     result_dir="$case_dir/results"
     if [[ "$mode" == tvos ]]; then
-        scheme=EasyFinTV
+        scheme=CinewispTV
         bundle=tvos.xcresult
     else
-        scheme=EasyFin
+        scheme=Cinewisp
         bundle=ios.xcresult
     fi
     if PATH="$test_dir/bin:$PATH" MOCK_DIR="$case_dir" MOCK_FAIL_SCHEME="$scheme" \
-        EASYFIN_UI_TEST_RESULTS_DIR="$result_dir" \
+        CINEWISP_UI_TEST_RESULTS_DIR="$result_dir" \
         bash "$repo_root/Scripts/run-ui-tests.sh" ios tvos "$case_dir" "$mode" >"$case_dir/output" 2>&1; then
         echo "$mode: expected failed tests to remain failed." >&2
         exit 1
@@ -138,7 +138,7 @@ if grep -Fxq -- '-resultBundlePath' "$test_dir/ios-success/args" ||
     echo "UI test results should use Xcode's default location unless configured." >&2
     exit 1
 fi
-if ! grep -Fxq -- '-only-testing:EasyFinUITests' "$test_dir/ios-success/args" ||
+if ! grep -Fxq -- '-only-testing:CinewispUITests' "$test_dir/ios-success/args" ||
     grep -q '^-skip-testing:' "$test_dir/ios-success/args"; then
     echo "Full iPhone validation must run the complete suite." >&2
     exit 1
@@ -147,7 +147,7 @@ grep '^-only-testing:' "$test_dir/ios-long-success/args" | sed 's/^-only-testing
 grep '^-skip-testing:' "$test_dir/ios-rest-success/args" | sed 's/^-skip-testing://' | sort >"$test_dir/skipped"
 if [[ ! -s "$test_dir/long" ]] || ! cmp -s "$test_dir/long" "$test_dir/skipped" ||
     [[ "$(uniq "$test_dir/long" | wc -l)" != "$(wc -l <"$test_dir/long")" ]] ||
-    ! grep -Fxq -- '-only-testing:EasyFinUITests' "$test_dir/ios-rest-success/args"; then
+    ! grep -Fxq -- '-only-testing:CinewispUITests' "$test_dir/ios-rest-success/args"; then
     echo "iPhone shards must select complementary test sets." >&2
     exit 1
 fi
@@ -161,7 +161,7 @@ cat >"$test_dir/devices.json" <<'EOF'
 {
   "devices": {
     "com.apple.CoreSimulator.SimRuntime.iOS-27-0": [
-      {"name": "EasyFin Demo", "udid": "demo", "isAvailable": true}
+      {"name": "Cinewisp Demo", "udid": "demo", "isAvailable": true}
     ],
     "com.apple.CoreSimulator.SimRuntime.iOS-27-2": [
       {"name": "iPhone 17", "udid": "new", "isAvailable": true}
@@ -191,7 +191,7 @@ EOF
 cat >"$test_dir/selection-bin/xcodebuild" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
-if [[ "${EASYFIN_IOS_WAIT_FOR_BOOT:-0}" == 1 && ! -f "$MOCK_BOOTED" ]]; then
+if [[ "${CINEWISP_IOS_WAIT_FOR_BOOT:-0}" == 1 && ! -f "$MOCK_BOOTED" ]]; then
     echo "xcodebuild started before the simulator finished booting." >&2
     exit 1
 fi
@@ -215,13 +215,13 @@ if [[ "$action" == test-without-building && ! -f "$derived_data/prepared-build" 
     echo "Tests did not reuse the prepared build." >&2
     exit 1
 fi
-if [[ "$scheme" == EasyFin ]]; then
-    manifest="$derived_data/Build/Products/Debug-iphonesimulator/EasyFin.app/PrivacyInfo.xcprivacy"
-    source="$MOCK_REPO/EasyFin/PrivacyInfo.xcprivacy"
+if [[ "$scheme" == Cinewisp ]]; then
+    manifest="$derived_data/Build/Products/Debug-iphonesimulator/Cinewisp.app/PrivacyInfo.xcprivacy"
+    source="$MOCK_REPO/Cinewisp/PrivacyInfo.xcprivacy"
 else
-    manifest="$derived_data/Build/Products/Debug-appletvsimulator/EasyFinTV.app/PrivacyInfo.xcprivacy"
-    source="$MOCK_REPO/EasyFinTopShelf/PrivacyInfo.xcprivacy"
-    extension="$(dirname "$manifest")/PlugIns/EasyFinTopShelf.appex/PrivacyInfo.xcprivacy"
+    manifest="$derived_data/Build/Products/Debug-appletvsimulator/CinewispTV.app/PrivacyInfo.xcprivacy"
+    source="$MOCK_REPO/CinewispTopShelf/PrivacyInfo.xcprivacy"
+    extension="$(dirname "$manifest")/PlugIns/CinewispTopShelf.appex/PrivacyInfo.xcprivacy"
     mkdir -p "$(dirname "$extension")"
     cp "$source" "$extension"
 fi
@@ -247,7 +247,7 @@ run_selection_case() {
     local output="$test_dir/$name.output"
     if PATH="$test_dir/selection-bin:$PATH" MOCK_DEVICES="$test_dir/devices.json" \
         MOCK_DESTINATION="$test_dir/$name.destination" MOCK_REPO="$repo_root" \
-        EASYFIN_IOS_SIMULATOR_RUNTIME="$runtime" \
+        CINEWISP_IOS_SIMULATOR_RUNTIME="$runtime" \
         bash "$repo_root/Scripts/validate.sh" ios >"$output" 2>&1; then
         if [[ -z "$destination" ]] || [[ "$(cat "$test_dir/$name.destination")" != "id=$destination" ]]; then
             echo "$name: selected the wrong simulator." >&2
@@ -279,8 +279,8 @@ for boot_mode in ios-long ios-rest; do
         if PATH="$test_dir/selection-bin:$PATH" MOCK_DEVICES="$test_dir/devices.json" \
             MOCK_DESTINATION="$destination" MOCK_REPO="$repo_root" \
             MOCK_BOOT_CALL="$boot_call" MOCK_BOOTED="$booted" MOCK_FAIL_BOOT="$fail_boot" \
-            EASYFIN_IOS_SIMULATOR_RUNTIME=com.apple.CoreSimulator.SimRuntime.iOS-27-2 \
-            EASYFIN_IOS_WAIT_FOR_BOOT=1 \
+            CINEWISP_IOS_SIMULATOR_RUNTIME=com.apple.CoreSimulator.SimRuntime.iOS-27-2 \
+            CINEWISP_IOS_WAIT_FOR_BOOT=1 \
             bash "$repo_root/Scripts/validate.sh" "$boot_mode" >"$output" 2>&1; then
             if [[ "$boot_result" != success || "$(cat "$destination")" != "id=new" ]]; then
                 echo "$boot_mode $boot_result: unexpected simulator validation success." >&2
@@ -307,9 +307,9 @@ run_phase() {
         MOCK_BOOT_CALL="$phase_dir/boot-call" MOCK_BOOTED="$phase_dir/booted" \
         MOCK_ACTION_LOG="$phase_dir/actions" MOCK_FAIL_PHASE="${fail_phase:-}" \
         MOCK_FAIL_BOOT="${phase_fail_boot:-0}" \
-        EASYFIN_IOS_SIMULATOR_RUNTIME=com.apple.CoreSimulator.SimRuntime.iOS-27-2 \
-        EASYFIN_IOS_WAIT_FOR_BOOT=1 EASYFIN_UI_DERIVED_DATA="$phase_dir/build" \
-        EASYFIN_UI_TEST_RESULTS_DIR="$phase_dir/results" GITHUB_STEP_SUMMARY="$phase_dir/summary" \
+        CINEWISP_IOS_SIMULATOR_RUNTIME=com.apple.CoreSimulator.SimRuntime.iOS-27-2 \
+        CINEWISP_IOS_WAIT_FOR_BOOT=1 CINEWISP_UI_DERIVED_DATA="$phase_dir/build" \
+        CINEWISP_UI_TEST_RESULTS_DIR="$phase_dir/results" GITHUB_STEP_SUMMARY="$phase_dir/summary" \
         bash "$repo_root/Scripts/validate.sh" "$phase_mode" "$phase" >"$phase_dir/$phase.output" 2>&1
 }
 
@@ -326,7 +326,7 @@ for phase_mode in ios-long ios-rest tvos; do
         exit 1
     fi
     phase_fail_boot=1
-    if run_phase prepare || [[ -f "$phase_dir/build/.easyfin-ui-state" ]]; then
+    if run_phase prepare || [[ -f "$phase_dir/build/.cinewisp-ui-state" ]]; then
         echo "$phase_mode: failed preparation must not leave reusable state." >&2
         exit 1
     fi
@@ -372,13 +372,13 @@ for phase_mode in ios-long ios-rest tvos; do
         echo "$phase_mode: failed compilation must fail the phase." >&2
         exit 1
     fi
-    if [[ -f "$phase_dir/build/.easyfin-ui-build" ]] || run_phase test; then
+    if [[ -f "$phase_dir/build/.cinewisp-ui-build" ]] || run_phase test; then
         echo "$phase_mode: failed builds must not permit stale test execution." >&2
         exit 1
     fi
     fail_phase=""
-    rm "$phase_dir/build/.easyfin-ui-state"
-    printf 'wrong-mode\nnew\ntv\n' >"$phase_dir/build/.easyfin-ui-state"
+    rm "$phase_dir/build/.cinewisp-ui-state"
+    printf 'wrong-mode\nnew\ntv\n' >"$phase_dir/build/.cinewisp-ui-state"
     if run_phase build; then
         echo "$phase_mode: a mismatched preparation must be rejected." >&2
         exit 1

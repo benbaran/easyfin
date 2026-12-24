@@ -7,7 +7,7 @@ cd "$repo_root"
 
 ruby "$repo_root/Scripts/validate-release-configuration.rb" "$repo_root"
 
-archive_dir="$(mktemp -d "${TMPDIR:-/tmp}/easyfin-release.XXXXXX")"
+archive_dir="$(mktemp -d "${TMPDIR:-/tmp}/cinewisp-release.XXXXXX")"
 trap 'rm -rf "$archive_dir"' EXIT
 
 archive_app() {
@@ -20,7 +20,7 @@ archive_app() {
 
     echo "==> Archiving $scheme for $platform without signing"
     xcodebuild -quiet \
-        -project EasyFin.xcodeproj \
+        -project Cinewisp.xcodeproj \
         -scheme "$scheme" \
         -configuration Release \
         -destination "generic/platform=$platform" \
@@ -48,6 +48,6 @@ archive_app() {
     echo "Verified $scheme archive SDK: $sdk"
 }
 
-archive_app EasyFin iOS iphoneos
-archive_app EasyFinTV tvOS appletvos
+archive_app Cinewisp iOS iphoneos
+archive_app CinewispTV tvOS appletvos
 echo "Unsigned release archive checks passed."

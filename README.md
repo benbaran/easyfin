@@ -2,7 +2,7 @@
 
 A native SwiftUI Jellyfin client for iPhone, iPad, and Apple TV.
 
-The public app name is Cinewisp. The repository, Xcode targets, and `EasyFinCore` module retain their existing EasyFin names.
+The app, Xcode project, targets, schemes, and `CinewispCore` module use Cinewisp names. The GitHub repository address, Apple bundle identifiers, App Group, saved-session keys, and playback links remain unchanged for compatibility.
 
 ## Features
 
@@ -33,7 +33,7 @@ The public app name is Cinewisp. The repository, Xcode targets, and `EasyFinCore
 
 ## Run
 
-Open [EasyFin.xcodeproj](EasyFin.xcodeproj) in Xcode, select either `EasyFin` or `EasyFinTV`, choose a simulator or device, and run.
+Open [Cinewisp.xcodeproj](Cinewisp.xcodeproj) in Xcode, select either `Cinewisp` or `CinewispTV`, choose a simulator or device, and run.
 
 The connection screen searches for a server each time it opens and remembers servers it finds, even before sign-in. A temporarily unavailable server stays saved for another try but is not automatically selected. You can enter details instead while the search continues. Manual entry accepts a hostname, IP address with port, or full URL. Scheme-less addresses use HTTP so local Jellyfin servers work without extra configuration. HTTPS is recommended when connecting over the internet.
 
@@ -65,7 +65,7 @@ Feature-branch pushes do not run local builds or tests. Required validation runs
 make validate
 ```
 
-The validation gate checks patch whitespace, runs SwiftLint, enforces at least 85% line coverage for the testable `EasyFinCore` sources, runs the iOS and Apple TV UI tests, checks their bundled privacy manifests, and creates unsigned Release archives for both platforms. Locally, the UI suites run concurrently on separate simulators. GitHub Actions uses Xcode 27.2 and the iOS 27.2 simulator runtime, and normally runs core, two complementary iOS test groups, Apple TV checks, and release archives as parallel jobs with separate logs; the required `Validate iOS and Apple TV` check passes only when all five succeed. Newly added iOS tests automatically run in group 2. The platform-specific Keychain and UDP adapters are excluded from coverage because they require device integration rather than unit-testable logic.
+The validation gate checks patch whitespace, runs SwiftLint, enforces at least 85% line coverage for the testable `CinewispCore` sources, runs the iOS and Apple TV UI tests, checks their bundled privacy manifests, and creates unsigned Release archives for both platforms. Locally, the UI suites run concurrently on separate simulators. GitHub Actions uses Xcode 27.2 and the iOS 27.2 simulator runtime, and normally runs core, two complementary iOS test groups, Apple TV checks, and release archives as parallel jobs with separate logs; the required `Validate iOS and Apple TV` check passes only when all five succeed. Newly added iOS tests automatically run in group 2. The platform-specific Keychain and UDP adapters are excluded from coverage because they require device integration rather than unit-testable logic.
 
 Each GitHub UI job shows separate simulator preparation, build, test, and privacy-check steps, with phase durations and results in the job summary. `build-for-testing` and `test-without-building` share the same simulator and build directory within that job; tests do not rebuild the app. Xcode also reports build timings. Preparation has a five-minute limit, building ten minutes, and testing twenty minutes, within the unchanged thirty-minute job limit. A timeout fails the required check; it does not retry or skip tests. When any UI-job phase fails, CI uploads its Xcode result bundle as a seven-day workflow artifact if one was produced. A timeout or early failure may leave no usable bundle. The tests use demo fixtures; do not put real credentials or private server details in them.
 
@@ -82,19 +82,19 @@ The pre-push hook only blocks pushes from `main`; it does not run validation. Lo
 To run the Apple TV remote navigation tests, choose an available tvOS simulator from `xcrun simctl list devices available` and substitute its identifier:
 
 ```sh
-xcodebuild -project EasyFin.xcodeproj -scheme EasyFinTV -destination 'id=SIMULATOR_UDID' \
-  test -only-testing:EasyFinTVUITests CODE_SIGNING_ALLOWED=NO
+xcodebuild -project Cinewisp.xcodeproj -scheme CinewispTV -destination 'id=SIMULATOR_UDID' \
+  test -only-testing:CinewispTVUITests CODE_SIGNING_ALLOWED=NO
 ```
 
 These fixture-based tests are included in `make validate` and require an available Apple TV simulator.
 
 ## Project structure
 
-- `EasyFin/` — Shared SwiftUI application screens and AVKit playback
-- `EasyFinTopShelf/` — tvOS Top Shelf extension and deep-link provider
-- `Sources/EasyFinCore/` — Jellyfin API models, client, and Keychain storage
-- `Tests/EasyFinCoreTests/` — URL, model, and decoding tests
-- `EasyFin.xcodeproj/` — iOS and tvOS application targets
+- `Cinewisp/` — Shared SwiftUI application screens and AVKit playback
+- `CinewispTopShelf/` — tvOS Top Shelf extension and deep-link provider
+- `Sources/CinewispCore/` — Jellyfin API models, client, and Keychain storage
+- `Tests/CinewispCoreTests/` — URL, model, and decoding tests
+- `Cinewisp.xcodeproj/` — iOS and tvOS application targets
 - [`docs/client-feature-checklist.md`](docs/client-feature-checklist.md) — Product and implementation roadmap
 - [`docs/recommended-features.md`](docs/recommended-features.md) — Prioritized recommended feature summary
 
@@ -115,18 +115,20 @@ All three shipping targets use automatic signing with the same configured team. 
 
 `make validate-release` checks these repository settings and image dimensions/opacity before building unsigned iOS and tvOS Release archives, then checks the compiled app identifiers and Cinewisp display names. For a quick configuration-only check, run `ruby Scripts/validate-release-configuration.rb "$PWD"`. Neither command verifies distribution certificates, provisioning profiles, registered App Groups, or a signed export.
 
-Automatic Apple TV development signing requires a registered Apple TV. For App Store archiving without one, create manually managed **tvOS App Store Connect** profiles for the main app and Top Shelf, using the same Apple Distribution certificate. The verified profiles are named `Cinewisp EasyFinTV App Store` and `Cinewisp EasyFinTopShelf App Store`. Xcode-managed profiles cannot be used for manual archive signing.
+Automatic Apple TV development signing requires a registered Apple TV. For App Store archiving without one, create manually managed **tvOS App Store Connect** profiles for the main app and Top Shelf, using the same Apple Distribution certificate. The existing registered profile names remain `Cinewisp EasyFinTV App Store` and `Cinewisp EasyFinTopShelf App Store`; renaming the targets does not require replacing these Apple profiles. Xcode-managed profiles cannot be used for manual archive signing.
 
 Keep the repository's automatic signing defaults. Use a temporary configuration outside the repository for this distribution-only archive:
 
 ```xcconfig
 CODE_SIGN_STYLE = Manual
 CODE_SIGN_IDENTITY = Apple Distribution
-PROVISIONING_PROFILE_SPECIFIER = Cinewisp $(TARGET_NAME) App Store
+CINEWISP_PROFILE_CinewispTV = Cinewisp EasyFinTV App Store
+CINEWISP_PROFILE_CinewispTopShelf = Cinewisp EasyFinTopShelf App Store
+PROVISIONING_PROFILE_SPECIFIER = $(CINEWISP_PROFILE_$(TARGET_NAME))
 ```
 
 ```sh
-xcodebuild -project EasyFin.xcodeproj -scheme EasyFinTV -configuration Release \
+xcodebuild -project Cinewisp.xcodeproj -scheme CinewispTV -configuration Release \
   -destination 'generic/platform=tvOS' -xcconfig /path/to/tvos-distribution.xcconfig \
   -archivePath /path/to/CinewispTV.xcarchive -allowProvisioningUpdates archive
 ```

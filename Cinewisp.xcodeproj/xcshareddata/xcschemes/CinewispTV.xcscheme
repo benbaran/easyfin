@@ -3,25 +3,25 @@
    <BuildAction parallelizeBuildables="YES" buildImplicitDependencies="YES">
       <BuildActionEntries>
          <BuildActionEntry buildForTesting="YES" buildForRunning="YES" buildForProfiling="YES" buildForArchiving="YES" buildForAnalyzing="YES">
-            <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="500000000000000000000002" BuildableName="EasyFinTV.app" BlueprintName="EasyFinTV" ReferencedContainer="container:EasyFin.xcodeproj"/>
+            <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="500000000000000000000002" BuildableName="CinewispTV.app" BlueprintName="CinewispTV" ReferencedContainer="container:Cinewisp.xcodeproj"/>
          </BuildActionEntry>
       </BuildActionEntries>
    </BuildAction>
    <TestAction buildConfiguration="Debug" selectedDebuggerIdentifier="Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier="Xcode.DebuggerFoundation.Launcher.LLDB" shouldUseLaunchSchemeArgsEnv="YES">
       <Testables>
          <TestableReference skipped="NO">
-            <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="500000000000000000000005" BuildableName="EasyFinTVUITests.xctest" BlueprintName="EasyFinTVUITests" ReferencedContainer="container:EasyFin.xcodeproj"/>
+            <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="500000000000000000000005" BuildableName="CinewispTVUITests.xctest" BlueprintName="CinewispTVUITests" ReferencedContainer="container:Cinewisp.xcodeproj"/>
          </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction buildConfiguration="Debug" selectedDebuggerIdentifier="Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier="Xcode.DebuggerFoundation.Launcher.LLDB" launchStyle="0">
       <BuildableProductRunnable runnableDebuggingMode="0">
-         <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="500000000000000000000002" BuildableName="EasyFinTV.app" BlueprintName="EasyFinTV" ReferencedContainer="container:EasyFin.xcodeproj"/>
+         <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="500000000000000000000002" BuildableName="CinewispTV.app" BlueprintName="CinewispTV" ReferencedContainer="container:Cinewisp.xcodeproj"/>
       </BuildableProductRunnable>
    </LaunchAction>
    <ProfileAction buildConfiguration="Release" shouldUseLaunchSchemeArgsEnv="YES">
       <BuildableProductRunnable runnableDebuggingMode="0">
-         <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="500000000000000000000002" BuildableName="EasyFinTV.app" BlueprintName="EasyFinTV" ReferencedContainer="container:EasyFin.xcodeproj"/>
+         <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="500000000000000000000002" BuildableName="CinewispTV.app" BlueprintName="CinewispTV" ReferencedContainer="container:Cinewisp.xcodeproj"/>
       </BuildableProductRunnable>
    </ProfileAction>
    <AnalyzeAction buildConfiguration="Debug"/>

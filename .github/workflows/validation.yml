@@ -78,8 +78,8 @@ jobs:
     runs-on: xcode-27
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
-      EASYFIN_IOS_SIMULATOR_RUNTIME: com.apple.CoreSimulator.SimRuntime.iOS-27-2
-      EASYFIN_IOS_WAIT_FOR_BOOT: "1"
+      CINEWISP_IOS_SIMULATOR_RUNTIME: com.apple.CoreSimulator.SimRuntime.iOS-27-2
+      CINEWISP_IOS_WAIT_FOR_BOOT: "1"
     timeout-minutes: 30
     steps:
       - name: Check out repository
@@ -89,30 +89,30 @@ jobs:
       - name: Prepare iPhone simulator
         timeout-minutes: 5
         env:
-          EASYFIN_UI_DERIVED_DATA: ${{ runner.temp }}/easyfin-ui-build
+          CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
         run: ./Scripts/validate.sh ios-long prepare
       - name: Build iPhone app and UI tests
         timeout-minutes: 10
         env:
-          EASYFIN_UI_DERIVED_DATA: ${{ runner.temp }}/easyfin-ui-build
+          CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
         run: ./Scripts/validate.sh ios-long build
       - name: Run iPhone UI tests (group 1)
         id: ui_tests
         timeout-minutes: 20
         env:
-          EASYFIN_UI_DERIVED_DATA: ${{ runner.temp }}/easyfin-ui-build
-          EASYFIN_UI_TEST_RESULTS_DIR: ${{ runner.temp }}/easyfin-ui-results
+          CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
+          CINEWISP_UI_TEST_RESULTS_DIR: ${{ runner.temp }}/cinewisp-ui-results
         run: ./Scripts/validate.sh ios-long test
       - name: Check iPhone privacy manifests
         env:
-          EASYFIN_UI_DERIVED_DATA: ${{ runner.temp }}/easyfin-ui-build
+          CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
         run: ./Scripts/validate.sh ios-long privacy
       - name: Upload failed iPhone test results
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: iphone-longer-ui-test-results
-          path: ${{ runner.temp }}/easyfin-ui-results/
+          path: ${{ runner.temp }}/cinewisp-ui-results/
           retention-days: 7
           if-no-files-found: warn
 
@@ -123,8 +123,8 @@ jobs:
     runs-on: xcode-27
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
-      EASYFIN_IOS_SIMULATOR_RUNTIME: com.apple.CoreSimulator.SimRuntime.iOS-27-2
-      EASYFIN_IOS_WAIT_FOR_BOOT: "1"
+      CINEWISP_IOS_SIMULATOR_RUNTIME: com.apple.CoreSimulator.SimRuntime.iOS-27-2
+      CINEWISP_IOS_WAIT_FOR_BOOT: "1"
     timeout-minutes: 30
     steps:
       - name: Check out repository
@@ -134,30 +134,30 @@ jobs:
       - name: Prepare iPhone simulator
         timeout-minutes: 5
         env:
-          EASYFIN_UI_DERIVED_DATA: ${{ runner.temp }}/easyfin-ui-build
+          CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
         run: ./Scripts/validate.sh ios-rest prepare
       - name: Build iPhone app and UI tests
         timeout-minutes: 10
         env:
-          EASYFIN_UI_DERIVED_DATA: ${{ runner.temp }}/easyfin-ui-build
+          CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
         run: ./Scripts/validate.sh ios-rest build
       - name: Run iPhone UI tests (group 2)
         id: ui_tests
         timeout-minutes: 20
         env:
-          EASYFIN_UI_DERIVED_DATA: ${{ runner.temp }}/easyfin-ui-build
-          EASYFIN_UI_TEST_RESULTS_DIR: ${{ runner.temp }}/easyfin-ui-results
+          CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
+          CINEWISP_UI_TEST_RESULTS_DIR: ${{ runner.temp }}/cinewisp-ui-results
         run: ./Scripts/validate.sh ios-rest test
       - name: Check iPhone privacy manifests
         env:
-          EASYFIN_UI_DERIVED_DATA: ${{ runner.temp }}/easyfin-ui-build
+          CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
         run: ./Scripts/validate.sh ios-rest privacy
       - name: Upload failed iPhone test results
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: iphone-remaining-ui-test-results
-          path: ${{ runner.temp }}/easyfin-ui-results/
+          path: ${{ runner.temp }}/cinewisp-ui-results/
           retention-days: 7
           if-no-files-found: warn
 
@@ -177,30 +177,30 @@ jobs:
       - name: Prepare Apple TV simulator
         timeout-minutes: 5
         env:
-          EASYFIN_UI_DERIVED_DATA: ${{ runner.temp }}/easyfin-ui-build
+          CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
         run: ./Scripts/validate.sh tvos prepare
       - name: Build Apple TV app and UI tests
         timeout-minutes: 10
         env:
-          EASYFIN_UI_DERIVED_DATA: ${{ runner.temp }}/easyfin-ui-build
+          CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
         run: ./Scripts/validate.sh tvos build
       - name: Run Apple TV UI tests
         id: ui_tests
         timeout-minutes: 20
         env:
-          EASYFIN_UI_DERIVED_DATA: ${{ runner.temp }}/easyfin-ui-build
-          EASYFIN_UI_TEST_RESULTS_DIR: ${{ runner.temp }}/easyfin-ui-results
+          CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
+          CINEWISP_UI_TEST_RESULTS_DIR: ${{ runner.temp }}/cinewisp-ui-results
         run: ./Scripts/validate.sh tvos test
       - name: Check Apple TV privacy manifests
         env:
-          EASYFIN_UI_DERIVED_DATA: ${{ runner.temp }}/easyfin-ui-build
+          CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
         run: ./Scripts/validate.sh tvos privacy
       - name: Upload failed Apple TV test results
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: apple-tv-ui-test-results
-          path: ${{ runner.temp }}/easyfin-ui-results/
+          path: ${{ runner.temp }}/cinewisp-ui-results/
           retention-days: 7
           if-no-files-found: warn
 

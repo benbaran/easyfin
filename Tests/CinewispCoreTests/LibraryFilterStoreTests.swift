@@ -1,4 +1,4 @@
-@testable import EasyFinCore
+@testable import CinewispCore
 import Foundation
 import Testing
 
@@ -6,7 +6,7 @@ import Testing
 struct LibraryFilterStoreTests {
     @Test
     func remembersFiltersPerLibrary() throws {
-        let suiteName = "EasyFinLibraryFilters.\(UUID().uuidString)"
+        let suiteName = "CinewispLibraryFilters.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suiteName))
         defer { UserDefaults.standard.removePersistentDomain(forName: suiteName) }
         let store = LibraryFilterStore(defaults: defaults)
@@ -15,7 +15,7 @@ struct LibraryFilterStoreTests {
             watch: .unwatched,
             favoritesOnly: true,
             genre: "Adventure",
-            studio: "EasyFin Studios",
+            studio: "Cinewisp Studios",
             year: 2025,
             collectionsOnly: true
         )

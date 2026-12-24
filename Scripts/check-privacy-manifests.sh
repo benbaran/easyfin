@@ -29,12 +29,12 @@ check_manifest() {
 }
 
 if [[ "$mode" == all || "$mode" == ios ]]; then
-    check_manifest "$repo_root/EasyFin/PrivacyInfo.xcprivacy" \
-        "$derived_data/ios/Build/Products/Debug-iphonesimulator/EasyFin.app/PrivacyInfo.xcprivacy"
+    check_manifest "$repo_root/Cinewisp/PrivacyInfo.xcprivacy" \
+        "$derived_data/ios/Build/Products/Debug-iphonesimulator/Cinewisp.app/PrivacyInfo.xcprivacy"
 fi
 if [[ "$mode" == all || "$mode" == tvos ]]; then
-    check_manifest "$repo_root/EasyFinTopShelf/PrivacyInfo.xcprivacy" \
-        "$derived_data/tvos/Build/Products/Debug-appletvsimulator/EasyFinTV.app/PrivacyInfo.xcprivacy"
-    check_manifest "$repo_root/EasyFinTopShelf/PrivacyInfo.xcprivacy" \
-        "$derived_data/tvos/Build/Products/Debug-appletvsimulator/EasyFinTV.app/PlugIns/EasyFinTopShelf.appex/PrivacyInfo.xcprivacy"
+    check_manifest "$repo_root/CinewispTopShelf/PrivacyInfo.xcprivacy" \
+        "$derived_data/tvos/Build/Products/Debug-appletvsimulator/CinewispTV.app/PrivacyInfo.xcprivacy"
+    check_manifest "$repo_root/CinewispTopShelf/PrivacyInfo.xcprivacy" \
+        "$derived_data/tvos/Build/Products/Debug-appletvsimulator/CinewispTV.app/PlugIns/CinewispTopShelf.appex/PrivacyInfo.xcprivacy"
 fi
