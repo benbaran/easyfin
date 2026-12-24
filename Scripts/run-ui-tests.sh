@@ -31,15 +31,11 @@ if [[ -n "${CINEWISP_UI_TEST_RESULTS_DIR:-}" ]]; then
 fi
 
 run_ios() {
-    # Recorded durations balance these tests with the complementary shard.
+    # Recorded durations balance these classes with the complementary shard.
+    # New classes run in the complementary shard automatically.
     local -a long_tests=(
-        CinewispUITests/ConnectionUITests/testCancellingProfileSetupKeepsCurrentProfileDuringQuickConnect
-        CinewispUITests/ConnectionUITests/testCancellingProfileSetupStopsPendingPasswordSignIn
-        CinewispUITests/ConnectionUITests/testManualAddressLoginCompletes
-        CinewispUITests/ConnectionUITests/testMusicBrowsingAndQueue
-        CinewispUITests/ConnectionUITests/testHelpDoesNotInterruptPendingSignIn
-        CinewispUITests/ConnectionUITests/testIncompleteServerSetupShowsActionableConnectionError
-        CinewispUITests/ConnectionUITests/testItemDetailsAtLargestTextSize
+        CinewispUITests/ConnectionUITests
+        CinewispUITests/LibraryUITests
     )
     local -a selections=()
     local -a result_args=()

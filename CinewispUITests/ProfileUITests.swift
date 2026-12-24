@@ -1,0 +1,128 @@
+import UIKit
+import XCTest
+
+final class ProfileUITests: UITestCase {
+    @MainActor
+    func testHelpDoesNotInterruptPendingSignIn() {
+        let app = launchApp(signedIn: true, extraArguments: ["-ui-testing-slow-profile-authentication"])
+        app.tabBars.buttons["Profile"].tap()
+        let addProfile = app.buttons["add-profile"]
+        XCTAssertTrue(addProfile.appears(within: 10))
+        addProfile.tap()
+        app.buttons["confirmDiscoveredServerButton"].tap()
+        app.buttons["moreSignInOptionsButton"].tap()
+        app.buttons["quickConnectButton"].tap()
+        XCTAssertTrue(app.staticTexts["Enter this code on another device"].appears(within: 5))
+        app.scrollViews.buttons["helpAndPrivacyButton"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["helpLink-support"].appears(within: 5))
+        app.buttons["helpDoneButton"].tap()
+        XCTAssertTrue(addProfile.appears(within: 15))
+    }
+
+    @MainActor
+    func testCancellingProfileSetupKeepsCurrentProfileDuringQuickConnect() {
+        let app = launchApp(signedIn: true, extraArguments: ["-ui-testing-slow-profile-authentication"])
+        app.tabBars.buttons["Profile"].tap()
+        let current = app.buttons["profile-ui-test-kids-user"]
+        XCTAssertTrue(current.appears(within: 10))
+        current.tap()
+        XCTAssertFalse(current.isEnabled)
+
+        let addProfile = app.buttons["add-profile"]
+        addProfile.tap()
+        let cancel = app.buttons["cancelProfileSetupButton"]
+        XCTAssertTrue(cancel.appears(within: 5))
+        cancel.tap()
+        XCTAssertTrue(addProfile.appears(within: 5))
+        XCTAssertFalse(current.isEnabled)
+
+        addProfile.tap()
+        let server = app.buttons["confirmDiscoveredServerButton"]
+        XCTAssertTrue(server.appears(within: 5))
+        server.tap()
+        XCTAssertTrue(cancel.appears(within: 5))
+        app.buttons["moreSignInOptionsButton"].tap()
+        app.buttons["quickConnectButton"].tap()
+        XCTAssertTrue(app.staticTexts["Enter this code on another device"].appears(within: 5))
+        cancel.tap()
+        XCTAssertTrue(addProfile.appears(within: 5))
+        let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: current)
+        changed.isInverted = true
+        XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 8), .completed)
+        XCTAssertFalse(current.isEnabled)
+    }
+
+    @MainActor
+    func testCancellingProfileSetupStopsPendingPasswordSignIn() {
+        let app = launchApp(signedIn: true, extraArguments: ["-ui-testing-slow-profile-authentication"])
+        app.tabBars.buttons["Profile"].tap()
+        let current = app.buttons["profile-ui-test-kids-user"]
+        XCTAssertTrue(current.appears(within: 10))
+        current.tap()
+        XCTAssertFalse(current.isEnabled)
+
+        app.buttons["add-profile"].tap()
+        let server = app.buttons["confirmDiscoveredServerButton"]
+        XCTAssertTrue(server.appears(within: 5))
+        server.tap()
+        let username = app.textFields["usernameField"]
+        XCTAssertTrue(username.appears(within: 5))
+        typeText("Another Viewer", into: username, app: app)
+        typeText("test-password", into: app.secureTextFields["passwordField"], app: app)
+        app.buttons["signInButton"].tap()
+        app.buttons["cancelProfileSetupButton"].tap()
+        XCTAssertTrue(app.buttons["add-profile"].appears(within: 5))
+        let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: current)
+        changed.isInverted = true
+        XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 8), .completed)
+        XCTAssertFalse(current.isEnabled)
+    }
+
+    @MainActor
+    func testIPadProfileSwitch() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else {
+            throw XCTSkip("This test verifies iPad profile switching.")
+        }
+        let app = launchApp()
+        let server = app.buttons["confirmDiscoveredServerButton"]
+        XCTAssertTrue(server.appears(within: 5))
+        server.tap()
+        let options = app.buttons["moreSignInOptionsButton"]
+        XCTAssertTrue(options.appears(within: 5))
+        options.tap()
+        app.buttons["quickConnectButton"].tap()
+        let profileTab = app.buttons.matching(NSPredicate(format: "label == 'Profile'")).firstMatch
+        XCTAssertTrue(profileTab.appears(within: 10))
+        profileTab.tap()
+        let kidsProfile = app.buttons["profile-ui-test-kids-user"]
+        XCTAssertTrue(kidsProfile.appears(within: 5))
+        kidsProfile.tap()
+        XCTAssertTrue(kidsProfile.staticTexts["Current"].appears(within: 5))
+    }
+
+    @MainActor
+    func testRejectedSavedSignInReturnsToSignInWithExplanation() {
+        let app = launchApp(signedIn: true, extraArguments: ["-ui-testing-session-expired"])
+
+        XCTAssertTrue(app.staticTexts.matching(
+            NSPredicate(format: "label CONTAINS 'signed out'")
+        ).firstMatch.appears(within: 10))
+        XCTAssertTrue(app.staticTexts["Please sign in again"].exists)
+        XCTAssertFalse(app.tabBars.buttons["Home"].exists)
+
+        signInWithQuickConnect(app)
+        XCTAssertTrue(app.staticTexts["Continue Watching"].appears(within: 10))
+    }
+
+    @MainActor
+    func testSigningOutReturnsToWorkingSignIn() {
+        let app = launchApp(signedIn: true)
+        let profileTab = app.tabBars.buttons["Profile"]
+        XCTAssertTrue(profileTab.appears(within: 10))
+        profileTab.tap()
+        app.buttons["Sign Out of All Profiles"].tap()
+        app.buttons["Sign Out of All"].firstMatch.tap()
+        signInWithQuickConnect(app)
+        XCTAssertTrue(app.staticTexts["Continue Watching"].appears(within: 10))
+    }
+}
