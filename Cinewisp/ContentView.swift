@@ -44,7 +44,6 @@ struct ContentView: View {
                 AccountView()
                     .tabItem { Label("Profile", systemImage: "person.crop.circle") }
         }
-        .tint(.purple)
         .onOpenURL { url in
             Task { await appState.open(url) }
         }

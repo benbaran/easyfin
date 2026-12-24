@@ -103,6 +103,15 @@ This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, a
 - [ ] Review VoiceOver reading order and Apple TV focus visibility across core workflows, including dialogs and player panels.
 - [x] Keep Demo Mode and automated UI coverage current for the first navigation change.
 - [x] Verify profile switching on iPad with test fixtures, including tapping the center of a profile row.
+- [x] Apply a shared accent color, a fixed accessible iOS Help toolbar dismissal, matching item-action widths, and native playlist editor actions with visible saving feedback; verify large-text Help and item actions plus playlist create/rename/cancel journeys on iPhone and iPad.
+- [ ] Review long genre/studio rows, crowded player overlays, and unsaved-edit dismissal on compact screens.
+
+**Design guidance:** use Apple's [Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons),
+[Toolbars](https://developer.apple.com/design/human-interface-guidelines/toolbars), and
+[Sheets](https://developer.apple.com/design/human-interface-guidelines/sheets) recommendations.
+Prefer standard controls and unbordered toolbar symbols, consistent action sizes, one prominent
+primary action, 44-point touch targets, and separate dismissal and save actions. Preserve
+Apple TV's remote-friendly controls rather than copying iPhone toolbar layouts.
 
 **Exit criteria:** a user can identify where to browse, find lists, manage a title, and return from playback without relying on hidden menus or platform jargon.
 
@@ -194,9 +203,9 @@ Work through these groups in order; mark items complete only after verification.
 - [x] Verify the public GitHub Pages support and privacy pages published from `docs/`.
 - [x] Make privacy and support information accessible in the app, including before sign-in and on Apple TV.
 - [ ] Verify sign-in, browsing, playback, recovery, and compact layouts across supported devices.
-  - A real-library iPhone simulator test reproduced a playback artwork crash: the system requested the image on a background queue while the callback was main-actor isolated. A sendable callback restored picture and sound in the simulator; verify the updated build on physical devices before closing playback readiness.
+  - A real-library iPhone simulator test reproduced a playback artwork crash: the system requested the image on a background queue while the callback was main-actor isolated. A sendable callback restored picture and sound in the simulator. The user subsequently confirmed video playback on the physical iPhone in TestFlight build 3; other physical-device workflows remain open.
   - Demo Mode supplies playback artwork so UI tests exercise the system's background artwork requests rather than skipping this integration.
-  - Physical-iPhone diagnostics showed audio-session setup failing before playback because the playback category was explicitly given incompatible routing options. Use the category's implicit AirPlay and Bluetooth routing, and verify video, music, and external audio on physical devices.
+  - Physical-iPhone diagnostics showed audio-session setup failing before playback because the playback category was explicitly given incompatible routing options. The user confirmed video works in TestFlight build 3 using implicit audio routing; music and external audio still need physical-device verification.
 - [ ] Review Dynamic Type, touch targets, VoiceOver, and Apple TV remote navigation across core workflows.
 
 ### 3. Prepare release builds
@@ -216,7 +225,8 @@ Work through these groups in order; mark items complete only after verification.
   - [ ] Review the resized Apple TV store artwork in App Store Connect and verify home-icon/Top Shelf rendering on a physical Apple TV.
 - [ ] Sign and upload iOS and tvOS distribution archives using an SDK accepted by App Store Connect.
   - [x] Upload iOS version 1.0, build 1, and verify that it finished TestFlight processing.
-  - Build 1 failed playback on a physical iPhone. Build 2 included the artwork callback fix but still failed on that phone; upload and verify a build containing the audio-session correction.
+  - [x] Upload iOS 1.0 (3) with the audio-session correction; the user confirmed video playback on the physical iPhone.
+  - The UI consistency pass requires a later TestFlight build; iPad and Apple TV physical verification remain open.
 - [ ] Test release builds on physical iPhone, iPad, and Apple TV devices through TestFlight.
 
 ### 4. Prepare the submission

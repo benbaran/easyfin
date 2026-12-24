@@ -8,6 +8,7 @@ struct CinewispApp: App {
         WindowGroup {
             ContentView()
                 .environment(appState)
+                .tint(.purple)
         }
     }
 }

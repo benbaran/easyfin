@@ -93,7 +93,7 @@ struct PlaylistView: View {
                         isConfirmingDelete = true
                     }
                 } label: {
-                    Image(systemName: "ellipsis.circle")
+                    Image(systemName: "ellipsis")
                 }
                 .accessibilityLabel("Playlist options")
                 .accessibilityIdentifier("playlist-actions")
@@ -282,6 +282,7 @@ struct PlaylistNameView: View {
             Form {
                 Section("Playlist Name") {
                     TextField("e.g. Family Night", text: $name)
+                        .disabled(isSaving)
                         .accessibilityIdentifier("playlistNameField")
                 }
                 if let errorMessage {
@@ -290,18 +291,32 @@ struct PlaylistNameView: View {
                 }
             }
             .navigationTitle(title)
+#if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+#endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
+                        .disabled(isSaving)
+                        .accessibilityIdentifier("cancelPlaylistButton")
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(buttonTitle) {
+                    Button {
                         Task { await save() }
+                    } label: {
+                        HStack {
+                            if isSaving {
+                                ProgressView()
+                            }
+                            Text(isSaving ? "Saving..." : buttonTitle)
+                        }
                     }
+                    .bold()
                     .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSaving)
                     .accessibilityIdentifier("savePlaylistButton")
                 }
             }
+            .interactiveDismissDisabled(isSaving)
         }
     }
 

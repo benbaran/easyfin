@@ -3,6 +3,73 @@ import XCTest
 
 final class ConnectionUITests: XCTestCase {
     @MainActor
+    func testHelpUsesAccessibleToolbarAtLargestTextSize() {
+        let app = launchApp(extraArguments: [
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
+        ])
+        let help = app.buttons["helpAndPrivacyButton"]
+        XCTAssertTrue(help.waitForExistence(timeout: 10))
+        if !help.isHittable { app.swipeUp() }
+        help.tap()
+
+        let close = app.navigationBars.buttons["helpDoneButton"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        XCTAssertEqual(close.label, "Close Help & Privacy")
+        XCTAssertTrue(close.isHittable)
+        for identifier in ["helpLink-support", "helpLink-privacy"] {
+            let link = app.buttons[identifier]
+            XCTAssertTrue(link.exists)
+            XCTAssertGreaterThanOrEqual(link.frame.height, 44)
+        }
+        close.tap()
+        XCTAssertTrue(app.buttons["confirmDiscoveredServerButton"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testPlaylistEditorCreatesRenamesAndCancels() {
+        continueAfterFailure = false
+        let app = launchApp()
+        signInWithQuickConnect(app)
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            let sidebar = app.buttons["ToggleSideBar"]
+            XCTAssertTrue(sidebar.waitForExistence(timeout: 10))
+            sidebar.tap()
+            app.cells["list.star"].tap()
+        } else {
+            app.tabBars.buttons["My Lists"].tap()
+        }
+
+        let create = app.buttons["new-playlist-button"]
+        XCTAssertTrue(create.waitForExistence(timeout: 10))
+        create.tap()
+        let save = app.navigationBars.buttons["savePlaylistButton"]
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        XCTAssertFalse(save.isEnabled)
+        app.navigationBars.buttons["cancelPlaylistButton"].tap()
+        XCTAssertTrue(create.waitForExistence(timeout: 5))
+
+        create.tap()
+        typeText("Weekend Movies", into: app.textFields["playlistNameField"], app: app)
+        XCTAssertTrue(save.isEnabled)
+        save.tap()
+        let playlist = app.buttons["Weekend Movies"]
+        XCTAssertTrue(playlist.waitForExistence(timeout: 5))
+        playlist.tap()
+        app.buttons["playlist-actions"].tap()
+        app.buttons["Rename"].tap()
+        XCTAssertTrue(app.textFields["playlistNameField"].waitForExistence(timeout: 5))
+        typeText(" Together", into: app.textFields["playlistNameField"], app: app)
+        app.navigationBars.buttons["cancelPlaylistButton"].tap()
+        XCTAssertTrue(app.navigationBars["Weekend Movies"].waitForExistence(timeout: 5))
+
+        app.buttons["playlist-actions"].tap()
+        app.buttons["Rename"].tap()
+        typeText(" Together", into: app.textFields["playlistNameField"], app: app)
+        save.tap()
+        XCTAssertTrue(app.navigationBars["Weekend Movies Together"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testHelpAndPrivacyBeforeAndAfterSignIn() {
         let app = launchApp()
         let help = app.buttons["helpAndPrivacyButton"]
@@ -614,6 +681,7 @@ final class ConnectionUITests: XCTestCase {
             let button = app.buttons[action]
             XCTAssertGreaterThanOrEqual(button.frame.width, 44)
             XCTAssertGreaterThanOrEqual(button.frame.height, 44)
+            XCTAssertEqual(button.frame.width, more.frame.width, accuracy: 1)
         }
         watched.tap()
         XCTAssertTrue(app.buttons["Mark Unwatched"].waitForExistence(timeout: 5))
