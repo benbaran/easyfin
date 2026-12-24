@@ -55,7 +55,10 @@ final class ConnectionUITests: XCTestCase {
         let playlist = app.buttons["Weekend Movies"]
         XCTAssertTrue(playlist.waitForExistence(timeout: 5))
         playlist.tap()
-        app.buttons["playlist-actions"].tap()
+        let actions = app.buttons["playlist-actions"]
+        XCTAssertTrue(actions.waitForExistence(timeout: 5))
+        XCTAssertTrue(actions.isHittable)
+        actions.tap()
         app.buttons["Rename"].tap()
         XCTAssertTrue(app.textFields["playlistNameField"].waitForExistence(timeout: 5))
         typeText(" Together", into: app.textFields["playlistNameField"], app: app)

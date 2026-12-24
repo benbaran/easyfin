@@ -173,8 +173,9 @@ fi
 if [[ ("$phase" == all || "$phase" == prepare) && ("$mode" == all || "$mode" == tvos) ]]; then
     tvos_simulator="$(
         xcrun simctl list devices available -j |
-            jq -r '
-                [.devices[][] | select(
+            jq -r --arg runtime "${CINEWISP_TVOS_SIMULATOR_RUNTIME:-}" '
+                [.devices | to_entries[] |
+                select($runtime == "" or .key == $runtime) | .value[] | select(
                     .isAvailable and (.name | startswith("Apple TV"))
                 )] |
                 sort_by(.name) |
@@ -182,7 +183,7 @@ if [[ ("$phase" == all || "$phase" == prepare) && ("$mode" == all || "$mode" == 
             '
     )"
     if [[ -z "$tvos_simulator" || "$tvos_simulator" == "null" ]]; then
-        echo "No Apple TV simulator is available for UI tests." >&2
+        echo "No Apple TV simulator is available for UI tests${CINEWISP_TVOS_SIMULATOR_RUNTIME:+ with runtime $CINEWISP_TVOS_SIMULATOR_RUNTIME}." >&2
         exit 1
     fi
     if [[ "$phase" == prepare ]]; then

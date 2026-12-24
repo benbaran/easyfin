@@ -4,6 +4,8 @@ set -euo pipefail
 
 unset CINEWISP_UI_TEST_RESULTS_DIR
 unset CINEWISP_IOS_WAIT_FOR_BOOT
+unset CINEWISP_IOS_SIMULATOR_RUNTIME
+unset CINEWISP_TVOS_SIMULATOR_RUNTIME
 unset CINEWISP_UI_DERIVED_DATA
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -267,6 +269,27 @@ run_selection_case() {
 run_selection_case default "" demo
 run_selection_case pinned com.apple.CoreSimulator.SimRuntime.iOS-27-2 new
 run_selection_case unavailable com.apple.CoreSimulator.SimRuntime.iOS-27-3 ""
+
+for tvos_runtime in tvOS-27-2 tvOS-27-3; do
+    output="$test_dir/$tvos_runtime.output"
+    status=0
+    PATH="$test_dir/selection-bin:$PATH" MOCK_DEVICES="$test_dir/devices.json" \
+        MOCK_DESTINATION="$test_dir/$tvos_runtime.destination" MOCK_REPO="$repo_root" \
+        CINEWISP_TVOS_SIMULATOR_RUNTIME="com.apple.CoreSimulator.SimRuntime.$tvos_runtime" \
+        bash "$repo_root/Scripts/validate.sh" tvos >"$output" 2>&1 || status=$?
+    if [[ "$tvos_runtime" == tvOS-27-2 ]]; then
+        if [[ "$status" != 0 || "$(cat "$test_dir/$tvos_runtime.destination")" != "id=tv" ]]; then
+            cat "$output" >&2
+            echo "Expected the pinned Apple TV simulator to be selected." >&2
+            exit 1
+        fi
+    elif [[ "$status" == 0 ]] ||
+        ! grep -Fq "No Apple TV simulator is available for UI tests with runtime" "$output"; then
+        cat "$output" >&2
+        echo "Expected an unavailable Apple TV runtime to be rejected." >&2
+        exit 1
+    fi
+done
 
 for boot_mode in ios-long ios-rest; do
     for boot_result in success failure; do

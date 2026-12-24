@@ -114,6 +114,7 @@ in order and update it as work is verified.
   - [x] Keep feature-branch pushes lightweight and enforce required validation on GitHub pull requests before merge
   - [x] Expose CI preparation, build, test, and bundle-check progress with phase timings and shared build output
   - [x] Rebalance the two iPhone test groups using measured durations without dropping tests
+  - [x] Use faster runners for pull request UI tests, with nightly Xcode 27 simulator coverage
   - Verify end-to-end timing improvements and investigate remaining XCTest startup and teardown overhead
 - [x] Make privacy and support information accessible before sign-in and under Profile on iPhone, iPad, and Apple TV
 - [ ] Verify core workflows, layouts, and accessibility

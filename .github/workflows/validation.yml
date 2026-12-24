@@ -5,13 +5,15 @@ on:
     branches:
       - main
   pull_request:
+  schedule:
+    - cron: "0 8 * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: validation-${{ github.event.pull_request.number || github.ref }}
+  group: validation-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -20,6 +22,10 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       docs_only: ${{ steps.classify.outputs.docs_only }}
+      ui_runner: ${{ steps.ui.outputs.runner }}
+      ui_developer_dir: ${{ steps.ui.outputs.developer_dir }}
+      ios_runtime: ${{ steps.ui.outputs.ios_runtime }}
+      tvos_runtime: ${{ steps.ui.outputs.tvos_runtime }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -36,6 +42,10 @@ jobs:
             docs_only=false
           fi
           echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
+      - name: Choose UI test environment
+        id: ui
+        # Pull requests use the faster macOS 15 runners. Nightly and manual runs cover the release toolchain.
+        run: bash ./Scripts/ui-test-environment.sh "$GITHUB_EVENT_NAME" >> "$GITHUB_OUTPUT"
 
   docs:
     name: Documentation checks
@@ -75,10 +85,10 @@ jobs:
     name: iPhone UI tests (group 1)
     needs: changes
     if: needs.changes.outputs.docs_only == 'false'
-    runs-on: xcode-27
+    runs-on: ${{ needs.changes.outputs.ui_runner }}
     env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
-      CINEWISP_IOS_SIMULATOR_RUNTIME: com.apple.CoreSimulator.SimRuntime.iOS-27-2
+      DEVELOPER_DIR: ${{ needs.changes.outputs.ui_developer_dir }}
+      CINEWISP_IOS_SIMULATOR_RUNTIME: ${{ needs.changes.outputs.ios_runtime }}
       CINEWISP_IOS_WAIT_FOR_BOOT: "1"
     timeout-minutes: 30
     steps:
@@ -120,10 +130,10 @@ jobs:
     name: iPhone UI tests (group 2)
     needs: changes
     if: needs.changes.outputs.docs_only == 'false'
-    runs-on: xcode-27
+    runs-on: ${{ needs.changes.outputs.ui_runner }}
     env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
-      CINEWISP_IOS_SIMULATOR_RUNTIME: com.apple.CoreSimulator.SimRuntime.iOS-27-2
+      DEVELOPER_DIR: ${{ needs.changes.outputs.ui_developer_dir }}
+      CINEWISP_IOS_SIMULATOR_RUNTIME: ${{ needs.changes.outputs.ios_runtime }}
       CINEWISP_IOS_WAIT_FOR_BOOT: "1"
     timeout-minutes: 30
     steps:
@@ -165,9 +175,10 @@ jobs:
     name: Apple TV UI tests
     needs: changes
     if: needs.changes.outputs.docs_only == 'false'
-    runs-on: xcode-27
+    runs-on: ${{ needs.changes.outputs.ui_runner }}
     env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      DEVELOPER_DIR: ${{ needs.changes.outputs.ui_developer_dir }}
+      CINEWISP_TVOS_SIMULATOR_RUNTIME: ${{ needs.changes.outputs.tvos_runtime }}
     timeout-minutes: 30
     steps:
       - name: Check out repository

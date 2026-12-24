@@ -198,6 +198,8 @@ Work through these groups in order; mark items complete only after verification.
   - [x] Remove automatic local validation from feature-branch pushes; require full GitHub PR validation before merge.
   - [x] Show simulator preparation, building, testing, and privacy verification as separate CI steps with phase timing summaries; reuse each job's build without rebuilding for tests.
   - [x] Balance the existing iPhone shards using recorded test durations, preserving complementary selections and automatic inclusion of new tests.
+  - [x] Run pull request UI tests on the faster `macos-15` runner and cover the Xcode 27 simulators nightly.
+  - Check nightly validation results: iOS and tvOS 27 UI problems can surface there after merge.
   - Measure the new CI durations before claiming a speedup. A prior successful run included substantial Xcode startup and teardown time in addition to test execution; separate phases make these delays easier to diagnose but do not establish their cause.
 
 ### 2. Finish the user experience
