@@ -180,6 +180,25 @@ final class PlaybackUITests: UITestCase {
     }
 
     @MainActor
+    func testTryAgainKeepsThePlaceWherePlaybackFailed() {
+        continueAfterFailure = false
+        let app = launchApp(signedIn: true, extraArguments: ["-ui-testing-playback-failure"])
+        let resume = app.buttons["continue-watching-demo-movie"]
+        XCTAssertTrue(resume.appears(within: 10))
+        resume.tap()
+        let chapters = app.buttons["chaptersButton"]
+        XCTAssertTrue(chapters.appears(within: 10))
+        chapters.tap()
+        app.staticTexts["The turning point"].tap()
+
+        XCTAssertTrue(app.staticTexts["This video couldn't start"].appears(within: 5))
+        app.buttons["Try Again"].tap()
+        XCTAssertTrue(chapters.appears(within: 5))
+        chapters.tap()
+        XCTAssertEqual(app.staticTexts["timeline-preview-time"].label, "0:14:00")
+    }
+
+    @MainActor
     private func assertPlayerControlsFit(in app: XCUIApplication) {
         assertControlsFit([
             app.buttons["Close player"],

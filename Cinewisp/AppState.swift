@@ -30,6 +30,7 @@ final class AppState {
     static let isUITestingServerUnavailable = ProcessInfo.processInfo.arguments.contains("-ui-testing-server-unavailable")
     static let isUITestingKeepSavedServers = ProcessInfo.processInfo.arguments.contains("-ui-testing-keep-saved-servers")
     static let isUITestingDiscoveryFailure = ProcessInfo.processInfo.arguments.contains("-ui-testing-discovery-failure")
+    static let isUITestingPlaybackFailure = ProcessInfo.processInfo.arguments.contains("-ui-testing-playback-failure")
     static let isUITestingSlowProfileAuthentication =
         ProcessInfo.processInfo.arguments.contains("-ui-testing-slow-profile-authentication")
     /// Long enough for a slow test machine to act while sign-in is still pending.

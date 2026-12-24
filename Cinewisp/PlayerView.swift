@@ -29,6 +29,9 @@ struct PlayerView: View {
     @State private var playerStatusObserver: NSKeyValueObservation?
     @State private var isBuffering = false
     @State private var nextEpisode: JellyfinItem?
+    /// Where Try Again should begin, or `nil` to use the item's saved position.
+    @State private var retryPositionTicks: Int64?
+    @State private var hasSimulatedFailure = false
     @FocusState private var isTimelineDoneFocused: Bool
     @State private var currentPlaylistIndex = 0
     @State private var isAdvancingPlaylist = false
@@ -368,7 +371,7 @@ struct PlayerView: View {
             subtitleStreamIndex: selectedSubtitleIndex,
             startTimeTicks: startingFromCurrentItem
                 ? item.userData?.playbackPositionTicks
-                : playbackPlan?.startTimeTicks
+                : retryPositionTicks
         )
     }
 
@@ -379,6 +382,7 @@ struct PlayerView: View {
     ) async {
         let generation = preparationGeneration.begin()
         stopPlayback()
+        retryPositionTicks = startTimeTicks
         errorMessage = nil
         do {
             try configureAudioSession()
@@ -658,6 +662,17 @@ struct PlayerView: View {
     private func seek(to seconds: Double) {
         player?.seek(to: CMTime(seconds: seconds, preferredTimescale: 1_000))
         currentPlaybackSeconds = seconds
+        if AppState.isUITestingPlaybackFailure, !hasSimulatedFailure {
+            hasSimulatedFailure = true
+            handlePlaybackFailure(JellyfinClientError.transport("Fixture playback failure"))
+        }
+    }
+
+    private func handlePlaybackFailure(_ error: Error?) {
+        player?.pause()
+        retryPositionTicks = Int64(currentPlaybackSeconds * 10_000_000)
+        errorMessage = error.map { UserFacingError.message(for: $0) }
+            ?? "Playback was interrupted. Try again."
     }
 
     private func toggleMusicPlayback(_ player: AVPlayer) {
@@ -1008,10 +1023,10 @@ struct PlayerView: View {
         }
         itemStatusObserver = player.currentItem?.observe(\.status, options: [.new]) { [weak player] item, _ in
             if item.status == .failed {
+                let error = item.error
                 Task { @MainActor in
-                    player?.pause()
-                    errorMessage = item.error.map { UserFacingError.message(for: $0) }
-                        ?? "Playback was interrupted. Try again."
+                    guard let player, player === self.player else { return }
+                    handlePlaybackFailure(error)
                 }
             }
         }
@@ -1060,13 +1075,16 @@ struct PlayerView: View {
             player = nil
             return
         }
-        let positionSeconds = player?.currentTime().seconds ?? 0
+        // A failed player can report the beginning, which would erase the viewer's place on the server.
+        let hasFailed = player?.currentItem?.status == .failed
+        let positionSeconds = hasFailed ? currentPlaybackSeconds : player?.currentTime().seconds ?? 0
         let positionTicks = Int64((positionSeconds.isFinite ? positionSeconds : 0) * 10_000_000)
         if !AppState.isFixtureMode {
             Task {
                 try? await client.reportPlaybackStopped(
                     playbackPlan,
-                    positionTicks: positionTicks
+                    positionTicks: positionTicks,
+                    failed: hasFailed
                 )
             }
         }
