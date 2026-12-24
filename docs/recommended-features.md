@@ -68,6 +68,14 @@ This document is the short, prioritized product roadmap for Cinewisp. For detail
 - [ ] Verify Dynamic Type and 44-point touch targets for primary navigation and item actions
 - [ ] Complete a VoiceOver and Apple TV focus-visibility review across core workflows
 - [x] Verify iPad profile switching with test fixtures
+- [x] Apply a shared accent color, accessible iOS Help toolbar dismissal, matching item-action widths, and native playlist editor actions with saving feedback; verify large-text Help, item actions, and create/rename/cancel journeys on iPhone and iPad
+- [ ] Review remaining compact-layout inconsistencies: long genre/studio rows, player overlay crowding, and sheet behavior with unsaved edits
+
+Follow Apple's [buttons](https://developer.apple.com/design/human-interface-guidelines/buttons),
+[toolbars](https://developer.apple.com/design/human-interface-guidelines/toolbars), and
+[sheets](https://developer.apple.com/design/human-interface-guidelines/sheets) guidance:
+use standard controls and symbols, one prominent primary action, consistent action sizes,
+44-point touch targets, and predictable dismissal separate from saving.
 
 ## Differentiating features
 
@@ -107,8 +115,8 @@ in order and update it as work is verified.
   - Verify end-to-end timing improvements and investigate remaining XCTest startup and teardown overhead
 - [x] Make privacy and support information accessible before sign-in and under Profile on iPhone, iPad, and Apple TV
 - [ ] Verify core workflows, layouts, and accessibility
-  - Real-library simulator testing reproduced a playback artwork threading crash; a sendable callback restored picture and sound. Demo Mode now supplies artwork for background/foreground UI regression testing. Physical-device verification of the updated build is still required.
-  - Physical-iPhone diagnostics identified a separate audio-session configuration error before playback; use the playback category's implicit audio routing and verify video, music, AirPlay, and Bluetooth on real devices.
+  - Real-library simulator testing reproduced a playback artwork threading crash; a sendable callback restored picture and sound. Demo Mode supplies artwork for background/foreground UI regression testing. The user subsequently confirmed video playback on the physical iPhone in build 3.
+  - Physical-iPhone diagnostics identified a separate audio-session configuration error before playback. The user confirmed video playback works in TestFlight build 3 with implicit audio routing; music, AirPlay, and Bluetooth still need real-device verification.
 - [ ] Validate distribution signing, App Group capabilities, and complete store icon assets
   - [x] Use Cinewisp branding in the app, Demo Mode, and public support/privacy pages, with a shared iOS/Apple TV identifier for one listing
   - [x] Align project, target, scheme, module, folder, demo, and validation names with Cinewisp without changing Apple identifiers or saved-storage keys
@@ -123,5 +131,6 @@ in order and update it as work is verified.
   - [ ] Review the resized Apple TV store artwork in App Store Connect and verify physical Apple TV icon/Top Shelf rendering
 - [ ] Sign and upload distribution builds and test them on physical devices through TestFlight
   - [x] Verify the iOS 1.0 (1) upload and completed TestFlight processing
-  - Build 2 still failed on the physical iPhone despite the artwork fix; verify the audio-session correction in a new TestFlight build. Apple TV upload and physical-device testing remain incomplete
+  - [x] Upload iOS 1.0 (3) with the audio-session correction; the user confirmed video plays on the physical iPhone
+  - iPad physical-device testing and Apple TV upload/testing remain incomplete; the UI consistency pass still needs a later TestFlight build
 - [ ] Complete privacy disclosures, store metadata, and App Review access

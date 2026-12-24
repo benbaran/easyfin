@@ -49,6 +49,38 @@ private struct HelpAndPrivacyView: View {
 #endif
 
     var body: some View {
+#if os(iOS)
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(HelpResource.allCases, id: \.self) { resource in
+                        resourceButton(resource)
+                    }
+                } header: {
+                    Text("Find answers or learn how \(ClientIdentity.applicationName) handles your information.")
+                        .textCase(nil)
+                }
+            }
+            .navigationTitle("Help & Privacy")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button {
+                        dismiss()
+                    } label: {
+                        Image(systemName: "xmark")
+                    }
+                    .accessibilityLabel("Close Help & Privacy")
+                    .accessibilityIdentifier("helpDoneButton")
+                }
+            }
+        }
+        .alert("Couldn't open the page", isPresented: $showingOpenError) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Please check your connection and try again.")
+        }
+#else
         ScrollView {
             VStack(spacing: 24) {
                 Text("Help & Privacy")
@@ -56,7 +88,6 @@ private struct HelpAndPrivacyView: View {
                 Text("Find answers or learn how \(ClientIdentity.applicationName) handles your information.")
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.secondary)
-#if os(tvOS)
                 Text("Scan a code with your phone or tablet.")
                     .multilineTextAlignment(.center)
                 HStack(alignment: .top, spacing: 80) {
@@ -77,22 +108,6 @@ private struct HelpAndPrivacyView: View {
                         }
                     }
                 }
-#else
-                ForEach(HelpResource.allCases, id: \.self) { resource in
-                    Button(resource.title) {
-                        guard let url = URL(string: resource.address) else {
-                            showingOpenError = true
-                            return
-                        }
-                        openURL(url) { accepted in
-                            if !accepted {
-                                showingOpenError = true
-                            }
-                        }
-                    }
-                    .accessibilityIdentifier("helpLink-\(resource)")
-                }
-#endif
                 Button("Done") {
                     dismiss()
                 }
@@ -101,14 +116,31 @@ private struct HelpAndPrivacyView: View {
             .padding(32)
             .frame(maxWidth: .infinity)
         }
-#if os(iOS)
-        .alert("Couldn't open the page", isPresented: $showingOpenError) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("Please check your connection and try again.")
-        }
 #endif
     }
+
+#if os(iOS)
+    private func resourceButton(_ resource: HelpResource) -> some View {
+        Button {
+            guard let url = URL(string: resource.address) else {
+                showingOpenError = true
+                return
+            }
+            openURL(url) { accepted in
+                if !accepted {
+                    showingOpenError = true
+                }
+            }
+        } label: {
+            Label(
+                resource.title,
+                systemImage: resource == .support ? "questionmark.circle" : "hand.raised"
+            )
+            .frame(minHeight: 44)
+        }
+        .accessibilityIdentifier("helpLink-\(resource)")
+    }
+#endif
 
 #if os(tvOS)
     private func code(for resource: HelpResource) -> some View {

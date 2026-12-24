@@ -235,7 +235,7 @@ struct ItemDetailView: View {
 #if os(tvOS)
         280
 #else
-        .infinity
+        320
 #endif
     }
 

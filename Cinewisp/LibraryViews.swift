@@ -637,7 +637,7 @@ struct ItemListView: View {
                 }
                 if filters.isActive {
                     Divider()
-                    Button("Clear Filters", role: .destructive) {
+                    Button("Clear Filters") {
                         applyFilters(.defaults)
                     }
                     .accessibilityIdentifier("clearFiltersMenuButton")
@@ -645,7 +645,7 @@ struct ItemListView: View {
             } label: {
                 Label(
                     filters.isActive ? "Filters On" : "Sort & Filter",
-                    systemImage: "line.3.horizontal.decrease.circle"
+                    systemImage: "line.3.horizontal.decrease"
                 )
             }
             .accessibilityIdentifier("filterMenuButton")
