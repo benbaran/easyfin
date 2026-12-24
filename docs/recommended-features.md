@@ -69,7 +69,9 @@ This document is the short, prioritized product roadmap for Cinewisp. For detail
 - [ ] Complete a VoiceOver and Apple TV focus-visibility review across core workflows
 - [x] Verify iPad profile switching with test fixtures
 - [x] Apply a shared accent color, accessible iOS Help toolbar dismissal, matching item-action widths, and native playlist editor actions with saving feedback; verify large-text Help, item actions, and create/rename/cancel journeys on iPhone and iPad
-- [ ] Review remaining compact-layout inconsistencies: long genre/studio rows, player overlay crowding, and sheet behavior with unsaved edits
+- [x] Use one non-overlapping player control row with accessible icon labels and 44-point targets; verify compact iPhone and iPad video controls in portrait/landscape and compact iPhone music controls at normal and largest text sizes
+- [ ] Review remaining compact-layout inconsistencies: long genre/studio and music-queue rows, chapter-panel and bottom-player layouts, and sheet behavior with unsaved edits
+- [ ] Make the Recently Added movie UI journey scroll Home before swiping its rail on compact phones; the unchanged test assumes the rail is already visible on the standard validation device
 
 Follow Apple's [buttons](https://developer.apple.com/design/human-interface-guidelines/buttons),
 [toolbars](https://developer.apple.com/design/human-interface-guidelines/toolbars), and

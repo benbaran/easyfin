@@ -122,44 +122,43 @@ struct PlayerView: View {
         }
         .accessibilityHidden(isShowingTimeline)
 #if os(iOS)
-        .overlay(alignment: .topLeading) {
+        .safeAreaInset(edge: .top, spacing: 0) {
             if !isShowingTimeline {
-                Button {
-                    dismiss()
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.largeTitle)
-                        .symbolRenderingMode(.hierarchical)
-                        .foregroundStyle(.white)
-                        .padding()
+                HStack(spacing: 12) {
+                    Button {
+                        dismiss()
+                    } label: {
+                        Label("Close player", systemImage: "xmark")
+                            .labelStyle(.iconOnly)
+                            .font(.system(size: 20, weight: .semibold))
+                            .frame(width: 44, height: 44)
+                            .background(.thinMaterial, in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    Spacer(minLength: 12)
+                    AirPlayButton()
+                        .frame(width: 44, height: 44)
+                        .background(.thinMaterial, in: Circle())
+                        .accessibilityLabel("Choose playback destination")
+                        .accessibilityIdentifier("airPlayButton")
+                    if item.type != "Audio", !playbackContext.chapters.isEmpty || playbackContext.trickplay != nil {
+                        chaptersButton
+                    }
+                    if item.type != "Audio", playbackPlan != nil {
+                        trackMenu
+                    }
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Close player")
+                .foregroundStyle(.white)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
             }
         }
-#endif
+#else
         .overlay(alignment: .topTrailing) {
             if !isShowingTimeline {
                 HStack(spacing: 12) {
-#if os(iOS)
-                    AirPlayButton()
-                        .frame(width: 44, height: 44)
-                        .accessibilityLabel("Choose playback destination")
-                        .accessibilityIdentifier("airPlayButton")
-#endif
                     if item.type != "Audio", !playbackContext.chapters.isEmpty || playbackContext.trickplay != nil {
-                        Button {
-                            previewSeconds = currentPlaybackSeconds
-                            isShowingTimeline = true
-                        } label: {
-                            Label("Chapters", systemImage: "list.bullet.rectangle")
-                                .font(.headline)
-                                .padding(.horizontal, 18)
-                                .padding(.vertical, 12)
-                                .background(.thinMaterial, in: Capsule())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("chaptersButton")
+                        chaptersButton
                     }
                     if item.type != "Audio", playbackPlan != nil {
                         trackMenu
@@ -168,6 +167,7 @@ struct PlayerView: View {
                 .padding(24)
             }
         }
+#endif
         .overlay(alignment: .bottomTrailing) {
             if !isShowingTimeline, item.type != "Audio", let segment = activeSkipSegment,
                let title = segment.actionTitle {
@@ -217,6 +217,28 @@ struct PlayerView: View {
         playlist[min(currentPlaylistIndex, playlist.count - 1)]
     }
 
+    private var chaptersButton: some View {
+        Button {
+            previewSeconds = currentPlaybackSeconds
+            isShowingTimeline = true
+        } label: {
+            Label("Chapters", systemImage: "list.bullet.rectangle")
+#if os(iOS)
+                .labelStyle(.iconOnly)
+                .font(.system(size: 20, weight: .semibold))
+                .frame(width: 44, height: 44)
+                .background(.thinMaterial, in: Circle())
+#else
+                .font(.headline)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 12)
+                .background(.thinMaterial, in: Capsule())
+#endif
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("chaptersButton")
+    }
+
     private func musicPlayer(_ player: AVPlayer) -> some View {
         ScrollView {
             VStack(spacing: 24) {
@@ -246,6 +268,9 @@ struct PlayerView: View {
                         Task { await playMusicTrack(at: currentPlaylistIndex - 1) }
                     } label: {
                         Label("Previous", systemImage: "backward.end.fill")
+#if os(iOS)
+                            .frame(minWidth: 44, minHeight: 44)
+#endif
                     }
                     .disabled(currentPlaylistIndex == 0 || isAdvancingPlaylist)
                     .accessibilityIdentifier("music-previous")
@@ -253,17 +278,27 @@ struct PlayerView: View {
                         toggleMusicPlayback(player)
                     } label: {
                         Label(isMusicPlaying ? "Pause" : "Play", systemImage: isMusicPlaying ? "pause.fill" : "play.fill")
+#if os(iOS)
+                            .frame(minWidth: 44, minHeight: 44)
+#endif
                     }
                     .accessibilityIdentifier("music-play-pause")
                     Button {
                         Task { await advancePlaylistIfNeeded() }
                     } label: {
                         Label("Next", systemImage: "forward.end.fill")
+#if os(iOS)
+                            .frame(minWidth: 44, minHeight: 44)
+#endif
                     }
                     .disabled(currentPlaylistIndex >= playlist.count - 1 || isAdvancingPlaylist)
                     .accessibilityIdentifier("music-next")
                 }
                 .buttonStyle(.bordered)
+#if os(iOS)
+                .labelStyle(.iconOnly)
+                .font(.system(size: 22, weight: .semibold))
+#endif
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Up Next")
                         .font(.headline)
@@ -287,7 +322,12 @@ struct PlayerView: View {
                 }
                 .frame(maxWidth: 560)
             }
+#if os(iOS)
+            .multilineTextAlignment(.center)
+            .padding(20)
+#else
             .padding(48)
+#endif
             .frame(maxWidth: .infinity)
         }
         .foregroundStyle(.white)
@@ -802,10 +842,17 @@ struct PlayerView: View {
                 }
         } label: {
             Label("Playback Options", systemImage: "slider.horizontal.3")
+#if os(iOS)
+                .labelStyle(.iconOnly)
+                .font(.system(size: 20, weight: .semibold))
+                .frame(width: 44, height: 44)
+                .background(.thinMaterial, in: Circle())
+#else
                 .font(.headline)
                 .padding(.horizontal, 18)
                 .padding(.vertical, 12)
                 .background(.thinMaterial, in: Capsule())
+#endif
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("trackMenuButton")
