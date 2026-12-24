@@ -108,6 +108,7 @@ in order and update it as work is verified.
 - [x] Make privacy and support information accessible before sign-in and under Profile on iPhone, iPad, and Apple TV
 - [ ] Verify core workflows, layouts, and accessibility
   - Real-library simulator testing reproduced a playback artwork threading crash; a sendable callback restored picture and sound. Demo Mode now supplies artwork for background/foreground UI regression testing. Physical-device verification of the updated build is still required.
+  - Physical-iPhone diagnostics identified a separate audio-session configuration error before playback; use the playback category's implicit audio routing and verify video, music, AirPlay, and Bluetooth on real devices.
 - [ ] Validate distribution signing, App Group capabilities, and complete store icon assets
   - [x] Use Cinewisp branding in the app, Demo Mode, and public support/privacy pages, with a shared iOS/Apple TV identifier for one listing
   - [x] Align project, target, scheme, module, folder, demo, and validation names with Cinewisp without changing Apple identifiers or saved-storage keys
@@ -122,5 +123,5 @@ in order and update it as work is verified.
   - [ ] Review the resized Apple TV store artwork in App Store Connect and verify physical Apple TV icon/Top Shelf rendering
 - [ ] Sign and upload distribution builds and test them on physical devices through TestFlight
   - [x] Verify the iOS 1.0 (1) upload and completed TestFlight processing
-  - Investigate the physical-iPhone playback failure with a new build containing the simulator-verified artwork fix; Apple TV upload and physical-device testing remain incomplete
+  - Build 2 still failed on the physical iPhone despite the artwork fix; verify the audio-session correction in a new TestFlight build. Apple TV upload and physical-device testing remain incomplete
 - [ ] Complete privacy disclosures, store metadata, and App Review access

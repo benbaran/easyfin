@@ -1026,7 +1026,7 @@ struct PlayerView: View {
         try session.setCategory(
             .playback,
             mode: item.type == "Audio" ? .default : .moviePlayback,
-            options: [.allowAirPlay, .allowBluetoothA2DP]
+            options: []
         )
         try session.setActive(true)
     }

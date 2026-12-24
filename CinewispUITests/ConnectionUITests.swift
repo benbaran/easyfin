@@ -520,6 +520,13 @@ final class ConnectionUITests: XCTestCase {
         XCTAssertEqual(playing.label, "Open Sky")
         app.buttons["Close player"].tap()
         XCTAssertTrue(song.waitForExistence(timeout: 5))
+
+        app.tabBars.buttons["Home"].tap()
+        let movie = app.buttons["continue-watching-demo-movie"]
+        XCTAssertTrue(movie.waitForExistence(timeout: 10))
+        movie.tap()
+        XCTAssertTrue(app.staticTexts["Demo playback"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["This video couldn't start"].exists)
     }
 
     @MainActor
