@@ -204,8 +204,10 @@ Work through these groups in order; mark items complete only after verification.
   - [x] Configure automatic signing with a consistent team for iOS, Apple TV, and Top Shelf, and check the app/extension App Groups against shared storage.
   - [x] Supply and check the opaque 1024×1024 iOS store icon, 400×240 Apple TV home-icon layers at 1x/2x, and 1280×768 Apple TV store-icon layers.
   - [x] Verify the shared app identifier and one Cinewisp App Store Connect record with iOS and tvOS.
-  - [ ] Register `io.github.benbaran.easyfin.topshelf` and associate it with the shared App Group; the old `.tv.topshelf` identifier has an invalid multi-component suffix under the unified app identifier.
-  - [ ] Verify distribution certificates and provisioning profiles, and signed archive export. The repository checks and unsigned archives do not verify these; no distribution identity was available during the local audit.
+  - [x] Register `io.github.benbaran.easyfin.topshelf` and verify its saved shared App Group association; leave the unused old `.tv.topshelf` identifier unchanged.
+  - [x] Verify a usable Apple Distribution identity and local signed App Store exports for iOS and tvOS, including the Apple TV app and Top Shelf signatures, identities, profiles, and shared App Group entitlements.
+  - Automatic Apple TV development signing requires a registered device. Device-free distribution archiving was verified with manually managed App Store profiles and temporary manual signing settings; the repository's automatic defaults are unchanged.
+  - A tested unsigned Apple TV archive export omitted signed App Group entitlements despite reporting success. Do not use that path for upload; inspect the actual signed entitlements and embedded profiles.
   - Apple TV prerelease installations using the former separate `.tv` identifier require a fresh sign-in; private settings and default Keychain access do not automatically migrate to the shared identifier.
   - [ ] Review the resized Apple TV store artwork in App Store Connect and verify home-icon/Top Shelf rendering on a physical Apple TV.
 - [ ] Sign and upload iOS and tvOS distribution archives using an SDK accepted by App Store Connect.

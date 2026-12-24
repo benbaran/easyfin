@@ -112,8 +112,10 @@ in order and update it as work is verified.
   - [x] Configure and check consistent automatic signing and app/extension App Groups against shared storage
   - [x] Supply and check the iOS store icon, Apple TV home-icon layers at 1x/2x, and 1280×768 Apple TV store-icon layers
   - [x] Verify the registered shared app identifier and one Cinewisp App Store Connect record covering iOS and tvOS
-  - [ ] Register the new `.topshelf` extension identifier and assign the shared App Group; Apple rejects the old multi-component `.tv.topshelf` suffix under the unified app identifier
-  - [ ] Verify distribution certificates/profiles and signed export; no local distribution identity was available during the audit
+  - [x] Register the corrected `.topshelf` extension and verify its saved shared App Group association; leave the unused old identifier unchanged
+  - [x] Verify a usable Apple Distribution identity and signed local App Store exports for both platforms, including Apple TV/Top Shelf signatures, profiles, and signed App Group entitlements
+  - Device-free Apple TV distribution archiving requires manually managed App Store profiles and temporary manual signing settings; keep the repository's automatic signing defaults
+  - Do not upload from an unsigned Apple TV archive: a tested export omitted signed App Group entitlements despite reporting success; inspect signed entitlements and embedded profiles
   - Apple TV prerelease builds under the former `.tv` identifier do not automatically migrate private settings/default Keychain access; sign in again in the unified build
   - [ ] Review the resized Apple TV store artwork in App Store Connect and verify physical Apple TV icon/Top Shelf rendering
 - [ ] Sign and upload distribution builds and test them on physical devices through TestFlight
