@@ -175,6 +175,8 @@ final class PlaybackUITests: UITestCase {
         next.tap()
         XCTAssertTrue(app.staticTexts["The Great Story · S2 E5"].appears(within: 5))
         XCTAssertFalse(next.exists)
+        app.buttons["Close player"].tap()
+        XCTAssertTrue(episode.appears(within: 5))
     }
 
     @MainActor
