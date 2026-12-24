@@ -169,41 +169,8 @@ struct PlayerView: View {
         }
 #endif
         .overlay(alignment: .bottomTrailing) {
-            if !isShowingTimeline, item.type != "Audio", let segment = activeSkipSegment,
-               let title = segment.actionTitle {
-                Button {
-                    seek(to: Double(segment.endTicks) / 10_000_000)
-                } label: {
-                    Label(title, systemImage: "forward.fill")
-                        .font(.headline)
-                        .padding(.horizontal, 20)
-                        .padding(.vertical, 12)
-                }
-                .overlay(alignment: .bottomLeading) {
-                    if shouldPromptForNextEpisode, let nextEpisode {
-                        Button {
-                            Task { await playNextEpisode() }
-                        } label: {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("Next Episode")
-                                    .font(.caption.bold())
-                                    .foregroundStyle(.white.opacity(0.7))
-                                Text(nextEpisode.name)
-                                    .font(.headline)
-                            }
-                            .padding(.horizontal, 18)
-                            .padding(.vertical, 12)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .accessibilityIdentifier("nextEpisodeButton")
-                        .padding(.horizontal, 32)
-                        .padding(.bottom, 80)
-                    }
-                }
-                .buttonStyle(.borderedProminent)
-                .accessibilityIdentifier("skipSegmentButton")
-                .padding(.horizontal, 32)
-                .padding(.bottom, 80)
+            if !isShowingTimeline, item.type != "Audio" {
+                playbackPrompts
             }
         }
         .overlay {
@@ -215,6 +182,42 @@ struct PlayerView: View {
 
     private var item: JellyfinItem {
         playlist[min(currentPlaylistIndex, playlist.count - 1)]
+    }
+
+    /// Next Episode and Skip are independent: either can appear without the other.
+    private var playbackPrompts: some View {
+        VStack(alignment: .trailing, spacing: 12) {
+            if shouldPromptForNextEpisode, let nextEpisode {
+                Button {
+                    Task { await playNextEpisode() }
+                } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Next Episode")
+                            .font(.caption.bold())
+                            .foregroundStyle(.white.opacity(0.7))
+                        Text(nextEpisode.name)
+                            .font(.headline)
+                    }
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 12)
+                }
+                .accessibilityIdentifier("nextEpisodeButton")
+            }
+            if let segment = activeSkipSegment, let title = segment.actionTitle {
+                Button {
+                    seek(to: Double(segment.endTicks) / 10_000_000)
+                } label: {
+                    Label(title, systemImage: "forward.fill")
+                        .font(.headline)
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 12)
+                }
+                .accessibilityIdentifier("skipSegmentButton")
+            }
+        }
+        .buttonStyle(.borderedProminent)
+        .padding(.horizontal, 32)
+        .padding(.bottom, 80)
     }
 
     private var chaptersButton: some View {
@@ -1015,12 +1018,15 @@ struct PlayerView: View {
     }
 
     private func loadNextEpisode(for itemID: String) {
+        nextEpisode = nil
         if AppState.isFixtureMode {
-            nextEpisode = item.type == "Episode" ? AppState.demoNextUpItem() : nil
+            nextEpisode = AppState.demoEpisode(after: item)
             return
         }
         Task {
-            nextEpisode = try? await client.nextEpisode(after: item)
+            let episode = try? await client.nextEpisode(after: item)
+            guard item.id == itemID else { return }
+            nextEpisode = episode
         }
     }
 

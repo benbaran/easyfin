@@ -325,12 +325,24 @@ public final class JellyfinClient: @unchecked Sendable {
 
     public func nextEpisode(after item: JellyfinItem) async throws -> JellyfinItem? {
         guard item.type == "Episode" else { return nil }
-        let candidates = try await nextUpItems(limit: 40)
         if let seriesID = item.seriesID {
-            return candidates.first { $0.seriesID == seriesID }
+            // Next Up can still list the episode being watched, so ask for the series order instead.
+            let result: ItemsResponse = try await request(
+                path: "Shows/\(seriesID)/Episodes",
+                query: [
+                    "userId": session.userID,
+                    "startItemId": item.id,
+                    "limit": "2",
+                    "isMissing": "false",
+                    "fields": "Overview,ProductionYear,ImageTags,BackdropImageTags",
+                    "enableUserData": "true"
+                ]
+            )
+            return result.items.first { $0.id != item.id }
         }
         guard let seriesName = item.seriesName else { return nil }
-        return candidates.first { $0.seriesName == seriesName }
+        let candidates = try await nextUpItems(limit: 40)
+        return candidates.first { $0.seriesName == seriesName && $0.id != item.id }
     }
 
     public func playlists(limit: Int = 50) async throws -> [JellyfinItem] {

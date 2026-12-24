@@ -153,6 +153,33 @@ final class PlaybackUITests: UITestCase {
     }
 
     @MainActor
+    func testNextEpisodeAppearsNearTheEndWithoutASkipButton() {
+        continueAfterFailure = false
+        let app = launchApp(signedIn: true)
+        let episode = app.buttons["next-up-demo-episode"]
+        XCTAssertTrue(episode.appears(within: 10))
+        episode.tap()
+        XCTAssertTrue(app.buttons["chaptersButton"].appears(within: 10))
+        XCTAssertFalse(app.buttons["nextEpisodeButton"].exists)
+
+        app.buttons["chaptersButton"].tap()
+        let slider = app.sliders.firstMatch
+        XCTAssertTrue(slider.appears(within: 5))
+        slider.adjust(toNormalizedSliderPosition: 1)
+        app.buttons["Play from here"].tap()
+
+        let next = app.buttons["nextEpisodeButton"]
+        XCTAssertTrue(next.appears(within: 5))
+        XCTAssertFalse(app.buttons["skipSegmentButton"].exists)
+        XCTAssertTrue(next.isHittable)
+        next.tap()
+        XCTAssertTrue(app.staticTexts["The Great Story · S2 E5"].appears(within: 5))
+        XCTAssertFalse(next.exists)
+        app.buttons["Close player"].tap()
+        XCTAssertTrue(episode.appears(within: 5))
+    }
+
+    @MainActor
     private func assertPlayerControlsFit(in app: XCUIApplication) {
         assertControlsFit([
             app.buttons["Close player"],
