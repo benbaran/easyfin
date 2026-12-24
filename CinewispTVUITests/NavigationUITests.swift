@@ -10,14 +10,14 @@ final class NavigationUITests: XCTestCase {
         app.launchArguments = ["-ui-testing", "-ApplePersistenceIgnoreState", "YES"]
         app.launch()
         let server = app.buttons["confirmDiscoveredServerButton"]
-        XCTAssertTrue(server.waitForExistence(timeout: 10))
+        XCTAssertTrue(server.appears(within: 10))
         let help = app.buttons["helpAndPrivacyButton"]
         moveDownUntilFocused(help)
         XCUIRemote.shared.press(.select)
 
         let support = app.images["helpCode-support"]
         let privacy = app.images["helpCode-privacy"]
-        XCTAssertTrue(support.waitForExistence(timeout: 10))
+        XCTAssertTrue(support.appears(within: 10))
         XCTAssertTrue(privacy.exists)
         XCTAssertEqual(try decodedCode(support), "https://benbaran.github.io/easyfin/#support")
         XCTAssertEqual(try decodedCode(privacy), "https://benbaran.github.io/easyfin/privacy.html")
@@ -25,7 +25,7 @@ final class NavigationUITests: XCTestCase {
         let details = app.buttons["helpDetailsButton"]
         moveDownUntilFocused(details)
         XCUIRemote.shared.press(.select)
-        XCTAssertTrue(app.staticTexts["helpAddress-privacy"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["helpAddress-privacy"].appears(within: 5))
         XCUIRemote.shared.press(.menu)
 
         moveUpUntilFocused(server)
@@ -36,7 +36,7 @@ final class NavigationUITests: XCTestCase {
         let helpCell = app.cells.containing(.button, identifier: "helpAndPrivacyButton").firstMatch
         moveDownUntilFocused(helpCell)
         XCUIRemote.shared.press(.select)
-        XCTAssertTrue(app.images["helpCode-support"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.images["helpCode-support"].appears(within: 10))
         XCTAssertTrue(app.images["helpCode-privacy"].exists)
         XCUIRemote.shared.press(.menu)
     }
@@ -49,7 +49,7 @@ final class NavigationUITests: XCTestCase {
             "-easyfin.initialDiscoveryAttempted.v2", "YES"
         ]
         app.launch()
-        XCTAssertTrue(app.buttons["confirmDiscoveredServerButton"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["confirmDiscoveredServerButton"].appears(within: 10))
         XCTAssertTrue(app.staticTexts["Cinewisp"].exists)
         XCTAssertFalse(app.buttons["cancelProfileSetupButton"].exists)
         assertFocused(app.buttons["confirmDiscoveredServerButton"])
@@ -61,10 +61,10 @@ final class NavigationUITests: XCTestCase {
         app.launchArguments = ["-ui-testing", "-ui-testing-slow-discovery", "-ApplePersistenceIgnoreState", "YES"]
         app.launch()
         let manual = app.buttons["manualDuringDiscoveryButton"]
-        XCTAssertTrue(manual.waitForExistence(timeout: 5))
+        XCTAssertTrue(manual.appears(within: 5))
         assertFocused(manual)
         XCUIRemote.shared.press(.select)
-        XCTAssertTrue(app.textFields["serverAddressField"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.textFields["serverAddressField"].appears(within: 5))
         let find = app.buttons["findServerButton"]
         let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: find)
         XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 10), .completed)
@@ -77,7 +77,7 @@ final class NavigationUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-ui-testing", "-ApplePersistenceIgnoreState", "YES"]
         app.launch()
-        XCTAssertTrue(app.buttons["confirmDiscoveredServerButton"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["confirmDiscoveredServerButton"].appears(within: 10))
         app.terminate()
 
         app.launchArguments = [
@@ -86,7 +86,7 @@ final class NavigationUITests: XCTestCase {
         ]
         app.launch()
         let find = app.buttons["findServerButton"]
-        XCTAssertTrue(find.waitForExistence(timeout: 10))
+        XCTAssertTrue(find.appears(within: 10))
         let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: find)
         XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 10), .completed)
         XCTAssertTrue(app.buttons["server-demo-server"].exists)
@@ -99,7 +99,7 @@ final class NavigationUITests: XCTestCase {
             "-ApplePersistenceIgnoreState", "YES"
         ]
         app.launch()
-        XCTAssertTrue(app.buttons["confirmDiscoveredServerButton"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["confirmDiscoveredServerButton"].appears(within: 10))
     }
 
     @MainActor
@@ -107,7 +107,7 @@ final class NavigationUITests: XCTestCase {
         let app = launchSignedInApp()
 
         let resume = app.buttons["continue-watching-demo-movie"]
-        XCTAssertTrue(resume.waitForExistence(timeout: 10))
+        XCTAssertTrue(resume.appears(within: 10))
         focusHomeTab(in: app)
         XCUIRemote.shared.press(.down)
         let focused = XCTNSPredicateExpectation(
@@ -116,11 +116,15 @@ final class NavigationUITests: XCTestCase {
         )
         XCTAssertEqual(XCTWaiter.wait(for: [focused], timeout: 5), .completed)
         XCUIRemote.shared.press(.select)
-        XCTAssertTrue(app.staticTexts["Demo playback"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Demo playback"].appears(within: 10))
 
-        XCUIRemote.shared.press(.up)
-        XCUIRemote.shared.press(.up)
-        XCTAssertTrue(app.staticTexts["Choose a moment"].waitForExistence(timeout: 5))
+        // The player ignores presses until it has taken focus.
+        let chooser = app.staticTexts["Choose a moment"]
+        for _ in 0..<5 where !chooser.exists {
+            XCUIRemote.shared.press(.up)
+            _ = chooser.appears(within: 1)
+        }
+        XCTAssertTrue(chooser.exists)
         assertFocused(app.buttons["timelineDoneButton"])
         XCTAssertFalse(app.buttons["chaptersButton"].exists)
         XCUIRemote.shared.press(.down)
@@ -134,7 +138,7 @@ final class NavigationUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Demo playback"].exists)
         XCTAssertTrue(app.buttons["chaptersButton"].exists)
         XCUIRemote.shared.press(.menu)
-        XCTAssertTrue(resume.waitForExistence(timeout: 10))
+        XCTAssertTrue(resume.appears(within: 10))
         let restored = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "hasFocus == true"),
             object: resume
@@ -147,20 +151,20 @@ final class NavigationUITests: XCTestCase {
         continueAfterFailure = false
         let app = launchSignedInApp()
         let show = app.buttons["recently-added-demo-series"]
-        XCTAssertTrue(show.waitForExistence(timeout: 10))
+        XCTAssertTrue(show.appears(within: 10))
         focusHomeTab(in: app)
         moveDownUntilFocused(show)
         XCUIRemote.shared.press(.select)
 
         let season = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Season 2'")).firstMatch
-        XCTAssertTrue(season.waitForExistence(timeout: 10))
+        XCTAssertTrue(season.appears(within: 10))
         assertFocused(season)
         XCUIRemote.shared.press(.select)
         let episode = app.buttons.matching(NSPredicate(format: "label CONTAINS 'A New Beginning'")).firstMatch
-        XCTAssertTrue(episode.waitForExistence(timeout: 10))
+        XCTAssertTrue(episode.appears(within: 10))
         assertFocused(episode)
         XCUIRemote.shared.press(.select)
-        XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Play"].appears(within: 10))
         assertFocused(app.buttons["Play"])
         XCTAssertFalse(app.buttons["watchedActionButton"].exists)
         XCTAssertFalse(app.buttons["favoriteActionButton"].exists)
@@ -169,33 +173,33 @@ final class NavigationUITests: XCTestCase {
         moveDownUntilFocused(more)
         XCUIRemote.shared.press(.select)
         let watched = app.buttons["watchedActionButton"]
-        XCTAssertTrue(watched.waitForExistence(timeout: 5))
+        XCTAssertTrue(watched.appears(within: 5))
         XCTAssertTrue(app.buttons["favoriteActionButton"].exists)
         XCTAssertTrue(app.buttons["addToPlaylistButton"].exists)
         moveDownUntilFocused(watched)
         XCUIRemote.shared.press(.select)
-        XCTAssertTrue(app.buttons["Mark Unwatched"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Mark Unwatched"].appears(within: 5))
         moveUpUntilFocused(more)
         XCUIRemote.shared.press(.select)
         XCTAssertFalse(watched.exists)
         XCTAssertTrue(app.buttons["Play"].exists)
         XCUIRemote.shared.press(.menu)
-        XCTAssertTrue(episode.waitForExistence(timeout: 5))
+        XCTAssertTrue(episode.appears(within: 5))
         XCUIRemote.shared.press(.menu)
-        XCTAssertTrue(season.waitForExistence(timeout: 5))
+        XCTAssertTrue(season.appears(within: 5))
         XCUIRemote.shared.press(.menu)
-        XCTAssertTrue(show.waitForExistence(timeout: 5))
+        XCTAssertTrue(show.appears(within: 5))
         assertFocused(show)
     }
 
     @MainActor
     func testBrowseAndReturnWithRemote() {
         let app = launchSignedInApp()
-        XCTAssertTrue(app.buttons["continue-watching-demo-movie"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["continue-watching-demo-movie"].appears(within: 10))
         focusHomeTab(in: app)
         XCUIRemote.shared.press(.right)
         let library = app.buttons["browse-library-demo-library"]
-        XCTAssertTrue(library.waitForExistence(timeout: 10))
+        XCTAssertTrue(library.appears(within: 10))
         XCUIRemote.shared.press(.down)
         assertFocused(app.buttons["browse-music"])
         XCUIRemote.shared.press(.down)
@@ -205,9 +209,9 @@ final class NavigationUITests: XCTestCase {
         )
         XCTAssertEqual(XCTWaiter.wait(for: [focused], timeout: 5), .completed)
         XCUIRemote.shared.press(.select)
-        XCTAssertTrue(app.staticTexts["The Great Adventure"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["The Great Adventure"].appears(within: 10))
         XCUIRemote.shared.press(.menu)
-        XCTAssertTrue(library.waitForExistence(timeout: 10))
+        XCTAssertTrue(library.appears(within: 10))
         let restored = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "hasFocus == true"),
             object: library
@@ -235,7 +239,7 @@ final class NavigationUITests: XCTestCase {
         let profile = app.buttons["Profile"]
         assertFocused(profile)
         XCUIRemote.shared.press(.select)
-        XCTAssertTrue(app.buttons["add-profile"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["add-profile"].appears(within: 5))
     }
 
     @MainActor
@@ -246,20 +250,20 @@ final class NavigationUITests: XCTestCase {
         for _ in 0..<4 { XCUIRemote.shared.press(.right) }
         XCUIRemote.shared.press(.select)
         let addProfile = app.buttons["add-profile"]
-        XCTAssertTrue(addProfile.waitForExistence(timeout: 10))
+        XCTAssertTrue(addProfile.appears(within: 10))
         let addProfileCell = app.cells.containing(.button, identifier: "add-profile").firstMatch
         moveDownUntilFocused(addProfileCell)
         XCUIRemote.shared.press(.select)
 
         let server = app.buttons["confirmDiscoveredServerButton"]
-        XCTAssertTrue(server.waitForExistence(timeout: 10))
+        XCTAssertTrue(server.appears(within: 10))
         let cancel = app.buttons["cancelProfileSetupButton"]
-        XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+        XCTAssertTrue(cancel.appears(within: 5))
         XCUIRemote.shared.press(.select)
-        XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+        XCTAssertTrue(cancel.appears(within: 5))
         moveDownUntilFocused(cancel)
         XCUIRemote.shared.press(.select)
-        XCTAssertTrue(addProfile.waitForExistence(timeout: 5))
+        XCTAssertTrue(addProfile.appears(within: 5))
         XCTAssertFalse(app.buttons["profile-ui-test-user"].isEnabled)
     }
 
@@ -267,34 +271,34 @@ final class NavigationUITests: XCTestCase {
     func testMusicBrowsingAndQueueWithRemote() {
         continueAfterFailure = false
         let app = launchSignedInApp()
-        XCTAssertTrue(app.buttons["continue-watching-demo-movie"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["continue-watching-demo-movie"].appears(within: 10))
         focusHomeTab(in: app)
         XCUIRemote.shared.press(.right)
         let library = app.buttons["browse-library-demo-library"]
-        XCTAssertTrue(library.waitForExistence(timeout: 10))
+        XCTAssertTrue(library.appears(within: 10))
         XCUIRemote.shared.press(.down)
         let music = app.buttons["browse-music"]
         assertFocused(music)
         XCUIRemote.shared.press(.select)
         let artists = app.buttons["music-artists"]
-        XCTAssertTrue(artists.waitForExistence(timeout: 5))
+        XCTAssertTrue(artists.appears(within: 5))
         assertFocused(app.cells.containing(.button, identifier: "music-artists").firstMatch)
         XCUIRemote.shared.press(.select)
         let artist = app.buttons["music-artist-demo-artist"]
-        XCTAssertTrue(artist.waitForExistence(timeout: 5))
+        XCTAssertTrue(artist.appears(within: 5))
         assertFocused(app.cells.containing(.button, identifier: "music-artist-demo-artist").firstMatch)
         XCUIRemote.shared.press(.select)
         let album = app.buttons["music-album-demo-album"]
-        XCTAssertTrue(album.waitForExistence(timeout: 5))
+        XCTAssertTrue(album.appears(within: 5))
         assertFocused(app.cells.containing(.button, identifier: "music-album-demo-album").firstMatch)
         XCUIRemote.shared.press(.select)
         let playAll = app.buttons["music-play-all"]
-        XCTAssertTrue(playAll.waitForExistence(timeout: 5))
+        XCTAssertTrue(playAll.appears(within: 5))
         let playAllCell = app.cells.containing(.button, identifier: "music-play-all").firstMatch
         assertFocused(playAllCell)
         XCUIRemote.shared.press(.select)
         let playing = app.staticTexts["music-now-playing"]
-        XCTAssertTrue(playing.waitForExistence(timeout: 10))
+        XCTAssertTrue(playing.appears(within: 10))
         XCTAssertEqual(playing.label, "First Light")
         let pause = app.buttons["music-play-pause"]
         assertFocused(pause)
@@ -308,7 +312,7 @@ final class NavigationUITests: XCTestCase {
         XCUIRemote.shared.press(.select)
         XCTAssertEqual(playing.label, "Open Sky")
         XCUIRemote.shared.press(.menu)
-        XCTAssertTrue(playAll.waitForExistence(timeout: 5))
+        XCTAssertTrue(playAll.appears(within: 5))
         assertFocused(playAllCell)
     }
 
@@ -320,16 +324,16 @@ final class NavigationUITests: XCTestCase {
         XCUIRemote.shared.press(.right)
         XCUIRemote.shared.press(.right)
         let playlist = app.buttons["playlist-demo-playlist"]
-        XCTAssertTrue(playlist.waitForExistence(timeout: 10))
+        XCTAssertTrue(playlist.appears(within: 10))
         moveDownUntilFocused(app.cells.containing(.button, identifier: "playlist-demo-playlist").firstMatch)
         XCUIRemote.shared.press(.select)
 
         let play = app.buttons["Play The Great Adventure"]
-        XCTAssertTrue(play.waitForExistence(timeout: 5))
+        XCTAssertTrue(play.appears(within: 5))
         let menu = app.buttons["More options for The Great Adventure"]
         XCTAssertTrue(menu.exists)
         XCUIRemote.shared.press(.menu)
-        XCTAssertTrue(playlist.waitForExistence(timeout: 5))
+        XCTAssertTrue(playlist.appears(within: 5))
     }
 
     @MainActor
@@ -344,13 +348,13 @@ final class NavigationUITests: XCTestCase {
         app.launch()
 
         let server = app.buttons["confirmDiscoveredServerButton"]
-        XCTAssertTrue(server.waitForExistence(timeout: 10))
+        XCTAssertTrue(server.appears(within: 10))
         XCUIRemote.shared.press(.select)
 
         let setupMessage = app.staticTexts.matching(
             NSPredicate(format: "label CONTAINS 'finish its initial setup'")
         ).firstMatch
-        XCTAssertTrue(setupMessage.waitForExistence(timeout: 5))
+        XCTAssertTrue(setupMessage.appears(within: 5))
     }
 
     @MainActor
@@ -358,7 +362,7 @@ final class NavigationUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-ui-testing", "-ApplePersistenceIgnoreState", "YES"]
         app.launch()
-        XCTAssertTrue(app.buttons["confirmDiscoveredServerButton"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["confirmDiscoveredServerButton"].appears(within: 10))
         XCUIRemote.shared.press(.select)
         return app
     }
@@ -389,6 +393,7 @@ final class NavigationUITests: XCTestCase {
 
     @MainActor
     private func assertFocused(_ element: XCUIElement) {
+        if element.exists && element.hasFocus { return }
         let focused = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "hasFocus == true"),
             object: element
@@ -412,5 +417,13 @@ final class NavigationUITests: XCTestCase {
             XCUIRemote.shared.press(.up)
         }
         assertFocused(element)
+    }
+}
+
+private extension XCUIElement {
+    /// `waitForExistence` pauses for about a second even when the element is already there.
+    @MainActor
+    func appears(within timeout: TimeInterval) -> Bool {
+        exists || waitForExistence(timeout: timeout)
     }
 }
