@@ -623,8 +623,8 @@ final class AppState {
         )
     }
 
-    static func demoNextUpItem() -> JellyfinItem {
-        uiTestNextUpItem
+    static func demoEpisode(after item: JellyfinItem) -> JellyfinItem? {
+        item.id == uiTestNextUpItem.id ? demoFollowingEpisode : nil
     }
 
     func demoDetail(for item: JellyfinItem) -> JellyfinItem {
@@ -1001,6 +1001,21 @@ final class AppState {
             played: false,
             playedPercentage: 0
         )
+    )
+
+    private static let demoFollowingEpisode = JellyfinItem(
+        id: "demo-episode-2",
+        name: "The Road Ahead",
+        type: "Episode",
+        overview: "The story continues.",
+        productionYear: 2025,
+        seriesName: "The Great Story",
+        parentIndexNumber: 2,
+        indexNumber: 5,
+        runTimeTicks: 27_000_000_000,
+        imageTags: nil,
+        backdropImageTags: nil,
+        userData: nil
     )
 
     private static let uiTestSeries = JellyfinItem(

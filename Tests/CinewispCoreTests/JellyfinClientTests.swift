@@ -400,7 +400,6 @@ struct JellyfinClientTests {
             overview: nil,
             productionYear: nil,
             seriesName: "Show",
-            seriesID: "series-id",
             runTimeTicks: nil,
             imageTags: nil,
             backdropImageTags: nil,
@@ -408,6 +407,28 @@ struct JellyfinClientTests {
         )
         #expect(try await client.nextEpisode(after: currentEpisode)?.name == "Next Episode")
         #expect(try await client.item(id: "movie-id").duration == "12m")
+    }
+
+    @Test(arguments: [true, false])
+    func findsTheEpisodeAfterTheCurrentOne(hasFollowingEpisode: Bool) async throws {
+        URLProtocolStub.handler = { request in
+            #expect(request.url?.path == "/Shows/series-id/Episodes")
+            #expect(request.url?.query()?.contains("startItemId=episode-1") == true)
+            let following = hasFollowingEpisode ? #",{"Id":"episode-2","Name":"Second","Type":"Episode"}"# : ""
+            return response(
+                to: request,
+                json: #"{"Items":[{"Id":"episode-1","Name":"First","Type":"Episode"}\#(following)],"TotalRecordCount":2}"#
+            )
+        }
+        defer { URLProtocolStub.handler = nil }
+
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+        let current = JellyfinItem(
+            id: "episode-1", name: "First", type: "Episode", overview: nil,
+            productionYear: nil, seriesID: "series-id", runTimeTicks: nil,
+            imageTags: nil, backdropImageTags: nil, userData: nil
+        )
+        #expect(try await client.nextEpisode(after: current)?.id == (hasFollowingEpisode ? "episode-2" : nil))
     }
 
     @Test
