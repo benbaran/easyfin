@@ -93,11 +93,8 @@ struct PlaylistView: View {
                         isConfirmingDelete = true
                     }
                 } label: {
-                    Image(systemName: "ellipsis")
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
+                    Label("Playlist options", systemImage: "ellipsis")
                 }
-                .accessibilityLabel("Playlist options")
                 .accessibilityIdentifier("playlist-actions")
             }
         }
