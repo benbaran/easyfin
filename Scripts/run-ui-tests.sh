@@ -7,11 +7,20 @@ tvos_simulator="$2"
 derived_data="$3"
 mode="${4:-all}"
 action="${5:-test}"
-if [[ $# -gt 5 ]] || [[ "$mode" != all && "$mode" != ios && "$mode" != ios-long &&
-    "$mode" != ios-rest && "$mode" != ipad && "$mode" != tvos ]] ||
+if [[ $# -gt 5 ]] || [[ "$mode" != all && "$mode" != ios && "$mode" != ios-1 &&
+    "$mode" != ios-2 && "$mode" != ios-rest && "$mode" != ipad && "$mode" != tvos ]] ||
     [[ "$action" != test && "$action" != build-for-testing && "$action" != test-without-building ]]; then
-    echo "Usage: $0 IOS_SIMULATOR TVOS_SIMULATOR DERIVED_DATA [all|ios|ios-long|ios-rest|ipad|tvos] [test|build-for-testing|test-without-building]" >&2
+    echo "Usage: $0 IOS_SIMULATOR TVOS_SIMULATOR DERIVED_DATA [all|ios|ios-1|ios-2|ios-rest|ipad|tvos] [test|build-for-testing|test-without-building]" >&2
     exit 1
+fi
+ios_destination="id=$ios_simulator"
+tvos_destination="id=$tvos_simulator"
+architecture_args=()
+if [[ "$action" == build-for-testing ]]; then
+    # Building doesn't need a running simulator, only this machine's processor type.
+    ios_destination="generic/platform=iOS Simulator"
+    tvos_destination="generic/platform=tvOS Simulator"
+    architecture_args=("ARCHS=$(uname -m)")
 fi
 ios_pid=""
 tvos_pid=""
@@ -31,11 +40,14 @@ if [[ -n "${CINEWISP_UI_TEST_RESULTS_DIR:-}" ]]; then
 fi
 
 run_ios() {
-    # Recorded durations balance these classes with the complementary shard.
-    # New classes run in the complementary shard automatically.
-    local -a long_tests=(
+    # Recorded durations balance these groups. Everything not listed, including new tests, runs in ios-rest.
+    local -a group_1=(
         CinewispUITests/ConnectionUITests
+        CinewispUITests/ProfileUITests/testCancellingProfileSetupKeepsCurrentProfileDuringQuickConnect
+    )
+    local -a group_2=(
         CinewispUITests/LibraryUITests
+        CinewispUITests/ProfileUITests/testCancellingProfileSetupStopsPendingPasswordSignIn
     )
     local -a selections=()
     local -a result_args=()
@@ -59,14 +71,18 @@ run_ios() {
             echo "No iPad UI tests were found." >&2
             exit 1
         fi
-    elif [[ "$mode" == ios-long ]]; then
-        for test_id in "${long_tests[@]}"; do
+    elif [[ "$mode" == ios-1 ]]; then
+        for test_id in "${group_1[@]}"; do
+            selections+=("-only-testing:$test_id")
+        done
+    elif [[ "$mode" == ios-2 ]]; then
+        for test_id in "${group_2[@]}"; do
             selections+=("-only-testing:$test_id")
         done
     else
         selections+=("-only-testing:CinewispTests" "-only-testing:CinewispUITests")
         if [[ "$mode" == ios-rest ]]; then
-            for test_id in "${long_tests[@]}"; do
+            for test_id in "${group_1[@]}" "${group_2[@]}"; do
                 selections+=("-skip-testing:$test_id")
             done
         fi
@@ -76,12 +92,13 @@ run_ios() {
         -project Cinewisp.xcodeproj \
         -scheme Cinewisp \
         -configuration Debug \
-        -destination "id=$ios_simulator" \
+        -destination "$ios_destination" \
         -derivedDataPath "$derived_data/ios" \
         "$action" \
         -showBuildTimingSummary \
         "${selections[@]}" \
         ${result_args[@]+"${result_args[@]}"} \
+        ${architecture_args[@]+"${architecture_args[@]}"} \
         CODE_SIGNING_ALLOWED=NO \
         COMPILER_INDEX_STORE_ENABLE=NO
 }
@@ -95,12 +112,13 @@ run_tvos() {
         -project Cinewisp.xcodeproj \
         -scheme CinewispTV \
         -configuration Debug \
-        -destination "id=$tvos_simulator" \
+        -destination "$tvos_destination" \
         -derivedDataPath "$derived_data/tvos" \
         "$action" \
         -showBuildTimingSummary \
         "-only-testing:CinewispTVUITests${CINEWISP_UI_TEST:+/$CINEWISP_UI_TEST}" \
         ${result_args[@]+"${result_args[@]}"} \
+        ${architecture_args[@]+"${architecture_args[@]}"} \
         CODE_SIGNING_ALLOWED=NO \
         COMPILER_INDEX_STORE_ENABLE=NO
 }

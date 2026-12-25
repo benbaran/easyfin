@@ -5,33 +5,27 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 checker="$repo_root/Scripts/check-validation-results.sh"
 
-bash "$checker" false success skipped success success success success success success pull_request >/dev/null
-bash "$checker" false success skipped success success success success success skipped schedule >/dev/null
-bash "$checker" true success success skipped skipped skipped skipped skipped skipped pull_request >/dev/null
-for results in \
-    "false failure skipped success success success success success success pull_request" \
-    "false success success success success success success success success pull_request" \
-    "false success skipped failure success success success success success pull_request" \
-    "false success skipped success cancelled success success success success pull_request" \
-    "false success skipped success success skipped success success success pull_request" \
-    "false success skipped success success success failure success success pull_request" \
-    "false success skipped success success success success failure success pull_request" \
-    "false success skipped success success success success skipped success pull_request" \
-    "true success failure skipped skipped skipped skipped skipped skipped pull_request" \
-    "true success skipped skipped skipped skipped skipped skipped skipped pull_request" \
-    "true success success failure skipped skipped skipped skipped skipped pull_request" \
-    "true success success skipped cancelled skipped skipped skipped skipped pull_request" \
-    "true success success skipped skipped success skipped skipped skipped pull_request" \
-    "true success success skipped skipped skipped failure skipped skipped pull_request" \
-    "true success success skipped skipped skipped skipped success skipped pull_request" \
-    "false success skipped success success success success success skipped pull_request" \
-    "false success skipped success success success success success failure pull_request" \
-    "false success skipped success success success success success failure schedule" \
-    "true success success skipped skipped skipped skipped skipped success pull_request" \
-    "invalid success skipped success success success success success success pull_request"; do
-    read -r mode changes docs core ios_long ios_rest tvos release smoke event <<<"$results"
-    if bash "$checker" "$mode" "$changes" "$docs" "$core" "$ios_long" "$ios_rest" "$tvos" "$release" "$smoke" "$event" >/dev/null 2>&1; then
-        echo "Expected validation to reject: $results" >&2
+pull_request="false success skipped success success success success success success success skipped pull_request"
+nightly="false success skipped success success success success success success skipped success schedule"
+docs_only="true success success skipped skipped skipped skipped skipped skipped skipped skipped pull_request"
+for results in "$pull_request" "$nightly" "${nightly/schedule/workflow_dispatch}" "$docs_only"; do
+    read -r -a arguments <<<"$results"
+    bash "$checker" "${arguments[@]}" >/dev/null
+    # Any other result for any job must be rejected.
+    for index in {1..10}; do
+        for result in success failure cancelled skipped; do
+            [[ "${arguments[index]}" == "$result" ]] && continue
+            changed=("${arguments[@]}")
+            changed[index]="$result"
+            if bash "$checker" "${changed[@]}" >/dev/null 2>&1; then
+                echo "Expected validation to reject: ${changed[*]}" >&2
+                exit 1
+            fi
+        done
+    done
+    arguments[0]=invalid
+    if bash "$checker" "${arguments[@]}" >/dev/null 2>&1; then
+        echo "Expected validation to reject an unknown kind of change." >&2
         exit 1
     fi
 done
@@ -65,14 +59,15 @@ abort "Nightly validation must cover the release toolchain" unless workflow.fetc
 abort "Merged code was already validated on its pull request" if workflow.fetch(true).key?("push")
 abort "Pull requests must include an Xcode 27 smoke test" unless jobs.fetch("smoke")["runs-on"] == "xcode-27"
 abort "Release archives must use the Xcode 27 runner" unless jobs.fetch("release")["runs-on"] == "xcode-27"
-{ "ios_long" => "ios-long", "ios_rest" => "ios-rest", "tvos" => "tvos" }.each do |name, mode|
+{ "ios_1" => "ios-1", "ios_2" => "ios-2", "ios_rest" => "ios-rest", "ipad" => "ipad", "tvos" => "tvos",
+  "smoke" => "ios" }.each do |name, mode|
   job = jobs.fetch(name)
   steps = job.fetch("steps")
-  unless job["runs-on"] == "${{ needs.changes.outputs.ui_runner }}" &&
-      job.dig("env", "DEVELOPER_DIR") == "${{ needs.changes.outputs.ui_developer_dir }}"
+  unless name == "smoke" || (job["runs-on"] == "${{ needs.changes.outputs.ui_runner }}" &&
+      job.dig("env", "DEVELOPER_DIR") == "${{ needs.changes.outputs.ui_developer_dir }}")
     abort "#{name}: runner and Xcode must come from the same UI test environment"
   end
-  phases = %w[prepare build test privacy].map do |phase|
+  phases = %w[build prepare test privacy].map do |phase|
     step = steps.find { |item| item["run"] == "./Scripts/validate.sh #{mode} #{phase}" }
     abort "#{name}: missing #{phase} validation step" unless step
     abort "#{name}: #{phase} must not skip or ignore failure" if step["if"] || step["continue-on-error"]
@@ -94,8 +89,9 @@ abort "Release archives must use the Xcode 27 runner" unless jobs.fetch("release
   upload = steps.find { |step| step["uses"].to_s.start_with?("actions/upload-artifact@") }
   abort "#{name}: retain results after any phase failure" unless upload && upload["if"] == "failure()"
 end
-ipad = jobs.fetch("ios_long").fetch("steps").find { |step| step["run"].to_s.include?("./Scripts/validate.sh ipad") }
-unless ipad && ipad["if"] == "github.event_name != 'pull_request'" && !ipad["continue-on-error"]
+ipad = jobs.fetch("ipad")
+unless ipad["if"] == "needs.changes.outputs.docs_only == 'false' && github.event_name != 'pull_request'" &&
+    !ipad["continue-on-error"]
   abort "iPad-only UI tests must run, and be able to fail, outside pull requests"
 end
 RUBY

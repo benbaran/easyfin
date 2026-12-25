@@ -207,6 +207,7 @@ before changing behavior. Work already planned in other phases is not repeated h
 - [ ] Get the full UI suite passing on the Xcode 27 simulators used by nightly and manual validation.
 - [x] Open or update an issue automatically when nightly validation fails, and close it after a nightly run passes.
 - [x] Add a small Xcode 27 UI smoke test to pull requests, which otherwise run UI tests with Xcode 16.4 and iOS/tvOS 18.5.
+- [x] Shorten validation without dropping tests: a separate iPad job, three iPhone test groups, and building before the simulator starts.
 - [ ] Automate signed TestFlight uploads, including entitlement and embedded-profile checks.
   - [x] Add a TestFlight workflow that signs, checks, uploads, and publishes release notes. The signing and checking steps were verified locally for Apple TV.
   - [ ] Add the signing details described in the README, then verify the first upload for each platform.
