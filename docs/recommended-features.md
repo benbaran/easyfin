@@ -119,7 +119,7 @@ the items that need confirmation first.
 - [x] Make nightly Xcode 27 UI failures visible
 - [ ] Automate TestFlight uploads and build numbers
 - [x] End server sessions at sign-out
-- [ ] Enable GitHub security features
+- [x] Enable GitHub security features
 - [x] Load large libraries in pages
 - [x] Cache artwork
 - [x] Make player and app-state logic easier to test

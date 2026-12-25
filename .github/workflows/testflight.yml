@@ -1,0 +1,89 @@
+name: TestFlight
+
+# Started by hand from the Actions tab. README.md explains the one-time setup.
+on:
+  workflow_dispatch:
+    inputs:
+      platforms:
+        description: Apps to upload
+        type: choice
+        options: [both, ios, tvos]
+        default: both
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    name: Upload (${{ matrix.platform }})
+    if: github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: ${{ fromJSON(inputs.platforms == 'both' && '["ios", "tvos"]' || format('["{0}"]', inputs.platforms)) }}
+    runs-on: xcode-27
+    environment: testflight
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      PLATFORM: ${{ matrix.platform }}
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Choose where signing details go
+        run: |
+          echo "SIGNING_KEYCHAIN=$RUNNER_TEMP/cinewisp-signing.keychain-db" >> "$GITHUB_ENV"
+          echo "APP_STORE_CONNECT_KEY_FILE=$RUNNER_TEMP/app-store-connect.p8" >> "$GITHUB_ENV"
+      - name: Prepare signing
+        env:
+          DISTRIBUTION_CERTIFICATE: ${{ secrets.DISTRIBUTION_CERTIFICATE }}
+          DISTRIBUTION_CERTIFICATE_PASSWORD: ${{ secrets.DISTRIBUTION_CERTIFICATE_PASSWORD }}
+          APP_STORE_CONNECT_KEY: ${{ secrets.APP_STORE_CONNECT_KEY }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          (umask 077; printf '%s\n' "$APP_STORE_CONNECT_KEY" > "$APP_STORE_CONNECT_KEY_FILE")
+          bash ./Scripts/install-signing.sh "$PLATFORM" "$SIGNING_KEYCHAIN"
+      - name: Build and check the signed app
+        run: bash ./Scripts/archive-for-testflight.sh "$PLATFORM" "$RUNNER_TEMP/signed"
+      - name: Upload to TestFlight
+        env:
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          package=("$RUNNER_TEMP"/signed/*.ipa)
+          for action in --validate-app --upload-package; do
+            xcrun altool "$action" "${package[0]}" --api-key "$APP_STORE_CONNECT_KEY_ID" \
+              --api-issuer "$APP_STORE_CONNECT_ISSUER_ID" --p8-file-path "$APP_STORE_CONNECT_KEY_FILE"
+          done
+      - name: Remove signing details
+        if: always()
+        run: |
+          security delete-keychain "$SIGNING_KEYCHAIN" || true
+          rm -f "$APP_STORE_CONNECT_KEY_FILE"
+
+  publish:
+    name: Tag and publish notes
+    needs: upload
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(sed -n 's/.*MARKETING_VERSION = \(.*\);/\1/p' Cinewisp.xcodeproj/project.pbxproj | sort -u)"
+          bash ./Scripts/publish-release.sh "$version" "$(bash ./Scripts/build-number.sh)"

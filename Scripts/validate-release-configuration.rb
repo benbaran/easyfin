@@ -28,6 +28,14 @@ def image(path, width, height, opaque: false)
 end
 
 objects = plist(File.join(root, "Cinewisp.xcodeproj/project.pbxproj")).fetch("objects")
+project = objects.values.find { |object| object["isa"] == "PBXProject" }
+shared = objects.fetch(project.fetch("buildConfigurationList")).fetch("buildConfigurations").map do |identifier|
+  objects.fetch(identifier).fetch("buildSettings").values_at("MARKETING_VERSION", "CURRENT_PROJECT_VERSION")
+end
+check(
+  shared.uniq.length == 1 && shared.first.first.to_s.match?(/\A\d+(\.\d+){1,2}\z/) && shared.first.last,
+  "The project must set one MARKETING_VERSION and CURRENT_PROJECT_VERSION for every configuration."
+)
 teams = []
 %w[Cinewisp CinewispTV CinewispTopShelf].each do |name|
   target = objects.values.find { |object| object["isa"] == "PBXNativeTarget" && object["name"] == name }
@@ -51,6 +59,12 @@ teams = []
     check(
       info["CFBundleDisplayName"] == display_name,
       "#{label} must use #{display_name} as its display name."
+    )
+    check(
+      info["CFBundleShortVersionString"] == "$(MARKETING_VERSION)" &&
+        info["CFBundleVersion"] == "$(CURRENT_PROJECT_VERSION)" &&
+        !settings.key?("MARKETING_VERSION") && !settings.key?("CURRENT_PROJECT_VERSION"),
+      "#{label} must use the version and build number shared by the whole project."
     )
     teams << team
     if name != "Cinewisp"

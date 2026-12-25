@@ -117,6 +117,31 @@ The iOS app, Apple TV app, and Top Shelf extension include privacy manifests for
 
 These API declarations do not complete App Store privacy disclosures. Before submission, review data sent to the user's media server and complete App Store Connect's privacy questions. Distribution signing, physical-device testing, store assets, and working App Review access are still required. See [Apple's privacy manifest guidance](https://developer.apple.com/documentation/bundleresources/privacy-manifest-files).
 
+### Versions and release notes
+
+The version is set once, as `MARKETING_VERSION` in the project's build settings, and shared by both apps and the Top Shelf extension. Local builds use build number 1. Builds for TestFlight use `Scripts/build-number.sh`, which counts the changes on `main`, so numbers only grow and can be traced to a commit.
+
+After a build is uploaded, `Scripts/publish-release.sh VERSION BUILD` tags its commit (for example, `v1.0-120`) and publishes a GitHub prerelease listing the pull requests since the previous one. Dependency updates are left out of the notes.
+
+### TestFlight uploads
+
+The **TestFlight** workflow, started by hand from the Actions tab, builds `main` for iPhone, iPad, and Apple TV, confirms that the exported apps are signed for the App Store with the right profiles and App Groups, uploads them, and publishes release notes. It needs this one-time setup:
+
+1. In the Apple Developer account, create an App Store Connect profile named `Cinewisp iOS App Store` for `io.github.benbaran.easyfin`, using the Apple Distribution certificate. The two Apple TV profiles named below already exist.
+2. In App Store Connect, under **Users and Access → Integrations**, create a team API key with the App Manager role and download it.
+3. In Keychain Access, export the Apple Distribution certificate with its private key as a `.p12` file with a password.
+4. Add the secrets to the repository's `testflight` environment. Each command without a file asks for the value:
+
+```sh
+base64 -i distribution.p12 | gh secret set DISTRIBUTION_CERTIFICATE --env testflight
+gh secret set DISTRIBUTION_CERTIFICATE_PASSWORD --env testflight
+gh secret set APP_STORE_CONNECT_KEY --env testflight < AuthKey_XXXXXXXXXX.p8
+gh secret set APP_STORE_CONNECT_KEY_ID --env testflight
+gh secret set APP_STORE_CONNECT_ISSUER_ID --env testflight
+```
+
+Then delete the exported `.p12` file. Never put these files in the repository. To build and check a signed package on a Mac that already has the certificate and profiles, without uploading it, run `bash Scripts/archive-for-testflight.sh tvos /path/to/output` (or `ios`).
+
 ### Signing and icons
 
 The Cinewisp App Store Connect record includes iOS and tvOS under `io.github.benbaran.easyfin`. Both app targets use that identifier for one listing; the embedded Top Shelf extension uses `io.github.benbaran.easyfin.topshelf`. Apple requires the extension identifier to add exactly one component to its parent; the former `.tv.topshelf` suffix cannot install under the shared app identifier. The corrected extension is registered and its existing App Group association has been verified. A usable Apple Distribution identity and local App Store exports for both platforms have been verified, including the signed Apple TV app and Top Shelf App Group entitlements and their provisioning profiles. Upload, App Store Connect validation, and physical-device testing remain unverified.

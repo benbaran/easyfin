@@ -43,6 +43,15 @@ plutil -remove objects.900000000000000000000009.buildSettings.DEVELOPMENT_TEAM \
     "$fixture/Cinewisp.xcodeproj/project.pbxproj"
 expect_failure "CinewispTopShelf Debug must have a signing team."
 
+prepare_case own-version
+plutil -replace objects.900000000000000000000004.buildSettings.MARKETING_VERSION \
+    -string 2.0 "$fixture/Cinewisp.xcodeproj/project.pbxproj"
+expect_failure "CinewispTV Release must use the version and build number shared by the whole project."
+
+prepare_case fixed-build-number
+plutil -replace CFBundleVersion -string 7 "$fixture/CinewispTopShelf/Info.plist"
+expect_failure "CinewispTopShelf Debug must use the version and build number shared by the whole project."
+
 prepare_case mismatched-team
 plutil -replace objects.900000000000000000000004.buildSettings.DEVELOPMENT_TEAM \
     -string DIFFERENT "$fixture/Cinewisp.xcodeproj/project.pbxproj"
