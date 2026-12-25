@@ -809,7 +809,7 @@ struct PlayerView: View {
                     }
                 }
 
-                Menu("Subtitles") {
+                Menu("Subtitle Style") {
                     ForEach(SubtitleAppearance.allCases) { appearance in
                         Button {
                             updateSubtitleAppearance(appearance)
