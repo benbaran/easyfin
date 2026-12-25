@@ -180,6 +180,13 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
             : "\(remainingMinutes)m left"
     }
 
+    /// The line under the title on the lock screen and in Control Center.
+    public var nowPlayingArtist: String? {
+        guard type == "Audio" else { return episodeLabel }
+        guard let artists, !artists.isEmpty else { return nil }
+        return artists.joined(separator: ", ")
+    }
+
     /// The symbol shown when an item has no picture.
     public var placeholderSymbol: String {
         switch type {

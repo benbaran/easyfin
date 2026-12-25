@@ -469,6 +469,21 @@ struct JellyfinClientTests {
     }
 
     @Test
+    func describesSongsAndEpisodesOnTheLockScreen() {
+        func item(type: String, seriesName: String? = nil, artists: [String]? = nil) -> JellyfinItem {
+            JellyfinItem(
+                id: "id", name: "Name", type: type, overview: nil, productionYear: nil,
+                seriesName: seriesName, artists: artists, runTimeTicks: nil,
+                imageTags: nil, backdropImageTags: nil, userData: nil
+            )
+        }
+        #expect(item(type: "Audio", artists: ["One", "Two"]).nowPlayingArtist == "One, Two")
+        #expect(item(type: "Audio", artists: []).nowPlayingArtist == nil)
+        #expect(item(type: "Episode", seriesName: "Show").nowPlayingArtist == "Show")
+        #expect(item(type: "Movie").nowPlayingArtist == nil)
+    }
+
+    @Test
     func updatesUserStateAndLoadsRelatedItems() async throws {
         URLProtocolStub.handler = { request in
             switch request.url?.path {

@@ -199,7 +199,7 @@ before changing behavior. Work already planned in other phases is not repeated h
 - [x] Show a placeholder when artwork is missing or fails to load, instead of an endless spinner; use an item's main picture when it has no wide artwork.
 - [x] Name the subtitle appearance menu "Subtitle Style" so it is distinct from the subtitle language menu.
 - [x] Label recap and preview skip buttons accurately instead of "Skip Intro".
-- [ ] Describe songs as music on the lock screen, with artist and next/previous controls.
+- [x] Describe songs as music on the lock screen, with artist, album, and next/previous controls. Physical-device appearance still needs verification.
 
 ### CI and release automation
 
