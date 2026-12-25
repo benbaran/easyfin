@@ -30,7 +30,12 @@ final class AppState {
         makeClient: @escaping @MainActor (JellyfinSession) -> JellyfinClient = { JellyfinClient(session: $0) }
     ) {
         servers = ServerFinder(defaults: defaults)
-        account = AccountModel(credentialStore: credentialStore, servers: servers, makeClient: makeClient)
+        account = AccountModel(
+            credentialStore: credentialStore,
+            servers: servers,
+            recentSearches: RecentSearchesStore(defaults: defaults),
+            makeClient: makeClient
+        )
         playlists = PlaylistsModel(account: account)
         home = HomeModel(account: account, playlists: playlists)
         account.onChange = { [weak self] in

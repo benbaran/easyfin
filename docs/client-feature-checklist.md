@@ -41,7 +41,7 @@ This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, a
 - [x] Add Picture-in-Picture on supported iOS and iPadOS devices.
 - [x] Add Now Playing metadata and lock-screen/Control Center remote commands.
 - [x] Integrate Siri Remote media controls and focus behavior.
-- [x] Add tvOS Top Shelf Continue Watching and Next Up content with direct playback.
+- [x] Add tvOS Top Shelf Continue Watching and Next Up content with direct playback, or recently added videos when there is nothing to continue.
 - [ ] Respect iOS background-audio rules for audio playback.
 - [ ] Polish iPad split view, multitasking, and Stage Manager layouts.
 - [ ] Add localization infrastructure and accessibility review.
@@ -245,12 +245,12 @@ before changing behavior. Work already planned in other phases is not repeated h
 
 ### Feature additions
 
-- [x] Search as the user types, cancel outdated requests, and group results by type. Show suggestions before typing.
-- [x] Automatically play the next episode after a short countdown, with a setting to turn it off.
+- [x] Search as the user types, cancel outdated requests, and group results by type. Show suggestions and each profile's last five searches before typing.
+- [x] Automatically play the next episode after a 15-second countdown, with a setting to turn it off.
 - [x] Remember preferred audio and subtitle languages.
 - [x] Offer plain-language video quality choices: Automatic, Save Data, and Best. Cellular behavior still needs verification on a physical device.
 - [x] Show album artwork in music lists, the music player, and lock screen details.
-- [x] Add a mini player for browsing while listening on iPhone and iPad. On Apple TV, closing the player still stops music.
+- [x] Add a mini player for browsing while listening on iPhone and iPad, attached to the tab bar on iOS 26.1 and later. On Apple TV, closing the player still stops music.
 
 ## MVP App Store submission checklist
 

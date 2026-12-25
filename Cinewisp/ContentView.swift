@@ -49,6 +49,7 @@ struct ContentView: View {
                     .tabItem { Label("Profile", systemImage: "person.crop.circle") }
 #endif
         }
+        .systemMiniPlayer(for: appState)
         .onOpenURL { url in
             Task { await appState.open(url) }
         }

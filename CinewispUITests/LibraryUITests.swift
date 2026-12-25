@@ -321,6 +321,35 @@ final class LibraryUITests: UITestCase {
         XCTAssertTrue(app.buttons["moreItemActionsButton"].appears(within: 5))
     }
 
+    @MainActor
+    func testRecentSearchesCanBeRepeatedAndCleared() {
+        let app = launchApp(signedIn: true)
+        XCTAssertTrue(app.buttons["continue-watching-demo-movie"].appears(within: 10))
+        app.tabBars.buttons["Search"].tap()
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.appears(within: 5))
+        typeText("great adv", into: field, app: app)
+        let result = app.buttons["search-result-demo-movie"]
+        XCTAssertTrue(result.appears(within: 5))
+        result.tap()
+        XCTAssertTrue(app.buttons["moreItemActionsButton"].appears(within: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(result.appears(within: 5))
+        field.tap()
+        app.buttons["Clear text"].tap()
+
+        let recent = app.buttons["recent-search-The Great Adventure"]
+        XCTAssertTrue(recent.appears(within: 5))
+        recent.tap()
+        XCTAssertTrue(result.appears(within: 5))
+        field.tap()
+        app.buttons["Clear text"].tap()
+        let clear = app.buttons["clearRecentSearchesButton"]
+        XCTAssertTrue(clear.appears(within: 5))
+        clear.tap()
+        XCTAssertFalse(recent.exists)
+    }
+
     /// Very large text once broke names into single letters.
     @MainActor
     func testProfileNamesStayWholeAtLargestTextSize() {

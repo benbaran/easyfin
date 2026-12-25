@@ -400,9 +400,25 @@ final class NavigationUITests: XCTestCase {
     }
 
     @MainActor
-    private func launchSignedInApp() -> XCUIApplication {
+    func testRecentSearchesComeBeforeTheClearButton() throws {
+        let searches = ["http://jellyfin.test:8096|ui-test-user": ["The Great Adventure", "comedy"]]
+        let saved = try JSONEncoder().encode(searches).map { String(format: "%02x", $0) }.joined()
+        let app = launchSignedInApp(extraArguments: ["-easyfin.recentSearches", "<\(saved)>"])
+        XCTAssertTrue(app.buttons["continue-watching-demo-movie"].appears(within: 10))
+        focusHomeTab(in: app)
+        for _ in 0..<3 { XCUIRemote.shared.press(.right) }
+        assertFocused(app.buttons["Search"])
+        let search = app.buttons["recent-search-The Great Adventure"]
+        XCTAssertTrue(search.appears(within: 5))
+        moveDownUntilFocused(search)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.buttons["search-result-demo-movie"].appears(within: 5))
+    }
+
+    @MainActor
+    private func launchSignedInApp(extraArguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-ui-testing", "-ApplePersistenceIgnoreState", "YES"]
+        app.launchArguments = ["-ui-testing", "-ApplePersistenceIgnoreState", "YES"] + extraArguments
         app.launch()
         let server = app.buttons["confirmDiscoveredServerButton"]
         XCTAssertTrue(server.appears(within: 10))

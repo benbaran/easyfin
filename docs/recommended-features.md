@@ -45,7 +45,7 @@ This document is the short, prioritized product roadmap for Cinewisp. For detail
 ## Apple TV polish
 
 - [ ] Quick Connect as the complete default login flow
-- [x] tvOS Top Shelf Continue Watching and Next Up
+- [x] tvOS Top Shelf Continue Watching and Next Up, or recently added videos when there is nothing to continue
 - [x] Siri Remote playback, seeking, timeline, and focus feedback
 - [x] Frame-rate matching, next-episode prompts, and reconnect status
 - [x] Large profile and server tiles
@@ -126,7 +126,7 @@ the items that need confirmation first.
 - [x] Load large libraries in pages
 - [x] Cache artwork
 - [x] Make player and app-state logic easier to test
-- [x] Search as you type, with suggestions before typing
+- [x] Search as you type, with suggestions and recent searches before typing
 - [x] Play the next episode automatically, with an off switch
 - [x] Remember language choices
 - [x] Simple video quality choices

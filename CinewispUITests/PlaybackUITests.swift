@@ -204,7 +204,7 @@ final class PlaybackUITests: UITestCase {
 
         finishVideo(in: app)
         XCTAssertTrue(app.staticTexts["autoplay-countdown"].appears(within: 5))
-        XCTAssertTrue(app.staticTexts["The Great Story · S2 E5"].appears(within: 20))
+        XCTAssertTrue(app.staticTexts["The Great Story · S2 E5"].appears(within: 25))
     }
 
     @MainActor

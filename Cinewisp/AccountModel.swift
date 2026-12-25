@@ -15,6 +15,7 @@ final class AccountModel {
 
     private let credentialStore: CredentialStore
     private let servers: ServerFinder
+    private let recentSearches: RecentSearchesStore
     private let makeClient: @MainActor (JellyfinSession) -> JellyfinClient
     /// Clears what belonged to the previous profile.
     @ObservationIgnored var onChange: @MainActor () -> Void = {}
@@ -22,10 +23,12 @@ final class AccountModel {
     init(
         credentialStore: CredentialStore,
         servers: ServerFinder,
+        recentSearches: RecentSearchesStore,
         makeClient: @escaping @MainActor (JellyfinSession) -> JellyfinClient
     ) {
         self.credentialStore = credentialStore
         self.servers = servers
+        self.recentSearches = recentSearches
         self.makeClient = makeClient
         if let samples = AppState.samples {
             if let session = samples.initialSession {
@@ -43,6 +46,21 @@ final class AccountModel {
 
     var client: JellyfinClient? {
         session.map(makeClient)
+    }
+
+    /// What the current profile looked for lately, newest first.
+    var searches: [String] {
+        session.map { recentSearches.searches(forProfile: SavedProfile.identifier(for: $0)) } ?? []
+    }
+
+    func rememberSearch(_ search: String) {
+        guard let session else { return }
+        recentSearches.remember(search, forProfile: SavedProfile.identifier(for: session))
+    }
+
+    func clearSearches() {
+        guard let session else { return }
+        recentSearches.removeSearches(forProfile: SavedProfile.identifier(for: session))
     }
 
     func signIn(server: String, username: String, password: String) async throws {
@@ -157,6 +175,7 @@ final class AccountModel {
             Task { await ArtworkCache.shared.removePictures(forProfile: profile.id) }
             savedProfiles = try credentialStore.loadProfiles()
         }
+        recentSearches.removeSearches(forProfile: profile.id)
         didChange()
     }
 
@@ -168,6 +187,7 @@ final class AccountModel {
             Task { await ArtworkCache.shared.removeAll() }
             session = nil
             savedProfiles = []
+            recentSearches.removeAll()
             didChange()
         } catch {
             errorMessage = UserFacingError.message(for: error)
@@ -194,6 +214,7 @@ final class AccountModel {
         guard let expiredSession = session else { return }
         let profileID = SavedProfile.identifier(for: expiredSession)
         session = nil
+        recentSearches.removeSearches(forProfile: profileID)
         Task { await ArtworkCache.shared.removePictures(forProfile: profileID) }
         didChange()
         errorMessage = Self.sessionExpiredMessage

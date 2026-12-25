@@ -47,6 +47,19 @@ struct TopShelfStoreTests {
     }
 
     @Test
+    func loadsSnapshotsSavedBeforeRecentlyAddedExisted() throws {
+        let suite = "TopShelfStoreTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let saved = #"{"profileID":"ana","continueWatching":[],"nextUp":[]}"#
+        defaults.set(Data(saved.utf8), forKey: "easyfin.topShelf.snapshot.v1")
+
+        let snapshot = try #require(TopShelfStore(defaults: defaults, imageDirectory: nil).load())
+        #expect(snapshot.profileID == "ana")
+        #expect(snapshot.recentlyAdded == nil)
+    }
+
+    @Test
     func deepLinkRoundTripsProfileAndItem() throws {
         let url = try #require(TopShelfDeepLink.playbackURL(
             profileID: "https://home.example|viewer",
