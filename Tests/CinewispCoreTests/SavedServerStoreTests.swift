@@ -49,7 +49,6 @@ struct SavedServerStoreTests {
         defaults.set(true, forKey: "easyfin.initialDiscoveryAttempted.v2")
 
         #expect(store.load() == [server])
-        #expect(!store.shouldAttemptInitialDiscovery())
     }
 
     @Test
@@ -103,26 +102,6 @@ struct SavedServerStoreTests {
         let saved = try #require(store.load().first)
         #expect(saved.name == "Renamed")
         #expect(saved.lastConnected == connectedAt)
-    }
-
-    @Test
-    func attemptsInitialDiscoveryOnlyOnce() {
-        let (store, suiteName) = makeStore()
-        defer { UserDefaults.standard.removePersistentDomain(forName: suiteName) }
-
-        #expect(store.shouldAttemptInitialDiscovery())
-        store.markInitialDiscoveryAttempted()
-        #expect(!store.shouldAttemptInitialDiscovery())
-    }
-
-    @Test
-    func retriesInitialDiscoveryAfterDiscoveryUpgrade() throws {
-        let (store, suiteName) = makeStore()
-        defer { UserDefaults.standard.removePersistentDomain(forName: suiteName) }
-        let defaults = try #require(UserDefaults(suiteName: suiteName))
-        defaults.set(true, forKey: "easyfin.initialDiscoveryAttempted")
-
-        #expect(store.shouldAttemptInitialDiscovery())
     }
 
     private func makeStore() -> (SavedServerStore, String) {

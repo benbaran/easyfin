@@ -3,7 +3,6 @@ import Foundation
 public final class SavedServerStore: @unchecked Sendable {
     private let defaults: UserDefaults
     private let key = "easyfin.savedServers"
-    private let firstDiscoveryKey = "easyfin.initialDiscoveryAttempted.v2"
 
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -41,14 +40,6 @@ public final class SavedServerStore: @unchecked Sendable {
 
     public func forget(_ server: SavedServer) {
         save(load().filter { $0.id != server.id })
-    }
-
-    public func shouldAttemptInitialDiscovery() -> Bool {
-        !defaults.bool(forKey: firstDiscoveryKey)
-    }
-
-    public func markInitialDiscoveryAttempted() {
-        defaults.set(true, forKey: firstDiscoveryKey)
     }
 
     private func save(_ servers: [SavedServer]) {
