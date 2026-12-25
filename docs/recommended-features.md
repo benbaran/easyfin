@@ -160,6 +160,7 @@ in order and update it as work is verified.
   - [x] Align project, target, scheme, module, folder, demo, and validation names with Cinewisp without changing Apple identifiers or saved-storage keys
   - [x] Configure and check consistent automatic signing and app/extension App Groups against shared storage
   - [x] Supply and check the iOS store icon, Apple TV home-icon layers at 1x/2x, and 1280×768 Apple TV store-icon layers
+  - [x] Supply and check the Top Shelf pictures and the extension's required `arm64` capability, which App Store Connect validation rejected as missing; signed builds of both apps then passed Apple's validation
   - [x] Verify the registered shared app identifier and one Cinewisp App Store Connect record covering iOS and tvOS
   - [x] Register the corrected `.topshelf` extension and verify its saved shared App Group association; leave the unused old identifier unchanged
   - [x] Verify a usable Apple Distribution identity and signed local App Store exports for both platforms, including Apple TV/Top Shelf signatures, profiles, and signed App Group entitlements

@@ -115,4 +115,14 @@ assets = JSON.parse(File.read(File.join(tv, "Contents.json"))).fetch("assets")
     end
   end
 end
+{ "top-shelf-image" => "1920x720", "top-shelf-image-wide" => "2320x720" }.each do |role, size|
+  entry = assets.find { |item| item["idiom"] == "tv" && item["role"] == role && item["size"] == size }
+  check(entry, "Missing #{size} Apple TV #{role}.")
+  imageset = File.join(tv, entry.fetch("filename"))
+  picture = JSON.parse(File.read(File.join(imageset, "Contents.json"))).fetch("images").find do |item|
+    item["idiom"] == "tv" && item["scale"] == "1x"
+  end
+  check(picture, "Missing 1x Apple TV #{role}.")
+  image(File.join(imageset, picture.fetch("filename")), *size.split("x").map(&:to_i), opaque: true)
+end
 puts "Release signing configuration, shared App Groups, and icon assets passed (not signed export)."

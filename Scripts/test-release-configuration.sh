@@ -76,6 +76,15 @@ ruby -rjson -e '
 ' "$fixture/Cinewisp/Assets.xcassets/TVAppIcon.brandassets/Contents.json"
 expect_failure "Missing 1280x768 Apple TV icon stack."
 
+prepare_case missing-top-shelf-image
+ruby -rjson -e '
+  path = ARGV.fetch(0)
+  data = JSON.parse(File.read(path))
+  data.fetch("assets").reject! { |asset| asset["role"] == "top-shelf-image-wide" }
+  File.write(path, JSON.generate(data))
+' "$fixture/Cinewisp/Assets.xcassets/TVAppIcon.brandassets/Contents.json"
+expect_failure "Missing 2320x720 Apple TV top-shelf-image-wide."
+
 prepare_case wrong-size
 cp "$fixture/Cinewisp/Assets.xcassets/TVAppIcon.brandassets/App Icon.imagestack/Front.imagestacklayer/Content.imageset/Layer.png" \
     "$fixture/Cinewisp/Assets.xcassets/TVAppIcon.brandassets/App Icon - Large.imagestack/Front.imagestacklayer/Content.imageset/Layer.png"

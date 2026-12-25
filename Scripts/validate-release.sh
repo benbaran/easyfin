@@ -49,6 +49,19 @@ archive_app() {
         echo "$scheme archive must not contain the sample library used by Demo Mode and UI tests." >&2
         exit 1
     fi
+    # App Store Connect rejects the Apple TV app without these, although it builds and signs.
+    if [[ "$scheme" == CinewispTV ]]; then
+        if ! /usr/libexec/PlistBuddy -c 'Print :TVTopShelfImage:TVTopShelfPrimaryImageWide' "$info" >/dev/null 2>&1; then
+            echo "$scheme archive must include a wide Top Shelf picture." >&2
+            exit 1
+        fi
+        if ! /usr/libexec/PlistBuddy -c 'Print :UIRequiredDeviceCapabilities' \
+            "$archive/Products/Applications/$scheme.app/PlugIns/CinewispTopShelf.appex/Info.plist" 2>/dev/null |
+            grep -qw arm64; then
+            echo "The Top Shelf extension must require arm64." >&2
+            exit 1
+        fi
+    fi
     echo "Verified $scheme archive SDK: $sdk"
 }
 

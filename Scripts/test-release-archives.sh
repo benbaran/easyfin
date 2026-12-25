@@ -65,6 +65,17 @@ if [[ "${MOCK_CASE:-}" == wrong-display-name && "$scheme" == CinewispTV ]]; then
 fi
 /usr/libexec/PlistBuddy -c "Add :CFBundleIdentifier string $bundle_id" "$app/Info.plist" >/dev/null
 /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string $display_name" "$app/Info.plist" >/dev/null
+if [[ "$scheme" == CinewispTV ]]; then
+    extension="$app/PlugIns/CinewispTopShelf.appex"
+    mkdir -p "$extension"
+    if [[ "${MOCK_CASE:-}" != no-top-shelf-image ]]; then
+        /usr/libexec/PlistBuddy -c "Add :TVTopShelfImage:TVTopShelfPrimaryImageWide string Wide" "$app/Info.plist" >/dev/null
+    fi
+    capability=arm64
+    [[ "${MOCK_CASE:-}" == no-capability ]] && capability=armv7
+    /usr/libexec/PlistBuddy -c "Add :UIRequiredDeviceCapabilities array" \
+        -c "Add :UIRequiredDeviceCapabilities:0 string $capability" "$extension/Info.plist" >/dev/null
+fi
 if [[ "${MOCK_CASE:-}" == sample-library && "$scheme" == CinewispTV ]]; then
     printf 'binary\0-demo-mode\0' >"$app/$scheme"
 fi
@@ -107,4 +118,8 @@ run_case wrong-display-name failure
 grep -Fq 'archive must display Cinewisp' "$test_dir/wrong-display-name.output"
 run_case sample-library failure
 grep -Fq 'must not contain the sample library' "$test_dir/sample-library.output"
+run_case no-top-shelf-image failure
+grep -Fq 'must include a wide Top Shelf picture' "$test_dir/no-top-shelf-image.output"
+run_case no-capability failure
+grep -Fq 'must require arm64' "$test_dir/no-capability.output"
 echo "Release archive validation tests passed."
