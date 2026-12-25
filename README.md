@@ -103,7 +103,7 @@ Apple TV UI tests are included in `make validate` and require an available Apple
 - [`docs/recommended-features.md`](docs/recommended-features.md) — Prioritized recommended feature summary
 
 Dependency automation and security reporting are documented in [.github/dependabot.yml](.github/dependabot.yml) and [.github/SECURITY.md](.github/SECURITY.md).
-Open Dependabot pull requests are automatically configured for squash auto-merge. Stale Dependabot branches are asked to rebase so a fresh required validation run is performed before merge.
+Open Dependabot pull requests are automatically configured for squash auto-merge after each merge to `main` and every four hours on weekdays. Stale Dependabot branches are asked to rebase so a fresh required validation run is performed before merge.
 
 ## App Store preparation
 
