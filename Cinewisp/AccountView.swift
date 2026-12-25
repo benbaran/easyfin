@@ -14,13 +14,13 @@ struct AccountView: View {
         NavigationStack {
             List {
                 if let message = appState.account.errorMessage {
-                    Section("Notice") {
-                        Label(message, systemImage: "exclamationmark.circle")
+                    Section(titled: "Notice") {
+                        MessageLabel(message: message)
                     }
                 }
 
                 if !appState.account.savedProfiles.isEmpty {
-                    Section("Profiles") {
+                    Section(titled: "Profiles") {
                         ForEach(appState.account.savedProfiles) { profile in
                             Button {
                                 guard !isCurrent(profile) else { return }
@@ -34,7 +34,7 @@ struct AccountView: View {
                             } label: {
                                 ProfileRow(profile: profile, isCurrent: isCurrent(profile))
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(ProfileRowStyle())
                             .accessibilityIdentifier("profile-\(profile.session.userID)")
                             .disabled(isCurrent(profile))
                         }
@@ -57,7 +57,7 @@ struct AccountView: View {
                 }
 
                 if let session = appState.account.session {
-                    Section("Current Profile") {
+                    Section(titled: "Current Profile") {
                         Button("Details") {
                             showsProfileDetails.toggle()
                         }
@@ -89,9 +89,9 @@ struct AccountView: View {
                         preferencesStore.update { $0.videoQuality = quality }
                     }
                 } header: {
-                    Text("Watching")
+                    Text("Watching").foregroundStyle(Style.detail)
                 } footer: {
-                    Text("Video Quality: \(videoQuality.explanation)")
+                    Text("Video Quality: \(videoQuality.explanation)").foregroundStyle(Style.detail)
                 }
 
                 Section {
@@ -104,7 +104,7 @@ struct AccountView: View {
                     HelpAndPrivacyButton()
                 }
             }
-            .navigationTitle("Profile")
+            .mainTitle("Profile")
             .onAppear {
                 let preferences = preferencesStore.load()
                 autoplaysNextEpisode = preferences.autoplaysNextEpisode
@@ -153,39 +153,46 @@ struct AccountView: View {
     }
 }
 
+/// Keeps the current profile easy to read, though there's nothing to choose.
+private struct ProfileRowStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.6 : 1)
+    }
+}
+
 private struct ProfileRow: View {
     let profile: SavedProfile
     let isCurrent: Bool
 
     var body: some View {
-        HStack(spacing: 16) {
+        HStack(spacing: Style.spacing) {
             Image(systemName: "person.crop.circle.fill")
-                .font(.largeTitle)
-                .foregroundStyle(isCurrent ? .purple : .secondary)
+                .font(.title)
+                .foregroundStyle(isCurrent ? Style.accent : Style.detail)
 
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 0) {
                 Text(profile.session.username)
                     .font(.headline)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(profile.serverName)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Style.detail)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
             Spacer()
             if isCurrent {
                 Label("Current", systemImage: "checkmark.circle.fill")
-                    .font(.subheadline.bold())
-                    .foregroundStyle(.purple)
+                    .font(.subheadline)
+                    .foregroundStyle(Style.accent)
                     .labelStyle(.titleAndIcon)
             } else {
                 Image(systemName: "chevron.forward")
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(Style.detail)
             }
         }
-        .frame(minHeight: 60)
-        .padding(.vertical, 6)
+        .frame(minHeight: Style.iconButtonSize)
         .contentShape(Rectangle())
     }
 }

@@ -61,6 +61,10 @@ teams = []
       "#{label} must use #{display_name} as its display name."
     )
     check(
+      name == "CinewispTopShelf" || info["CFBundleName"] == display_name,
+      "#{label} must use #{display_name} as its bundle name, the same on every platform."
+    )
+    check(
       info["CFBundleShortVersionString"] == "$(MARKETING_VERSION)" &&
         info["CFBundleVersion"] == "$(CURRENT_PROJECT_VERSION)" &&
         !settings.key?("MARKETING_VERSION") && !settings.key?("CURRENT_PROJECT_VERSION"),

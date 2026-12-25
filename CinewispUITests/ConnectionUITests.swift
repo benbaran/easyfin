@@ -164,7 +164,7 @@ final class ConnectionUITests: UITestCase {
         XCTAssertTrue(app.staticTexts["12m left"].exists)
         XCTAssertTrue(app.staticTexts["Next Up"].appears(within: 5))
         XCTAssertTrue(app.buttons["next-up-demo-episode"].exists)
-        XCTAssertTrue(app.staticTexts["The Great Story · S2 E4"].exists)
+        XCTAssertTrue(app.staticTexts["The Great Story · S2 E4 · 45m"].exists)
         XCTAssertTrue(app.staticTexts["Recently Added"].exists)
         XCTAssertTrue(app.staticTexts["Recommended for You"].exists)
         XCTAssertTrue(app.buttons["see-all-recent"].exists)

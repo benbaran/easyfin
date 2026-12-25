@@ -4,6 +4,7 @@ import SwiftUI
 struct PlaybackTimelineView: View {
     @State private var previewSeconds: Double
     @FocusState private var isDoneFocused: Bool
+    @ScaledMetric private var chapterRowHeight = Style.iconButtonSize
     @Binding var isPresented: Bool
     let controller: PlaybackController
 
@@ -14,10 +15,9 @@ struct PlaybackTimelineView: View {
     }
 
     var body: some View {
-        VStack(spacing: 20) {
+        VStack(spacing: Style.spacing) {
             HStack {
-                Text("Choose a moment")
-                    .font(.title2.bold())
+                SectionTitle("Choose a moment")
                 Spacer()
                 Button("Done") {
                     isPresented = false
@@ -31,7 +31,7 @@ struct PlaybackTimelineView: View {
                     .resizable()
                     .scaledToFit()
                     .frame(maxWidth: 420, maxHeight: 240)
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .clipShape(RoundedRectangle(cornerRadius: Style.cornerRadius))
             }
 
             Text(timeString(previewSeconds))
@@ -51,7 +51,7 @@ struct PlaybackTimelineView: View {
                     Task { await controller.loadPreview(at: seconds) }
                 }
 #else
-                HStack(spacing: 24) {
+                HStack(spacing: Style.spacing) {
                     Button {
                         previewSeconds = max(0, previewSeconds - 30)
                     } label: {
@@ -72,39 +72,16 @@ struct PlaybackTimelineView: View {
                     controller.seek(to: previewSeconds)
                     isPresented = false
                 }
-                .buttonStyle(.borderedProminent)
+                .prominentButton()
             }
 
             if !controller.playbackContext.chapters.isEmpty {
-                ScrollView {
-                    VStack(spacing: 0) {
-                        ForEach(controller.playbackContext.chapters) { chapter in
-                            Button {
-                                let seconds = Double(chapter.startTicks) / 10_000_000
-                                previewSeconds = seconds
-                                controller.seek(to: seconds)
-                                isPresented = false
-                            } label: {
-                                HStack {
-                                    Text(chapter.name)
-                                    Spacer()
-                                    Text(timeString(Double(chapter.startTicks) / 10_000_000))
-                                        .foregroundStyle(.secondary)
-                                        .monospacedDigit()
-                                }
-                                .padding(.vertical, 10)
-                            }
-                            .buttonStyle(.plain)
-                            Divider()
-                        }
-                    }
-                }
-                .frame(maxHeight: 280)
+                ScrollView { chapterList }
+                    // A short list shouldn't leave an empty space below it.
+                    .frame(maxHeight: min(280, chapterRowHeight * CGFloat(controller.playbackContext.chapters.count)))
             }
         }
-        .padding(28)
-        .frame(maxWidth: 640)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24))
+        .panel()
         .padding()
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
@@ -119,6 +96,30 @@ struct PlaybackTimelineView: View {
             isDoneFocused = false
         }
 #endif
+    }
+
+    private var chapterList: some View {
+        VStack(spacing: 0) {
+            ForEach(controller.playbackContext.chapters) { chapter in
+                let seconds = Double(chapter.startTicks) / 10_000_000
+                Button {
+                    previewSeconds = seconds
+                    controller.seek(to: seconds)
+                    isPresented = false
+                } label: {
+                    HStack {
+                        Text(chapter.name)
+                        Spacer()
+                        Text(timeString(seconds))
+                            .foregroundStyle(Style.detail)
+                            .monospacedDigit()
+                    }
+                    .frame(minHeight: chapterRowHeight)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
     }
 
     private func timeString(_ seconds: Double) -> String {

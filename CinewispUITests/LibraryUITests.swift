@@ -191,7 +191,7 @@ final class LibraryUITests: UITestCase {
         let year = app.staticTexts.matching(identifier: "2025").firstMatch
         XCTAssertTrue(year.exists)
         let font = UIFont.preferredFont(
-            forTextStyle: .body,
+            forTextStyle: .subheadline,
             compatibleWith: UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge)
         )
         let yearWidth = ("2025" as NSString).size(withAttributes: [.font: font]).width

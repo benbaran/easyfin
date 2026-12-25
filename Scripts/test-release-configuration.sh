@@ -117,4 +117,8 @@ prepare_case old-display-name
 /usr/libexec/PlistBuddy -c 'Set :CFBundleDisplayName Previous App' "$fixture/Cinewisp/Info-tvOS.plist"
 expect_failure "CinewispTV Debug must use Cinewisp as its display name."
 
+prepare_case separate-tv-name
+/usr/libexec/PlistBuddy -c 'Set :CFBundleName CinewispTV' "$fixture/Cinewisp/Info-tvOS.plist"
+expect_failure "CinewispTV Debug must use Cinewisp as its bundle name, the same on every platform."
+
 echo "Release configuration validation tests passed."
