@@ -180,6 +180,20 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
             : "\(remainingMinutes)m left"
     }
 
+    /// The symbol shown when an item has no picture.
+    public var placeholderSymbol: String {
+        switch type {
+        case "Series", "Season", "Episode":
+            return "tv"
+        case "Audio", "MusicAlbum", "MusicArtist":
+            return "music.note"
+        case "CollectionFolder", "BoxSet", "Folder", "Playlist":
+            return "rectangle.stack"
+        default:
+            return "film"
+        }
+    }
+
     public var episodeLabel: String? {
         if let seriesName,
            let parentIndexNumber,

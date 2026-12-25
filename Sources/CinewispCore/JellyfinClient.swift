@@ -849,6 +849,19 @@ public final class JellyfinClient: @unchecked Sendable {
         return try await Self.validatedData(for: request, with: urlSession)
     }
 
+    /// Loads wide artwork, falling back to the main picture for items that don't have any.
+    public func artworkData(
+        for item: JellyfinItem,
+        type: String = "Primary",
+        maxWidth: Int = 600
+    ) async throws -> Data {
+        do {
+            return try await imageData(for: item, type: type, maxWidth: maxWidth)
+        } catch JellyfinClientError.requestFailed(404) where type != "Primary" {
+            return try await imageData(for: item, maxWidth: maxWidth)
+        }
+    }
+
     private func request<T: Decodable>(path: String, query: [String: String]) async throws -> T {
         try await Self.perform(authenticatedRequest(path: path, query: query), with: urlSession)
     }
