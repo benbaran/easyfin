@@ -9,6 +9,8 @@ struct AuthenticatedArtworkImage: View {
     let contentMode: ArtworkContentMode
 
     @State private var image: UIImage?
+    @State private var isUnavailable = false
+    @State private var loadedArtworkID: String?
 
     init(
         client: JellyfinClient?,
@@ -37,26 +39,36 @@ struct AuthenticatedArtworkImage: View {
                         .resizable()
                         .scaledToFit()
                 }
+            } else if isUnavailable {
+                Image(systemName: item.placeholderSymbol)
+                    .font(.largeTitle)
+                    .foregroundStyle(.white.opacity(0.7))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .accessibilityHidden(true)
             } else {
                 ProgressView()
             }
         }
-        .task(id: "\(item.id)-\(type)-\(maxWidth)") {
-            guard let client else {
-                image = nil
-                return
+        .task(id: artworkID) {
+            // Coming back to a screen keeps the picture that's already there.
+            guard loadedArtworkID != artworkID else { return }
+            image = nil
+            isUnavailable = false
+            do {
+                let data = try await client?.artworkData(for: item, type: type, maxWidth: maxWidth)
+                image = data.flatMap(UIImage.init(data:))
+                isUnavailable = image == nil
+                loadedArtworkID = image == nil ? nil : artworkID
+            } catch {
+                // Leaving the screen isn't a missing picture; it loads again on return.
+                isUnavailable = !UserFacingError.isCancellation(error)
             }
-            guard let data = try? await client.imageData(
-                for: item,
-                type: type,
-                maxWidth: maxWidth
-            ), let decodedImage = UIImage(data: data) else {
-                image = nil
-                return
-            }
-            image = decodedImage
         }
     }
+}
+
+private extension AuthenticatedArtworkImage {
+    var artworkID: String { "\(item.id)-\(type)-\(maxWidth)" }
 }
 
 enum ArtworkContentMode {

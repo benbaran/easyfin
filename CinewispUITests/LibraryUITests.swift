@@ -3,6 +3,17 @@ import XCTest
 
 final class LibraryUITests: UITestCase {
     @MainActor
+    func testMissingArtworkStopsLoading() {
+        let app = launchApp(signedIn: true)
+        XCTAssertTrue(app.buttons["continue-watching-demo-movie"].appears(within: 10))
+        let finished = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "count == 0"),
+            object: app.activityIndicators
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [finished], timeout: 15), .completed)
+    }
+
+    @MainActor
     func testPlaylistEditorCreatesRenamesAndCancels() {
         continueAfterFailure = false
         let app = launchApp(signedIn: true)

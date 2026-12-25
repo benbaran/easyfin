@@ -432,6 +432,35 @@ struct JellyfinClientTests {
     }
 
     @Test
+    func wideArtworkFallsBackToTheMainPicture() async throws {
+        URLProtocolStub.handler = { request in
+            let isBackdrop = request.url?.path.hasSuffix("/Images/Backdrop") == true
+            return response(to: request, status: isBackdrop ? 404 : 200, json: "main picture")
+        }
+        defer { URLProtocolStub.handler = nil }
+
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+        let data = try await client.artworkData(for: playbackItem(), type: "Backdrop")
+        #expect(String(bytes: data, encoding: .utf8) == "main picture")
+
+        URLProtocolStub.handler = { response(to: $0, status: 404) }
+        await #expect(throws: JellyfinClientError.requestFailed(404)) {
+            try await client.artworkData(for: playbackItem(), type: "Backdrop")
+        }
+    }
+
+    @Test(arguments: [
+        ("Movie", "film"), ("Episode", "tv"), ("Audio", "music.note"), ("BoxSet", "rectangle.stack")
+    ])
+    func choosesAPlaceholderForMissingArtwork(type: String, symbol: String) {
+        let item = JellyfinItem(
+            id: "id", name: "Name", type: type, overview: nil, productionYear: nil,
+            runTimeTicks: nil, imageTags: nil, backdropImageTags: nil, userData: nil
+        )
+        #expect(item.placeholderSymbol == symbol)
+    }
+
+    @Test
     func updatesUserStateAndLoadsRelatedItems() async throws {
         URLProtocolStub.handler = { request in
             switch request.url?.path {
