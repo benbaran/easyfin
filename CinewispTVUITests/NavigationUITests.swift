@@ -124,10 +124,11 @@ final class NavigationUITests: XCTestCase {
         // Skip Recap holds focus until it's used, and the system doesn't describe it to tests.
         sleep(3)
         XCUIRemote.shared.press(.select)
-        // The player ignores presses until it has taken focus.
-        for _ in 0..<5 where !control("Subtitles").exists {
+        // The player ignores presses until it has taken focus. Some versions list hidden Subtitles and Audio
+        // buttons of their own, so Options is what shows that the playback bar is open.
+        for _ in 0..<5 where !control("Options").exists {
             XCUIRemote.shared.press(.up)
-            _ = control("Subtitles").appears(within: 2)
+            _ = control("Options").appears(within: 2)
         }
         XCTAssertTrue(control("The Great Adventure").exists)
         for name in ["Subtitles", "Audio", "Options"] {
