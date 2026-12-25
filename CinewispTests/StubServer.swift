@@ -1,0 +1,91 @@
+@testable import Cinewisp
+import Foundation
+
+/// Answers requests in place of a real server. Each one is separate, so tests can run side by side.
+final class StubServer: @unchecked Sendable {
+    struct Reply {
+        var status = 200
+        var json = "{}"
+    }
+
+    private static let identifierHeader = "X-Stub-Server"
+    nonisolated(unsafe) private static var servers: [String: StubServer] = [:]
+    private static let lock = NSLock()
+
+    private let identifier = UUID().uuidString
+    let reply: @Sendable (URLRequest) -> Reply
+    private var recordedPaths: [String] = []
+
+    init(reply: @escaping @Sendable (URLRequest) -> Reply) {
+        self.reply = reply
+        Self.lock.withLock { Self.servers[identifier] = self }
+    }
+
+    var requestedPaths: [String] { Self.lock.withLock { recordedPaths } }
+
+    func client(for session: JellyfinSession) -> JellyfinClient {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubProtocol.self]
+        configuration.httpAdditionalHeaders = [Self.identifierHeader: identifier]
+        return JellyfinClient(session: session, urlSession: URLSession(configuration: configuration))
+    }
+
+    fileprivate static func reply(to request: URLRequest) -> Reply? {
+        guard let identifier = request.value(forHTTPHeaderField: identifierHeader) else { return nil }
+        let server = lock.withLock {
+            servers[identifier]?.recordedPaths.append(request.url?.path ?? "")
+            return servers[identifier]
+        }
+        return server?.reply(request)
+    }
+
+    static func session(user: String) -> JellyfinSession {
+        guard let url = URL(string: "https://library.test") else {
+            fatalError("The test address must be valid.")
+        }
+        return JellyfinSession(serverURL: url, accessToken: "token-\(user)", userID: user, username: user)
+    }
+
+    static func items(_ names: [String], type: String = "Movie", total: Int? = nil) -> String {
+        let items = names.map { #"{"Id":"\#($0)","Name":"\#($0)","Type":"\#(type)"}"# }
+        return #"{"Items":[\#(items.joined(separator: ","))],"TotalRecordCount":\#(total ?? names.count)}"#
+    }
+}
+
+private final class StubProtocol: URLProtocol, @unchecked Sendable {
+    override static func canInit(with request: URLRequest) -> Bool { true }
+    override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        guard let reply = StubServer.reply(to: request),
+              let url = request.url,
+              let response = HTTPURLResponse(url: url, statusCode: reply.status, httpVersion: nil, headerFields: nil) else {
+            client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
+            return
+        }
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(reply.json.utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    override func stopLoading() {}
+}
+
+final class MemoryCredentials: CredentialDataStoring, @unchecked Sendable {
+    private let lock = NSLock()
+    private var data: Data?
+
+    func load() throws -> Data? { lock.withLock { data } }
+    func save(_ data: Data) throws { lock.withLock { self.data = data } }
+    func delete() throws { lock.withLock { data = nil } }
+}
+
+/// Waits for work the app starts in the background, such as telling the server about a sign-out.
+@MainActor
+func eventually(_ condition: () -> Bool) async -> Bool {
+    for _ in 0..<200 {
+        if condition() { return true }
+        try? await Task.sleep(for: .milliseconds(10))
+    }
+    return condition()
+}

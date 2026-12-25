@@ -64,7 +64,7 @@ run_ios() {
             selections+=("-only-testing:$test_id")
         done
     else
-        selections+=("-only-testing:CinewispUITests")
+        selections+=("-only-testing:CinewispTests" "-only-testing:CinewispUITests")
         if [[ "$mode" == ios-rest ]]; then
             for test_id in "${long_tests[@]}"; do
                 selections+=("-skip-testing:$test_id")

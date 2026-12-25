@@ -3,6 +3,39 @@ import XCTest
 
 final class ProfileUITests: UITestCase {
     @MainActor
+    func testVideoQualityIsExplainedAndRemembered() {
+        continueAfterFailure = false
+        let app = launchApp(signedIn: true)
+        chooseVideoQuality("Save Data", explanation: "Uses less data everywhere", in: app)
+        app.terminate()
+        app.launch()
+        chooseVideoQuality("Automatic", replacing: "Save Data", explanation: "Best picture on Wi-Fi", in: app)
+    }
+
+    @MainActor
+    private func chooseVideoQuality(
+        _ title: String,
+        replacing current: String? = nil,
+        explanation: String,
+        in app: XCUIApplication
+    ) {
+        let profile = app.tabBars.buttons["Profile"]
+        XCTAssertTrue(profile.appears(within: 10))
+        profile.tap()
+        let picker = app.buttons["video-quality-picker"]
+        XCTAssertTrue(picker.appears(within: 5))
+        if let current {
+            XCTAssertTrue("\(picker.label) \(picker.value ?? "")".contains(current))
+        }
+        picker.tap()
+        let choice = app.buttons[title]
+        XCTAssertTrue(choice.appears(within: 5))
+        choice.tap()
+        let text = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", explanation)).firstMatch
+        XCTAssertTrue(text.appears(within: 5))
+    }
+
+    @MainActor
     func testHelpDoesNotInterruptPendingSignIn() {
         let app = launchApp(signedIn: true, extraArguments: ["-ui-testing-slow-profile-authentication"])
         app.tabBars.buttons["Profile"].tap()

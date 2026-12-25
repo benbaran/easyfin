@@ -657,13 +657,14 @@ public final class JellyfinClient: @unchecked Sendable {
         audioStreamIndex: Int? = nil,
         subtitleStreamIndex: Int? = nil,
         mediaSourceID: String? = nil,
-        languages: PlaybackLanguages = PlaybackLanguages()
+        languages: PlaybackLanguages = PlaybackLanguages(),
+        maxBitrate: Int = VideoQuality.unlimitedBitrate
     ) async throws -> PlaybackPlan {
         var requestBody = PlaybackInfoRequest(
             userID: session.userID,
             mediaSourceID: mediaSourceID,
             startTimeTicks: startTimeTicks ?? item.userData?.playbackPositionTicks ?? 0,
-            maxStreamingBitrate: 120_000_000,
+            maxStreamingBitrate: maxBitrate,
             maxAudioChannels: 8,
             audioStreamIndex: audioStreamIndex,
             subtitleStreamIndex: subtitleStreamIndex,
@@ -679,7 +680,8 @@ public final class JellyfinClient: @unchecked Sendable {
                     startTimeTicks: startTimeTicks,
                     audioStreamIndex: audioStreamIndex ?? audioIndex,
                     subtitleStreamIndex: subtitleStreamIndex ?? subtitleIndex,
-                    mediaSourceID: source.id
+                    mediaSourceID: source.id,
+                    maxBitrate: maxBitrate
                 )
             }
         }
@@ -914,12 +916,13 @@ public final class JellyfinClient: @unchecked Sendable {
         }
     }
 
-    /// Loads wide artwork, falling back to the main picture for items that don't have any.
+    /// Loads an item's artwork: the album cover for songs, and the main picture for items without wide artwork.
     public func artworkData(
         for item: JellyfinItem,
         type: String = "Primary",
         maxWidth: Int = 600
     ) async throws -> Data {
+        let item = item.artworkSource
         do {
             return try await imageData(for: item, type: type, maxWidth: maxWidth)
         } catch JellyfinClientError.requestFailed(404) where type != "Primary" {

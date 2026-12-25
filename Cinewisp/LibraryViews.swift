@@ -68,7 +68,7 @@ struct AuthenticatedArtworkImage: View {
 }
 
 private extension AuthenticatedArtworkImage {
-    var artworkID: String { "\(item.id)-\(type)-\(maxWidth)" }
+    var artworkID: String { "\(item.artworkSource.id)-\(type)-\(maxWidth)" }
 }
 
 enum ArtworkContentMode {

@@ -2,17 +2,6 @@ import Foundation
 import Observation
 import SwiftUI
 
-struct PlaybackRequest: Identifiable, Equatable {
-    let id = UUID()
-    let item: JellyfinItem
-    let queue: [JellyfinItem]
-
-    init(item: JellyfinItem, queue: [JellyfinItem] = []) {
-        self.item = item
-        self.queue = queue.isEmpty ? [item] : queue
-    }
-}
-
 @MainActor
 @Observable
 final class AppState {
@@ -57,14 +46,17 @@ final class AppState {
     private(set) var featuredCollections: [JellyfinItem] = []
     private(set) var playlists: [JellyfinItem] = []
     private(set) var savedProfiles: [SavedProfile] = []
-    private(set) var pendingPlayback: PlaybackRequest?
+    /// What's playing now. Music continues here after its screen closes.
+    private(set) var playback: PlaybackController?
+    private(set) var isPlayerPresented = false
     private(set) var savedServers: [SavedServer] = []
     private(set) var discoveredServers: [DiscoveredServer] = []
     private(set) var isDiscoveringServers = false
     private(set) var automaticDiscoveryServer: DiscoveredServer?
     var errorMessage: String?
 
-    private let credentialStore = CredentialStore()
+    private let credentialStore: CredentialStore
+    private let makeClient: @MainActor (JellyfinSession) -> JellyfinClient
     private let savedServerStore: SavedServerStore
     private let serverDiscovery = ServerDiscovery()
     private var fixturePlaylistItems: [String: [JellyfinItem]] = [:]
@@ -76,7 +68,14 @@ final class AppState {
     private let topShelfStore = TopShelfStore()
 #endif
 
-    init() {
+    /// The parameters let tests supply their own storage and server.
+    init(
+        credentialStore: CredentialStore = CredentialStore(),
+        defaults: UserDefaults = .standard,
+        makeClient: @escaping @MainActor (JellyfinSession) -> JellyfinClient = { JellyfinClient(session: $0) }
+    ) {
+        self.credentialStore = credentialStore
+        self.makeClient = makeClient
         if Self.isFixtureMode {
             let suiteName = Self.isUITesting ? "easyfin.ui-tests.saved-servers" : "easyfin.demo.saved-servers"
             guard let defaults = UserDefaults(suiteName: suiteName) else {
@@ -88,7 +87,7 @@ final class AppState {
             savedServerStore = SavedServerStore(defaults: defaults)
             discoveredServers = [Self.uiTestServer]
         } else {
-            savedServerStore = SavedServerStore()
+            savedServerStore = SavedServerStore(defaults: defaults)
             do {
                 session = try credentialStore.load()
                 savedProfiles = try credentialStore.loadProfiles()
@@ -109,7 +108,7 @@ final class AppState {
     }
 
     var client: JellyfinClient? {
-        session.map { JellyfinClient(session: $0) }
+        session.map(makeClient)
     }
 
     func signIn(server: String, username: String, password: String) async throws {
@@ -738,8 +737,9 @@ final class AppState {
     private func endOnServer(_ sessions: [JellyfinSession]) {
         guard !Self.isFixtureMode else { return }
         for session in sessions {
+            let client = makeClient(session)
             Task {
-                try? await JellyfinClient(session: session).signOut()
+                try? await client.signOut()
             }
         }
     }
@@ -770,16 +770,44 @@ final class AppState {
     }
 
     func play(_ item: JellyfinItem, queue: [JellyfinItem] = []) {
-        pendingPlayback = PlaybackRequest(item: item, queue: queue)
+        guard let client else { return }
+        playback?.stop()
+        playback = PlaybackController(
+            client: client,
+            item: item,
+            queue: queue,
+            presentableMessage: { [weak self] in self?.presentableMessage(for: $0) }
+        )
+        isPlayerPresented = true
     }
 
-    func clearPendingPlayback() {
-        pendingPlayback = nil
+    /// Music that's playing while its full screen is closed.
+    var minimizedMusic: PlaybackController? {
+        guard !isPlayerPresented, let playback, playback.isMusic else { return nil }
+        return playback
+    }
+
+    func showPlayer() {
+        isPlayerPresented = playback != nil
+    }
+
+    func closePlayer() {
+        isPlayerPresented = false
+#if os(iOS)
+        if let playback, playback.isMusic, playback.errorMessage == nil { return }
+#endif
+        stopPlayback()
         let generation = loadGeneration.begin()
         Task {
             await loadResumeItems(generation: generation)
             await loadNextUpItems(generation: generation)
         }
+    }
+
+    func stopPlayback() {
+        playback?.stop()
+        playback = nil
+        isPlayerPresented = false
     }
 
     func forget(_ server: SavedServer) {
@@ -793,6 +821,7 @@ final class AppState {
     ) throws {
         _ = loadGeneration.begin()
         try credentialStore.save(newSession, serverName: server.name)
+        stopPlayback()
         session = newSession
         savedProfiles = try credentialStore.loadProfiles()
         profileRevision += 1
@@ -807,7 +836,6 @@ final class AppState {
         _ = loadGeneration.begin()
         let profileID = SavedProfile.identifier(for: expiredSession)
         session = nil
-        pendingPlayback = nil
         clearHomeData()
 #if os(tvOS)
         topShelfStore.clear()
@@ -832,6 +860,7 @@ final class AppState {
 
     private func completeFixtureSignIn(_ newSession: JellyfinSession) {
         _ = loadGeneration.begin()
+        stopPlayback()
         session = newSession
         errorMessage = nil
         profileRevision += 1
@@ -852,6 +881,7 @@ final class AppState {
     }
 
     private func clearHomeData() {
+        stopPlayback()
         libraries = []
         hasLoadedLibraries = false
         librariesErrorMessage = nil

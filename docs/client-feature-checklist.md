@@ -221,10 +221,10 @@ before changing behavior. Work already planned in other phases is not repeated h
 
 ### Code quality
 
-- [ ] Move playback logic from `PlayerView` into a testable controller and split the remaining interface into smaller views.
+- [x] Move playback logic from `PlayerView` into a testable controller and split the remaining interface into smaller views.
 - [ ] Split `AppState` into focused session, discovery, home, and playlist components.
 - [ ] Move demo and test fixtures behind a protocol and exclude them from Release builds, keeping `make demo` working.
-- [ ] Add unit tests for app-level logic outside `CinewispCore`.
+- [x] Add unit tests for app-level logic outside `CinewispCore`: profiles, sign-out, expired sign-ins, paging, and search.
 - [ ] Add privacy-safe diagnostic logging and review silently ignored failures.
 - [x] Remove the unused initial-discovery methods from `SavedServerStore`.
 
@@ -239,8 +239,9 @@ before changing behavior. Work already planned in other phases is not repeated h
 - [x] Search as the user types, cancel outdated requests, and group results by type.
 - [x] Automatically play the next episode after a short countdown, with a setting to turn it off.
 - [x] Remember preferred audio and subtitle languages.
-- [ ] Offer plain-language video quality choices such as Automatic, Save Data, and Best.
-- [ ] Show album artwork in music and add a mini player for browsing while listening.
+- [x] Offer plain-language video quality choices: Automatic, Save Data, and Best. Cellular behavior still needs verification on a physical device.
+- [x] Show album artwork in music lists, the music player, and lock screen details.
+- [x] Add a mini player for browsing while listening on iPhone and iPad. On Apple TV, closing the player still stops music.
 
 ## MVP App Store submission checklist
 

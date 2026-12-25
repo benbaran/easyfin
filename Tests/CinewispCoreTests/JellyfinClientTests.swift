@@ -432,6 +432,27 @@ struct JellyfinClientTests {
     }
 
     @Test
+    func songsUseTheirAlbumCover() async throws {
+        let song = try JSONDecoder().decode(JellyfinItem.self, from: Data("""
+        {"Id":"song-id","Name":"First Light","Type":"Audio","AlbumId":"album-id","AlbumPrimaryImageTag":"cover"}
+        """.utf8))
+        #expect(song.artworkSource.imageTags == ["Primary": "cover"])
+        URLProtocolStub.handler = { request in
+            #expect(request.url?.path.hasSuffix("/Items/album-id/Images/Primary") == true)
+            return response(to: request, json: "cover")
+        }
+        defer { URLProtocolStub.handler = nil }
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+        #expect(String(bytes: try await client.artworkData(for: song), encoding: .utf8) == "cover")
+
+        let songWithItsOwnPicture = try JSONDecoder().decode(JellyfinItem.self, from: Data("""
+        {"Id":"song-id","Name":"First Light","Type":"Audio","AlbumId":"album-id","ImageTags":{"Primary":"own"}}
+        """.utf8))
+        #expect(songWithItsOwnPicture.artworkSource == songWithItsOwnPicture)
+        #expect(playbackItem().artworkSource == playbackItem())
+    }
+
+    @Test
     func wideArtworkFallsBackToTheMainPicture() async throws {
         URLProtocolStub.handler = { request in
             let isBackdrop = request.url?.path.hasSuffix("/Images/Backdrop") == true
@@ -1155,6 +1176,7 @@ struct JellyfinClientTests {
         URLProtocolStub.handler = { request in
             let payload = try JSONSerialization.jsonObject(with: #require(request.bodyData())) as? [String: Any]
             let isFollowUp = payload?["AudioStreamIndex"] != nil || payload?["SubtitleStreamIndex"] != nil
+            #expect(payload?["MaxStreamingBitrate"] as? Int == VideoQuality.dataSavingBitrate)
             #expect(!isFollowUp || payload?["MediaSourceId"] as? String == "source-id")
             return response(to: request, json: """
             {"PlaySessionId":"play-session","MediaSources":[{
@@ -1174,7 +1196,11 @@ struct JellyfinClientTests {
         defer { URLProtocolStub.handler = nil }
 
         let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
-        let plan = try await client.playbackPlan(for: playbackItem(), languages: expected.languages)
+        let plan = try await client.playbackPlan(
+            for: playbackItem(),
+            languages: expected.languages,
+            maxBitrate: VideoQuality.dataSavingBitrate
+        )
         #expect(plan.selectedAudioIndex == expected.audio)
         #expect(plan.selectedSubtitleIndex == expected.subtitles)
         #expect(plan.audioTracks.map(\.language) == ["eng", "spa"])

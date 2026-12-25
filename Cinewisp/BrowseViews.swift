@@ -163,28 +163,33 @@ struct MusicListView: View {
             NavigationLink {
                 MusicListView(title: item.name, category: .albums(artistID: item.id))
             } label: {
-                Label(item.name, systemImage: "person.fill")
+                musicLabel(item)
             }
             .accessibilityIdentifier("music-artist-\(item.id)")
         case .albums:
             NavigationLink {
                 MusicListView(title: item.name, category: .songs(albumID: item.id))
             } label: {
-                musicLabel(item, symbol: "square.stack")
+                musicLabel(item)
             }
             .accessibilityIdentifier("music-album-\(item.id)")
         case .songs:
             Button {
                 play(item)
             } label: {
-                musicLabel(item, symbol: "music.note")
+                musicLabel(item)
             }
             .accessibilityIdentifier("music-song-\(item.id)")
         }
     }
 
-    private func musicLabel(_ item: JellyfinItem, symbol: String) -> some View {
-        Label {
+    private func musicLabel(_ item: JellyfinItem) -> some View {
+        HStack(spacing: 14) {
+            AuthenticatedArtworkImage(client: appState.client, item: item, maxWidth: 200)
+                .frame(width: artworkSize, height: artworkSize)
+                .background(.purple.gradient)
+                .clipShape(artworkShape)
+                .accessibilityHidden(true)
             VStack(alignment: .leading) {
                 Text(item.name)
                 if let artists = item.artists, !artists.isEmpty {
@@ -193,9 +198,23 @@ struct MusicListView: View {
                         .foregroundStyle(.secondary)
                 }
             }
-        } icon: {
-            Image(systemName: symbol)
         }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var artworkShape: AnyShape {
+        if case .artists = category {
+            return AnyShape(Circle())
+        }
+        return AnyShape(RoundedRectangle(cornerRadius: 8))
+    }
+
+    private var artworkSize: CGFloat {
+#if os(tvOS)
+        96
+#else
+        52
+#endif
     }
 
     /// Loads the rest of a long list first, so the queue includes every song.

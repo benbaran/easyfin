@@ -7,6 +7,7 @@ struct AccountView: View {
     @State private var isAddingProfile = false
     @State private var showsProfileDetails = false
     @State private var autoplaysNextEpisode = true
+    @State private var videoQuality: VideoQuality = .automatic
     private let preferencesStore = PlaybackPreferencesStore()
 
     var body: some View {
@@ -72,12 +73,25 @@ struct AccountView: View {
                     }
                 }
 
-                Section("Watching") {
+                Section {
                     Toggle("Play Next Episode Automatically", isOn: $autoplaysNextEpisode)
                         .accessibilityIdentifier("autoplay-toggle")
                         .onChange(of: autoplaysNextEpisode) { _, isOn in
                             preferencesStore.update { $0.autoplaysNextEpisode = isOn }
                         }
+                    Picker("Video Quality", selection: $videoQuality) {
+                        ForEach(VideoQuality.allCases) { quality in
+                            Text(quality.title).tag(quality)
+                        }
+                    }
+                    .accessibilityIdentifier("video-quality-picker")
+                    .onChange(of: videoQuality) { _, quality in
+                        preferencesStore.update { $0.videoQuality = quality }
+                    }
+                } header: {
+                    Text("Watching")
+                } footer: {
+                    Text("Video Quality: \(videoQuality.explanation)")
                 }
 
                 Section {
@@ -92,7 +106,9 @@ struct AccountView: View {
             }
             .navigationTitle("Profile")
             .onAppear {
-                autoplaysNextEpisode = preferencesStore.load().autoplaysNextEpisode
+                let preferences = preferencesStore.load()
+                autoplaysNextEpisode = preferences.autoplaysNextEpisode
+                videoQuality = preferences.videoQuality
             }
             .confirmationDialog(
                 "Sign out of all profiles?",
