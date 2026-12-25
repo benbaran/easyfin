@@ -30,33 +30,34 @@ struct ContentView: View {
     private var appTabs: some View {
         TabView {
                 HomeView()
+                    .miniPlayer(for: appState)
                     .tabItem { Label("Home", systemImage: "house.fill") }
 
                 BrowseView()
+                    .miniPlayer(for: appState)
                     .tabItem { Label("Browse", systemImage: "square.grid.2x2") }
 
                 MyListsView()
+                    .miniPlayer(for: appState)
                     .tabItem { Label("My Lists", systemImage: "list.star") }
 
                 SearchView()
+                    .miniPlayer(for: appState)
                     .tabItem { Label("Search", systemImage: "magnifyingglass") }
 
                 AccountView()
+                    .miniPlayer(for: appState)
                     .tabItem { Label("Profile", systemImage: "person.crop.circle") }
         }
         .onOpenURL { url in
             Task { await appState.open(url) }
         }
-        .fullScreenCover(item: Binding(
-            get: { appState.pendingPlayback },
-            set: { if $0 == nil { appState.clearPendingPlayback() } }
-        )) { request in
-            if let client = appState.client {
-                PlayerView(
-                    client: client,
-                    item: request.item,
-                    playlistItems: request.queue
-                )
+        .fullScreenCover(isPresented: Binding(
+            get: { appState.isPlayerPresented },
+            set: { if !$0 { appState.closePlayer() } }
+        )) {
+            if let playback = appState.playback {
+                PlayerView(controller: playback)
             }
         }
     }

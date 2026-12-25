@@ -33,6 +33,16 @@
             skipped = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
+               BlueprintIdentifier = "500000000000000000000006"
+               BuildableName = "CinewispTests.xctest"
+               BlueprintName = "CinewispTests"
+               ReferencedContainer = "container:Cinewisp.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
                BlueprintIdentifier = "500000000000000000000003"
                BuildableName = "CinewispUITests.xctest"
                BlueprintName = "CinewispUITests"

@@ -150,6 +150,7 @@ if grep -Fxq -- '-resultBundlePath' "$test_dir/ios-success/args" ||
     exit 1
 fi
 if ! grep -Fxq -- '-only-testing:CinewispUITests' "$test_dir/ios-success/args" ||
+    ! grep -Fxq -- '-only-testing:CinewispTests' "$test_dir/ios-success/args" ||
     grep -q '^-skip-testing:' "$test_dir/ios-success/args"; then
     echo "Full iPhone validation must run the complete suite." >&2
     exit 1
@@ -158,6 +159,7 @@ grep '^-only-testing:' "$test_dir/ios-long-success/args" | sed 's/^-only-testing
 grep '^-skip-testing:' "$test_dir/ios-rest-success/args" | sed 's/^-skip-testing://' | sort >"$test_dir/skipped"
 if [[ ! -s "$test_dir/long" ]] || ! cmp -s "$test_dir/long" "$test_dir/skipped" ||
     [[ "$(uniq "$test_dir/long" | wc -l)" != "$(wc -l <"$test_dir/long")" ]] ||
+    ! grep -Fxq -- '-only-testing:CinewispTests' "$test_dir/ios-rest-success/args" ||
     ! grep -Fxq -- '-only-testing:CinewispUITests' "$test_dir/ios-rest-success/args"; then
     echo "iPhone shards must select complementary test sets." >&2
     exit 1

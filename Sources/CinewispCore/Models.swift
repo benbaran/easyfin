@@ -69,6 +69,8 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
     public let seriesID: String?
     public let artists: [String]?
     public let album: String?
+    public let albumID: String?
+    public let albumPictureTag: String?
     public let officialRating: String?
     public let communityRating: Double?
     public let genres: [String]?
@@ -92,6 +94,8 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
         seriesID: String? = nil,
         artists: [String]? = nil,
         album: String? = nil,
+        albumID: String? = nil,
+        albumPictureTag: String? = nil,
         officialRating: String? = nil,
         communityRating: Double? = nil,
         genres: [String]? = nil,
@@ -114,6 +118,8 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
         self.seriesID = seriesID
         self.artists = artists
         self.album = album
+        self.albumID = albumID
+        self.albumPictureTag = albumPictureTag
         self.officialRating = officialRating
         self.communityRating = communityRating
         self.genres = genres
@@ -138,6 +144,8 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
         case seriesID = "SeriesId"
         case artists = "Artists"
         case album = "Album"
+        case albumID = "AlbumId"
+        case albumPictureTag = "AlbumPrimaryImageTag"
         case officialRating = "OfficialRating"
         case communityRating = "CommunityRating"
         case genres = "Genres"
@@ -185,6 +193,15 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
         guard type == "Audio" else { return episodeLabel }
         guard let artists, !artists.isEmpty else { return nil }
         return artists.joined(separator: ", ")
+    }
+
+    /// The item whose picture represents this one: songs usually share their album's cover.
+    public var artworkSource: JellyfinItem {
+        guard type == "Audio", imageTags?["Primary"] == nil, let albumID else { return self }
+        return JellyfinItem(
+            id: albumID, name: album ?? name, type: "MusicAlbum", overview: nil, productionYear: nil,
+            runTimeTicks: nil, imageTags: albumPictureTag.map { ["Primary": $0] }, backdropImageTags: nil, userData: nil
+        )
     }
 
     /// The symbol shown when an item has no picture.

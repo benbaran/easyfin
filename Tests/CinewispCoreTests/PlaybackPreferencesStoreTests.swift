@@ -17,12 +17,14 @@ struct PlaybackPreferencesStoreTests {
         store.update { $0.autoplaysNextEpisode = false }
         store.update { $0.languages.audio = "jpn" }
         store.update { $0.languages.subtitles = .language("eng") }
+        store.update { $0.videoQuality = .best }
 
         #expect(store.load() == PlaybackPreferences(
             playbackSpeed: 1.5,
             subtitleAppearance: .highContrast,
             autoplaysNextEpisode: false,
-            languages: PlaybackLanguages(audio: "jpn", subtitles: .language("eng"))
+            languages: PlaybackLanguages(audio: "jpn", subtitles: .language("eng")),
+            videoQuality: .best
         ))
     }
 
@@ -49,6 +51,16 @@ struct PlaybackPreferencesStoreTests {
             playbackSpeed: 1.25,
             subtitleAppearance: .large
         ))
+    }
+
+    @Test
+    func limitsVideoOnlyWhenDataShouldBeSaved() {
+        #expect(VideoQuality.automatic.maxBitrate(isDataLimited: false) == VideoQuality.unlimitedBitrate)
+        #expect(VideoQuality.automatic.maxBitrate(isDataLimited: true) == VideoQuality.dataSavingBitrate)
+        #expect(VideoQuality.saveData.maxBitrate(isDataLimited: false) == VideoQuality.dataSavingBitrate)
+        #expect(VideoQuality.best.maxBitrate(isDataLimited: true) == VideoQuality.unlimitedBitrate)
+        #expect(Set(VideoQuality.allCases.map(\.title)).count == VideoQuality.allCases.count)
+        #expect(Set(VideoQuality.allCases.map(\.explanation)).count == VideoQuality.allCases.count)
     }
 
     @Test

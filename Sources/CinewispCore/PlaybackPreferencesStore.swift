@@ -40,17 +40,20 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
     public var subtitleAppearance: SubtitleAppearance
     public var autoplaysNextEpisode: Bool
     public var languages: PlaybackLanguages
+    public var videoQuality: VideoQuality
 
     public init(
         playbackSpeed: Float = 1,
         subtitleAppearance: SubtitleAppearance = .standard,
         autoplaysNextEpisode: Bool = true,
-        languages: PlaybackLanguages = PlaybackLanguages()
+        languages: PlaybackLanguages = PlaybackLanguages(),
+        videoQuality: VideoQuality = .automatic
     ) {
         self.playbackSpeed = playbackSpeed
         self.subtitleAppearance = subtitleAppearance
         self.autoplaysNextEpisode = autoplaysNextEpisode
         self.languages = languages
+        self.videoQuality = videoQuality
     }
 
     /// Choices saved by an earlier version don't include newer settings, which use their defaults.
@@ -65,6 +68,8 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
             ?? defaults.autoplaysNextEpisode
         languages = try container.decodeIfPresent(PlaybackLanguages.self, forKey: .languages)
             ?? defaults.languages
+        videoQuality = try container.decodeIfPresent(VideoQuality.self, forKey: .videoQuality)
+            ?? defaults.videoQuality
     }
 
     public static let defaults = PlaybackPreferences()

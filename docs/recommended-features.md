@@ -126,7 +126,9 @@ the items that need confirmation first.
 - [x] Search as you type
 - [x] Play the next episode automatically, with an off switch
 - [x] Remember language choices
-- [ ] Simple video quality choices, album artwork, and a music mini player
+- [x] Simple video quality choices
+- [x] Album artwork in music
+- [x] A music mini player on iPhone and iPad
 
 ## App Store readiness
 
