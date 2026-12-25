@@ -125,19 +125,23 @@ final class NavigationUITests: XCTestCase {
         sleep(3)
         XCUIRemote.shared.press(.select)
         // The player ignores presses until it has taken focus. Some versions list hidden Subtitles and Audio
-        // buttons of their own, so Options is what shows that the playback bar is open.
-        for _ in 0..<5 where !control("Options").exists {
+        // buttons of their own, so our Video Quality menu is what shows that the bar is open.
+        for _ in 0..<5 where !control("Video Quality").exists {
             XCUIRemote.shared.press(.up)
-            _ = control("Options").appears(within: 2)
+            _ = control("Video Quality").appears(within: 2)
         }
         XCTAssertTrue(control("The Great Adventure").exists)
-        for name in ["Subtitles", "Audio", "Options"] {
+        for name in ["Subtitles", "Audio", "Playback Speed", "Video Quality"] {
             XCTAssertTrue(control(name).exists, "\(name) should be in the playback bar")
         }
         let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         screenshot.lifetime = .keepAlways
         add(screenshot)
-        for _ in 0..<4 where !resume.exists || !resume.isHittable {
+        // Subtitles comes first, so it already has focus.
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(control("Off").appears(within: 5))
+        XCTAssertTrue(control("High Contrast").exists)
+        for _ in 0..<5 where !resume.exists || !resume.isHittable {
             XCUIRemote.shared.press(.menu)
             sleep(1)
         }
@@ -437,8 +441,9 @@ final class NavigationUITests: XCTestCase {
             context: nil,
             options: [CIDetectorAccuracy: CIDetectorAccuracyHigh]
         ))
-        // The code exists before its screen finishes appearing, so it may not be readable straight away.
-        let deadline = Date(timeIntervalSinceNow: 5)
+        // The code exists before it can be read: its screen is still appearing, and GitHub's simulators can show
+        // the startup logo over everything for their first few minutes.
+        let deadline = Date(timeIntervalSinceNow: 150)
         repeat {
             let image = try XCTUnwrap(element.screenshot().image.cgImage)
             let feature = detector.features(in: CIImage(cgImage: image)).first as? CIQRCodeFeature

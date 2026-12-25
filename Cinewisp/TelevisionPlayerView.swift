@@ -114,6 +114,7 @@ struct TelevisionPlayerView: UIViewControllerRepresentable {
 
     // MARK: Menus
 
+    /// The playback bar only supports menus one level deep, and some versions leave out any others. Sections are fine.
     private var menus: [UIMenuElement] {
         var menus: [UIMenuElement] = []
         if !content.subtitleTracks.isEmpty {
@@ -136,7 +137,7 @@ struct TelevisionPlayerView: UIViewControllerRepresentable {
                 }
             ))
         }
-        menus.append(UIMenu(title: "Options", image: UIImage(systemName: "gearshape"), children: [speeds, qualities]))
+        menus += [speeds, qualities]
         return menus
     }
 
@@ -153,7 +154,7 @@ struct TelevisionPlayerView: UIViewControllerRepresentable {
     }
 
     private var subtitleStyles: UIMenu {
-        UIMenu(title: "Subtitle Style", options: .singleSelection, children: SubtitleAppearance.allCases.map { appearance in
+        UIMenu(title: "Subtitle Style", options: [.displayInline, .singleSelection], children: SubtitleAppearance.allCases.map { appearance in
             choice(appearance.title, isSelected: appearance == content.subtitleAppearance) {
                 controller.updateSubtitleAppearance(appearance)
             }
@@ -161,19 +162,29 @@ struct TelevisionPlayerView: UIViewControllerRepresentable {
     }
 
     private var speeds: UIMenu {
-        UIMenu(title: "Playback Speed", options: .singleSelection, children: PlaybackSpeed.choices.map { speed in
-            choice(PlaybackSpeed.title(speed), isSelected: speed == content.speed) {
-                controller.updatePlaybackSpeed(speed)
+        UIMenu(
+            title: "Playback Speed",
+            image: UIImage(systemName: "speedometer"),
+            options: .singleSelection,
+            children: PlaybackSpeed.choices.map { speed in
+                choice(PlaybackSpeed.title(speed), isSelected: speed == content.speed) {
+                    controller.updatePlaybackSpeed(speed)
+                }
             }
-        })
+        )
     }
 
     private var qualities: UIMenu {
-        UIMenu(title: "Video Quality", options: .singleSelection, children: VideoQuality.allCases.map { quality in
-            choice(quality.title, isSelected: quality == content.quality) {
-                Task { await controller.updateVideoQuality(quality) }
+        UIMenu(
+            title: "Video Quality",
+            image: UIImage(systemName: "sparkles.tv"),
+            options: .singleSelection,
+            children: VideoQuality.allCases.map { quality in
+                choice(quality.title, isSelected: quality == content.quality) {
+                    Task { await controller.updateVideoQuality(quality) }
+                }
             }
-        })
+        )
     }
 
     private func choice(_ title: String, isSelected: Bool, action: @escaping () -> Void) -> UIAction {

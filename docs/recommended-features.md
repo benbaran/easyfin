@@ -29,7 +29,7 @@ This document is the short, prioritized product roadmap for Cinewisp. For detail
 - [x] AirPlay and Picture-in-Picture
 - [x] A simple iPhone and iPad player: large play and 10-second skip buttons, a timeline with chapter marks and preview pictures, one-tap subtitles, audio, and chapters, a fill-screen button, and controls that step aside while a video plays
 - [x] Show the server's preview pictures while choosing a moment; they were read in the wrong order and never appeared
-- [x] Apple TV playback in the system's own player, with subtitles, audio, options, chapters, Skip, and Next Episode in its playback bar, hidden while a video plays
+- [x] Apple TV playback in the system's own player, with subtitles, audio, speed, video quality, chapters, Skip, and Next Episode in its playback bar, hidden while a video plays
 - [x] Control Center and Now Playing controls
 
 ## Home and discovery
