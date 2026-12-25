@@ -181,5 +181,6 @@ in order and update it as work is verified.
   - [x] Verify the iOS 1.0 (1) upload and completed TestFlight processing
   - [x] Upload iOS 1.0 (3) with the audio-session correction; the user confirmed video plays on the physical iPhone
   - [x] Upload iOS and Apple TV 1.0 (136) with the shared compact style and design review
+  - [x] Upload iOS and Apple TV 1.0 (139) with the new Home and video players
   - iPad and Apple TV physical-device testing remain incomplete
 - [ ] Complete privacy disclosures, store metadata, and App Review access

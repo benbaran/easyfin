@@ -311,6 +311,7 @@ Work through these groups in order; mark items complete only after verification.
   - [x] Upload iOS version 1.0, build 1, and verify that it finished TestFlight processing.
   - [x] Upload iOS 1.0 (3) with the audio-session correction; the user confirmed video playback on the physical iPhone.
   - [x] Upload iOS and Apple TV 1.0 (136) with the shared compact style and design review. Apple validated and accepted both, after the full UI suites passed on iPhone, iPad, and Apple TV simulators.
+  - [x] Upload iOS and Apple TV 1.0 (139) with the new Home and video players. Apple accepted both uploads, after the iPhone and Apple TV UI suites passed on simulators.
   - Physical iPad and Apple TV testing remain open.
 - [ ] Test release builds on physical iPhone, iPad, and Apple TV devices through TestFlight.
 
