@@ -29,6 +29,8 @@ struct PlayerView: View {
     @State private var playerStatusObserver: NSKeyValueObservation?
     @State private var isBuffering = false
     @State private var nextEpisode: JellyfinItem?
+    /// The video that just played to its end, until the viewer goes back or cancels the countdown.
+    @State private var finishedItemID: String?
     /// Where Try Again should begin, or `nil` to use the item's saved position.
     @State private var retryPositionTicks: Int64?
     @State private var retryMediaSourceID: String?
@@ -74,6 +76,8 @@ struct PlayerView: View {
 #else
                         NativePlayerView(player: player)
                             .ignoresSafeArea()
+                            // The full-screen player would otherwise take focus from the countdown's buttons.
+                            .disabled(autoplayEpisode != nil)
 #endif
                         if AppState.isFixtureMode {
                             demoPlaybackOverlay
@@ -100,7 +104,7 @@ struct PlayerView: View {
 #if os(tvOS)
         .onPlayPauseCommand(perform: togglePlayback)
         .videoMoveCommands(
-            enabled: item.type != "Audio" && !isShowingTimeline,
+            enabled: item.type != "Audio" && !isShowingTimeline && autoplayEpisode == nil,
             perform: handleRemoteMove
         )
         .onExitCommand(perform: handleExitCommand)
@@ -113,10 +117,11 @@ struct PlayerView: View {
             stopPlayback()
         }
         .onReceive(NotificationCenter.default.publisher(for: .AVPlayerItemDidPlayToEndTime)) { notification in
-            guard item.type == "Audio",
-                  let finishedItem = notification.object as? AVPlayerItem,
+            guard let finishedItem = notification.object as? AVPlayerItem,
                   finishedItem === player?.currentItem else { return }
-            if currentPlaylistIndex == playlist.count - 1 {
+            if item.type != "Audio" {
+                finishedItemID = item.id
+            } else if currentPlaylistIndex == playlist.count - 1 {
                 player?.seek(to: .zero)
                 player?.pause()
                 isMusicPlaying = false
@@ -174,7 +179,17 @@ struct PlayerView: View {
 #endif
         .overlay(alignment: .bottomTrailing) {
             if !isShowingTimeline, item.type != "Audio" {
-                playbackPrompts
+                if let autoplayEpisode {
+                    AutoplayCountdownView(episode: autoplayEpisode) {
+                        Task { await playNextEpisode() }
+                    } onCancel: {
+                        finishedItemID = nil
+                    }
+                    .padding(.horizontal, 32)
+                    .padding(.bottom, 80)
+                } else {
+                    playbackPrompts
+                }
             }
         }
         .overlay {
@@ -385,6 +400,7 @@ struct PlayerView: View {
     ) async {
         let generation = preparationGeneration.begin()
         stopPlayback()
+        finishedItemID = nil
         retryPositionTicks = startTimeTicks
         retryMediaSourceID = mediaSourceID
         errorMessage = nil
@@ -688,6 +704,12 @@ struct PlayerView: View {
     private func seek(to seconds: Double) {
         player?.seek(to: CMTime(seconds: seconds, preferredTimescale: 1_000))
         currentPlaybackSeconds = seconds
+        finishedItemID = nil
+        if AppState.isFixtureMode, let durationTicks = item.runTimeTicks,
+           seconds >= Double(durationTicks) / 10_000_000 - 1 {
+            // Sample videos have no media, so choosing the last moment finishes them.
+            finishedItemID = item.id
+        }
         if AppState.isUITestingPlaybackFailure, !hasSimulatedFailure {
             hasSimulatedFailure = true
             handlePlaybackFailure(JellyfinClientError.transport("Fixture playback failure"))
@@ -910,7 +932,7 @@ struct PlayerView: View {
 
     private func updatePlaybackSpeed(_ speed: Float) {
         playbackSpeed = speed
-        preferencesStore.save(speed: speed)
+        preferencesStore.update { $0.playbackSpeed = speed }
         player?.defaultRate = speed
         if player?.timeControlStatus == .playing {
             player?.rate = speed
@@ -922,7 +944,7 @@ struct PlayerView: View {
 
     private func updateSubtitleAppearance(_ appearance: SubtitleAppearance) {
         subtitleAppearance = appearance
-        preferencesStore.save(appearance: appearance)
+        preferencesStore.update { $0.subtitleAppearance = appearance }
         player?.currentItem?.textStyleRules = subtitleStyleRules
     }
 
@@ -992,6 +1014,10 @@ struct PlayerView: View {
         ) { time in
             Task { @MainActor in
                 currentPlaybackSeconds = max(time.seconds, 0)
+                if player.timeControlStatus == .playing {
+                    // The viewer went back with the system's controls.
+                    finishedItemID = nil
+                }
                 isBuffering = player.timeControlStatus == .waitingToPlayAtSpecifiedRate
                 if item.type != "Audio", let duration = player.currentItem?.duration.seconds,
                    duration.isFinite,
@@ -1036,7 +1062,7 @@ struct PlayerView: View {
     }
 
     private func playNextEpisode() async {
-        guard let nextEpisode else { return }
+        guard let nextEpisode, !isAdvancingPlaylist else { return }
         isAdvancingPlaylist = true
         playlist.append(nextEpisode)
         currentPlaylistIndex = playlist.count - 1
@@ -1079,6 +1105,16 @@ struct PlayerView: View {
             guard item.id == itemID else { return }
             nextEpisode = episode
         }
+    }
+
+    /// The episode to count down to, or `nil` while there's nothing to play next automatically.
+    private var autoplayEpisode: JellyfinItem? {
+        guard finishedItemID == item.id,
+              shouldPromptForNextEpisode,
+              preferencesStore.load().autoplaysNextEpisode else {
+            return nil
+        }
+        return nextEpisode
     }
 
     private var shouldPromptForNextEpisode: Bool {

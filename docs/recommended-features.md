@@ -124,7 +124,8 @@ the items that need confirmation first.
 - [x] Cache artwork
 - [ ] Make player and app-state logic easier to test
 - [x] Search as you type
-- [ ] Autoplay the next episode and remember language choices
+- [x] Play the next episode automatically, with an off switch
+- [ ] Remember language choices
 - [ ] Simple video quality choices, album artwork, and a music mini player
 
 ## App Store readiness

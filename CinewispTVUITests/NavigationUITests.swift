@@ -420,7 +420,7 @@ final class NavigationUITests: XCTestCase {
 
     @MainActor
     private func moveDownUntilFocused(_ element: XCUIElement) {
-        for _ in 0..<6 {
+        for _ in 0..<10 {
             if element.hasFocus { return }
             XCUIRemote.shared.press(.down)
             waitBriefly(for: element)

@@ -180,6 +180,65 @@ final class PlaybackUITests: UITestCase {
     }
 
     @MainActor
+    func testNextEpisodePlaysAfterACountdownUnlessCancelled() {
+        continueAfterFailure = false
+        let app = launchApp(signedIn: true)
+        let episode = app.buttons["next-up-demo-episode"]
+        XCTAssertTrue(episode.appears(within: 10))
+        episode.tap()
+        finishVideo(in: app)
+        let cancel = app.buttons["cancelAutoplayButton"]
+        XCTAssertTrue(cancel.appears(within: 5))
+        cancel.tap()
+        XCTAssertFalse(app.staticTexts["autoplay-countdown"].exists)
+        XCTAssertTrue(app.buttons["nextEpisodeButton"].exists)
+
+        finishVideo(in: app)
+        XCTAssertTrue(app.staticTexts["autoplay-countdown"].appears(within: 5))
+        XCTAssertTrue(app.staticTexts["The Great Story · S2 E5"].appears(within: 20))
+    }
+
+    @MainActor
+    func testNextEpisodeWaitsWhenAutoplayIsOff() {
+        continueAfterFailure = false
+        let app = launchApp(signedIn: true)
+        setAutoplay(false, in: app)
+        app.tabBars.buttons["Home"].tap()
+        let episode = app.buttons["next-up-demo-episode"]
+        XCTAssertTrue(episode.appears(within: 10))
+        episode.tap()
+        finishVideo(in: app)
+        XCTAssertTrue(app.buttons["nextEpisodeButton"].appears(within: 5))
+        XCTAssertFalse(app.buttons["cancelAutoplayButton"].exists)
+        app.buttons["Close player"].tap()
+        XCTAssertTrue(episode.appears(within: 5))
+        setAutoplay(true, in: app)
+    }
+
+    @MainActor
+    private func setAutoplay(_ isOn: Bool, in app: XCUIApplication) {
+        let profile = app.tabBars.buttons["Profile"]
+        XCTAssertTrue(profile.appears(within: 10))
+        profile.tap()
+        let toggle = app.switches["autoplay-toggle"]
+        XCTAssertTrue(toggle.appears(within: 5))
+        if (toggle.value as? String == "1") != isOn {
+            toggle.switches.firstMatch.tap()
+        }
+        XCTAssertEqual(toggle.value as? String, isOn ? "1" : "0")
+    }
+
+    @MainActor
+    private func finishVideo(in app: XCUIApplication) {
+        XCTAssertTrue(app.buttons["chaptersButton"].appears(within: 10))
+        app.buttons["chaptersButton"].tap()
+        let slider = app.sliders.firstMatch
+        XCTAssertTrue(slider.appears(within: 5))
+        slider.adjust(toNormalizedSliderPosition: 1)
+        app.buttons["Play from here"].tap()
+    }
+
+    @MainActor
     func testTryAgainKeepsThePlaceWherePlaybackFailed() {
         continueAfterFailure = false
         let app = launchApp(signedIn: true, extraArguments: ["-ui-testing-playback-failure"])

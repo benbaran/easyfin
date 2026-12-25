@@ -114,6 +114,8 @@ final class ProfileUITests: UITestCase {
         let profileTab = app.tabBars.buttons["Profile"]
         XCTAssertTrue(profileTab.appears(within: 10))
         profileTab.tap()
+        XCTAssertTrue(app.buttons["add-profile"].appears(within: 10))
+        scrollTo(app.buttons["Sign Out of All Profiles"], in: app)
         app.buttons["Sign Out of All Profiles"].tap()
         app.buttons["Sign Out of All"].firstMatch.tap()
         signInWithQuickConnect(app)

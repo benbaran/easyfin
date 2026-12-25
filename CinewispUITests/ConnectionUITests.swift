@@ -50,8 +50,8 @@ final class ConnectionUITests: UITestCase {
         } else {
             app.tabBars.buttons["Profile"].tap()
         }
-        XCTAssertTrue(help.appears(within: 10))
-        if !help.isHittable { app.swipeUp() }
+        XCTAssertTrue(app.buttons["add-profile"].appears(within: 10))
+        scrollTo(help, in: app)
         help.tap()
         XCTAssertTrue(app.buttons["helpLink-support"].appears(within: 5))
         XCTAssertTrue(app.buttons["helpLink-privacy"].exists)
