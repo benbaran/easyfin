@@ -528,6 +528,24 @@ struct JellyfinClientTests {
     }
 
     @Test
+    func searchesOneKindOfItemAtATime() async throws {
+        URLProtocolStub.handler = { request in
+            let query = request.url?.query() ?? ""
+            #expect(query.contains("searchTerm=light"))
+            #expect(query.contains("includeItemTypes=MusicArtist,MusicAlbum,Audio"))
+            #expect(query.contains("recursive=true"))
+            return response(to: request, json: #"{"Items":[],"TotalRecordCount":0}"#)
+        }
+        defer { URLProtocolStub.handler = nil }
+
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+        #expect(try await client.itemPage(searchTerm: "light", itemTypes: SearchGroup.music.itemTypes).items.isEmpty)
+        let types = SearchGroup.allCases.flatMap(\.itemTypes)
+        #expect(Set(types).count == types.count)
+        #expect(Set(SearchGroup.allCases.map(\.title)).count == SearchGroup.allCases.count)
+    }
+
+    @Test
     func requestsOnePageAtATime() async throws {
         URLProtocolStub.handler = { request in
             let query = request.url?.query() ?? ""

@@ -449,6 +449,7 @@ public final class JellyfinClient: @unchecked Sendable {
     public func itemPage(
         parentID: String? = nil,
         searchTerm: String? = nil,
+        itemTypes: [String] = [],
         filters: LibraryFilters = .defaults,
         startIndex: Int = 0,
         limit: Int = ItemPages.defaultPageSize
@@ -470,6 +471,14 @@ public final class JellyfinClient: @unchecked Sendable {
             query["searchTerm"] = searchTerm
             query["recursive"] = "true"
         }
+        if !itemTypes.isEmpty {
+            query["includeItemTypes"] = itemTypes.joined(separator: ",")
+        }
+        Self.apply(filters, to: &query)
+        return try await request(path: "Items", query: query)
+    }
+
+    private static func apply(_ filters: LibraryFilters, to query: inout [String: String]) {
         if let genre = filters.genre {
             query["genres"] = genre
         }
@@ -494,7 +503,6 @@ public final class JellyfinClient: @unchecked Sendable {
             query["includeItemTypes"] = "BoxSet"
             query["recursive"] = "true"
         }
-        return try await request(path: "Items", query: query)
     }
 
     public func musicArtistPage(

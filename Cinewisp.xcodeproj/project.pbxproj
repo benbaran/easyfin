@@ -29,6 +29,7 @@
 		100000000000000000000013 /* Sources/CinewispCore/PlaybackModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000018 /* Sources/CinewispCore/PlaybackModels.swift */; };
 		100000000000000000000014 /* Sources/CinewispCore/PlaybackPreferencesStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000001A /* Sources/CinewispCore/PlaybackPreferencesStore.swift */; };
 		100000000000000000000015 /* Sources/CinewispCore/LibraryFilters.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000001B /* Sources/CinewispCore/LibraryFilters.swift */; };
+		100000000000000000000043 /* Sources/CinewispCore/SearchGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000043 /* Sources/CinewispCore/SearchGroup.swift */; };
 		100000000000000000000042 /* Sources/CinewispCore/ArtworkCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000042 /* Sources/CinewispCore/ArtworkCache.swift */; };
 		100000000000000000000040 /* Sources/CinewispCore/ItemPages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000040 /* Sources/CinewispCore/ItemPages.swift */; };
 		100000000000000000000016 /* Sources/CinewispCore/TopShelfStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000001C /* Sources/CinewispCore/TopShelfStore.swift */; };
@@ -59,6 +60,7 @@
 		110000000000000000000013 /* Sources/CinewispCore/PlaybackModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000018 /* Sources/CinewispCore/PlaybackModels.swift */; };
 		110000000000000000000014 /* Sources/CinewispCore/PlaybackPreferencesStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000001A /* Sources/CinewispCore/PlaybackPreferencesStore.swift */; };
 		110000000000000000000015 /* Sources/CinewispCore/LibraryFilters.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000001B /* Sources/CinewispCore/LibraryFilters.swift */; };
+		110000000000000000000043 /* Sources/CinewispCore/SearchGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000043 /* Sources/CinewispCore/SearchGroup.swift */; };
 		110000000000000000000042 /* Sources/CinewispCore/ArtworkCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000042 /* Sources/CinewispCore/ArtworkCache.swift */; };
 		110000000000000000000040 /* Sources/CinewispCore/ItemPages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000040 /* Sources/CinewispCore/ItemPages.swift */; };
 		110000000000000000000016 /* Sources/CinewispCore/TopShelfStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000001C /* Sources/CinewispCore/TopShelfStore.swift */; };
@@ -143,6 +145,7 @@
 		200000000000000000000019 /* Cinewisp/Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Cinewisp/Assets.xcassets; sourceTree = SOURCE_ROOT; };
 		20000000000000000000001A /* Sources/CinewispCore/PlaybackPreferencesStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CinewispCore/PlaybackPreferencesStore.swift; sourceTree = SOURCE_ROOT; };
 		20000000000000000000001B /* Sources/CinewispCore/LibraryFilters.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CinewispCore/LibraryFilters.swift; sourceTree = SOURCE_ROOT; };
+		200000000000000000000043 /* Sources/CinewispCore/SearchGroup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CinewispCore/SearchGroup.swift; sourceTree = SOURCE_ROOT; };
 		200000000000000000000042 /* Sources/CinewispCore/ArtworkCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CinewispCore/ArtworkCache.swift; sourceTree = SOURCE_ROOT; };
 		200000000000000000000040 /* Sources/CinewispCore/ItemPages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CinewispCore/ItemPages.swift; sourceTree = SOURCE_ROOT; };
 		20000000000000000000001C /* Sources/CinewispCore/TopShelfStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CinewispCore/TopShelfStore.swift; sourceTree = SOURCE_ROOT; };
@@ -252,6 +255,7 @@
 				200000000000000000000018 /* Sources/CinewispCore/PlaybackModels.swift */,
 				20000000000000000000001A /* Sources/CinewispCore/PlaybackPreferencesStore.swift */,
 				20000000000000000000001B /* Sources/CinewispCore/LibraryFilters.swift */,
+				200000000000000000000043 /* Sources/CinewispCore/SearchGroup.swift */,
 				200000000000000000000042 /* Sources/CinewispCore/ArtworkCache.swift */,
 				200000000000000000000040 /* Sources/CinewispCore/ItemPages.swift */,
 				20000000000000000000001C /* Sources/CinewispCore/TopShelfStore.swift */,
@@ -494,6 +498,7 @@
 				100000000000000000000013 /* Sources/CinewispCore/PlaybackModels.swift in Sources */,
 				100000000000000000000014 /* Sources/CinewispCore/PlaybackPreferencesStore.swift in Sources */,
 				100000000000000000000015 /* Sources/CinewispCore/LibraryFilters.swift in Sources */,
+				100000000000000000000043 /* Sources/CinewispCore/SearchGroup.swift in Sources */,
 				100000000000000000000042 /* Sources/CinewispCore/ArtworkCache.swift in Sources */,
 				100000000000000000000040 /* Sources/CinewispCore/ItemPages.swift in Sources */,
 				100000000000000000000016 /* Sources/CinewispCore/TopShelfStore.swift in Sources */,
@@ -531,6 +536,7 @@
 				110000000000000000000013 /* Sources/CinewispCore/PlaybackModels.swift in Sources */,
 				110000000000000000000014 /* Sources/CinewispCore/PlaybackPreferencesStore.swift in Sources */,
 				110000000000000000000015 /* Sources/CinewispCore/LibraryFilters.swift in Sources */,
+				110000000000000000000043 /* Sources/CinewispCore/SearchGroup.swift in Sources */,
 				110000000000000000000042 /* Sources/CinewispCore/ArtworkCache.swift in Sources */,
 				110000000000000000000040 /* Sources/CinewispCore/ItemPages.swift in Sources */,
 				110000000000000000000016 /* Sources/CinewispCore/TopShelfStore.swift in Sources */,

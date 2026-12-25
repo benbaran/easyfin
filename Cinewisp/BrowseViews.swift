@@ -76,7 +76,7 @@ struct BrowseView: View {
     }
 }
 
-private enum MusicCategory {
+enum MusicCategory {
     case artists
     case albums(artistID: String?)
     case songs(albumID: String?)
@@ -108,7 +108,7 @@ private struct MusicHomeView: View {
     }
 }
 
-private struct MusicListView: View {
+struct MusicListView: View {
     @Environment(AppState.self) private var appState
     let title: String
     let category: MusicCategory

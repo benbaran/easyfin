@@ -236,7 +236,7 @@ before changing behavior. Work already planned in other phases is not repeated h
 
 ### Feature additions
 
-- [ ] Search as the user types, cancel outdated requests, and group results by type.
+- [x] Search as the user types, cancel outdated requests, and group results by type.
 - [ ] Automatically play the next episode after a short countdown, with a setting to turn it off.
 - [ ] Remember preferred audio and subtitle languages.
 - [ ] Offer plain-language video quality choices such as Automatic, Save Data, and Best.

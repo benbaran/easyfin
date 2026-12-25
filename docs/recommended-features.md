@@ -123,7 +123,8 @@ the items that need confirmation first.
 - [x] Load large libraries in pages
 - [x] Cache artwork
 - [ ] Make player and app-state logic easier to test
-- [ ] Search as you type, autoplay the next episode, and remember language choices
+- [x] Search as you type
+- [ ] Autoplay the next episode and remember language choices
 - [ ] Simple video quality choices, album artwork, and a music mini player
 
 ## App Store readiness

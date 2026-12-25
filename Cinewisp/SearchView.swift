@@ -1,64 +1,169 @@
+import Observation
 import SwiftUI
 
+/// Searches each kind of item separately, so a long list of episodes can't hide a movie.
+@MainActor
+@Observable
+final class SearchModel {
+    private let pagers = Dictionary(uniqueKeysWithValues: SearchGroup.allCases.map { ($0, ItemPager()) })
+    private(set) var searchedTerm = ""
+
+    var groupsWithResults: [SearchGroup] { SearchGroup.allCases.filter { !pager(for: $0).items.isEmpty } }
+    var isSearching: Bool { pagers.values.contains { $0.isLoading } }
+    var errorMessage: String? { SearchGroup.allCases.lazy.compactMap { self.pager(for: $0).errorMessage }.first }
+
+    func pager(for group: SearchGroup) -> ItemPager {
+        guard let pager = pagers[group] else {
+            preconditionFailure("Every search group has its own pager.")
+        }
+        return pager
+    }
+
+    /// Finished searches aren't repeated, so coming back from an item keeps the results in place.
+    func needsSearch(for term: String) -> Bool {
+        term != searchedTerm || isSearching || errorMessage != nil
+    }
+
+    func search(for term: String, appState: AppState) async {
+        guard !term.isEmpty else {
+            clear()
+            return
+        }
+        searchedTerm = term
+        await withTaskGroup(of: Void.self) { tasks in
+            for group in SearchGroup.allCases {
+                let pager = pager(for: group)
+                tasks.addTask {
+                    await pager.load(appState: appState, reset: true) { startIndex, limit in
+                        if AppState.isFixtureMode {
+                            return appState.demoSearch(term, group: group, startIndex: startIndex, limit: limit)
+                        }
+                        guard let client = appState.client else { throw CancellationError() }
+                        return try await client.itemPage(
+                            searchTerm: term,
+                            itemTypes: group.itemTypes,
+                            startIndex: startIndex,
+                            limit: limit
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private func clear() {
+        searchedTerm = ""
+        pagers.values.forEach { $0.clear() }
+    }
+}
+
 struct SearchView: View {
+    /// Long enough to skip searching for every letter, short enough to feel immediate.
+    private static let typingPause = Duration.milliseconds(350)
+
     @Environment(AppState.self) private var appState
     @State private var query = ""
-    @State private var pager = ItemPager()
+    @State private var model = SearchModel()
 
     var body: some View {
         NavigationStack {
             Group {
-                if pager.isLoading {
+                if !model.groupsWithResults.isEmpty {
+                    results
+                } else if model.isSearching {
                     LoadingStateView("Searching...")
-                } else if let errorMessage = pager.errorMessage {
+                } else if let errorMessage = model.errorMessage {
                     PrimaryErrorView(
                         title: "Search didn't finish",
                         message: errorMessage
                     ) {
-                        Task { await search() }
+                        Task { await model.search(for: term, appState: appState) }
                     }
-                } else if pager.items.isEmpty {
-                    ContentUnavailableView(
-                        query.isEmpty ? "Find something to watch" : "No results",
-                        systemImage: "magnifyingglass"
-                    )
+                } else if model.searchedTerm.isEmpty {
+                    ContentUnavailableView("Find something to watch", systemImage: "magnifyingglass")
                 } else {
-                    ScrollView {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: cardWidth), spacing: 20)], spacing: 24) {
-                            ForEach(pager.items) { item in
-                                NavigationLink(value: item) {
-                                    ItemCard(item: item, client: appState.client)
-                                }
-                                .buttonStyle(.plain)
-                                .loadsMore(from: pager, after: item, appState: appState)
-                            }
-                        }
-                        .padding()
-                        PageFooter(pager: pager)
-                    }
+                    ContentUnavailableView(
+                        "No results",
+                        systemImage: "magnifyingglass",
+                        description: Text("Check the spelling or try fewer words.")
+                    )
                 }
             }
             .navigationTitle("Search")
-            .searchable(text: $query, prompt: "Movies, shows, episodes")
+            .searchable(text: $query, prompt: "Movies, shows, music")
             .onSubmit(of: .search) {
-                Task { await search() }
+                Task { await model.search(for: term, appState: appState) }
             }
-            .onChange(of: query) { _, newValue in
-                if newValue.isEmpty {
-                    pager.clear()
+            .task(id: term) {
+                guard model.needsSearch(for: term) else { return }
+                if !term.isEmpty {
+                    try? await Task.sleep(for: Self.typingPause)
                 }
+                // Typing again stops this search, along with any requests it started.
+                guard !Task.isCancelled, model.needsSearch(for: term) else { return }
+                await model.search(for: term, appState: appState)
             }
             .cinewispNavigationDestination()
         }
     }
 
-    private func search() async {
-        guard !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        let term = query
-        await pager.load(appState: appState, reset: true) { startIndex, limit in
-            guard let client = appState.client else { throw CancellationError() }
-            return try await client.itemPage(searchTerm: term, startIndex: startIndex, limit: limit)
+    private var term: String {
+        query.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var results: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 28) {
+                if let errorMessage = model.errorMessage {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Some results are missing. \(errorMessage)")
+                            .foregroundStyle(.secondary)
+                        Button("Try Again") {
+                            Task { await model.search(for: term, appState: appState) }
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                    .padding(.horizontal)
+                }
+                ForEach(model.groupsWithResults) { group in
+                    SearchResultsRow(group: group, pager: model.pager(for: group))
+                }
+            }
+            .padding(.vertical)
         }
+    }
+}
+
+private struct SearchResultsRow: View {
+    @Environment(AppState.self) private var appState
+    let group: SearchGroup
+    let pager: ItemPager
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(group.title)
+                .font(.title2.bold())
+                .accessibilityAddTraits(.isHeader)
+                .padding(.horizontal)
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(alignment: .top, spacing: 16) {
+                    ForEach(pager.items) { item in
+                        NavigationLink(value: item) {
+                            ItemCard(item: item, client: appState.client)
+                                .frame(width: cardWidth)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("search-result-\(item.id)")
+                        .loadsMore(from: pager, after: item, appState: appState)
+                    }
+                    PageFooter(pager: pager)
+                }
+                .padding(.horizontal)
+            }
+        }
+#if os(tvOS)
+        .focusSection()
+#endif
     }
 
     private var cardWidth: CGFloat {

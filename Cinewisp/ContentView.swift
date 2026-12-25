@@ -70,6 +70,10 @@ struct CinewispItemDestination: View {
             PlaylistView(playlist: item)
         } else if item.isPlayable {
             ItemDetailView(item: item)
+        } else if item.type == "MusicArtist" {
+            MusicListView(title: item.name, category: .albums(artistID: item.id))
+        } else if item.type == "MusicAlbum" {
+            MusicListView(title: item.name, category: .songs(albumID: item.id))
         } else {
             ItemListView(title: item.name, parentID: item.id)
         }

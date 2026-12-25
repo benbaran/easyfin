@@ -43,7 +43,10 @@ final class ItemPager {
             // A stopped request loads again when the screen returns.
             guard let message = appState.presentableMessage(for: error) else { return }
             // Keep what's already on screen when only a refresh failed.
-            errorMessage = isRefresh ? nil : message
+            if !isRefresh {
+                pages = ItemPages()
+                errorMessage = message
+            }
         }
         isLoading = false
     }
