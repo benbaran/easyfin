@@ -377,13 +377,22 @@ final class NavigationUITests: XCTestCase {
 
     @MainActor
     private func decodedCode(_ element: XCUIElement) throws -> String? {
-        let image = try XCTUnwrap(element.screenshot().image.cgImage)
         let detector = try XCTUnwrap(CIDetector(
             ofType: CIDetectorTypeQRCode,
             context: nil,
             options: [CIDetectorAccuracy: CIDetectorAccuracyHigh]
         ))
-        return (detector.features(in: CIImage(cgImage: image)).first as? CIQRCodeFeature)?.messageString
+        // The code exists before its screen finishes appearing, so it may not be readable straight away.
+        let deadline = Date(timeIntervalSinceNow: 5)
+        repeat {
+            let image = try XCTUnwrap(element.screenshot().image.cgImage)
+            let feature = detector.features(in: CIImage(cgImage: image)).first as? CIQRCodeFeature
+            if let message = feature?.messageString {
+                return message
+            }
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.25))
+        } while Date() < deadline
+        return nil
     }
 
     @MainActor
