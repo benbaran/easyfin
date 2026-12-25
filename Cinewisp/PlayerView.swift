@@ -408,12 +408,7 @@ struct PlayerView: View {
                 if item.type != "Audio" {
                     loadPlaybackContext(for: item.id)
                 }
-                remoteControls.start(
-                    player: nextPlayer,
-                    item: item,
-                    plan: plan,
-                    client: client
-                )
+                startRemoteControls(for: nextPlayer)
                 loadNextEpisode(for: plan.itemID)
                 return
             }
@@ -437,12 +432,7 @@ struct PlayerView: View {
             if item.type != "Audio" {
                 loadPlaybackContext(for: item.id)
             }
-            remoteControls.start(
-                player: nextPlayer,
-                item: item,
-                plan: plan,
-                client: client
-            )
+            startRemoteControls(for: nextPlayer)
             loadNextEpisode(for: plan.itemID)
             try? await client.reportPlaybackStarted(plan)
             nextPlayer.play()
@@ -454,6 +444,16 @@ struct PlayerView: View {
                 errorMessage = message
             }
         }
+    }
+
+    private func startRemoteControls(for player: AVPlayer) {
+        remoteControls.start(
+            player: player,
+            item: item,
+            client: client,
+            previousTrack: currentPlaylistIndex > 0 ? playPreviousTrack : nil,
+            nextTrack: currentPlaylistIndex < playlist.count - 1 ? playNextTrack : nil
+        )
     }
 
     private func makePlayer(for plan: PlaybackPlan) async -> AVPlayer {
@@ -1027,6 +1027,14 @@ struct PlayerView: View {
         isAdvancingPlaylist = false
     }
 
+    private func playPreviousTrack() {
+        Task { await playMusicTrack(at: currentPlaylistIndex - 1) }
+    }
+
+    private func playNextTrack() {
+        Task { await advancePlaylistIfNeeded() }
+    }
+
     private func playNextEpisode() async {
         guard let nextEpisode else { return }
         isAdvancingPlaylist = true
@@ -1195,22 +1203,32 @@ private final class PlaybackRemoteControls: ObservableObject {
     func start(
         player: AVPlayer,
         item: JellyfinItem,
-        plan: PlaybackPlan,
-        client: JellyfinClient
+        client: JellyfinClient,
+        previousTrack: (@MainActor () -> Void)?,
+        nextTrack: (@MainActor () -> Void)?
     ) {
         stop()
         self.player = player
         duration = item.runTimeTicks.map { Double($0) / 10_000_000 }
+        let isMusic = item.type == "Audio"
         configureCommands()
+        if isMusic {
+            configureTrackCommands(previousTrack: previousTrack, nextTrack: nextTrack)
+        } else {
+            configureSkipCommands()
+        }
         update(player: player)
 
         var info: [String: Any] = [
             MPMediaItemPropertyTitle: item.name,
-            MPMediaItemPropertyMediaType: MPMediaType.movie.rawValue,
+            MPMediaItemPropertyMediaType: (isMusic ? MPMediaType.music : .movie).rawValue,
             MPNowPlayingInfoPropertyDefaultPlaybackRate: 1
         ]
-        if let episode = item.episodeLabel {
-            info[MPMediaItemPropertyArtist] = episode
+        if let artist = item.nowPlayingArtist {
+            info[MPMediaItemPropertyArtist] = artist
+        }
+        if isMusic, let album = item.album {
+            info[MPMediaItemPropertyAlbumTitle] = album
         }
         if let duration {
             info[MPMediaItemPropertyPlaybackDuration] = duration
@@ -1254,12 +1272,6 @@ private final class PlaybackRemoteControls: ObservableObject {
                 player.play()
             }
         }
-        add(center.skipBackwardCommand, interval: 30) { [weak self] in
-            self?.seek(by: -30)
-        }
-        add(center.skipForwardCommand, interval: 30) { [weak self] in
-            self?.seek(by: 30)
-        }
         commandTargets.append((
             center.changePlaybackPositionCommand,
             center.changePlaybackPositionCommand.addTarget { [weak self] event in
@@ -1273,6 +1285,34 @@ private final class PlaybackRemoteControls: ObservableObject {
             }
         ))
         center.changePlaybackPositionCommand.isEnabled = true
+    }
+
+    private func configureSkipCommands() {
+        let center = MPRemoteCommandCenter.shared()
+        center.previousTrackCommand.isEnabled = false
+        center.nextTrackCommand.isEnabled = false
+        add(center.skipBackwardCommand, interval: 30) { [weak self] in
+            self?.seek(by: -30)
+        }
+        add(center.skipForwardCommand, interval: 30) { [weak self] in
+            self?.seek(by: 30)
+        }
+    }
+
+    /// Music shows previous and next buttons, which the system hides while skip buttons are on.
+    private func configureTrackCommands(
+        previousTrack: (@MainActor () -> Void)?,
+        nextTrack: (@MainActor () -> Void)?
+    ) {
+        let center = MPRemoteCommandCenter.shared()
+        center.skipBackwardCommand.isEnabled = false
+        center.skipForwardCommand.isEnabled = false
+        for (command, action) in [(center.previousTrackCommand, previousTrack), (center.nextTrackCommand, nextTrack)] {
+            command.isEnabled = false
+            if let action {
+                add(command, action: action)
+            }
+        }
     }
 
     private func add(_ command: MPRemoteCommand, action: @escaping @MainActor () -> Void) {
