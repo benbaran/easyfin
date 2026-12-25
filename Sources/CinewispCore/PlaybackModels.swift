@@ -256,6 +256,11 @@ struct MediaSourceInfo: Decodable {
     let defaultSubtitleStreamIndex: Int?
     let mediaStreams: [MediaStream]?
 
+    /// Whether the server will add subtitles to a prepared stream.
+    func streamsSubtitles(requested: Int?) -> Bool {
+        supportsDirectPlay != true && (requested ?? defaultSubtitleStreamIndex ?? -1) >= 0
+    }
+
     /// Whether AVPlayer can open this file type directly.
     var isAppleContainer: Bool {
         let supported: Set = ["mp4", "m4v", "mov", "m4a", "mp3", "aac", "flac"]
@@ -316,7 +321,7 @@ struct PlaybackInfoRequest: Encodable {
     let maxAudioChannels: Int
     var audioStreamIndex: Int?
     let subtitleStreamIndex: Int?
-    let deviceProfile: DeviceProfile
+    var deviceProfile: DeviceProfile
     var enableDirectPlay = true
     let enableDirectStream = true
     let enableTranscoding = true
@@ -351,28 +356,35 @@ struct DeviceProfile: Encodable {
         DirectPlayProfile(type: "Audio", videoCodec: nil, audioCodec: "aac,mp3,alac", container: "mp3,aac,m4a,mp4"),
         DirectPlayProfile(type: "Audio", videoCodec: nil, audioCodec: "flac", container: "flac")
     ]
-    let transcodingProfiles = [
-        TranscodingProfile(
-            type: "Video",
-            context: "Streaming",
-            protocolName: "hls",
-            container: "ts",
-            videoCodec: "h264",
-            audioCodec: "aac",
-            copyTimestamps: true,
-            enableSubtitlesInManifest: true
-        ),
-        TranscodingProfile(
-            type: "Audio",
-            context: "Streaming",
-            protocolName: "http",
-            container: "mp3",
-            videoCodec: nil,
-            audioCodec: "mp3",
-            copyTimestamps: false,
-            enableSubtitlesInManifest: false
-        )
-    ]
+    let transcodingProfiles: [TranscodingProfile]
+
+    /// HEVC needs MP4 segments, but the server's text subtitles are only in time with TS segments.
+    init(includesSubtitles: Bool = false) {
+        transcodingProfiles = [
+            TranscodingProfile(
+                type: "Video",
+                context: "Streaming",
+                protocolName: "hls",
+                container: includesSubtitles ? "ts" : "mp4",
+                videoCodec: includesSubtitles ? "h264" : "hevc,h264",
+                audioCodec: "aac",
+                copyTimestamps: true,
+                enableSubtitlesInManifest: true
+            ),
+            Self.audioTranscodingProfile
+        ]
+    }
+
+    private static let audioTranscodingProfile = TranscodingProfile(
+        type: "Audio",
+        context: "Streaming",
+        protocolName: "http",
+        container: "mp3",
+        videoCodec: nil,
+        audioCodec: "mp3",
+        copyTimestamps: false,
+        enableSubtitlesInManifest: false
+    )
     /// AVPlayer can't load separate subtitle files, so text subtitles must be part of the stream.
     let subtitleProfiles = [
         SubtitleProfile(format: "vtt", method: "Hls")

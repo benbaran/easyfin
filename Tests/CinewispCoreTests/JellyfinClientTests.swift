@@ -920,6 +920,47 @@ struct JellyfinClientTests {
         #expect(subtitles == [["Format": "vtt", "Method": "Hls"]])
     }
 
+    @Test(arguments: [
+        SubtitleChoice(requested: nil, serverDefault: nil, codecs: ["hevc,h264"]),
+        SubtitleChoice(requested: -1, serverDefault: 3, codecs: ["hevc,h264"]),
+        SubtitleChoice(requested: 3, serverDefault: nil, codecs: ["h264"]),
+        SubtitleChoice(requested: nil, serverDefault: 3, codecs: ["hevc,h264", "h264"])
+    ])
+    fileprivate func requestsHEVCOnlyWithoutSubtitles(_ choice: SubtitleChoice) async throws {
+        let requestedCodecs = LockedValue<[String]>([])
+        URLProtocolStub.handler = { request in
+            let body = try #require(request.bodyData())
+            let payload = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
+            let profile = try #require(payload["DeviceProfile"] as? [String: Any])
+            let video = try #require((profile["TranscodingProfiles"] as? [[String: Any]])?.first)
+            let codec = try #require(video["VideoCodec"] as? String)
+            #expect(video["Container"] as? String == (codec == "h264" ? "ts" : "mp4"))
+            requestedCodecs.mutate { $0.append(codec) }
+            return response(
+                to: request,
+                json: """
+                {
+                  "MediaSources": [
+                    {
+                      "Id": "source-id",
+                      "SupportsDirectPlay": false,
+                      "SupportsTranscoding": true,
+                      "DefaultSubtitleStreamIndex": \(choice.serverDefault.map(String.init) ?? "null"),
+                      "TranscodingUrl": "/Videos/movie-id/master.m3u8"
+                    }
+                  ]
+                }
+                """
+            )
+        }
+        defer { URLProtocolStub.handler = nil }
+
+        _ = try await JellyfinClient(session: session(), urlSession: stubbedURLSession())
+            .playbackPlan(for: playbackItem(), subtitleStreamIndex: choice.requested)
+
+        #expect(requestedCodecs.value == choice.codecs)
+    }
+
     @Test
     func resolvesTranscodedPlaybackUnderServerBasePath() async throws {
         URLProtocolStub.handler = { request in
@@ -1368,6 +1409,12 @@ final class URLProtocolStub: URLProtocol, @unchecked Sendable {
     }
 
     override func stopLoading() {}
+}
+
+private struct SubtitleChoice: Sendable {
+    let requested: Int?
+    let serverDefault: Int?
+    let codecs: [String]
 }
 
 private struct ServerDiscoveryTransportStub: ServerDiscoveryTransport {
