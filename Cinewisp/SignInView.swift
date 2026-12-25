@@ -7,7 +7,14 @@ struct SignInView: View {
         case signIn(DiscoveredServer)
     }
 
+    private enum Field {
+        case server
+        case username
+        case password
+    }
+
     @Environment(AppState.self) private var appState
+    @FocusState private var focusedField: Field?
     @State private var server = ""
     @State private var username = ""
     @State private var password = ""
@@ -149,9 +156,13 @@ struct SignInView: View {
                 Text("Looking for your library…")
                     .foregroundStyle(Style.detail)
             }
-            Button("Enter details instead") {
+            Button {
                 showManualServerOptions()
+            } label: {
+                Text("Enter Details Instead")
+                    .actionLabel()
             }
+            .buttonStyle(.bordered)
             .accessibilityIdentifier("manualDuringDiscoveryButton")
         }
     }
@@ -174,15 +185,23 @@ struct SignInView: View {
             .prominentButton()
             .accessibilityIdentifier("confirmDiscoveredServerButton")
 
-            Button("Choose another") {
+            Button {
                 isShowingServerOptions = true
+            } label: {
+                Text("Choose Another")
+                    .actionLabel()
             }
+            .buttonStyle(.bordered)
             .accessibilityIdentifier("rejectDiscoveredServerButton")
-            Button("Details") {
+            Button {
                 isShowingServerDetails = true
+            } label: {
+                Text("Details")
+                    .tapTarget()
             }
             .accessibilityIdentifier("showServerDetailsButton")
         }
+        .multilineTextAlignment(.center)
         .panel()
         .alert("Connection details", isPresented: $isShowingServerDetails) {
             Button("Done", role: .cancel) {}
@@ -202,6 +221,7 @@ struct SignInView: View {
             Text("Your movies, shows, and music.")
                 .foregroundStyle(Style.detail)
         }
+        .multilineTextAlignment(.center)
     }
 
     private func signInStepHeading(_ server: DiscoveredServer) -> some View {
@@ -284,14 +304,13 @@ struct SignInView: View {
                 .font(.headline)
             TextField("Library address", text: $server)
                 .accessibilityIdentifier("serverAddressField")
+                .focused($focusedField, equals: .server)
 #if os(iOS)
                 .keyboardType(.URL)
                 .textInputAutocapitalization(.never)
 #endif
                 .textContentType(.URL)
-#if os(iOS)
-                .textFieldStyle(.roundedBorder)
-#endif
+                .inputField()
                 .onSubmit {
                     Task { await resolveServer() }
                 }
@@ -307,8 +326,8 @@ struct SignInView: View {
                         .actionLabel()
                 }
             }
-            .prominentButton()
-            .disabled(server.isEmpty || isWorking)
+            .buttonStyle(.bordered)
+            .disabled(isWorking)
             .accessibilityIdentifier("continueButton")
 
             Text("Ask the person who set up your library for its address.")
@@ -367,7 +386,7 @@ struct SignInView: View {
                 .disabled(isWorking)
                 .accessibilityIdentifier("quickConnectButton")
 
-                Button("Use a name and password") {
+                Button("Use a Name and Password") {
                     isShowingPasswordSignIn = true
                 }
             }
@@ -377,14 +396,18 @@ struct SignInView: View {
         VStack(spacing: Style.spacing) {
             TextField("Username", text: $username)
                 .accessibilityIdentifier("usernameField")
+                .focused($focusedField, equals: .username)
 #if os(iOS)
                 .textInputAutocapitalization(.never)
 #endif
                 .textContentType(.username)
+                .inputField()
 
             SecureField("Password", text: $password)
                 .accessibilityIdentifier("passwordField")
+                .focused($focusedField, equals: .password)
                 .textContentType(.password)
+                .inputField()
 
             Button {
                 authenticationTask = Task { await signIn() }
@@ -398,13 +421,16 @@ struct SignInView: View {
                 }
             }
             .prominentButton()
-            .disabled(username.isEmpty || password.isEmpty || isWorking)
+            .disabled(isWorking)
             .accessibilityIdentifier("signInButton")
 
-            Button(isShowingMoreSignInOptions ? "Hide other options" : "More sign-in options") {
+            Button {
                 withAnimation {
                     isShowingMoreSignInOptions.toggle()
                 }
+            } label: {
+                Text(isShowingMoreSignInOptions ? "Hide Other Options" : "More Sign-In Options")
+                    .tapTarget()
             }
             .accessibilityIdentifier("moreSignInOptionsButton")
 
@@ -412,7 +438,7 @@ struct SignInView: View {
                 Button {
                     authenticationTask = Task { await beginQuickConnect() }
                 } label: {
-                    Label("Use a code instead", systemImage: "qrcode")
+                    Label("Use a Code Instead", systemImage: "qrcode")
                         .actionLabel()
                 }
                 .buttonStyle(.bordered)
@@ -420,9 +446,6 @@ struct SignInView: View {
                 .accessibilityIdentifier("quickConnectButton")
             }
         }
-#if os(iOS)
-        .textFieldStyle(.roundedBorder)
-#endif
         .panel()
 #endif
     }
@@ -431,8 +454,10 @@ struct SignInView: View {
         VStack(spacing: Style.spacing) {
             TextField("Username", text: $username)
                 .accessibilityIdentifier("usernameField")
+                .focused($focusedField, equals: .username)
             SecureField("Password", text: $password)
                 .accessibilityIdentifier("passwordField")
+                .focused($focusedField, equals: .password)
             Button {
                 authenticationTask = Task { await signIn() }
             } label: {
@@ -440,9 +465,9 @@ struct SignInView: View {
                     .actionLabel()
             }
             .prominentButton()
-            .disabled(username.isEmpty || password.isEmpty || isWorking)
+            .disabled(isWorking)
             .accessibilityIdentifier("signInButton")
-            Button("Use a code instead") {
+            Button("Use a Code Instead") {
                 isShowingPasswordSignIn = false
             }
         }
@@ -462,7 +487,7 @@ struct SignInView: View {
                 .multilineTextAlignment(.center)
                 .foregroundStyle(Style.detail)
             ProgressView {
-                Text("Waiting for approval...")
+                Text("Waiting for approval…")
                     .foregroundStyle(Style.detail)
             }
             Button(onCancel == nil ? "Cancel" : "Back to sign-in", role: .cancel) {
@@ -518,6 +543,11 @@ struct SignInView: View {
     }
 
     private func resolveServer() async {
+        // Goes to the empty field, which explains more than a faint button would.
+        guard !server.isEmpty else {
+            focusedField = .server
+            return
+        }
         isWorking = true
         localError = nil
         defer { isWorking = false }
@@ -535,6 +565,10 @@ struct SignInView: View {
     }
 
     private func signIn() async {
+        guard !username.isEmpty, !password.isEmpty else {
+            focusedField = username.isEmpty ? .username : .password
+            return
+        }
         isWorking = true
         localError = nil
         defer { isWorking = false }

@@ -368,6 +368,37 @@ final class NavigationUITests: XCTestCase {
         XCTAssertTrue(setupMessage.appears(within: 5))
     }
 
+    /// VoiceOver reads these names aloud, so a button without one is unusable.
+    @MainActor
+    func testMainScreensHaveSpokenNames() throws {
+        let app = launchSignedInApp()
+        XCTAssertTrue(app.buttons["continue-watching-demo-movie"].appears(within: 10))
+        try app.performAccessibilityAudit(for: .sufficientElementDescription)
+        focusHomeTab(in: app)
+        for _ in 0..<4 {
+            XCUIRemote.shared.press(.right)
+            try app.performAccessibilityAudit(for: .sufficientElementDescription)
+        }
+    }
+
+    @MainActor
+    func testMusicMenuOpensTheHighlightedRow() {
+        let app = launchSignedInApp()
+        XCTAssertTrue(app.buttons["continue-watching-demo-movie"].appears(within: 10))
+        focusHomeTab(in: app)
+        XCUIRemote.shared.press(.right)
+        moveDownUntilFocused(app.buttons["browse-music"])
+        XCUIRemote.shared.press(.select)
+        let artists = app.cells.containing(.button, identifier: "music-artists").firstMatch
+        XCTAssertTrue(artists.appears(within: 5))
+        assertFocused(artists)
+        XCUIRemote.shared.press(.down)
+        XCUIRemote.shared.press(.down)
+        assertFocused(app.cells.containing(.button, identifier: "music-songs").firstMatch)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.staticTexts["First Light"].appears(within: 5))
+    }
+
     @MainActor
     private func launchSignedInApp() -> XCUIApplication {
         let app = XCUIApplication()

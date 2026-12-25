@@ -71,7 +71,7 @@ struct SearchView: View {
                 if !model.groupsWithResults.isEmpty {
                     results
                 } else if model.isSearching {
-                    LoadingStateView("Searching...")
+                    LoadingStateView("Searching…")
                 } else if let errorMessage = model.errorMessage {
                     PrimaryErrorView(
                         title: "Search didn't finish",
@@ -80,7 +80,7 @@ struct SearchView: View {
                         Task { await model.search(for: term, appState: appState) }
                     }
                 } else if model.searchedTerm.isEmpty {
-                    ContentUnavailableView("Find something to watch", systemImage: "magnifyingglass")
+                    suggestions
                 } else {
                     ContentUnavailableView(
                         "No results",
@@ -109,6 +109,29 @@ struct SearchView: View {
 
     private var term: String {
         query.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Something to choose before typing, which is slow on a TV remote.
+    @ViewBuilder
+    private var suggestions: some View {
+        let home = appState.home
+        let items = home.recommendedItems.isEmpty ? home.latestItems : home.recommendedItems
+        if items.isEmpty {
+            ContentUnavailableView("Find something to watch", systemImage: "magnifyingglass")
+        } else {
+            ScrollView {
+                CardRow(title: "Suggestions") {
+                    ForEach(items) { item in
+                        NavigationLink(value: item) {
+                            MediaCard(item: item, client: appState.client)
+                        }
+                        .cardButton()
+                        .accessibilityIdentifier("search-suggestion-\(item.id)")
+                    }
+                }
+                .padding(.vertical)
+            }
+        }
     }
 
     private var results: some View {

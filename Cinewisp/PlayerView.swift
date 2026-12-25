@@ -36,13 +36,13 @@ struct PlayerView: View {
                                     .font(.headline)
                             }
                             .foregroundStyle(.white)
-                            .padding(24)
+                            .padding(Style.panelPadding)
                             .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: Style.cornerRadius * 1.6))
                         }
                     }
                 }
             } else {
-                ProgressView(controller.isMusic ? "Getting your music ready..." : "Getting your video ready...")
+                ProgressView(controller.isMusic ? "Getting your music ready…" : "Getting your video ready…")
                     .tint(.white)
                     .foregroundStyle(.white)
             }
@@ -64,45 +64,27 @@ struct PlayerView: View {
 #if os(iOS)
         .safeAreaInset(edge: .top, spacing: 0) {
             if !isShowingTimeline {
-                HStack(spacing: Style.spacing) {
-                    Button {
-                        dismiss()
-                    } label: {
-                        Label("Close player", systemImage: controller.isMusic ? "chevron.down" : "xmark")
-                            .floatingControl()
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityHint(controller.isMusic ? "Music keeps playing" : "")
-                    Spacer(minLength: 12)
-                    AirPlayButton()
-                        .frame(width: Style.iconButtonSize, height: Style.iconButtonSize)
-                        .background(.thinMaterial, in: Circle())
-                        .accessibilityLabel("Choose playback destination")
-                        .accessibilityIdentifier("airPlayButton")
-                    if controller.hasTimeline {
-                        chaptersButton
-                    }
-                    if !controller.isMusic, controller.playbackPlan != nil {
-                        PlaybackOptionsMenu(controller: controller)
-                    }
+                ViewThatFits(in: .horizontal) {
+                    topControls(showsNames: true)
+                    topControls(showsNames: false)
                 }
                 .foregroundStyle(.white)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
+                .padding(.horizontal)
+                .padding(.vertical, Style.tightSpacing)
             }
         }
 #else
         .overlay(alignment: .topTrailing) {
             if !isShowingTimeline {
-                HStack(spacing: Style.spacing) {
+                HStack(spacing: Style.cardSpacing) {
                     if controller.hasTimeline {
-                        chaptersButton
+                        chaptersButton(showsName: true)
                     }
                     if !controller.isMusic, controller.playbackPlan != nil {
-                        PlaybackOptionsMenu(controller: controller)
+                        PlaybackOptionsMenu(controller: controller, showsName: true)
                     }
                 }
-                .padding(24)
+                .padding(Style.panelPadding)
             }
         }
 #endif
@@ -114,8 +96,8 @@ struct PlayerView: View {
                     } onCancel: {
                         controller.cancelAutoplay()
                     }
-                    .padding(.horizontal, 32)
-                    .padding(.bottom, 80)
+                    .padding(.horizontal)
+                    .padding(.bottom, Style.playerBottomSpacing)
                 } else {
                     playbackPrompts
                 }
@@ -129,6 +111,34 @@ struct PlayerView: View {
         // Players are always dark, whatever the device uses elsewhere.
         .environment(\.colorScheme, .dark)
     }
+
+#if os(iOS)
+    /// Names are easier to understand than pictures alone, so they show whenever there's room.
+    private func topControls(showsNames: Bool) -> some View {
+        HStack(spacing: Style.spacing) {
+            Button {
+                dismiss()
+            } label: {
+                Label("Close player", systemImage: controller.isMusic ? "chevron.down" : "xmark")
+                    .floatingControl()
+            }
+            .floatingButton()
+            .accessibilityHint(controller.isMusic ? "Music keeps playing" : "")
+            Spacer(minLength: 0)
+            AirPlayButton()
+                .frame(width: Style.iconButtonSize, height: Style.iconButtonSize)
+                .background(.regularMaterial, in: Circle())
+                .accessibilityLabel("Choose playback destination")
+                .accessibilityIdentifier("airPlayButton")
+            if controller.hasTimeline {
+                chaptersButton(showsName: showsNames)
+            }
+            if !controller.isMusic, controller.playbackPlan != nil {
+                PlaybackOptionsMenu(controller: controller, showsName: showsNames)
+            }
+        }
+    }
+#endif
 
     /// Next Episode and Skip are independent: either can appear without the other.
     private var playbackPrompts: some View {
@@ -158,18 +168,18 @@ struct PlayerView: View {
             }
         }
         .prominentButton()
-        .padding(.horizontal, 32)
-        .padding(.bottom, 80)
+        .padding(.horizontal)
+        .padding(.bottom, Style.playerBottomSpacing)
     }
 
-    private var chaptersButton: some View {
+    private func chaptersButton(showsName: Bool) -> some View {
         Button {
             isShowingTimeline = true
         } label: {
             Label("Chapters", systemImage: "list.bullet.rectangle")
-                .floatingControl()
+                .floatingControl(showsName: showsName)
         }
-        .buttonStyle(.plain)
+        .floatingButton()
         .accessibilityIdentifier("chaptersButton")
     }
 

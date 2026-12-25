@@ -71,7 +71,7 @@ struct MusicPlayerView: View {
                                         .foregroundStyle(Style.detail)
                                 }
                             }
-                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .frame(maxWidth: .infinity, minHeight: Style.iconButtonSize)
                         }
                         .disabled(controller.isAdvancingPlaylist || index == controller.currentPlaylistIndex)
                         .accessibilityIdentifier("music-queue-\(index)")

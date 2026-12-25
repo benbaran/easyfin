@@ -265,11 +265,11 @@ final class LibraryUITests: UITestCase {
     func testHomeExplainsLibraryFailureAndRecovers() {
         let app = launchApp(signedIn: true, extraArguments: ["-ui-testing-libraries-failure"])
 
-        XCTAssertTrue(app.staticTexts["Library unavailable"].appears(within: 10))
+        XCTAssertTrue(app.staticTexts["Couldn't load your library"].appears(within: 10))
         XCTAssertTrue(app.staticTexts.matching(
             NSPredicate(format: "label CONTAINS 'Wi-Fi'")
         ).firstMatch.exists)
-        XCTAssertFalse(app.staticTexts["Loading libraries..."].exists)
+        XCTAssertFalse(app.staticTexts["Loading your library…"].exists)
 
         app.buttons["Try Again"].tap()
         XCTAssertTrue(app.staticTexts["Continue Watching"].appears(within: 5))
@@ -282,6 +282,54 @@ final class LibraryUITests: UITestCase {
 
         XCTAssertTrue(app.staticTexts["Nothing to watch yet"].appears(within: 10))
         XCTAssertTrue(app.buttons["empty-library-retry"].exists)
-        XCTAssertFalse(app.staticTexts["Loading libraries..."].exists)
+        XCTAssertFalse(app.staticTexts["Loading your library…"].exists)
+    }
+
+    /// Small tap areas and unnamed buttons are easy to add by accident and hard to notice.
+    @MainActor
+    func testMainScreensAreEasyToTapAndNamed() throws {
+        let app = launchApp(signedIn: true)
+        XCTAssertTrue(app.buttons["continue-watching-demo-movie"].appears(within: 10))
+        try audit(app)
+        app.buttons["Browse"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["browse-music"].appears(within: 5))
+        try audit(app)
+        app.buttons["My Lists"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["new-playlist-button"].appears(within: 5))
+        try audit(app)
+        app.buttons["Search"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Suggestions"].appears(within: 5))
+        try audit(app)
+        app.buttons["Home"].firstMatch.tap()
+        openProfile(in: app)
+        try audit(app)
+    }
+
+    @MainActor
+    private func audit(_ app: XCUIApplication) throws {
+        try app.performAccessibilityAudit(for: [.hitRegion, .sufficientElementDescription])
+    }
+
+    @MainActor
+    func testSearchSuggestsSomethingBeforeTyping() {
+        let app = launchApp(signedIn: true)
+        XCTAssertTrue(app.buttons["continue-watching-demo-movie"].appears(within: 10))
+        app.tabBars.buttons["Search"].tap()
+        let suggestion = app.buttons["search-suggestion-demo-episode"]
+        XCTAssertTrue(suggestion.appears(within: 5))
+        suggestion.tap()
+        XCTAssertTrue(app.buttons["moreItemActionsButton"].appears(within: 5))
+    }
+
+    /// Very large text once broke names into single letters.
+    @MainActor
+    func testProfileNamesStayWholeAtLargestTextSize() {
+        let app = launchApp(signedIn: true, extraArguments: [
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
+        ])
+        openProfile(in: app)
+        let current = app.staticTexts["Current"]
+        XCTAssertTrue(current.appears(within: 5))
+        XCTAssertGreaterThan(current.frame.width, current.frame.height)
     }
 }

@@ -19,9 +19,7 @@ final class ProfileUITests: UITestCase {
         explanation: String,
         in app: XCUIApplication
     ) {
-        let profile = app.tabBars.buttons["Profile"]
-        XCTAssertTrue(profile.appears(within: 10))
-        profile.tap()
+        openProfile(in: app)
         let picker = app.buttons["video-quality-picker"]
         XCTAssertTrue(picker.appears(within: 5))
         if let current {
@@ -38,7 +36,7 @@ final class ProfileUITests: UITestCase {
     @MainActor
     func testHelpDoesNotInterruptPendingSignIn() {
         let app = launchApp(signedIn: true, extraArguments: ["-ui-testing-slow-profile-authentication"])
-        app.tabBars.buttons["Profile"].tap()
+        openProfile(in: app)
         let addProfile = app.buttons["add-profile"]
         XCTAssertTrue(addProfile.appears(within: 10))
         addProfile.tap()
@@ -55,7 +53,7 @@ final class ProfileUITests: UITestCase {
     @MainActor
     func testCancellingProfileSetupKeepsCurrentProfileDuringQuickConnect() {
         let app = launchApp(signedIn: true, extraArguments: ["-ui-testing-slow-profile-authentication"])
-        app.tabBars.buttons["Profile"].tap()
+        openProfile(in: app)
         let current = app.buttons["profile-ui-test-kids-user"]
         XCTAssertTrue(current.appears(within: 10))
         current.tap()
@@ -88,7 +86,7 @@ final class ProfileUITests: UITestCase {
     @MainActor
     func testCancellingProfileSetupStopsPendingPasswordSignIn() {
         let app = launchApp(signedIn: true, extraArguments: ["-ui-testing-slow-profile-authentication"])
-        app.tabBars.buttons["Profile"].tap()
+        openProfile(in: app)
         let current = app.buttons["profile-ui-test-kids-user"]
         XCTAssertTrue(current.appears(within: 10))
         current.tap()
@@ -118,13 +116,7 @@ final class ProfileUITests: UITestCase {
         }
         let app = launchApp(signedIn: true)
         XCTAssertTrue(app.buttons["continue-watching-demo-movie"].appears(within: 10))
-        // A narrow window hides the last tabs behind an arrow, but the sidebar always lists them all.
-        let sidebarToggle = app.buttons["ToggleSideBar"]
-        XCTAssertTrue(sidebarToggle.appears(within: 10))
-        sidebarToggle.tap()
-        let profileTab = app.cells["person.crop.circle"]
-        XCTAssertTrue(profileTab.appears(within: 5))
-        profileTab.tap()
+        openProfile(in: app)
         let kidsProfile = app.buttons["profile-ui-test-kids-user"]
         XCTAssertTrue(kidsProfile.appears(within: 5))
         kidsProfile.tap()
@@ -148,9 +140,7 @@ final class ProfileUITests: UITestCase {
     @MainActor
     func testSigningOutReturnsToWorkingSignIn() {
         let app = launchApp(signedIn: true)
-        let profileTab = app.tabBars.buttons["Profile"]
-        XCTAssertTrue(profileTab.appears(within: 10))
-        profileTab.tap()
+        openProfile(in: app)
         XCTAssertTrue(app.buttons["add-profile"].appears(within: 10))
         scrollTo(app.buttons["Sign Out of All Profiles"], in: app)
         app.buttons["Sign Out of All Profiles"].tap()

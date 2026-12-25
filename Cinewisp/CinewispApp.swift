@@ -17,7 +17,7 @@ struct CinewispApp: App {
             } else {
                 ContentView()
                     .environment(appState)
-                    .tint(Style.accent)
+                    .appTint()
             }
         }
     }

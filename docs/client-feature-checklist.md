@@ -74,7 +74,7 @@ This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, a
 
 ## Phase 3B: Clear navigation and interface
 
-- [x] Use persistent Home, Browse, My Lists, Search, and Profile destinations.
+- [x] Use persistent Home, Browse, My Lists, and Search destinations. Profile is a tab on Apple TV and a button at the top of each main screen on iPhone and iPad.
 - [x] Adapt iPhone tabs into an iPad sidebar and verify Browse and Back navigation on iPad and Apple TV with fixtures.
 - [x] Keep Home focused on Continue Watching, Next Up, Recently Added, and Recommended.
 - [x] Give Libraries a dedicated Browse destination.
@@ -106,6 +106,8 @@ This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, a
 - [x] Apply a shared accent color, a fixed accessible iOS Help toolbar dismissal, matching item-action widths, and native playlist editor actions with visible saving feedback; verify large-text Help and item actions plus playlist create/rename/cancel journeys on iPhone and iPad.
 - [x] Use one non-overlapping iPhone/iPad player control row with accessible icon labels and 44-point targets; verify video controls in portrait/landscape and compact iPhone music controls at normal and largest text sizes. Retain Apple TV's labeled Chapters and Playback Options controls.
 - [x] Use one minimal, compact style on every iPhone, iPad, and Apple TV screen: shared spacing, corners, colors, cards, rows, panels, and buttons in `Cinewisp/Style.swift`, with readable secondary text in light and dark. New screens use these values instead of choosing their own.
+- [x] Review every screen against Apple's design and accessibility guidance: 44-point tap areas for small text buttons and the mini player, stronger accent contrast, visible names on player buttons, two-line card titles, and stacked layouts at the largest text sizes.
+- [x] Keep pages consistent automatically: SwiftLint rules reject spacing, padding, fonts, colors, titles, and button styles outside `Cinewisp/Style.swift`, and UI tests audit tap areas and spoken names on the main screens.
 - [x] Use plain words during setup ("library" and "address") and one clear "Connect to…" action.
 - [x] Use the same app name in every platform's build, checked before each release.
 - [ ] Review long genre/studio and music-queue rows, chapter-panel and bottom-player layouts, and unsaved-edit dismissal on compact screens.
@@ -243,7 +245,7 @@ before changing behavior. Work already planned in other phases is not repeated h
 
 ### Feature additions
 
-- [x] Search as the user types, cancel outdated requests, and group results by type.
+- [x] Search as the user types, cancel outdated requests, and group results by type. Show suggestions before typing.
 - [x] Automatically play the next episode after a short countdown, with a setting to turn it off.
 - [x] Remember preferred audio and subtitle languages.
 - [x] Offer plain-language video quality choices: Automatic, Save Data, and Best. Cellular behavior still needs verification on a physical device.

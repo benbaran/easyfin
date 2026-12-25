@@ -22,7 +22,7 @@ struct BrowseView: View {
                         Task { await appState.home.loadLibraries() }
                     }
                 } else if appState.home.libraries.isEmpty {
-                    LoadingStateView("Loading your library...")
+                    LoadingStateView("Loading your library…")
                 } else {
                     ScrollView {
                         VStack(alignment: .leading, spacing: Style.sectionSpacing) {
@@ -97,6 +97,7 @@ private struct MusicHomeView: View {
             }
             .accessibilityIdentifier("music-songs")
         }
+        .alignedRows()
         .screenTitle("Music")
     }
 }
@@ -111,7 +112,7 @@ struct MusicListView: View {
     var body: some View {
         Group {
             if pager.isLoading {
-                LoadingStateView("Loading music...")
+                LoadingStateView("Loading music…")
             } else if let errorMessage = pager.errorMessage {
                 PrimaryErrorView(title: "Couldn't load your music", message: errorMessage) {
                     Task { await load() }
@@ -129,7 +130,7 @@ struct MusicListView: View {
                             play(pager.items[0])
                         } label: {
                             if isPreparingQueue {
-                                ProgressView("Getting your songs ready...")
+                                ProgressView("Getting your songs ready…")
                             } else {
                                 Label("Play All", systemImage: "play.fill")
                             }
@@ -143,6 +144,7 @@ struct MusicListView: View {
                     }
                     PageFooter(pager: pager)
                 }
+                .alignedRows()
             }
         }
         .screenTitle(title)
@@ -290,6 +292,7 @@ struct MyListsView: View {
                     }
                 }
             }
+            .alignedRows()
             .mainTitle("My Lists")
             .cinewispNavigationDestination()
 #if os(tvOS)

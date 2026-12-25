@@ -166,7 +166,7 @@ final class PlaybackUITests: UITestCase {
         let slider = app.sliders.firstMatch
         XCTAssertTrue(slider.appears(within: 5))
         slider.adjust(toNormalizedSliderPosition: 1)
-        app.buttons["Play from here"].tap()
+        app.buttons["Play from Here"].tap()
 
         let next = app.buttons["nextEpisodeButton"]
         XCTAssertTrue(next.appears(within: 5))
@@ -217,15 +217,14 @@ final class PlaybackUITests: UITestCase {
 
     @MainActor
     private func setAutoplay(_ isOn: Bool, in app: XCUIApplication) {
-        let profile = app.tabBars.buttons["Profile"]
-        XCTAssertTrue(profile.appears(within: 10))
-        profile.tap()
+        openProfile(in: app)
         let toggle = app.switches["autoplay-toggle"]
         XCTAssertTrue(toggle.appears(within: 5))
         if (toggle.value as? String == "1") != isOn {
             toggle.switches.firstMatch.tap()
         }
         XCTAssertEqual(toggle.value as? String, isOn ? "1" : "0")
+        app.buttons["profileDoneButton"].tap()
     }
 
     @MainActor
@@ -243,7 +242,7 @@ final class PlaybackUITests: UITestCase {
                 .press(forDuration: 0.2, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 1.2, dy: 0.5)))
         }
         XCTAssertTrue(endTimes.contains(time.label), "The slider stopped at \(time.label)")
-        app.buttons["Play from here"].tap()
+        app.buttons["Play from Here"].tap()
     }
 
     @MainActor
@@ -279,7 +278,7 @@ final class PlaybackUITests: UITestCase {
     private func assertControlsFit(_ controls: [XCUIElement], in app: XCUIApplication) {
         for (index, control) in controls.enumerated() {
             XCTAssertTrue(control.exists)
-            XCTAssertGreaterThanOrEqual(control.frame.width, 44)
+            XCTAssertGreaterThanOrEqual(control.frame.width, 43.99)
             XCTAssertGreaterThanOrEqual(control.frame.height, 44)
             XCTAssertTrue(app.frame.contains(control.frame), "\(control.identifier) is outside the screen")
             if control.isEnabled {

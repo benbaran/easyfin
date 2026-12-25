@@ -31,6 +31,7 @@ struct HelpAndPrivacyButton: View {
             isPresented = true
         } label: {
             Label("Help & Privacy", systemImage: "questionmark.circle")
+                .tapTarget()
         }
         .accessibilityIdentifier("helpAndPrivacyButton")
         .sheet(isPresented: $isPresented) {
@@ -61,6 +62,7 @@ private struct HelpAndPrivacyView: View {
                         .textCase(nil)
                 }
             }
+            .alignedRows()
             .screenTitle("Help & Privacy")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -150,7 +152,7 @@ private struct HelpAndPrivacyView: View {
                     .interpolation(.none)
                     .resizable()
                     .frame(width: 260, height: 260)
-                    .padding(16)
+                    .padding(Style.panelPadding / 2)
                     .background(.white)
                     .accessibilityLabel("\(resource.title) code. Choose Details to hear the address.")
                     .accessibilityIdentifier("helpCode-\(resource)")
