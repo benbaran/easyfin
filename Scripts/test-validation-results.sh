@@ -5,27 +5,32 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 checker="$repo_root/Scripts/check-validation-results.sh"
 
-bash "$checker" false success skipped success success success success success >/dev/null
-bash "$checker" true success success skipped skipped skipped skipped skipped >/dev/null
+bash "$checker" false success skipped success success success success success success pull_request >/dev/null
+bash "$checker" false success skipped success success success success success skipped schedule >/dev/null
+bash "$checker" true success success skipped skipped skipped skipped skipped skipped pull_request >/dev/null
 for results in \
-    "false failure skipped success success success success success" \
-    "false success success success success success success success" \
-    "false success skipped failure success success success success" \
-    "false success skipped success cancelled success success success" \
-    "false success skipped success success skipped success success" \
-    "false success skipped success success success failure success" \
-    "false success skipped success success success success failure" \
-    "false success skipped success success success success skipped" \
-    "true success failure skipped skipped skipped skipped skipped" \
-    "true success skipped skipped skipped skipped skipped skipped" \
-    "true success success failure skipped skipped skipped skipped" \
-    "true success success skipped cancelled skipped skipped skipped" \
-    "true success success skipped skipped success skipped skipped" \
-    "true success success skipped skipped skipped failure skipped" \
-    "true success success skipped skipped skipped skipped success" \
-    "invalid success skipped success success success success success"; do
-    read -r mode changes docs core ios_long ios_rest tvos release <<<"$results"
-    if bash "$checker" "$mode" "$changes" "$docs" "$core" "$ios_long" "$ios_rest" "$tvos" "$release" >/dev/null 2>&1; then
+    "false failure skipped success success success success success success pull_request" \
+    "false success success success success success success success success pull_request" \
+    "false success skipped failure success success success success success pull_request" \
+    "false success skipped success cancelled success success success success pull_request" \
+    "false success skipped success success skipped success success success pull_request" \
+    "false success skipped success success success failure success success pull_request" \
+    "false success skipped success success success success failure success pull_request" \
+    "false success skipped success success success success skipped success pull_request" \
+    "true success failure skipped skipped skipped skipped skipped skipped pull_request" \
+    "true success skipped skipped skipped skipped skipped skipped skipped pull_request" \
+    "true success success failure skipped skipped skipped skipped skipped pull_request" \
+    "true success success skipped cancelled skipped skipped skipped skipped pull_request" \
+    "true success success skipped skipped success skipped skipped skipped pull_request" \
+    "true success success skipped skipped skipped failure skipped skipped pull_request" \
+    "true success success skipped skipped skipped skipped success skipped pull_request" \
+    "false success skipped success success success success success skipped pull_request" \
+    "false success skipped success success success success success failure pull_request" \
+    "false success skipped success success success success success failure schedule" \
+    "true success success skipped skipped skipped skipped skipped success pull_request" \
+    "invalid success skipped success success success success success success pull_request"; do
+    read -r mode changes docs core ios_long ios_rest tvos release smoke event <<<"$results"
+    if bash "$checker" "$mode" "$changes" "$docs" "$core" "$ios_long" "$ios_rest" "$tvos" "$release" "$smoke" "$event" >/dev/null 2>&1; then
         echo "Expected validation to reject: $results" >&2
         exit 1
     fi
@@ -58,6 +63,7 @@ jobs = workflow.fetch("jobs")
 # YAML 1.1 parses the bare "on" key as true.
 abort "Nightly validation must cover the release toolchain" unless workflow.fetch(true).key?("schedule")
 abort "Merged code was already validated on its pull request" if workflow.fetch(true).key?("push")
+abort "Pull requests must include an Xcode 27 smoke test" unless jobs.fetch("smoke")["runs-on"] == "xcode-27"
 abort "Release archives must use the Xcode 27 runner" unless jobs.fetch("release")["runs-on"] == "xcode-27"
 { "ios_long" => "ios-long", "ios_rest" => "ios-rest", "tvos" => "tvos" }.each do |name, mode|
   job = jobs.fetch(name)
