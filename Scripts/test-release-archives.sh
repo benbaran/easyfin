@@ -65,6 +65,9 @@ if [[ "${MOCK_CASE:-}" == wrong-display-name && "$scheme" == CinewispTV ]]; then
 fi
 /usr/libexec/PlistBuddy -c "Add :CFBundleIdentifier string $bundle_id" "$app/Info.plist" >/dev/null
 /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string $display_name" "$app/Info.plist" >/dev/null
+if [[ "${MOCK_CASE:-}" == sample-library && "$scheme" == CinewispTV ]]; then
+    printf 'binary\0-demo-mode\0' >"$app/$scheme"
+fi
 EOF
 chmod +x "$test_dir/bin/xcodebuild"
 
@@ -102,4 +105,6 @@ run_case wrong-bundle-id failure
 grep -Fq 'archive must use io.github.benbaran.easyfin' "$test_dir/wrong-bundle-id.output"
 run_case wrong-display-name failure
 grep -Fq 'archive must display Cinewisp' "$test_dir/wrong-display-name.output"
+run_case sample-library failure
+grep -Fq 'must not contain the sample library' "$test_dir/sample-library.output"
 echo "Release archive validation tests passed."

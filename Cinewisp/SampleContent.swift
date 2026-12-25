@@ -1,0 +1,55 @@
+import Foundation
+
+/// Stands in for a media library in Demo Mode and UI tests. Only debug builds contain an implementation.
+@MainActor
+protocol SampleContent: AnyObject {
+    // Connecting
+    var server: DiscoveredServer { get }
+    var savedServerDefaults: UserDefaults { get }
+    var initialSession: JellyfinSession? { get }
+    var quickConnectRequest: QuickConnectRequest { get }
+    func reachableServers(from savedServers: [SavedServer]) -> [DiscoveredServer]
+    func discoverServers() async throws -> [DiscoveredServer]
+    func finishDiscoveryAfterManualEntry()
+    func resolveServer() throws -> DiscoveredServer
+    func signIn(username: String, isAddingProfile: Bool) async throws -> JellyfinSession
+    func quickConnect(at address: URL, isAddingProfile: Bool) async throws -> JellyfinSession
+    func profiles(_ profiles: [SavedProfile], afterSigningInTo session: JellyfinSession) -> [SavedProfile]
+
+    // Browsing
+    var itemPageSize: Int { get }
+    var resumeItems: [JellyfinItem] { get }
+    var nextUpItems: [JellyfinItem] { get }
+    var latestItems: [JellyfinItem] { get }
+    var featuredCollections: [JellyfinItem] { get }
+    var filterOptions: LibraryFilterOptions { get }
+    func libraries() throws -> [JellyfinItem]
+    func item(id: String) -> JellyfinItem
+    func details(for item: JellyfinItem) -> JellyfinItem
+    func similarItems(to item: JellyfinItem) -> [JellyfinItem]
+    func itemPage(parentID: String?, filters: LibraryFilters, startIndex: Int, limit: Int) -> ItemsResponse
+    func musicPage(_ category: MusicCategory, startIndex: Int, limit: Int) -> ItemsResponse
+    func search(_ term: String, group: SearchGroup, startIndex: Int, limit: Int) -> ItemsResponse
+
+    // Playlists
+    var playlists: [JellyfinItem] { get }
+    func playlistItems(_ playlist: JellyfinItem) -> [JellyfinItem]
+    func createPlaylist(named name: String) -> JellyfinItem
+    func updatePlaylist(_ playlist: JellyfinItem)
+    func deletePlaylist(_ playlist: JellyfinItem)
+    func add(_ item: JellyfinItem, to playlist: JellyfinItem)
+    func remove(_ entry: JellyfinItem, from playlist: JellyfinItem)
+    func move(_ entry: JellyfinItem, in playlist: JellyfinItem, to index: Int)
+
+    // Playback
+    var playbackContext: PlaybackContext { get }
+    /// Whether playback should fail once, so recovery can be tested.
+    var failsPlaybackAfterSeeking: Bool { get }
+    func nextEpisode(after item: JellyfinItem) -> JellyfinItem?
+    func playbackPlan(
+        for item: JellyfinItem,
+        startTimeTicks: Int64,
+        audioStreamIndex: Int?,
+        subtitleStreamIndex: Int?
+    ) -> PlaybackPlan
+}

@@ -11,23 +11,23 @@ struct AppStateTests {
         try store.save(StubServer.session(user: "ana"))
         try store.save(StubServer.session(user: "ben"))
         let appState = try makeAppState(server: homeServer())
-        #expect(appState.session?.userID == "ben")
-        #expect(appState.savedProfiles.count == 2)
+        #expect(appState.account.session?.userID == "ben")
+        #expect(appState.account.savedProfiles.count == 2)
 
-        await appState.loadHome()
-        #expect(appState.libraries.map(\.name) == ["Movies"])
-        #expect(appState.hasLoadedLibraries)
-        #expect(appState.librariesErrorMessage == nil)
+        await appState.home.load()
+        #expect(appState.home.libraries.map(\.name) == ["Movies"])
+        #expect(appState.home.hasLoadedLibraries)
+        #expect(appState.home.librariesErrorMessage == nil)
     }
 
     @Test
     func aProblemWithLibrariesIsExplainedWithoutSigningOut() async throws {
         try store.save(StubServer.session(user: "ana"))
         let appState = try makeAppState(server: StubServer { _ in .init(status: 500) })
-        await appState.loadHome()
-        #expect(appState.librariesErrorMessage != nil)
-        #expect(!appState.hasLoadedLibraries)
-        #expect(appState.session != nil)
+        await appState.home.load()
+        #expect(appState.home.librariesErrorMessage != nil)
+        #expect(!appState.home.hasLoadedLibraries)
+        #expect(appState.account.session != nil)
     }
 
     @Test
@@ -35,10 +35,10 @@ struct AppStateTests {
         try store.save(StubServer.session(user: "ana"))
         try store.save(StubServer.session(user: "ben"))
         let appState = try makeAppState(server: StubServer { _ in .init(status: 401) })
-        await appState.loadHome()
-        #expect(appState.session == nil)
-        #expect(appState.savedProfiles.map(\.session.userID) == ["ana"])
-        #expect(appState.errorMessage == AppState.sessionExpiredMessage)
+        await appState.home.load()
+        #expect(appState.account.session == nil)
+        #expect(appState.account.savedProfiles.map(\.session.userID) == ["ana"])
+        #expect(appState.account.errorMessage == AccountModel.sessionExpiredMessage)
     }
 
     @Test
@@ -46,15 +46,29 @@ struct AppStateTests {
         try store.save(StubServer.session(user: "ana"))
         try store.save(StubServer.session(user: "ben"))
         let appState = try makeAppState(server: homeServer())
-        await appState.loadHome()
-        let ana = try #require(appState.savedProfiles.first { $0.session.userID == "ana" })
-        let revision = appState.profileRevision
+        await appState.home.load()
+        let ana = try #require(appState.account.savedProfiles.first { $0.session.userID == "ana" })
+        let revision = appState.account.revision
 
         try await appState.switchProfile(ana)
-        #expect(appState.session?.userID == "ana")
-        #expect(appState.profileRevision > revision)
-        #expect(appState.libraries.map(\.name) == ["Movies"])
+        #expect(appState.account.session?.userID == "ana")
+        #expect(appState.account.revision > revision)
+        #expect(appState.home.libraries.map(\.name) == ["Movies"])
         #expect(try store.load()?.userID == "ana")
+    }
+
+    @Test
+    func theNextProfileNeverSeesThePreviousProfilesHome() async throws {
+        try store.save(StubServer.session(user: "ana"))
+        try store.save(StubServer.session(user: "ben"))
+        let appState = try makeAppState(server: homeServer())
+        await appState.home.load()
+        #expect(!appState.home.libraries.isEmpty)
+        let ana = try #require(appState.account.savedProfiles.first { $0.session.userID == "ana" })
+
+        try appState.account.switchProfile(ana)
+        #expect(appState.home.libraries.isEmpty)
+        #expect(!appState.home.hasLoadedLibraries)
     }
 
     @Test
@@ -63,9 +77,9 @@ struct AppStateTests {
         try store.save(StubServer.session(user: "ben"))
         let server = homeServer()
         let appState = try makeAppState(server: server)
-        appState.signOut()
-        #expect(appState.session == nil)
-        #expect(appState.savedProfiles.isEmpty)
+        appState.account.signOut()
+        #expect(appState.account.session == nil)
+        #expect(appState.account.savedProfiles.isEmpty)
         #expect(try store.loadProfiles().isEmpty)
         #expect(await eventually { server.requestedPaths.filter { $0 == "/Sessions/Logout" }.count == 2 })
     }
@@ -74,10 +88,10 @@ struct AppStateTests {
     func signingOutWorksWhenTheServerIsUnreachable() throws {
         try store.save(StubServer.session(user: "ana"))
         let appState = try makeAppState(server: StubServer { _ in .init(status: 503) })
-        appState.signOut()
-        #expect(appState.session == nil)
+        appState.account.signOut()
+        #expect(appState.account.session == nil)
         #expect(try store.load() == nil)
-        #expect(appState.errorMessage == nil)
+        #expect(appState.account.errorMessage == nil)
     }
 
     @Test
@@ -108,7 +122,7 @@ struct AppStateTests {
         let appState = try makeAppState(server: homeServer())
         appState.play(item("song", type: "Audio"))
         appState.closePlayer()
-        appState.signOut()
+        appState.account.signOut()
         #expect(appState.playback == nil)
     }
 

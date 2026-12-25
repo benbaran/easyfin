@@ -163,7 +163,7 @@ final class PlaybackRemoteControls {
     private func loadArtwork(client: JellyfinClient, item: JellyfinItem) {
         Task {
             let image: UIImage?
-            if AppState.isFixtureMode {
+            if AppState.samples != nil {
                 image = UIImage(systemName: "play.rectangle.fill")
             } else if let data = try? await client.artworkData(for: item, maxWidth: 1200) {
                 image = UIImage(data: data)

@@ -105,7 +105,7 @@ struct PlaylistView: View {
                 buttonTitle: "Save",
                 initialName: playlist.name
             ) { name in
-                try await appState.renamePlaylist(playlist, named: name)
+                try await appState.playlists.rename(playlist, named: name)
                 playlist = JellyfinItem(
                     id: playlist.id,
                     name: name,
@@ -138,7 +138,7 @@ struct PlaylistView: View {
             Button("Delete Playlist", role: .destructive) {
                 Task {
                     do {
-                        try await appState.deletePlaylist(playlist)
+                        try await appState.playlists.delete(playlist)
                         dismiss()
                     } catch {
                         if let message = appState.presentableMessage(for: error) {
@@ -211,7 +211,7 @@ struct PlaylistView: View {
         isLoading = true
         defer { isLoading = false }
         do {
-            items = try await appState.playlistItems(playlist)
+            items = try await appState.playlists.items(in: playlist)
             errorMessage = nil
         } catch {
             if let message = appState.presentableMessage(for: error) {
@@ -225,7 +225,7 @@ struct PlaylistView: View {
         isWorking = true
         defer { isWorking = false }
         do {
-            try await appState.remove(item, from: playlist)
+            try await appState.playlists.remove(item, from: playlist)
             items.removeAll { $0.id == item.id }
             errorMessage = nil
         } catch {
@@ -240,7 +240,7 @@ struct PlaylistView: View {
         isWorking = true
         defer { isWorking = false }
         do {
-            try await appState.move(item, in: playlist, to: index)
+            try await appState.playlists.move(item, in: playlist, to: index)
             let moved = items.remove(at: currentIndex)
             items.insert(moved, at: index)
             errorMessage = nil
@@ -355,11 +355,11 @@ struct PlaylistPickerView: View {
             }
 
             Section("Choose a Playlist") {
-                if appState.playlists.isEmpty {
+                if appState.playlists.all.isEmpty {
                     Text("Create your first playlist above.")
                         .foregroundStyle(.secondary)
                 } else {
-                    ForEach(appState.playlists) { playlist in
+                    ForEach(appState.playlists.all) { playlist in
                         Button {
                             Task { await add(to: playlist) }
                         } label: {
@@ -379,7 +379,7 @@ struct PlaylistPickerView: View {
         .navigationTitle("Add to Playlist")
         .sheet(isPresented: $isCreatingPlaylist) {
             PlaylistNameView(title: "New Playlist", buttonTitle: "Create") { name in
-                try await appState.createPlaylist(named: name)
+                try await appState.playlists.create(named: name)
             }
         }
     }
@@ -388,7 +388,7 @@ struct PlaylistPickerView: View {
         addingPlaylistID = playlist.id
         defer { addingPlaylistID = nil }
         do {
-            try await appState.add(item, to: playlist)
+            try await appState.playlists.add(item, to: playlist)
             onAdded(playlist.name)
             dismiss()
         } catch {

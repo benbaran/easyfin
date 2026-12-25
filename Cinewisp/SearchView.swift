@@ -35,8 +35,8 @@ final class SearchModel {
                 let pager = pager(for: group)
                 tasks.addTask {
                     await pager.load(appState: appState, reset: true) { startIndex, limit in
-                        if AppState.isFixtureMode {
-                            return appState.demoSearch(term, group: group, startIndex: startIndex, limit: limit)
+                        if let samples = AppState.samples {
+                            return samples.search(term, group: group, startIndex: startIndex, limit: limit)
                         }
                         guard let client = appState.client else { throw CancellationError() }
                         return try await client.itemPage(

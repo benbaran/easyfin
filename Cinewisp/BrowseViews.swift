@@ -9,18 +9,18 @@ struct BrowseView: View {
     var body: some View {
         NavigationStack {
             Group {
-                if appState.libraries.isEmpty, let error = appState.librariesErrorMessage {
+                if appState.home.libraries.isEmpty, let error = appState.home.librariesErrorMessage {
                     PrimaryErrorView(
                         title: "Couldn't load your library",
                         message: error
                     ) {
-                        Task { await appState.loadLibraries() }
+                        Task { await appState.home.loadLibraries() }
                     }
-                } else if appState.libraries.isEmpty, appState.hasLoadedLibraries {
+                } else if appState.home.libraries.isEmpty, appState.home.hasLoadedLibraries {
                     EmptyLibraryView {
-                        Task { await appState.loadLibraries() }
+                        Task { await appState.home.loadLibraries() }
                     }
-                } else if appState.libraries.isEmpty {
+                } else if appState.home.libraries.isEmpty {
                     LoadingStateView("Loading your library...")
                 } else {
                     ScrollView {
@@ -35,7 +35,7 @@ struct BrowseView: View {
                             .accessibilityIdentifier("browse-music")
 
                             LazyVGrid(columns: columns, spacing: 24) {
-                                ForEach(appState.libraries) { library in
+                                ForEach(appState.home.libraries) { library in
                                     NavigationLink(value: library) {
                                         ItemCard(item: library, client: appState.client)
                                     }
@@ -57,11 +57,11 @@ struct BrowseView: View {
             .navigationTitle("Browse")
             .cinewispNavigationDestination()
 #if os(tvOS)
-            .defaultFocus($focusedLibraryID, appState.libraries.first?.id)
+            .defaultFocus($focusedLibraryID, appState.home.libraries.first?.id)
 #endif
             .task {
-                if appState.libraries.isEmpty {
-                    await appState.loadLibraries()
+                if appState.home.libraries.isEmpty {
+                    await appState.home.loadLibraries()
                 }
             }
         }
@@ -230,8 +230,8 @@ struct MusicListView: View {
 
     private func load() async {
         await pager.load(appState: appState) { startIndex, limit in
-            if AppState.isFixtureMode {
-                return AppState.demoPage(of: demoItems, startIndex: startIndex, limit: limit)
+            if let samples = AppState.samples {
+                return samples.musicPage(category, startIndex: startIndex, limit: limit)
             }
             guard let client = appState.client else {
                 throw JellyfinClientError.unauthorized
@@ -244,17 +244,6 @@ struct MusicListView: View {
             case .songs(let albumID):
                 return try await client.musicSongPage(albumID: albumID, startIndex: startIndex, limit: limit)
             }
-        }
-    }
-
-    private var demoItems: [JellyfinItem] {
-        switch category {
-        case .artists:
-            return appState.demoMusicArtists()
-        case .albums(let artistID):
-            return appState.demoMusicAlbums(artistID: artistID)
-        case .songs(let albumID):
-            return appState.demoMusicSongs(albumID: albumID)
         }
     }
 }
@@ -304,11 +293,11 @@ struct MyListsView: View {
                     .focused($isNewPlaylistFocused)
 #endif
 
-                    if appState.playlists.isEmpty {
+                    if appState.playlists.all.isEmpty {
                         Text("Create a playlist to keep related videos together.")
                             .foregroundStyle(.secondary)
                     } else {
-                        ForEach(appState.playlists) { playlist in
+                        ForEach(appState.playlists.all) { playlist in
                             NavigationLink(value: playlist) {
                                 Label(playlist.name, systemImage: "music.note.list")
                             }
@@ -327,12 +316,12 @@ struct MyListsView: View {
 #endif
             .sheet(isPresented: $isCreatingPlaylist) {
                 PlaylistNameView(title: "New Playlist", buttonTitle: "Create") { name in
-                    try await appState.createPlaylist(named: name)
+                    try await appState.playlists.create(named: name)
                 }
             }
             .task {
-                if appState.playlists.isEmpty {
-                    await appState.loadPlaylists()
+                if appState.playlists.all.isEmpty {
+                    await appState.home.loadPlaylists()
                 }
             }
         }

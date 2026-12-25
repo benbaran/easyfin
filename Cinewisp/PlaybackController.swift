@@ -105,11 +105,12 @@ final class PlaybackController {
         errorMessage = nil
         do {
             try configureAudioSession()
-            if AppState.isFixtureMode {
-                let plan = demoPlan(
+            if let samples = AppState.samples {
+                let plan = samples.playbackPlan(
+                    for: item,
+                    startTimeTicks: startTimeTicks ?? item.userData?.playbackPositionTicks ?? 0,
                     audioStreamIndex: audioStreamIndex,
-                    subtitleStreamIndex: subtitleStreamIndex,
-                    startTimeTicks: startTimeTicks ?? item.userData?.playbackPositionTicks ?? 0
+                    subtitleStreamIndex: subtitleStreamIndex
                 )
                 guard preparationGeneration.isCurrent(generation) else { return }
                 let nextPlayer = AVPlayer()
@@ -214,55 +215,9 @@ final class PlaybackController {
         playerItem.select(wantsSubtitles ? group.defaultOption : nil, in: group)
     }
 
-    private func demoPlan(
-        audioStreamIndex: Int?,
-        subtitleStreamIndex: Int?,
-        startTimeTicks: Int64
-    ) -> PlaybackPlan {
-        PlaybackPlan(
-            itemID: item.id,
-            url: URL(fileURLWithPath: "/"),
-            mediaSourceID: "demo-source",
-            playSessionID: "demo-session",
-            playMethod: "DirectPlay",
-            startTimeTicks: startTimeTicks,
-            audioTracks: [
-                PlaybackTrack(index: 1, name: "English", isDefault: true),
-                PlaybackTrack(index: 2, name: "Director's commentary", isDefault: false)
-            ],
-            subtitleTracks: [
-                PlaybackTrack(index: 3, name: "English", isDefault: true),
-                PlaybackTrack(index: 4, name: "Spanish", isDefault: false)
-            ],
-            selectedAudioIndex: audioStreamIndex ?? 1,
-            selectedSubtitleIndex: subtitleStreamIndex ?? 3
-        )
-    }
-
     private func loadPlaybackContext(for itemID: String) {
-        if AppState.isFixtureMode {
-            playbackContext = PlaybackContext(
-                chapters: [
-                    PlaybackChapter(id: 0, name: "Opening", startTicks: 0),
-                    PlaybackChapter(id: 1, name: "The journey begins", startTicks: 2_400_000_000),
-                    PlaybackChapter(id: 2, name: "The turning point", startTicks: 8_400_000_000)
-                ],
-                segments: [
-                    PlaybackSegment(
-                        id: "demo-intro",
-                        type: "Intro",
-                        startTicks: 0,
-                        endTicks: 600_000_000
-                    ),
-                    PlaybackSegment(
-                        id: "demo-recap",
-                        type: "Recap",
-                        startTicks: 3_600_000_000,
-                        endTicks: 4_200_000_000
-                    )
-                ],
-                trickplay: nil
-            )
+        if let samples = AppState.samples {
+            playbackContext = samples.playbackContext
             return
         }
         Task {
@@ -282,18 +237,19 @@ final class PlaybackController {
         player?.seek(to: CMTime(seconds: seconds, preferredTimescale: 1_000))
         currentPlaybackSeconds = seconds
         finishedItemID = nil
-        if AppState.isFixtureMode, let durationTicks = item.runTimeTicks,
+        if AppState.samples != nil, let durationTicks = item.runTimeTicks,
            seconds >= Double(durationTicks) / 10_000_000 - 1 {
             // Sample videos have no media, so choosing the last moment finishes them.
             finishedItemID = item.id
         }
-        if AppState.isUITestingPlaybackFailure, !hasSimulatedFailure {
+        if AppState.samples?.failsPlaybackAfterSeeking == true, !hasSimulatedFailure {
             hasSimulatedFailure = true
             handlePlaybackFailure(JellyfinClientError.transport("Fixture playback failure"))
         }
     }
 
     private func handlePlaybackFailure(_ error: Error?) {
+        Diagnostics.record("Playback", in: .playback, error: error)
         player?.pause()
         retryPositionTicks = Int64(currentPlaybackSeconds * 10_000_000)
         retryMediaSourceID = playbackPlan?.mediaSourceID
@@ -428,7 +384,7 @@ final class PlaybackController {
         guard let plan = playbackPlan, let player else { return }
         let currentSeconds = player.currentTime().seconds
         let currentTicks = Int64((currentSeconds.isFinite ? currentSeconds : 0) * 10_000_000)
-        if !AppState.isFixtureMode {
+        if AppState.samples == nil {
             try? await client.reportPlaybackStopped(plan, positionTicks: currentTicks)
         }
         selectedAudioIndex = audioIndex
@@ -580,8 +536,8 @@ final class PlaybackController {
 
     private func loadNextEpisode(for itemID: String) {
         nextEpisode = nil
-        if AppState.isFixtureMode {
-            nextEpisode = AppState.demoEpisode(after: item)
+        if let samples = AppState.samples {
+            nextEpisode = samples.nextEpisode(after: item)
             return
         }
         Task {
@@ -639,7 +595,7 @@ final class PlaybackController {
         let hasFailed = player?.currentItem?.status == .failed
         let positionSeconds = hasFailed ? currentPlaybackSeconds : player?.currentTime().seconds ?? 0
         let positionTicks = Int64((positionSeconds.isFinite ? positionSeconds : 0) * 10_000_000)
-        if !AppState.isFixtureMode {
+        if AppState.samples == nil {
             Task {
                 try? await client.reportPlaybackStopped(
                     playbackPlan,

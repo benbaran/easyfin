@@ -94,8 +94,10 @@ public final class TopShelfStore: @unchecked Sendable {
 
     public func clear() {
         defaults.removeObject(forKey: snapshotKey)
-        if let imageDirectory {
-            try? FileManager.default.removeItem(at: imageDirectory)
+        if let imageDirectory, FileManager.default.fileExists(atPath: imageDirectory.path) {
+            Diagnostics.attempt("Removing Top Shelf pictures", in: .storage) {
+                try FileManager.default.removeItem(at: imageDirectory)
+            }
         }
 #if canImport(TVServices)
         TVTopShelfContentProvider.topShelfContentDidChange()
@@ -104,17 +106,12 @@ public final class TopShelfStore: @unchecked Sendable {
 
     public func cacheImage(_ data: Data, for itemID: String) -> String? {
         guard let imageDirectory else { return nil }
-        try? FileManager.default.createDirectory(
-            at: imageDirectory,
-            withIntermediateDirectories: true
-        )
         let fileName = "\(fileSafeID(itemID)).jpg"
         let destination = imageDirectory.appendingPathComponent(fileName)
-        do {
+        return Diagnostics.attempt("Saving a Top Shelf picture", in: .storage) {
+            try FileManager.default.createDirectory(at: imageDirectory, withIntermediateDirectories: true)
             try data.write(to: destination, options: .atomic)
             return fileName
-        } catch {
-            return nil
         }
     }
 

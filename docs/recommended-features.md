@@ -122,7 +122,7 @@ the items that need confirmation first.
 - [ ] Enable GitHub security features
 - [x] Load large libraries in pages
 - [x] Cache artwork
-- [ ] Make player and app-state logic easier to test
+- [x] Make player and app-state logic easier to test
 - [x] Search as you type
 - [x] Play the next episode automatically, with an off switch
 - [x] Remember language choices

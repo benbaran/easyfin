@@ -51,15 +51,22 @@ public actor ArtworkCache {
     public func removeAll() {
         _ = removals.begin()
         memory.removeAllObjects()
-        try? FileManager.default.removeItem(at: directory)
+        remove(directory)
         diskSize = nil
     }
 
     public func removePictures(forProfile profileID: String) {
         _ = removals.begin()
         memory.removeAllObjects()
-        try? FileManager.default.removeItem(at: folder(for: profileID))
+        remove(folder(for: profileID))
         diskSize = nil
+    }
+
+    private func remove(_ folder: URL) {
+        guard FileManager.default.fileExists(atPath: folder.path) else { return }
+        Diagnostics.attempt("Removing saved pictures", in: .storage) {
+            try FileManager.default.removeItem(at: folder)
+        }
     }
 
     /// A full disk only means the picture downloads again next time.
@@ -73,6 +80,7 @@ public actor ArtworkCache {
             try data.write(to: file, options: .atomic)
             diskSize = currentSize + data.count
         } catch {
+            Diagnostics.record("Saving a picture", in: .storage, error: error)
             diskSize = nil
         }
         if let diskSize, diskSize > diskLimit {
@@ -87,7 +95,7 @@ public actor ArtworkCache {
             if size + file.size <= diskLimit / 2 {
                 size += file.size
             } else {
-                try? FileManager.default.removeItem(at: file.url)
+                Diagnostics.attempt("Removing an old picture", in: .storage) { try FileManager.default.removeItem(at: file.url) }
             }
         }
         diskSize = size

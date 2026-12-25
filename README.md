@@ -45,7 +45,7 @@ For a live, credential-free walkthrough of the latest features, run:
 make demo
 ```
 
-Demo Mode resets a dedicated simulator and uses local fixture data for server confirmation, sign-in, home rails, music browsing, and playback controls. Playback is simulated; it does not play audio or video. It is available only through a development launch argument and is not shown in production UI.
+Demo Mode resets a dedicated simulator and uses local fixture data for server confirmation, sign-in, home rails, music browsing, and playback controls. Playback is simulated; it does not play audio or video. The sample library exists only in Debug builds; release checks confirm that archived apps don't contain it.
 
 Install the pinned local development tools:
 
@@ -91,6 +91,10 @@ make ui-test PLATFORM=ipad                                            # iPad-onl
 Local UI runs keep their build output in `.build/ui-validation` and leave their simulators running, so later runs skip a full rebuild and simulator startup. Delete that folder for a clean build, and run `xcrun simctl shutdown all` to stop every running simulator. Do not run two local UI validations in the same checkout at once.
 
 Apple TV UI tests are included in `make validate` and require an available Apple TV simulator.
+
+## Diagnostics
+
+Failures that the app handles quietly, such as a request that didn't finish, are written to the device's own log and sent nowhere. Entries contain only the kind of request and error, never names, addresses, titles, or sign-in details. To read them, open Console on a Mac, select the device or simulator, and filter by the subsystem `io.github.benbaran.easyfin`. Use `Diagnostics` for new entries so they stay free of private details.
 
 ## Project structure
 

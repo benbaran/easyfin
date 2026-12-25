@@ -195,6 +195,35 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
         return artists.joined(separator: ", ")
     }
 
+    /// The same item with some details replaced.
+    public func copy(id: String? = nil, name: String? = nil, playlistItemID: String? = nil) -> JellyfinItem {
+        JellyfinItem(
+            id: id ?? self.id,
+            name: name ?? self.name,
+            type: type,
+            overview: overview,
+            productionYear: productionYear,
+            seriesName: seriesName,
+            parentIndexNumber: parentIndexNumber,
+            indexNumber: indexNumber,
+            seriesID: seriesID,
+            artists: artists,
+            album: album,
+            albumID: albumID,
+            albumPictureTag: albumPictureTag,
+            officialRating: officialRating,
+            communityRating: communityRating,
+            genres: genres,
+            studios: studios,
+            people: people,
+            runTimeTicks: runTimeTicks,
+            imageTags: imageTags,
+            backdropImageTags: backdropImageTags,
+            userData: userData,
+            playlistItemID: playlistItemID ?? self.playlistItemID
+        )
+    }
+
     /// The item whose picture represents this one: songs usually share their album's cover.
     public var artworkSource: JellyfinItem {
         guard type == "Audio", imageTags?["Primary"] == nil, let albumID else { return self }
