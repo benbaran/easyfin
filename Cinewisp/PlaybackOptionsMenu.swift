@@ -1,6 +1,16 @@
 import SwiftUI
 
-/// Speed and quality choices. Apple TV keeps the audio, subtitle, and style choices here too.
+enum PlaybackSpeed {
+    static let choices: [Float] = [0.75, 1, 1.25, 1.5, 2]
+
+    static func title(_ speed: Float) -> String {
+        let number = speed == 1 ? "1" : String(format: "%.2g", speed)
+        return "\(number)×"
+    }
+}
+
+#if os(iOS)
+/// Speed and quality choices.
 struct PlaybackOptionsMenu: View {
     let controller: PlaybackController
     let showsName: Bool
@@ -8,8 +18,8 @@ struct PlaybackOptionsMenu: View {
     var body: some View {
         Menu {
             Menu("Playback Speed") {
-                ForEach([Float(0.75), 1, 1.25, 1.5, 2], id: \.self) { speed in
-                    ChoiceButton(title: speedLabel(speed), isSelected: controller.playbackSpeed == speed) {
+                ForEach(PlaybackSpeed.choices, id: \.self) { speed in
+                    ChoiceButton(title: PlaybackSpeed.title(speed), isSelected: controller.playbackSpeed == speed) {
                         controller.updatePlaybackSpeed(speed)
                     }
                     .accessibilityIdentifier("speed-\(speed)")
@@ -23,38 +33,12 @@ struct PlaybackOptionsMenu: View {
                     .accessibilityIdentifier("video-quality-\(quality.rawValue)")
                 }
             }
-#if os(tvOS)
-            SubtitleStyleMenu(controller: controller)
-            if controller.playbackPlan?.audioTracks.isEmpty == false {
-                Menu("Audio") {
-                    AudioChoices(controller: controller)
-                }
-            }
-            if controller.playbackPlan?.subtitleTracks.isEmpty == false {
-                Menu("Subtitles") {
-                    SubtitleChoices(controller: controller)
-                }
-            }
-#endif
         } label: {
-#if os(tvOS)
-            Label("Options", systemImage: "slider.horizontal.3")
-                .floatingControl(showsName: showsName)
-#else
             Label("Options", systemImage: "gearshape")
                 .playerControl(showsName: showsName)
-#endif
         }
-#if os(tvOS)
-        .floatingButton()
-#endif
         .accessibilityLabel("Playback Options")
         .accessibilityIdentifier("trackMenuButton")
-    }
-
-    private func speedLabel(_ speed: Float) -> String {
-        let number = speed == 1 ? "1" : String(format: "%.2g", speed)
-        return "\(number)×"
     }
 }
 
@@ -123,3 +107,4 @@ struct SubtitleStyleMenu: View {
         }
     }
 }
+#endif

@@ -248,7 +248,7 @@ struct VideoPlayerView: View {
                 Menu {
                     AudioChoices(controller: controller)
                 } label: {
-                    Label("Audio", systemImage: "waveform")
+                    Label("Audio", systemImage: "person.wave.2")
                         .playerControl(showsName: showsNames)
                 }
                 .accessibilityIdentifier("audioButton")

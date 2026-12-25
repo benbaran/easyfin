@@ -16,7 +16,7 @@
 		100000000000000000000007 /* Cinewisp/PlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000007 /* Cinewisp/PlayerView.swift */; };
 		10000000000000000000004C /* Cinewisp/MiniPlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000004C /* Cinewisp/MiniPlayerView.swift */; };
 		10000000000000000000004B /* Cinewisp/PlaybackOptionsMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000004B /* Cinewisp/PlaybackOptionsMenu.swift */; };
-		10000000000000000000004A /* Cinewisp/PlaybackTimelineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000004A /* Cinewisp/PlaybackTimelineView.swift */; };
+		10000000000000000000004A /* Cinewisp/TelevisionPlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000004A /* Cinewisp/TelevisionPlayerView.swift */; };
 		1000000000000000000000B2 /* Cinewisp/VideoPicture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000B2 /* Cinewisp/VideoPicture.swift */; };
 		1000000000000000000000B1 /* Cinewisp/VideoPlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000B1 /* Cinewisp/VideoPlayerView.swift */; };
 		100000000000000000000049 /* Cinewisp/MusicPlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000049 /* Cinewisp/MusicPlayerView.swift */; };
@@ -68,7 +68,7 @@
 		110000000000000000000007 /* Cinewisp/PlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000007 /* Cinewisp/PlayerView.swift */; };
 		11000000000000000000004C /* Cinewisp/MiniPlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000004C /* Cinewisp/MiniPlayerView.swift */; };
 		11000000000000000000004B /* Cinewisp/PlaybackOptionsMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000004B /* Cinewisp/PlaybackOptionsMenu.swift */; };
-		11000000000000000000004A /* Cinewisp/PlaybackTimelineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000004A /* Cinewisp/PlaybackTimelineView.swift */; };
+		11000000000000000000004A /* Cinewisp/TelevisionPlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000004A /* Cinewisp/TelevisionPlayerView.swift */; };
 		1100000000000000000000B2 /* Cinewisp/VideoPicture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000B2 /* Cinewisp/VideoPicture.swift */; };
 		1100000000000000000000B1 /* Cinewisp/VideoPlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000B1 /* Cinewisp/VideoPlayerView.swift */; };
 		110000000000000000000049 /* Cinewisp/MusicPlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000049 /* Cinewisp/MusicPlayerView.swift */; };
@@ -178,7 +178,7 @@
 		200000000000000000000007 /* Cinewisp/PlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/PlayerView.swift; sourceTree = SOURCE_ROOT; };
 		20000000000000000000004C /* Cinewisp/MiniPlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/MiniPlayerView.swift; sourceTree = SOURCE_ROOT; };
 		20000000000000000000004B /* Cinewisp/PlaybackOptionsMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/PlaybackOptionsMenu.swift; sourceTree = SOURCE_ROOT; };
-		20000000000000000000004A /* Cinewisp/PlaybackTimelineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/PlaybackTimelineView.swift; sourceTree = SOURCE_ROOT; };
+		20000000000000000000004A /* Cinewisp/TelevisionPlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/TelevisionPlayerView.swift; sourceTree = SOURCE_ROOT; };
 		2000000000000000000000B2 /* Cinewisp/VideoPicture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/VideoPicture.swift; sourceTree = SOURCE_ROOT; };
 		2000000000000000000000B1 /* Cinewisp/VideoPlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/VideoPlayerView.swift; sourceTree = SOURCE_ROOT; };
 		200000000000000000000049 /* Cinewisp/MusicPlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/MusicPlayerView.swift; sourceTree = SOURCE_ROOT; };
@@ -324,7 +324,7 @@
 				200000000000000000000007 /* Cinewisp/PlayerView.swift */,
 				20000000000000000000004C /* Cinewisp/MiniPlayerView.swift */,
 				20000000000000000000004B /* Cinewisp/PlaybackOptionsMenu.swift */,
-				20000000000000000000004A /* Cinewisp/PlaybackTimelineView.swift */,
+				20000000000000000000004A /* Cinewisp/TelevisionPlayerView.swift */,
 				2000000000000000000000B2 /* Cinewisp/VideoPicture.swift */,
 				2000000000000000000000B1 /* Cinewisp/VideoPlayerView.swift */,
 				200000000000000000000049 /* Cinewisp/MusicPlayerView.swift */,
@@ -632,7 +632,7 @@
 				100000000000000000000007 /* Cinewisp/PlayerView.swift in Sources */,
 				10000000000000000000004C /* Cinewisp/MiniPlayerView.swift in Sources */,
 				10000000000000000000004B /* Cinewisp/PlaybackOptionsMenu.swift in Sources */,
-				10000000000000000000004A /* Cinewisp/PlaybackTimelineView.swift in Sources */,
+				10000000000000000000004A /* Cinewisp/TelevisionPlayerView.swift in Sources */,
 				1000000000000000000000B2 /* Cinewisp/VideoPicture.swift in Sources */,
 				1000000000000000000000B1 /* Cinewisp/VideoPlayerView.swift in Sources */,
 				100000000000000000000049 /* Cinewisp/MusicPlayerView.swift in Sources */,
@@ -691,7 +691,7 @@
 				110000000000000000000007 /* Cinewisp/PlayerView.swift in Sources */,
 				11000000000000000000004C /* Cinewisp/MiniPlayerView.swift in Sources */,
 				11000000000000000000004B /* Cinewisp/PlaybackOptionsMenu.swift in Sources */,
-				11000000000000000000004A /* Cinewisp/PlaybackTimelineView.swift in Sources */,
+				11000000000000000000004A /* Cinewisp/TelevisionPlayerView.swift in Sources */,
 				1100000000000000000000B2 /* Cinewisp/VideoPicture.swift in Sources */,
 				1100000000000000000000B1 /* Cinewisp/VideoPlayerView.swift in Sources */,
 				110000000000000000000049 /* Cinewisp/MusicPlayerView.swift in Sources */,

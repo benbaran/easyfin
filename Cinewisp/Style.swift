@@ -19,8 +19,6 @@ enum Style {
     static let logoSize: CGFloat = 96
     static let actionWidth: CGFloat = 520
     static let panelPadding: CGFloat = 32
-    /// Keeps prompts clear of the video player's own controls.
-    static let playerBottomSpacing: CGFloat = 80
 #else
     static let sectionSpacing: CGFloat = 20
     static let cardSpacing: CGFloat = 12
@@ -482,30 +480,16 @@ extension View {
             .frame(maxWidth: Style.actionWidth, minHeight: Style.buttonHeight)
     }
 
-    /// A button that floats over a video. Apple TV shows its name too, which is easier to follow from the sofa.
-    @ViewBuilder
-    func floatingControl(showsName: Bool = false) -> some View {
-#if os(tvOS)
-        font(.headline)
-#else
-        if showsName {
-            labelStyle(.titleAndIcon)
-                .font(.subheadline.weight(.semibold))
-                .padding(.horizontal, Style.spacing)
-                .frame(minHeight: Style.iconButtonSize)
-                .background(.regularMaterial, in: Capsule())
-                .contentShape([.interaction, .accessibility], Capsule())
-        } else {
-            labelStyle(.iconOnly)
-                .font(.system(size: 18, weight: .semibold))
-                .frame(width: Style.iconButtonSize, height: Style.iconButtonSize)
-                .background(.regularMaterial, in: Circle())
-                .contentShape([.interaction, .accessibility], Circle())
-        }
-#endif
+#if os(iOS)
+    /// A round button that floats over a player's screen.
+    func floatingControl() -> some View {
+        labelStyle(.iconOnly)
+            .font(.system(size: 18, weight: .semibold))
+            .frame(width: Style.iconButtonSize, height: Style.iconButtonSize)
+            .background(.regularMaterial, in: Circle())
+            .contentShape([.interaction, .accessibility], Circle())
     }
 
-#if os(iOS)
     /// A plain white control over a darkened video.
     @ViewBuilder
     func playerControl(showsName: Bool = false) -> some View {
@@ -530,17 +514,6 @@ extension View {
             .contentShape([.interaction, .accessibility], Circle())
     }
 #endif
-
-    /// The button around a floating control. Apple TV draws the shape itself.
-    @ViewBuilder
-    func floatingButton() -> some View {
-#if os(tvOS)
-        buttonStyle(.bordered)
-            .tint(.white)
-#else
-        buttonStyle(.plain)
-#endif
-    }
 
     /// Makes a small label easy to tap without making it look bigger.
     func tapTarget() -> some View {

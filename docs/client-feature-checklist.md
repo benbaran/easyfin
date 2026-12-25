@@ -41,7 +41,8 @@ This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, a
 - [x] Add Picture-in-Picture on supported iOS and iPadOS devices.
 - [x] Replace the system's iPhone and iPad video controls with Cinewisp's own: play, 10-second skips, a timeline with chapter marks, subtitles, audio, chapters, small window, and fill screen. Controls hide after four seconds of playback, but not while paused or with VoiceOver or Switch Control.
 - [ ] Verify the new player with AirPlay, HDR video, and Picture-in-Picture on physical devices.
-- [ ] Bring the simpler player controls to Apple TV using the system player's own menus and chapter markers.
+- [x] Move Apple TV's chapters, subtitles, audio, options, Skip, and Next Episode into the system player's own playback bar, which hides while a video plays. This replaces the buttons that stayed over the video and the "Choose a moment" panel.
+- [ ] Verify the Apple TV playback bar with a Siri Remote on a physical Apple TV.
 - [x] Add Now Playing metadata and lock-screen/Control Center remote commands.
 - [x] Integrate Siri Remote media controls and focus behavior.
 - [x] Add tvOS Top Shelf Continue Watching and Next Up content with direct playback, or recently added videos when there is nothing to continue.

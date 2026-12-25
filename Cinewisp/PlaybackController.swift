@@ -68,10 +68,6 @@ final class PlaybackController {
 
     var isMusic: Bool { item.type == "Audio" }
 
-    var hasTimeline: Bool {
-        !isMusic && (!playbackContext.chapters.isEmpty || playbackContext.trickplay != nil)
-    }
-
     /// Ends playback for good. A video that's still being prepared won't start afterwards.
     func stop() {
         _ = preparationGeneration.begin()
@@ -119,7 +115,7 @@ final class PlaybackController {
                     subtitleStreamIndex: subtitleStreamIndex
                 )
                 guard preparationGeneration.isCurrent(generation) else { return }
-                let nextPlayer = AVPlayer()
+                let nextPlayer = AVPlayer(playerItem: samples.playerItem(for: item))
                 player = nextPlayer
                 playbackPlan = plan
                 selectedAudioIndex = plan.selectedAudioIndex

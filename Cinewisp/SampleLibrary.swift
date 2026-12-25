@@ -1,4 +1,5 @@
 #if DEBUG
+import AVFoundation
 import Foundation
 
 /// A small made-up library, with switches that let UI tests recreate problems.
@@ -320,6 +321,19 @@ final class SampleLibrary: SampleContent {
 
     func nextEpisode(after item: JellyfinItem) -> JellyfinItem? {
         item.id == Self.episode.id ? Self.followingEpisode : nil
+    }
+
+    func playerItem(for item: JellyfinItem) -> AVPlayerItem? {
+#if os(tvOS)
+        guard item.type != "Audio", let ticks = item.runTimeTicks else { return nil }
+        let recording = AVMutableComposition()
+        recording.insertEmptyTimeRange(
+            CMTimeRange(start: .zero, duration: CMTime(value: ticks, timescale: 10_000_000))
+        )
+        return AVPlayerItem(asset: recording)
+#else
+        return nil
+#endif
     }
 
     func playbackPlan(

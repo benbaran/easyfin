@@ -227,9 +227,9 @@ elif [[ "$*" == "simctl bootstatus new -b" || "$*" == "simctl bootstatus demo -b
     fi
     touch "$MOCK_BOOTED"
 elif [[ "$*" == "simctl io "*" screenshot --type=jpeg "* ]]; then
-    size=70000
+    size=170000
     if [[ -n "${MOCK_STUCK_SCREENS:-}" && "$(cat "$MOCK_BOOTED.restarts" 2>/dev/null | wc -l)" -lt "$MOCK_STUCK_SCREENS" ]]; then
-        size=25000
+        size=65000
     fi
     head -c "$size" /dev/zero >"${!#}"
 elif [[ "$*" == "simctl shutdown "* ]]; then

@@ -116,28 +116,30 @@ final class NavigationUITests: XCTestCase {
         )
         XCTAssertEqual(XCTWaiter.wait(for: [focused], timeout: 5), .completed)
         XCUIRemote.shared.press(.select)
-        XCTAssertTrue(app.staticTexts["Demo playback"].appears(within: 10))
 
-        // The player ignores presses until it has taken focus.
-        let chooser = app.staticTexts["Choose a moment"]
-        for _ in 0..<5 where !chooser.exists {
-            XCUIRemote.shared.press(.up)
-            _ = chooser.appears(within: 1)
+        // The system's player names its controls differently in each version, so look for what people read.
+        func control(_ name: String) -> XCUIElement {
+            app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", name)).firstMatch
         }
-        XCTAssertTrue(chooser.exists)
-        assertFocused(app.buttons["timelineDoneButton"])
-        XCTAssertFalse(app.buttons["chaptersButton"].exists)
-        XCUIRemote.shared.press(.down)
-        assertFocused(app.buttons["30 seconds forward"])
-        let previewTime = app.staticTexts["timeline-preview-time"]
-        let previousTime = previewTime.label
+        // Skip Recap holds focus until it's used, and the system doesn't describe it to tests.
+        sleep(3)
         XCUIRemote.shared.press(.select)
-        XCTAssertNotEqual(previewTime.label, previousTime)
-        XCUIRemote.shared.press(.menu)
-        XCTAssertFalse(app.staticTexts["Choose a moment"].exists)
-        XCTAssertTrue(app.staticTexts["Demo playback"].exists)
-        XCTAssertTrue(app.buttons["chaptersButton"].exists)
-        XCUIRemote.shared.press(.menu)
+        // The player ignores presses until it has taken focus.
+        for _ in 0..<5 where !control("Subtitles").exists {
+            XCUIRemote.shared.press(.up)
+            _ = control("Subtitles").appears(within: 2)
+        }
+        XCTAssertTrue(control("The Great Adventure").exists)
+        for name in ["Subtitles", "Audio", "Options"] {
+            XCTAssertTrue(control(name).exists, "\(name) should be in the playback bar")
+        }
+        let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+        for _ in 0..<4 where !resume.exists || !resume.isHittable {
+            XCUIRemote.shared.press(.menu)
+            sleep(1)
+        }
         XCTAssertTrue(resume.appears(within: 10))
         let restored = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "hasFocus == true"),

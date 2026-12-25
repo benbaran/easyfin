@@ -29,7 +29,7 @@ This document is the short, prioritized product roadmap for Cinewisp. For detail
 - [x] AirPlay and Picture-in-Picture
 - [x] A simple iPhone and iPad player: large play and 10-second skip buttons, a timeline with chapter marks and preview pictures, one-tap subtitles, audio, and chapters, a fill-screen button, and controls that step aside while a video plays
 - [x] Show the server's preview pictures while choosing a moment; they were read in the wrong order and never appeared
-- [ ] Bring the simpler player controls to Apple TV using the system player's own menus and chapter markers
+- [x] Apple TV playback in the system's own player, with subtitles, audio, options, chapters, Skip, and Next Episode in its playback bar, hidden while a video plays
 - [x] Control Center and Now Playing controls
 
 ## Home and discovery
@@ -69,7 +69,7 @@ This document is the short, prioritized product roadmap for Cinewisp. For detail
 - [x] Accessible playlist action labels and touch targets, with a large-text layout tested on iPhone and iPad
 - [x] Readable item-detail metadata at accessibility text sizes, with primary action touch targets tested on iPhone and iPad
 - [x] Simplify item details with Play or Resume and a labeled More action for watched, favorite, and playlist controls
-- [x] Label the playback timeline seek control and isolate the timeline from other player controls while it is open
+- [x] Label the playback timeline seek control
 - [x] Verify Dynamic Type and 44-point touch targets for primary navigation and item actions
 - [ ] Complete a VoiceOver and Apple TV focus-visibility review across core workflows
 - [x] Verify iPad profile switching with test fixtures

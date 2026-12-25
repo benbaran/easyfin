@@ -116,13 +116,13 @@ finish_validation() {
 }
 trap finish_validation EXIT
 
-# The startup logo makes a tiny picture; a home screen makes a much larger one.
+# The startup logo makes a small picture, up to about 60 KB with Apple TV's progress bar. Home screens make 170 KB or more.
 shows_home_screen() {
     local picture="$derived_data/simulator-screen.jpg"
     local wait="${CINEWISP_SCREEN_CHECK_INTERVAL:-2}"
     for _ in {1..10}; do
         if xcrun simctl io "$1" screenshot --type=jpeg "$picture" >/dev/null 2>&1 &&
-            [[ "$(wc -c <"$picture")" -gt 60000 ]]; then
+            [[ "$(wc -c <"$picture")" -gt 120000 ]]; then
             return 0
         fi
         sleep "$wait"

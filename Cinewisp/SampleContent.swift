@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 
 /// Stands in for a media library in Demo Mode and UI tests. Only debug builds contain an implementation.
@@ -46,6 +47,8 @@ protocol SampleContent: AnyObject {
     /// Whether playback should fail once, so recovery can be tested.
     var failsPlaybackAfterSeeking: Bool { get }
     func nextEpisode(after item: JellyfinItem) -> JellyfinItem?
+    /// Something for the system's own player to play, where the app uses it.
+    func playerItem(for item: JellyfinItem) -> AVPlayerItem?
     func playbackPlan(
         for item: JellyfinItem,
         startTimeTicks: Int64,
