@@ -449,6 +449,37 @@ struct JellyfinClientTests {
         }
     }
 
+    @Test
+    func reusesSavedArtworkUntilTheServerChangesIt() async throws {
+        let picture = Data(
+            base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+        ) ?? Data()
+        URLProtocolStub.handler = { request in
+            let (response, _) = response(to: request)
+            return (response, picture)
+        }
+        defer { URLProtocolStub.handler = nil }
+        let cache = ArtworkCache(directory: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString))
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession(), artworkCache: cache)
+        #expect(try await client.imageData(for: item(posterTag: "first")) == picture)
+
+        URLProtocolStub.handler = { response(to: $0, status: 404) }
+        #expect(try await client.imageData(for: item(posterTag: "first")) == picture)
+        for tag in ["second", nil] {
+            await #expect(throws: JellyfinClientError.requestFailed(404)) {
+                try await client.imageData(for: item(posterTag: tag))
+            }
+        }
+        await cache.removeAll()
+    }
+
+    private func item(posterTag: String?) -> JellyfinItem {
+        JellyfinItem(
+            id: "movie-id", name: "Movie", type: "Movie", overview: nil, productionYear: nil,
+            runTimeTicks: nil, imageTags: posterTag.map { ["Primary": $0] }, backdropImageTags: nil, userData: nil
+        )
+    }
+
     @Test(arguments: [
         ("Movie", "film"), ("Episode", "tv"), ("Audio", "music.note"), ("BoxSet", "rectangle.stack")
     ])
