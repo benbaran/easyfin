@@ -1137,6 +1137,61 @@ struct JellyfinClientTests {
         }
     }
 
+    struct LanguageCase {
+        var languages = PlaybackLanguages()
+        var audio = 1
+        var subtitles: Int?
+    }
+
+    @Test(arguments: [
+        LanguageCase(),
+        LanguageCase(languages: PlaybackLanguages(audio: "eng", subtitles: .off)),
+        LanguageCase(languages: PlaybackLanguages(audio: "spa"), audio: 2),
+        LanguageCase(languages: PlaybackLanguages(subtitles: .language("spa")), subtitles: 5),
+        LanguageCase(languages: PlaybackLanguages(audio: "spa", subtitles: .language("eng")), audio: 2, subtitles: 3),
+        LanguageCase(languages: PlaybackLanguages(audio: "fra", subtitles: .language("fra")))
+    ])
+    func startsWithTheLanguagesPickedBefore(expected: LanguageCase) async throws {
+        URLProtocolStub.handler = { request in
+            let payload = try JSONSerialization.jsonObject(with: #require(request.bodyData())) as? [String: Any]
+            let isFollowUp = payload?["AudioStreamIndex"] != nil || payload?["SubtitleStreamIndex"] != nil
+            #expect(!isFollowUp || payload?["MediaSourceId"] as? String == "source-id")
+            return response(to: request, json: """
+            {"PlaySessionId":"play-session","MediaSources":[{
+              "Id":"source-id","Container":"mp4","SupportsDirectPlay":false,"SupportsDirectStream":true,
+              "SupportsTranscoding":true,"TranscodingUrl":"/videos/movie-id/master.m3u8",
+              "DefaultAudioStreamIndex":1,
+              "MediaStreams":[
+                {"Type":"Audio","Index":1,"Language":"eng","IsDefault":true},
+                {"Type":"Audio","Index":2,"Language":"spa"},
+                {"Type":"Subtitle","Index":3,"Language":"eng"},
+                {"Type":"Subtitle","Index":4,"Language":"spa","IsForced":true},
+                {"Type":"Subtitle","Index":5,"Language":"spa"}
+              ]
+            }]}
+            """)
+        }
+        defer { URLProtocolStub.handler = nil }
+
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+        let plan = try await client.playbackPlan(for: playbackItem(), languages: expected.languages)
+        #expect(plan.selectedAudioIndex == expected.audio)
+        #expect(plan.selectedSubtitleIndex == expected.subtitles)
+        #expect(plan.audioTracks.map(\.language) == ["eng", "spa"])
+    }
+
+    @Test
+    func choosingSubtitlesOffWinsOverTheServersDefault() async throws {
+        let source = try JSONDecoder().decode(MediaSourceInfo.self, from: Data("""
+        {"Id":"source-id","DefaultSubtitleStreamIndex":3,"MediaStreams":[
+          {"Type":"Subtitle","Index":3,"Language":"eng"}
+        ]}
+        """.utf8))
+        #expect(source.subtitleIndex(for: PlaybackLanguages(subtitles: .off)) == -1)
+        #expect(source.subtitleIndex(for: PlaybackLanguages(subtitles: .language("eng"))) == nil)
+        #expect(source.subtitleIndex(for: PlaybackLanguages()) == nil)
+    }
+
     @Test
     func reportsPlaybackLifecycle() async throws {
         let observedPaths = LockedValue<[String]>([])

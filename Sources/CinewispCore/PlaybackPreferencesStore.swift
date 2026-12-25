@@ -19,19 +19,38 @@ public enum SubtitleAppearance: String, Codable, CaseIterable, Identifiable, Sen
     }
 }
 
+/// The last languages someone picked while watching. `nil` leaves the choice to the server.
+public struct PlaybackLanguages: Codable, Equatable, Sendable {
+    public enum Subtitles: Codable, Equatable, Sendable {
+        case off
+        case language(String)
+    }
+
+    public var audio: String?
+    public var subtitles: Subtitles?
+
+    public init(audio: String? = nil, subtitles: Subtitles? = nil) {
+        self.audio = audio
+        self.subtitles = subtitles
+    }
+}
+
 public struct PlaybackPreferences: Codable, Equatable, Sendable {
     public var playbackSpeed: Float
     public var subtitleAppearance: SubtitleAppearance
     public var autoplaysNextEpisode: Bool
+    public var languages: PlaybackLanguages
 
     public init(
         playbackSpeed: Float = 1,
         subtitleAppearance: SubtitleAppearance = .standard,
-        autoplaysNextEpisode: Bool = true
+        autoplaysNextEpisode: Bool = true,
+        languages: PlaybackLanguages = PlaybackLanguages()
     ) {
         self.playbackSpeed = playbackSpeed
         self.subtitleAppearance = subtitleAppearance
         self.autoplaysNextEpisode = autoplaysNextEpisode
+        self.languages = languages
     }
 
     /// Choices saved by an earlier version don't include newer settings, which use their defaults.
@@ -44,6 +63,8 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
             ?? defaults.subtitleAppearance
         autoplaysNextEpisode = try container.decodeIfPresent(Bool.self, forKey: .autoplaysNextEpisode)
             ?? defaults.autoplaysNextEpisode
+        languages = try container.decodeIfPresent(PlaybackLanguages.self, forKey: .languages)
+            ?? defaults.languages
     }
 
     public static let defaults = PlaybackPreferences()

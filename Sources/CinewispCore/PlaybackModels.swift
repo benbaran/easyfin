@@ -58,13 +58,16 @@ public struct PlaybackTrack: Equatable, Hashable, Identifiable, Sendable {
     public let index: Int
     public let name: String
     public let isDefault: Bool
+    /// The language code from the server, if the track has one.
+    public let language: String?
 
     public var id: Int { index }
 
-    public init(index: Int, name: String, isDefault: Bool) {
+    public init(index: Int, name: String, isDefault: Bool, language: String? = nil) {
         self.index = index
         self.name = name
         self.isDefault = isDefault
+        self.language = language
     }
 }
 
@@ -267,6 +270,35 @@ struct MediaSourceInfo: Decodable {
         return (container ?? "").lowercased().split(separator: ",").contains { supported.contains(String($0)) }
     }
 
+    /// The track to switch to so the viewer hears the language they picked before, if any.
+    func audioIndex(for languages: PlaybackLanguages) -> Int? {
+        guard let language = languages.audio else { return nil }
+        let streams = (mediaStreams ?? []).filter { $0.type == "Audio" }
+        let current = streams.first { $0.index == defaultAudioStreamIndex }
+        guard current?.language != language else { return nil }
+        let matches = streams.filter { $0.language == language }
+        return (matches.first { $0.isDefault == true } ?? matches.first)?.index
+    }
+
+    /// The subtitles to switch to so they match what the viewer picked before, or -1 for none.
+    func subtitleIndex(for languages: PlaybackLanguages) -> Int? {
+        let current = defaultSubtitleStreamIndex ?? -1
+        switch languages.subtitles {
+        case nil:
+            return nil
+        case .off:
+            return current < 0 ? nil : -1
+        case .language(let language):
+            let matches = (mediaStreams ?? []).filter { $0.type == "Subtitle" && $0.language == language }
+            // Forced subtitles only cover a few lines, such as signs.
+            guard let match = matches.first(where: { $0.isForced != true }) ?? matches.first,
+                  match.index != current else {
+                return nil
+            }
+            return match.index
+        }
+    }
+
     /// The audio track that should play but wouldn't if the original file were played as is.
     func audioIndexUnavailableInDirectPlay(requested: Int?) -> Int? {
         let audioStreams = (mediaStreams ?? []).filter { $0.type == "Audio" }
@@ -300,6 +332,7 @@ struct MediaStream: Decodable {
     let displayTitle: String?
     let localizedLanguage: String?
     let isDefault: Bool?
+    let isForced: Bool?
 
     enum CodingKeys: String, CodingKey {
         case type = "Type"
@@ -309,6 +342,7 @@ struct MediaStream: Decodable {
         case displayTitle = "DisplayTitle"
         case localizedLanguage = "LocalizedLanguage"
         case isDefault = "IsDefault"
+        case isForced = "IsForced"
     }
 }
 

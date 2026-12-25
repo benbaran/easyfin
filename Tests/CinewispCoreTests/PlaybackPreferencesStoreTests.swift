@@ -15,11 +15,14 @@ struct PlaybackPreferencesStoreTests {
         store.update { $0.playbackSpeed = 1.5 }
         store.update { $0.subtitleAppearance = .highContrast }
         store.update { $0.autoplaysNextEpisode = false }
+        store.update { $0.languages.audio = "jpn" }
+        store.update { $0.languages.subtitles = .language("eng") }
 
         #expect(store.load() == PlaybackPreferences(
             playbackSpeed: 1.5,
             subtitleAppearance: .highContrast,
-            autoplaysNextEpisode: false
+            autoplaysNextEpisode: false,
+            languages: PlaybackLanguages(audio: "jpn", subtitles: .language("eng"))
         ))
     }
 

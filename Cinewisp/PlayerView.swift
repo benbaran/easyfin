@@ -433,7 +433,8 @@ struct PlayerView: View {
                 startTimeTicks: startTimeTicks,
                 audioStreamIndex: audioStreamIndex,
                 subtitleStreamIndex: subtitleStreamIndex,
-                mediaSourceID: mediaSourceID
+                mediaSourceID: mediaSourceID,
+                languages: item.type == "Audio" ? PlaybackLanguages() : preferencesStore.load().languages
             )
             guard preparationGeneration.isCurrent(generation) else { return }
             let nextPlayer = await makePlayer(for: plan)
@@ -851,13 +852,15 @@ struct PlayerView: View {
                     Menu("Audio") {
                         ForEach(playbackPlan.audioTracks) { track in
                             Button {
+                                if let language = track.language {
+                                    preferencesStore.update { $0.languages.audio = language }
+                                }
                                 Task {
                                     await switchTracks(
                                         audioIndex: track.index,
                                         subtitleIndex: selectedSubtitleIndex
                                     )
                                 }
-
                             } label: {
                                 if selectedAudioIndex == track.index {
                                     Label(track.name, systemImage: "checkmark")
@@ -873,6 +876,7 @@ struct PlayerView: View {
                 if let playbackPlan, !playbackPlan.subtitleTracks.isEmpty {
                     Menu("Subtitles") {
                         Button {
+                            preferencesStore.update { $0.languages.subtitles = .off }
                             Task {
                                 await switchTracks(
                                     audioIndex: selectedAudioIndex,
@@ -890,6 +894,9 @@ struct PlayerView: View {
 
                         ForEach(playbackPlan.subtitleTracks) { track in
                             Button {
+                                if let language = track.language {
+                                    preferencesStore.update { $0.languages.subtitles = .language(language) }
+                                }
                                 Task {
                                     await switchTracks(
                                         audioIndex: selectedAudioIndex,

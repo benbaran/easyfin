@@ -656,7 +656,8 @@ public final class JellyfinClient: @unchecked Sendable {
         startTimeTicks: Int64? = nil,
         audioStreamIndex: Int? = nil,
         subtitleStreamIndex: Int? = nil,
-        mediaSourceID: String? = nil
+        mediaSourceID: String? = nil,
+        languages: PlaybackLanguages = PlaybackLanguages()
     ) async throws -> PlaybackPlan {
         var requestBody = PlaybackInfoRequest(
             userID: session.userID,
@@ -669,6 +670,19 @@ public final class JellyfinClient: @unchecked Sendable {
             deviceProfile: DeviceProfile(includesSubtitles: (subtitleStreamIndex ?? -1) >= 0)
         )
         var response = try await playbackInfo(for: item.id, body: requestBody)
+        if let source = response.mediaSources.first {
+            let audioIndex = audioStreamIndex == nil ? source.audioIndex(for: languages) : nil
+            let subtitleIndex = subtitleStreamIndex == nil ? source.subtitleIndex(for: languages) : nil
+            if audioIndex != nil || subtitleIndex != nil {
+                return try await playbackPlan(
+                    for: item,
+                    startTimeTicks: startTimeTicks,
+                    audioStreamIndex: audioStreamIndex ?? audioIndex,
+                    subtitleStreamIndex: subtitleStreamIndex ?? subtitleIndex,
+                    mediaSourceID: source.id
+                )
+            }
+        }
         if let source = response.mediaSources.first,
            source.supportsDirectPlay == true,
            let audioIndex = source.audioIndexUnavailableInDirectPlay(requested: audioStreamIndex) {
@@ -1035,7 +1049,8 @@ public final class JellyfinClient: @unchecked Sendable {
         return PlaybackTrack(
             index: stream.index,
             name: name,
-            isDefault: stream.isDefault == true
+            isDefault: stream.isDefault == true,
+            language: stream.language
         )
     }
 
