@@ -43,16 +43,37 @@ class UITestCase: XCTestCase {
         into element: XCUIElement,
         app: XCUIApplication
     ) {
-        element.tap()
-        if !app.keyboards.firstMatch.appears(within: 2) {
+        // A keyboard can be on screen before this field is ready, so check the field itself.
+        for _ in 0..<3 where !element.hasKeyboardFocus {
             element.tap()
-            XCTAssertTrue(app.keyboards.firstMatch.appears(within: 2))
+            _ = app.keyboards.firstMatch.appears(within: 2)
+            let focused = XCTNSPredicateExpectation(
+                predicate: NSPredicate(format: "hasKeyboardFocus == true"),
+                object: element
+            )
+            _ = XCTWaiter.wait(for: [focused], timeout: 3)
         }
+        XCTAssertTrue(element.hasKeyboardFocus, "The field should be ready for typing")
         element.typeText(text)
+
+        // On a slow machine, letters can still be arriving after `typeText` returns. Password fields show dots.
+        let arrived = element.elementType == .secureTextField
+            ? NSPredicate(format: "value.length >= %d", text.count)
+            : NSPredicate(format: "value ENDSWITH %@", text)
+        if !arrived.evaluate(with: element) {
+            let finished = XCTNSPredicateExpectation(predicate: arrived, object: element)
+            _ = XCTWaiter.wait(for: [finished], timeout: 10)
+        }
+        XCTAssertTrue(arrived.evaluate(with: element), "The field should contain everything that was typed")
     }
 }
 
 extension XCUIElement {
+    @MainActor
+    var hasKeyboardFocus: Bool {
+        value(forKey: "hasKeyboardFocus") as? Bool ?? false
+    }
+
     /// `waitForExistence` pauses for about a second even when the element is already there.
     @MainActor
     func appears(within timeout: TimeInterval) -> Bool {
