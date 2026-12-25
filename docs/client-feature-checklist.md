@@ -99,7 +99,7 @@ This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, a
 - [x] Keep item-detail metadata readable at accessibility text sizes and verify primary action touch targets on iPhone and iPad.
 - [x] Keep Play or Resume prominent on item details, with secondary actions revealed by More; verify touch and Apple TV remote interactions.
 - [x] Label the playback timeline seek control, isolate the open panel from other player controls, and test timeline navigation with the Apple TV remote.
-- [ ] Verify Dynamic Type and 44-point touch targets for primary navigation and item actions.
+- [x] Verify Dynamic Type and 44-point touch targets for primary navigation and item actions.
 - [ ] Review VoiceOver reading order and Apple TV focus visibility across core workflows, including dialogs and player panels.
 - [x] Keep Demo Mode and automated UI coverage current for the first navigation change.
 - [x] Verify profile switching on iPad with test fixtures, including tapping the center of a profile row.
@@ -209,7 +209,7 @@ before changing behavior. Work already planned in other phases is not repeated h
 ### CI and release automation
 
 - [x] Fix the Dependabot automation startup failure. GitHub blocks `pull_request_target` on public repositories by default, so the workflow now relies on pushes to `main` and a more frequent weekday schedule.
-- [ ] Get the full UI suite passing on the Xcode 27 simulators used by nightly and manual validation.
+- [x] Get the full UI suite passing on the Xcode 27 simulators used by nightly and manual validation.
 - [x] Open or update an issue automatically when nightly validation fails, and close it after a nightly run passes.
 - [x] Add a small Xcode 27 UI smoke test to pull requests, which otherwise run UI tests with Xcode 16.4 and iOS/tvOS 18.5.
 - [x] Shorten validation without dropping tests: a separate iPad job, three iPhone test groups, and building before the simulator starts.
@@ -303,10 +303,11 @@ Work through these groups in order; mark items complete only after verification.
   - A tested unsigned Apple TV archive export omitted signed App Group entitlements despite reporting success. Do not use that path for upload; inspect the actual signed entitlements and embedded profiles.
   - Apple TV prerelease installations using the former separate `.tv` identifier require a fresh sign-in; private settings and default Keychain access do not automatically migrate to the shared identifier.
   - [ ] Review the resized Apple TV store artwork in App Store Connect and verify home-icon/Top Shelf rendering on a physical Apple TV.
-- [ ] Sign and upload iOS and tvOS distribution archives using an SDK accepted by App Store Connect.
+- [x] Sign and upload iOS and tvOS distribution archives using an SDK accepted by App Store Connect.
   - [x] Upload iOS version 1.0, build 1, and verify that it finished TestFlight processing.
   - [x] Upload iOS 1.0 (3) with the audio-session correction; the user confirmed video playback on the physical iPhone.
-  - The UI consistency pass requires a later TestFlight build; iPad and Apple TV physical verification remain open.
+  - [x] Upload iOS and Apple TV 1.0 (136) with the shared compact style and design review. Apple validated and accepted both, after the full UI suites passed on iPhone, iPad, and Apple TV simulators.
+  - Physical iPad and Apple TV testing remain open.
 - [ ] Test release builds on physical iPhone, iPad, and Apple TV devices through TestFlight.
 
 ### 4. Prepare the submission
