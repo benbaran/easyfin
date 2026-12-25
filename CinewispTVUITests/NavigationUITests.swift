@@ -124,12 +124,15 @@ final class NavigationUITests: XCTestCase {
         // Skip Recap holds focus until it's used, and the system doesn't describe it to tests.
         sleep(3)
         XCUIRemote.shared.press(.select)
-        // The player ignores presses until it has taken focus. Some versions list hidden Subtitles and Audio
-        // buttons of their own, so our Video Quality menu is what shows that the bar is open.
-        for _ in 0..<5 where !control("Video Quality").exists {
+        // The player ignores presses until it has taken focus, and some versions list the playback bar's buttons
+        // while it's hidden, so highlighting Subtitles, its first button, is what shows that it's open.
+        let subtitles = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == 'Subtitles' AND hasFocus == true")).firstMatch
+        for _ in 0..<5 where !subtitles.exists {
             XCUIRemote.shared.press(.up)
-            _ = control("Video Quality").appears(within: 2)
+            _ = subtitles.appears(within: 2)
         }
+        XCTAssertTrue(subtitles.exists)
         XCTAssertTrue(control("The Great Adventure").exists)
         for name in ["Subtitles", "Audio", "Playback Speed", "Video Quality"] {
             XCTAssertTrue(control(name).exists, "\(name) should be in the playback bar")
@@ -137,7 +140,6 @@ final class NavigationUITests: XCTestCase {
         let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         screenshot.lifetime = .keepAlways
         add(screenshot)
-        // Subtitles comes first, so it already has focus.
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(control("Off").appears(within: 5))
         XCTAssertTrue(control("High Contrast").exists)
