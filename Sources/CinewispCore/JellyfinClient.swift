@@ -638,7 +638,7 @@ public final class JellyfinClient: @unchecked Sendable {
             maxAudioChannels: 8,
             audioStreamIndex: audioStreamIndex,
             subtitleStreamIndex: subtitleStreamIndex,
-            deviceProfile: DeviceProfile()
+            deviceProfile: DeviceProfile(includesSubtitles: (subtitleStreamIndex ?? -1) >= 0)
         )
         var response = try await playbackInfo(for: item.id, body: requestBody)
         if let source = response.mediaSources.first,
@@ -649,6 +649,12 @@ public final class JellyfinClient: @unchecked Sendable {
             requestBody.mediaSourceID = source.id
             requestBody.audioStreamIndex = audioIndex
             requestBody.enableDirectPlay = false
+            response = try await playbackInfo(for: item.id, body: requestBody)
+        }
+        if subtitleStreamIndex == nil,
+           response.mediaSources.first?.streamsSubtitles(requested: nil) == true {
+            // The server turned on default subtitles, so ask for a stream that keeps them in time.
+            requestBody.deviceProfile = DeviceProfile(includesSubtitles: true)
             response = try await playbackInfo(for: item.id, body: requestBody)
         }
 
