@@ -215,7 +215,7 @@ before changing behavior. Work already planned in other phases is not repeated h
 ### Security and repository settings
 
 - [ ] Enable secret scanning, push protection, code scanning, and private vulnerability reporting; then update `SECURITY.md`.
-- [ ] End the server session when a user signs out or removes a profile, while still signing out locally if the server is unreachable.
+- [x] End the server session when a user signs out or removes a profile, while still signing out locally if the server is unreachable.
 - [ ] Decide whether saved sign-ins should stay on one device instead of moving through device backups.
 - [ ] Choose and add a license.
 

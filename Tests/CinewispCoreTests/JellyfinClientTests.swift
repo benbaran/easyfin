@@ -484,6 +484,19 @@ struct JellyfinClientTests {
     }
 
     @Test
+    func signingOutEndsTheServerSession() async throws {
+        URLProtocolStub.handler = { request in
+            #expect(request.url?.path == "/Sessions/Logout")
+            #expect(request.httpMethod == "POST")
+            #expect(request.value(forHTTPHeaderField: "Authorization")?.contains("Token=\"secret token\"") == true)
+            return response(to: request, status: 204)
+        }
+        defer { URLProtocolStub.handler = nil }
+
+        try await JellyfinClient(session: session(), urlSession: stubbedURLSession()).signOut()
+    }
+
+    @Test
     func updatesUserStateAndLoadsRelatedItems() async throws {
         URLProtocolStub.handler = { request in
             switch request.url?.path {

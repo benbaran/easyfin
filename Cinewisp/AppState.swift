@@ -655,7 +655,9 @@ final class AppState {
     func signOut() {
         _ = loadGeneration.begin()
         do {
+            let endedSessions = savedProfiles.map(\.session)
             try credentialStore.delete()
+            endOnServer(endedSessions)
             session = nil
             savedProfiles = []
             clearHomeData()
@@ -694,6 +696,7 @@ final class AppState {
             }
         } else {
             session = try credentialStore.remove(profile.id)
+            endOnServer([profile.session])
             savedProfiles = try credentialStore.loadProfiles()
         }
         profileRevision += 1
@@ -706,6 +709,16 @@ final class AppState {
             Task { await loadHome() }
         }
 #endif
+    }
+
+    /// Signing out on this device never waits for the server, which may be turned off or out of reach.
+    private func endOnServer(_ sessions: [JellyfinSession]) {
+        guard !Self.isFixtureMode else { return }
+        for session in sessions {
+            Task {
+                try? await JellyfinClient(session: session).signOut()
+            }
+        }
     }
 
     func open(_ url: URL) async {

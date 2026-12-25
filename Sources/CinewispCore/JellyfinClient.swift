@@ -263,6 +263,13 @@ public final class JellyfinClient: @unchecked Sendable {
         )
     }
 
+    /// Ends this session on the server so its saved sign-in can't be used again.
+    public func signOut() async throws {
+        var request = authenticatedRequest(path: "Sessions/Logout", query: [:])
+        request.httpMethod = "POST"
+        try await Self.performRequest(request, with: urlSession)
+    }
+
     public func libraries() async throws -> [JellyfinItem] {
         let result: ItemsResponse = try await request(
             path: "UserViews",
