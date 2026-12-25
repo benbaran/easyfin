@@ -31,6 +31,7 @@ struct PlayerView: View {
     @State private var nextEpisode: JellyfinItem?
     /// Where Try Again should begin, or `nil` to use the item's saved position.
     @State private var retryPositionTicks: Int64?
+    @State private var retryMediaSourceID: String?
     @State private var hasSimulatedFailure = false
     @FocusState private var isTimelineDoneFocused: Bool
     @State private var currentPlaylistIndex = 0
@@ -371,18 +372,21 @@ struct PlayerView: View {
             subtitleStreamIndex: selectedSubtitleIndex,
             startTimeTicks: startingFromCurrentItem
                 ? item.userData?.playbackPositionTicks
-                : retryPositionTicks
+                : retryPositionTicks,
+            mediaSourceID: startingFromCurrentItem ? nil : retryMediaSourceID
         )
     }
 
     private func preparePlayback(
         audioStreamIndex: Int?,
         subtitleStreamIndex: Int?,
-        startTimeTicks: Int64? = nil
+        startTimeTicks: Int64? = nil,
+        mediaSourceID: String? = nil
     ) async {
         let generation = preparationGeneration.begin()
         stopPlayback()
         retryPositionTicks = startTimeTicks
+        retryMediaSourceID = mediaSourceID
         errorMessage = nil
         do {
             try configureAudioSession()
@@ -417,25 +421,11 @@ struct PlayerView: View {
                 for: item,
                 startTimeTicks: startTimeTicks,
                 audioStreamIndex: audioStreamIndex,
-                subtitleStreamIndex: subtitleStreamIndex
+                subtitleStreamIndex: subtitleStreamIndex,
+                mediaSourceID: mediaSourceID
             )
             guard preparationGeneration.isCurrent(generation) else { return }
-            let asset = AVURLAsset(
-                url: plan.url,
-                options: [
-                    "AVURLAssetHTTPHeaderFieldsKey": client.mediaRequestHeaders
-                ]
-            )
-            let nextPlayer = AVPlayer(playerItem: AVPlayerItem(asset: asset))
-            nextPlayer.defaultRate = playbackSpeed
-            nextPlayer.currentItem?.textStyleRules = subtitleStyleRules
-            let startTime = CMTime(
-                seconds: Double(plan.startTimeTicks) / 10_000_000,
-                preferredTimescale: 1_000
-            )
-            if plan.startTimeTicks > 0 {
-                await nextPlayer.seek(to: startTime)
-            }
+            let nextPlayer = await makePlayer(for: plan)
             guard preparationGeneration.isCurrent(generation) else { return }
             player = nextPlayer
             playbackPlan = plan
@@ -464,6 +454,42 @@ struct PlayerView: View {
                 errorMessage = message
             }
         }
+    }
+
+    private func makePlayer(for plan: PlaybackPlan) async -> AVPlayer {
+        let asset = AVURLAsset(
+            url: plan.url,
+            options: [
+                "AVURLAssetHTTPHeaderFieldsKey": client.mediaRequestHeaders
+            ]
+        )
+        let playerItem = AVPlayerItem(asset: asset)
+        playerItem.textStyleRules = subtitleStyleRules
+        let player = AVPlayer(playerItem: playerItem)
+        player.defaultRate = playbackSpeed
+        if item.type != "Audio" {
+            // The viewer's choices in this app decide the tracks, not the device language.
+            player.appliesMediaSelectionCriteriaAutomatically = false
+            await selectSubtitles(for: plan, in: asset, playerItem: playerItem)
+        }
+        if plan.startTimeTicks > 0 {
+            await player.seek(to: CMTime(
+                seconds: Double(plan.startTimeTicks) / 10_000_000,
+                preferredTimescale: 1_000
+            ))
+        }
+        return player
+    }
+
+    private func selectSubtitles(
+        for plan: PlaybackPlan,
+        in asset: AVURLAsset,
+        playerItem: AVPlayerItem
+    ) async {
+        // Playback should continue without subtitles if the list can't be read.
+        guard let group = try? await asset.loadMediaSelectionGroup(for: .legible) else { return }
+        let wantsSubtitles = (plan.selectedSubtitleIndex ?? -1) >= 0
+        playerItem.select(wantsSubtitles ? group.defaultOption : nil, in: group)
     }
 
     private var demoPlaybackOverlay: some View {
@@ -671,6 +697,7 @@ struct PlayerView: View {
     private func handlePlaybackFailure(_ error: Error?) {
         player?.pause()
         retryPositionTicks = Int64(currentPlaybackSeconds * 10_000_000)
+        retryMediaSourceID = playbackPlan?.mediaSourceID
         errorMessage = error.map { UserFacingError.message(for: $0) }
             ?? "Playback was interrupted. Try again."
     }
@@ -935,7 +962,8 @@ struct PlayerView: View {
         await preparePlayback(
             audioStreamIndex: audioIndex,
             subtitleStreamIndex: subtitleIndex,
-            startTimeTicks: currentTicks
+            startTimeTicks: currentTicks,
+            mediaSourceID: plan.mediaSourceID
         )
     }
 

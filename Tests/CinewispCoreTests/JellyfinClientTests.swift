@@ -745,8 +745,10 @@ struct JellyfinClientTests {
             let payload = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
             #expect(payload["UserId"] as? String == "user-id")
             #expect(payload["StartTimeTicks"] as? Int64 == 123_456)
-            #expect(payload["AudioStreamIndex"] as? Int == 2)
-            #expect(payload["SubtitleStreamIndex"] as? Int == 4)
+            #expect(payload["MediaSourceId"] as? String == "source-id")
+            #expect(payload["AudioStreamIndex"] as? Int == 1)
+            #expect(payload["SubtitleStreamIndex"] as? Int == -1)
+            #expect(payload["EnableDirectPlay"] as? Bool == true)
             #expect((payload["DeviceProfile"] as? [String: Any])?["Name"] as? String == "Apple AVPlayer")
             return response(
                 to: request,
@@ -784,8 +786,9 @@ struct JellyfinClientTests {
         ).playbackPlan(
             for: playbackItem(),
             startTimeTicks: 123_456,
-            audioStreamIndex: 2,
-            subtitleStreamIndex: 4
+            audioStreamIndex: 1,
+            subtitleStreamIndex: -1,
+            mediaSourceID: "source-id"
         )
 
         #expect(plan.itemID == "movie-id")
@@ -795,12 +798,61 @@ struct JellyfinClientTests {
         #expect(plan.startTimeTicks == 123_456)
         #expect(plan.audioTracks.map(\.name) == ["English", "Director's commentary"])
         #expect(plan.subtitleTracks.map(\.name) == ["English", "spa"])
-        #expect(plan.selectedAudioIndex == 2)
-        #expect(plan.selectedSubtitleIndex == 4)
+        #expect(plan.selectedAudioIndex == 1)
+        #expect(plan.selectedSubtitleIndex == -1)
         #expect(plan.url.path == "/Videos/movie-id/stream")
         #expect(plan.url.query()?.contains("static=true") == true)
         #expect(plan.url.query()?.contains("mediaSourceId=source-id") == true)
         #expect(plan.url.query()?.contains("api_key=") == false)
+    }
+
+    @Test(arguments: [(requested: 2, serverDefault: 1), (requested: nil, serverDefault: 2)] as [(requested: Int?, serverDefault: Int)])
+    func preparesAStreamWhenTheChosenAudioIsNotTheFileDefault(requested: Int?, serverDefault: Int) async throws {
+        URLProtocolStub.handler = { request in
+            let body = try #require(request.bodyData())
+            let payload = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
+            let allowsDirectPlay = payload["EnableDirectPlay"] as? Bool == true
+            if !allowsDirectPlay {
+                #expect(payload["MediaSourceId"] as? String == "source-id")
+                #expect(payload["AudioStreamIndex"] as? Int == 2)
+            }
+            return response(
+                to: request,
+                json: """
+                {
+                  "MediaSources": [
+                    {
+                      "Id": "source-id",
+                      "DefaultAudioStreamIndex": \(serverDefault),
+                      "SupportsDirectPlay": \(allowsDirectPlay),
+                      "SupportsTranscoding": true,
+                      "TranscodingUrl": "/Videos/movie-id/master.m3u8?AudioStreamIndex=2",
+                      "MediaStreams": [
+                        {"Type":"Audio","Index":1,"IsDefault":true},
+                        {"Type":"Audio","Index":2}
+                      ]
+                    }
+                  ]
+                }
+                """
+            )
+        }
+        defer { URLProtocolStub.handler = nil }
+
+        let plan = try await JellyfinClient(session: session(), urlSession: stubbedURLSession())
+            .playbackPlan(for: playbackItem(), audioStreamIndex: requested)
+
+        #expect(plan.playMethod == "Transcode")
+        #expect(plan.selectedAudioIndex == 2)
+        #expect(plan.url.query()?.contains("AudioStreamIndex=2") == true)
+    }
+
+    @Test
+    func requestsTextSubtitlesInsideTheStream() throws {
+        let data = try JSONEncoder().encode(DeviceProfile())
+        let profile = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let subtitles = try #require(profile["SubtitleProfiles"] as? [[String: String]])
+        #expect(subtitles == [["Format": "vtt", "Method": "Hls"]])
     }
 
     @Test
