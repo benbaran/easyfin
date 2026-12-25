@@ -226,7 +226,7 @@ before changing behavior. Work already planned in other phases is not repeated h
 - [ ] Move demo and test fixtures behind a protocol and exclude them from Release builds, keeping `make demo` working.
 - [ ] Add unit tests for app-level logic outside `CinewispCore`.
 - [ ] Add privacy-safe diagnostic logging and review silently ignored failures.
-- [ ] Remove the unused initial-discovery methods from `SavedServerStore`.
+- [x] Remove the unused initial-discovery methods from `SavedServerStore`.
 
 ### Performance
 
