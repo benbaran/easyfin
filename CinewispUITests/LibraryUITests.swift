@@ -25,6 +25,33 @@ final class LibraryUITests: UITestCase {
     }
 
     @MainActor
+    func testSearchFindsResultsWhileTyping() {
+        continueAfterFailure = false
+        let app = launchApp(signedIn: true)
+        let search = app.tabBars.buttons["Search"]
+        XCTAssertTrue(search.appears(within: 10))
+        search.tap()
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.appears(within: 5))
+        typeText("great", into: field, app: app)
+        XCTAssertTrue(app.staticTexts["Movies"].appears(within: 5))
+        XCTAssertTrue(app.buttons["search-result-demo-movie"].exists)
+        XCTAssertTrue(app.staticTexts["Shows"].exists)
+        XCTAssertFalse(app.staticTexts["Music"].exists)
+
+        field.typeText("est hits")
+        XCTAssertTrue(app.staticTexts["No results"].appears(within: 5))
+        XCTAssertFalse(app.buttons["search-result-demo-movie"].exists)
+
+        app.buttons["Clear text"].firstMatch.tap()
+        typeText("morning", into: field, app: app)
+        let album = app.buttons["search-result-demo-album"]
+        XCTAssertTrue(album.appears(within: 5))
+        album.tap()
+        XCTAssertTrue(app.buttons["music-song-demo-song-1"].appears(within: 5))
+    }
+
+    @MainActor
     func testMissingArtworkStopsLoading() {
         let app = launchApp(signedIn: true)
         XCTAssertTrue(app.buttons["continue-watching-demo-movie"].appears(within: 10))

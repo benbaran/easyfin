@@ -614,6 +614,17 @@ final class AppState {
         ItemsResponse(items: Array(items.dropFirst(startIndex).prefix(limit)), totalRecordCount: items.count)
     }
 
+    func demoSearch(_ term: String, group: SearchGroup, startIndex: Int, limit: Int) -> ItemsResponse {
+        let items = [
+            Self.uiTestDetailItem, Self.uiTestSeries, Self.uiTestNextUpItem, Self.demoFollowingEpisode,
+            Self.uiTestCollection, Self.demoMusicArtist, Self.demoMusicAlbum
+        ] + Self.demoMusicTracks
+        let matches = items.filter {
+            group.itemTypes.contains($0.type ?? "") && $0.name.localizedCaseInsensitiveContains(term)
+        }
+        return Self.demoPage(of: matches, startIndex: startIndex, limit: limit)
+    }
+
     func demoMusicArtists() -> [JellyfinItem] {
         [Self.demoMusicArtist]
     }
