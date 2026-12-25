@@ -65,7 +65,7 @@ This document is the short, prioritized product roadmap for Cinewisp. For detail
 - [x] Readable item-detail metadata at accessibility text sizes, with primary action touch targets tested on iPhone and iPad
 - [x] Simplify item details with Play or Resume and a labeled More action for watched, favorite, and playlist controls
 - [x] Label the playback timeline seek control and isolate the timeline from other player controls while it is open
-- [ ] Verify Dynamic Type and 44-point touch targets for primary navigation and item actions
+- [x] Verify Dynamic Type and 44-point touch targets for primary navigation and item actions
 - [ ] Complete a VoiceOver and Apple TV focus-visibility review across core workflows
 - [x] Verify iPad profile switching with test fixtures
 - [x] Apply a shared accent color, accessible iOS Help toolbar dismissal, matching item-action widths, and native playlist editor actions with saving feedback; verify large-text Help, item actions, and create/rename/cancel journeys on iPhone and iPad
@@ -175,5 +175,6 @@ in order and update it as work is verified.
 - [ ] Sign and upload distribution builds and test them on physical devices through TestFlight
   - [x] Verify the iOS 1.0 (1) upload and completed TestFlight processing
   - [x] Upload iOS 1.0 (3) with the audio-session correction; the user confirmed video plays on the physical iPhone
-  - iPad physical-device testing and Apple TV upload/testing remain incomplete; the UI consistency pass still needs a later TestFlight build
+  - [x] Upload iOS and Apple TV 1.0 (136) with the shared compact style and design review
+  - iPad and Apple TV physical-device testing remain incomplete
 - [ ] Complete privacy disclosures, store metadata, and App Review access
