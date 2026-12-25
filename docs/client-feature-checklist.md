@@ -194,7 +194,7 @@ before changing behavior. Work already planned in other phases is not repeated h
 
 - [x] Show the Next Episode prompt near the end of an episode whether or not a Skip button is visible, and offer the episode that follows in the series rather than the one being watched.
 - [x] Resume from the last position when Try Again follows a mid-playback failure, and avoid reporting a failed player's position as the beginning.
-- [ ] **Verify first:** make audio and subtitle choices take effect during direct play. The app requests the same file again without selecting a track in AVPlayer or loading external subtitles.
+- [x] Make audio and subtitle choices take effect. The server ignored them because the request did not name the media source, and external subtitles were never shown; verified with Jellyfin 12.4.0 on an iPhone simulator.
 - [ ] **Verify first:** use the server's `TranscodingUrl` for direct streams. The app currently requests the original container, which AVPlayer may not support (for example, MKV).
 - [ ] Show a placeholder when artwork is missing or fails to load, instead of an endless spinner.
 - [ ] Give the subtitle appearance menu its own name; two player menus are both called "Subtitles".

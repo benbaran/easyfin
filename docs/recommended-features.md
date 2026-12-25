@@ -109,7 +109,8 @@ the items that need confirmation first.
 
 - [x] Fix the Next Episode prompt
 - [x] Keep the viewer's place after Try Again
-- [ ] Confirm audio/subtitle switching and direct streaming with real media, then fix any failures
+- [x] Fix audio and subtitle switching, verified with real media
+- [ ] Guard direct streams against formats Apple devices can't play
 - [ ] Fix missing-artwork, player-menu, skip-button, and lock-screen music labels
 - [ ] Repair Dependabot automation and make nightly Xcode 27 UI failures visible
 - [ ] Automate TestFlight uploads and build numbers

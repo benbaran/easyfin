@@ -252,6 +252,18 @@ struct MediaSourceInfo: Decodable {
     let defaultSubtitleStreamIndex: Int?
     let mediaStreams: [MediaStream]?
 
+    /// The audio track that should play but wouldn't if the original file were played as is.
+    func audioIndexUnavailableInDirectPlay(requested: Int?) -> Int? {
+        let audioStreams = (mediaStreams ?? []).filter { $0.type == "Audio" }
+        guard audioStreams.count > 1,
+              let wanted = requested ?? defaultAudioStreamIndex,
+              let fileDefault = audioStreams.first(where: { $0.isDefault == true }) ?? audioStreams.first,
+              wanted != fileDefault.index else {
+            return nil
+        }
+        return wanted
+    }
+
     enum CodingKeys: String, CodingKey {
         case id = "Id"
         case container = "Container"
@@ -287,13 +299,15 @@ struct MediaStream: Decodable {
 
 struct PlaybackInfoRequest: Encodable {
     let userID: String
+    /// The server ignores the audio and subtitle choices unless the media source is named.
+    var mediaSourceID: String?
     let startTimeTicks: Int64
     let maxStreamingBitrate: Int
     let maxAudioChannels: Int
-    let audioStreamIndex: Int?
+    var audioStreamIndex: Int?
     let subtitleStreamIndex: Int?
     let deviceProfile: DeviceProfile
-    let enableDirectPlay = true
+    var enableDirectPlay = true
     let enableDirectStream = true
     let enableTranscoding = true
     let allowVideoStreamCopy = true
@@ -302,6 +316,7 @@ struct PlaybackInfoRequest: Encodable {
 
     enum CodingKeys: String, CodingKey {
         case userID = "UserId"
+        case mediaSourceID = "MediaSourceId"
         case startTimeTicks = "StartTimeTicks"
         case maxStreamingBitrate = "MaxStreamingBitrate"
         case maxAudioChannels = "MaxAudioChannels"
@@ -348,10 +363,9 @@ struct DeviceProfile: Encodable {
             enableSubtitlesInManifest: false
         )
     ]
+    /// AVPlayer can't load separate subtitle files, so text subtitles must be part of the stream.
     let subtitleProfiles = [
-        SubtitleProfile(format: "vtt", method: "External"),
-        SubtitleProfile(format: "srt", method: "External"),
-        SubtitleProfile(format: "subrip", method: "External")
+        SubtitleProfile(format: "vtt", method: "Hls")
     ]
 
     enum CodingKeys: String, CodingKey {

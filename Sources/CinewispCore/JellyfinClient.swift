@@ -620,10 +620,12 @@ public final class JellyfinClient: @unchecked Sendable {
         for item: JellyfinItem,
         startTimeTicks: Int64? = nil,
         audioStreamIndex: Int? = nil,
-        subtitleStreamIndex: Int? = nil
+        subtitleStreamIndex: Int? = nil,
+        mediaSourceID: String? = nil
     ) async throws -> PlaybackPlan {
-        let requestBody = PlaybackInfoRequest(
+        var requestBody = PlaybackInfoRequest(
             userID: session.userID,
+            mediaSourceID: mediaSourceID,
             startTimeTicks: startTimeTicks ?? item.userData?.playbackPositionTicks ?? 0,
             maxStreamingBitrate: 120_000_000,
             maxAudioChannels: 8,
@@ -631,16 +633,16 @@ public final class JellyfinClient: @unchecked Sendable {
             subtitleStreamIndex: subtitleStreamIndex,
             deviceProfile: DeviceProfile()
         )
-        var urlRequest = authenticatedRequest(
-            path: "Items/\(item.id)/PlaybackInfo",
-            query: [:]
-        )
-        urlRequest.httpMethod = "POST"
-        urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        urlRequest.httpBody = try JSONEncoder().encode(requestBody)
-        let response: PlaybackInfoResponse = try await Self.perform(urlRequest, with: urlSession)
-        guard response.errorCode == nil else {
-            throw JellyfinClientError.noCompatiblePlayback
+        var response = try await playbackInfo(for: item.id, body: requestBody)
+        if let source = response.mediaSources.first,
+           source.supportsDirectPlay == true,
+           let audioIndex = source.audioIndexUnavailableInDirectPlay(requested: audioStreamIndex) {
+            // The original file always starts with its own default audio, so ask the server to
+            // prepare a stream containing the chosen track instead.
+            requestBody.mediaSourceID = source.id
+            requestBody.audioStreamIndex = audioIndex
+            requestBody.enableDirectPlay = false
+            response = try await playbackInfo(for: item.id, body: requestBody)
         }
 
         for source in response.mediaSources {
@@ -660,7 +662,7 @@ public final class JellyfinClient: @unchecked Sendable {
                     context: PlaybackPlanContext(
                         playSessionID: response.playSessionId,
                         startTimeTicks: requestBody.startTimeTicks,
-                        audioIndex: audioStreamIndex,
+                        audioIndex: requestBody.audioStreamIndex,
                         subtitleIndex: subtitleStreamIndex
                     )
                 )
@@ -682,7 +684,7 @@ public final class JellyfinClient: @unchecked Sendable {
                     context: PlaybackPlanContext(
                         playSessionID: response.playSessionId,
                         startTimeTicks: requestBody.startTimeTicks,
-                        audioIndex: audioStreamIndex,
+                        audioIndex: requestBody.audioStreamIndex,
                         subtitleIndex: subtitleStreamIndex
                     )
                 )
@@ -698,13 +700,24 @@ public final class JellyfinClient: @unchecked Sendable {
                     context: PlaybackPlanContext(
                         playSessionID: response.playSessionId,
                         startTimeTicks: requestBody.startTimeTicks,
-                        audioIndex: audioStreamIndex,
+                        audioIndex: requestBody.audioStreamIndex,
                         subtitleIndex: subtitleStreamIndex
                     )
                 )
             }
         }
         throw JellyfinClientError.noCompatiblePlayback
+    }
+
+    private func playbackInfo(
+        for itemID: String,
+        body: PlaybackInfoRequest
+    ) async throws -> PlaybackInfoResponse {
+        let response: PlaybackInfoResponse = try await mutation(path: "Items/\(itemID)/PlaybackInfo", body: body)
+        guard response.errorCode == nil else {
+            throw JellyfinClientError.noCompatiblePlayback
+        }
+        return response
     }
 
     public func playbackContext(for itemID: String) async throws -> PlaybackContext {
