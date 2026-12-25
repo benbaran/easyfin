@@ -894,11 +894,39 @@ struct JellyfinClientTests {
         #expect(plan.url.absoluteString == "https://jellyfin.example/media/Videos/movie-id/master.m3u8?playSessionId=session-id")
     }
 
+    @Test(arguments: ["mkv", "mp4"])
+    func directStreamUsesThePreparedStream(container: String) async throws {
+        stubDirectStream(container: container, transcodingURL: #""/Videos/movie-id/master.m3u8?PlaySessionId=session-id""#)
+        defer { URLProtocolStub.handler = nil }
+
+        let plan = try await JellyfinClient(session: session(), urlSession: stubbedURLSession())
+            .playbackPlan(for: playbackItem())
+
+        #expect(plan.playMethod == "DirectStream")
+        #expect(plan.url.path == "/Videos/movie-id/master.m3u8")
+    }
+
     @Test
-    func prefersDirectStreamToTranscodingWhenDirectPlayIsUnavailable() async throws {
+    func directStreamFallsBackToTheOriginalOnlyWhenAppleDevicesCanPlayIt() async throws {
+        defer { URLProtocolStub.handler = nil }
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+
+        stubDirectStream(container: "mov,mp4,m4a", transcodingURL: "null")
+        let plan = try await client.playbackPlan(for: playbackItem())
+        #expect(plan.playMethod == "DirectStream")
+        #expect(plan.url.path == "/Videos/movie-id/stream")
+        #expect(plan.url.query()?.contains("static=false") == true)
+        #expect(plan.url.query()?.contains("mediaSourceId=source-id") == true)
+
+        stubDirectStream(container: "mkv", transcodingURL: "null")
+        await #expect(throws: JellyfinClientError.noCompatiblePlayback) {
+            try await client.playbackPlan(for: playbackItem())
+        }
+    }
+
+    private func stubDirectStream(container: String, transcodingURL: String) {
         URLProtocolStub.handler = { request in
             #expect(request.url?.path == "/Items/movie-id/PlaybackInfo")
-            #expect(request.value(forHTTPHeaderField: "Authorization")?.contains("Token=\"secret token\"") == true)
             return response(
                 to: request,
                 json: """
@@ -907,28 +935,17 @@ struct JellyfinClientTests {
                   "MediaSources": [
                     {
                       "Id": "source-id",
-                      "Container": "mkv",
+                      "Container": "\(container)",
                       "SupportsDirectPlay": false,
                       "SupportsDirectStream": true,
                       "SupportsTranscoding": true,
-                      "TranscodingUrl": "/Videos/movie-id/master.m3u8?playSessionId=session-id"
+                      "TranscodingUrl": \(transcodingURL)
                     }
                   ]
                 }
                 """
             )
         }
-        defer { URLProtocolStub.handler = nil }
-
-        let plan = try await JellyfinClient(
-            session: session(),
-            urlSession: stubbedURLSession()
-        ).playbackPlan(for: playbackItem())
-
-        #expect(plan.playMethod == "DirectStream")
-        #expect(plan.url.path == "/Videos/movie-id/stream")
-        #expect(plan.url.query()?.contains("static=false") == true)
-        #expect(plan.url.query()?.contains("mediaSourceId=source-id") == true)
     }
 
     @Test

@@ -667,36 +667,27 @@ public final class JellyfinClient: @unchecked Sendable {
                     )
                 )
             }
-            if source.supportsDirectStream == true,
-               let url = directPlayURL(
-                   itemID: item.id,
-                   isAudio: item.type == "Audio",
-                   source: source,
-                   playSessionID: response.playSessionId,
-                   startTimeTicks: requestBody.startTimeTicks,
-                   static: false
-               ) {
-                return playbackPlan(
+            // Prefer the stream the server prepared: the original container may not play on Apple devices.
+            let isDirectStream = source.supportsDirectStream == true
+            let preparedURL = isDirectStream || source.supportsTranscoding == true
+                ? source.transcodingUrl.flatMap(resolvedMediaURL)
+                : nil
+            let originalURL = isDirectStream && source.isAppleContainer
+                ? directPlayURL(
                     itemID: item.id,
-                    url: url,
+                    isAudio: item.type == "Audio",
                     source: source,
-                    playMethod: "DirectStream",
-                    context: PlaybackPlanContext(
-                        playSessionID: response.playSessionId,
-                        startTimeTicks: requestBody.startTimeTicks,
-                        audioIndex: requestBody.audioStreamIndex,
-                        subtitleIndex: subtitleStreamIndex
-                    )
+                    playSessionID: response.playSessionId,
+                    startTimeTicks: requestBody.startTimeTicks,
+                    static: false
                 )
-            }
-            if source.supportsTranscoding == true,
-               let transcodingURL = source.transcodingUrl,
-               let url = resolvedMediaURL(transcodingURL) {
+                : nil
+            if let url = preparedURL ?? originalURL {
                 return playbackPlan(
                     itemID: item.id,
                     url: url,
                     source: source,
-                    playMethod: "Transcode",
+                    playMethod: isDirectStream ? "DirectStream" : "Transcode",
                     context: PlaybackPlanContext(
                         playSessionID: response.playSessionId,
                         startTimeTicks: requestBody.startTimeTicks,
