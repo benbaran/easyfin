@@ -111,8 +111,12 @@ public struct PlaybackSegment: Equatable, Identifiable, Sendable {
 
         public var actionTitle: String? {
             switch type {
-            case "Intro", "Recap", "Preview":
+            case "Intro":
                 return "Skip Intro"
+            case "Recap":
+                return "Skip Recap"
+            case "Preview":
+                return "Skip Preview"
             case "Outro":
                 return "Skip Credits"
             default:
