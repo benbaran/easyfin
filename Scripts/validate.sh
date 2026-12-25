@@ -116,6 +116,36 @@ finish_validation() {
 }
 trap finish_validation EXIT
 
+# The startup logo makes a tiny picture; a home screen makes a much larger one.
+shows_home_screen() {
+    local picture="$derived_data/simulator-screen.jpg"
+    local wait="${CINEWISP_SCREEN_CHECK_INTERVAL:-2}"
+    for _ in {1..10}; do
+        if xcrun simctl io "$1" screenshot --type=jpeg "$picture" >/dev/null 2>&1 &&
+            [[ "$(wc -c <"$picture")" -gt 60000 ]]; then
+            return 0
+        fi
+        sleep "$wait"
+    done
+    return 1
+}
+
+# New simulators sometimes report that they started while their screen still shows the startup logo.
+# Tests that look at pictures of the screen then fail, so start the simulator again.
+boot_simulator() {
+    local device_id="$1"
+    for _ in {1..3}; do
+        xcrun simctl bootstatus "$device_id" -b || return 1
+        # Only fresh GitHub simulators are restarted, never one that a developer is using.
+        [[ "$phase" == prepare ]] || return 0
+        shows_home_screen "$device_id" && return 0
+        echo "==> The simulator is stuck on its startup screen; starting it again"
+        xcrun simctl shutdown "$device_id" || return 1
+    done
+    echo "The simulator never showed its home screen." >&2
+    return 1
+}
+
 simulator=""
 tvos_simulator=""
 if [[ "$phase" == prepare ]]; then
@@ -169,7 +199,7 @@ if [[ ("$phase" == all || "$phase" == prepare) && ("$mode" == all || "$mode" == 
     # A simulator booted here stays running, so later runs skip its slow startup.
     if [[ "$phase" == all || "$phase" == prepare ]]; then
         echo "==> Waiting for $device simulator to finish booting"
-        if ! xcrun simctl bootstatus "$simulator" -b; then
+        if ! boot_simulator "$simulator"; then
             echo "$device simulator failed to boot; UI tests were not run." >&2
             exit 1
         fi
@@ -194,7 +224,7 @@ if [[ ("$phase" == all || "$phase" == prepare) && ("$mode" == all || "$mode" == 
     fi
     if [[ "$phase" == all || "$phase" == prepare ]]; then
         echo "==> Waiting for Apple TV simulator to finish booting"
-        if ! xcrun simctl bootstatus "$tvos_simulator" -b; then
+        if ! boot_simulator "$tvos_simulator"; then
             echo "Apple TV simulator failed to boot; UI tests were not run." >&2
             exit 1
         fi
