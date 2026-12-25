@@ -118,7 +118,8 @@ the items that need confirmation first.
 - [x] Repair Dependabot automation
 - [x] Make nightly Xcode 27 UI failures visible
 - [ ] Automate TestFlight uploads and build numbers
-- [ ] Enable GitHub security features and end server sessions at sign-out
+- [x] End server sessions at sign-out
+- [ ] Enable GitHub security features
 - [ ] Load large libraries in pages and cache artwork
 - [ ] Make player and app-state logic easier to test
 - [ ] Search as you type, autoplay the next episode, and remember language choices
