@@ -37,6 +37,15 @@ class UITestCase: XCTestCase {
         return app
     }
 
+    /// Rows below the bottom of the screen may not exist until they're scrolled into view.
+    @MainActor
+    func scrollTo(_ element: XCUIElement, in app: XCUIApplication) {
+        for _ in 0..<4 where !element.exists || !element.isHittable {
+            app.swipeUp()
+        }
+        XCTAssertTrue(element.appears(within: 5))
+    }
+
     @MainActor
     func typeText(
         _ text: String,

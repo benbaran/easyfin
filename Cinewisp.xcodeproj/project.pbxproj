@@ -15,6 +15,7 @@
 		100000000000000000000006 /* Cinewisp/ItemDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000006 /* Cinewisp/ItemDetailView.swift */; };
 		100000000000000000000007 /* Cinewisp/PlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000007 /* Cinewisp/PlayerView.swift */; };
 		100000000000000000000008 /* Cinewisp/SearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000008 /* Cinewisp/SearchView.swift */; };
+		100000000000000000000044 /* Cinewisp/AutoplayCountdownView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000044 /* Cinewisp/AutoplayCountdownView.swift */; };
 		100000000000000000000041 /* Cinewisp/ItemPager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000041 /* Cinewisp/ItemPager.swift */; };
 		100000000000000000000009 /* Cinewisp/AccountView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000009 /* Cinewisp/AccountView.swift */; };
 		10000000000000000000000A /* Sources/CinewispCore/Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000000A /* Sources/CinewispCore/Models.swift */; };
@@ -46,6 +47,7 @@
 		110000000000000000000006 /* Cinewisp/ItemDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000006 /* Cinewisp/ItemDetailView.swift */; };
 		110000000000000000000007 /* Cinewisp/PlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000007 /* Cinewisp/PlayerView.swift */; };
 		110000000000000000000008 /* Cinewisp/SearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000008 /* Cinewisp/SearchView.swift */; };
+		110000000000000000000044 /* Cinewisp/AutoplayCountdownView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000044 /* Cinewisp/AutoplayCountdownView.swift */; };
 		110000000000000000000041 /* Cinewisp/ItemPager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000041 /* Cinewisp/ItemPager.swift */; };
 		110000000000000000000009 /* Cinewisp/AccountView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000009 /* Cinewisp/AccountView.swift */; };
 		11000000000000000000000A /* Sources/CinewispCore/Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000000A /* Sources/CinewispCore/Models.swift */; };
@@ -120,6 +122,7 @@
 		200000000000000000000006 /* Cinewisp/ItemDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/ItemDetailView.swift; sourceTree = SOURCE_ROOT; };
 		200000000000000000000007 /* Cinewisp/PlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/PlayerView.swift; sourceTree = SOURCE_ROOT; };
 		200000000000000000000008 /* Cinewisp/SearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/SearchView.swift; sourceTree = SOURCE_ROOT; };
+		200000000000000000000044 /* Cinewisp/AutoplayCountdownView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/AutoplayCountdownView.swift; sourceTree = SOURCE_ROOT; };
 		200000000000000000000041 /* Cinewisp/ItemPager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/ItemPager.swift; sourceTree = SOURCE_ROOT; };
 		200000000000000000000009 /* Cinewisp/AccountView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/AccountView.swift; sourceTree = SOURCE_ROOT; };
 		20000000000000000000002A /* Cinewisp/HelpAndPrivacyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/HelpAndPrivacyView.swift; sourceTree = SOURCE_ROOT; };
@@ -229,6 +232,7 @@
 				200000000000000000000006 /* Cinewisp/ItemDetailView.swift */,
 				200000000000000000000007 /* Cinewisp/PlayerView.swift */,
 				200000000000000000000008 /* Cinewisp/SearchView.swift */,
+				200000000000000000000044 /* Cinewisp/AutoplayCountdownView.swift */,
 				200000000000000000000041 /* Cinewisp/ItemPager.swift */,
 				200000000000000000000009 /* Cinewisp/AccountView.swift */,
 				20000000000000000000002A /* Cinewisp/HelpAndPrivacyView.swift */,
@@ -483,6 +487,7 @@
 				100000000000000000000006 /* Cinewisp/ItemDetailView.swift in Sources */,
 				100000000000000000000007 /* Cinewisp/PlayerView.swift in Sources */,
 				100000000000000000000008 /* Cinewisp/SearchView.swift in Sources */,
+				100000000000000000000044 /* Cinewisp/AutoplayCountdownView.swift in Sources */,
 				100000000000000000000041 /* Cinewisp/ItemPager.swift in Sources */,
 				100000000000000000000009 /* Cinewisp/AccountView.swift in Sources */,
 				10000000000000000000001B /* Cinewisp/HelpAndPrivacyView.swift in Sources */,
@@ -521,6 +526,7 @@
 				110000000000000000000006 /* Cinewisp/ItemDetailView.swift in Sources */,
 				110000000000000000000007 /* Cinewisp/PlayerView.swift in Sources */,
 				110000000000000000000008 /* Cinewisp/SearchView.swift in Sources */,
+				110000000000000000000044 /* Cinewisp/AutoplayCountdownView.swift in Sources */,
 				110000000000000000000041 /* Cinewisp/ItemPager.swift in Sources */,
 				110000000000000000000009 /* Cinewisp/AccountView.swift in Sources */,
 				11000000000000000000001B /* Cinewisp/HelpAndPrivacyView.swift in Sources */,

@@ -6,6 +6,8 @@ struct AccountView: View {
     @State private var isConfirmingProfileRemoval = false
     @State private var isAddingProfile = false
     @State private var showsProfileDetails = false
+    @State private var autoplaysNextEpisode = true
+    private let preferencesStore = PlaybackPreferencesStore()
 
     var body: some View {
         NavigationStack {
@@ -70,6 +72,14 @@ struct AccountView: View {
                     }
                 }
 
+                Section("Watching") {
+                    Toggle("Play Next Episode Automatically", isOn: $autoplaysNextEpisode)
+                        .accessibilityIdentifier("autoplay-toggle")
+                        .onChange(of: autoplaysNextEpisode) { _, isOn in
+                            preferencesStore.update { $0.autoplaysNextEpisode = isOn }
+                        }
+                }
+
                 Section {
                     Button("Sign Out of All Profiles", role: .destructive) {
                         isConfirmingSignOut = true
@@ -81,6 +91,9 @@ struct AccountView: View {
                 }
             }
             .navigationTitle("Profile")
+            .onAppear {
+                autoplaysNextEpisode = preferencesStore.load().autoplaysNextEpisode
+            }
             .confirmationDialog(
                 "Sign out of all profiles?",
                 isPresented: $isConfirmingSignOut
