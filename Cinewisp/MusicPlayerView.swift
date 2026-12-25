@@ -63,15 +63,16 @@ struct MusicPlayerView: View {
                         Button {
                             Task { await controller.playMusicTrack(at: index) }
                         } label: {
-                            HStack {
+                            queueRowLayout {
                                 Text(track.name)
-                                Spacer()
+                                    .multilineTextAlignment(.leading)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                                 if index == controller.currentPlaylistIndex {
                                     Text("Playing")
                                         .foregroundStyle(Style.detail)
                                 }
                             }
-                            .frame(maxWidth: .infinity, minHeight: Style.iconButtonSize)
+                            .frame(minHeight: Style.iconButtonSize)
                         }
                         .disabled(controller.isAdvancingPlaylist || index == controller.currentPlaylistIndex)
                         .accessibilityIdentifier("music-queue-\(index)")
@@ -86,6 +87,13 @@ struct MusicPlayerView: View {
             .frame(maxWidth: .infinity)
         }
         .foregroundStyle(.white)
+    }
+
+    /// Very large text needs the whole width for the song's name.
+    private var queueRowLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(spacing: Style.spacing))
     }
 
     /// Leaves room for the controls when text is very large.

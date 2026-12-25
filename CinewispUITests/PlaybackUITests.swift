@@ -77,8 +77,17 @@ final class PlaybackUITests: UITestCase {
         XCTAssertFalse(app.buttons["music-next"].isEnabled)
         app.buttons["music-previous"].tap()
         XCTAssertEqual(playing.label, "First Light")
-        app.buttons["music-queue-1"].tap()
+        let nextInQueue = app.buttons["music-queue-1"]
+        for _ in 0..<5 {
+            if nextInQueue.frame.maxY < app.frame.maxY - 50 { break }
+            app.swipeUp()
+        }
+        nextInQueue.tap()
         XCTAssertEqual(playing.label, "Open Sky")
+        for _ in 0..<5 {
+            if app.buttons["Close player"].isHittable { break }
+            app.swipeDown()
+        }
         app.buttons["Close player"].tap()
         XCTAssertTrue(song.appears(within: 5))
 
