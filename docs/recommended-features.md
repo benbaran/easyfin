@@ -151,6 +151,7 @@ in order and update it as work is verified.
   - [x] Organize iPhone UI tests by feature and rebalance the CI groups
   - [x] Speed up local validation and add focused test commands
   - [x] Run iPad-only UI tests nightly
+  - [x] Restart a GitHub simulator that is stuck on its startup screen, and skip the slow system report after a failed test.
   - Verify end-to-end timing improvements and investigate remaining XCTest startup and teardown overhead
 - [x] Make privacy and support information accessible before sign-in and under Profile on iPhone, iPad, and Apple TV
 - [ ] Verify core workflows, layouts, and accessibility
