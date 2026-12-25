@@ -115,7 +115,8 @@ the items that need confirmation first.
 - [x] Give the subtitle style menu its own name
 - [x] Label recap and preview skip buttons accurately
 - [x] Show song details and next/previous controls on the lock screen
-- [ ] Repair Dependabot automation and make nightly Xcode 27 UI failures visible
+- [x] Repair Dependabot automation
+- [ ] Make nightly Xcode 27 UI failures visible
 - [ ] Automate TestFlight uploads and build numbers
 - [ ] Enable GitHub security features and end server sessions at sign-out
 - [ ] Load large libraries in pages and cache artwork

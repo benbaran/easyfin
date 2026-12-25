@@ -1,16 +1,13 @@
 name: Dependabot automation
 
 on:
-  pull_request_target:
-    types:
-      - opened
-      - reopened
-      - synchronize
+  # GitHub blocks pull_request_target on public repositories, so new pull requests are
+  # picked up by the next push to main or scheduled run instead.
   push:
     branches:
       - main
   schedule:
-    - cron: "0 12 * * 1-5"
+    - cron: "17 */4 * * 1-5"
   workflow_dispatch:
 
 permissions:
@@ -28,26 +25,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
 
-          if [[ -n "${PR_NUMBER:-}" ]]; then
-            author="$(gh pr view "$PR_NUMBER" --json author --jq '.author.login')"
-            if [[ "$author" != "dependabot[bot]" ]]; then
-              echo "Skipping non-Dependabot pull request."
-              exit 0
-            fi
-            pull_requests="$PR_NUMBER"
-          else
-            pull_requests="$(
-              gh pr list \
-                --author app/dependabot \
-                --state open \
-                --json number \
-                --jq '.[].number'
-            )"
-          fi
+          pull_requests="$(
+            gh pr list \
+              --author app/dependabot \
+              --state open \
+              --json number \
+              --jq '.[].number'
+          )"
 
           for pull_request in $pull_requests; do
             merge_state="$(
