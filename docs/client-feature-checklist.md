@@ -208,13 +208,16 @@ before changing behavior. Work already planned in other phases is not repeated h
 - [x] Open or update an issue automatically when nightly validation fails, and close it after a nightly run passes.
 - [x] Add a small Xcode 27 UI smoke test to pull requests, which otherwise run UI tests with Xcode 16.4 and iOS/tvOS 18.5.
 - [ ] Automate signed TestFlight uploads, including entitlement and embedded-profile checks.
-- [ ] Automate build numbers, release tags, and release notes.
+  - [x] Add a TestFlight workflow that signs, checks, uploads, and publishes release notes. The signing and checking steps were verified locally for Apple TV.
+  - [ ] Add the signing details described in the README, then verify the first upload for each platform.
+- [x] Automate build numbers, release tags, and release notes.
 - [x] Include `CinewispTVUITests` and `CinewispTopShelf` in SwiftLint.
 - [x] Update `actions/upload-artifact` to a release that supports the current GitHub Actions Node.js runtime.
 
 ### Security and repository settings
 
-- [ ] Enable secret scanning, push protection, code scanning, and private vulnerability reporting; then update `SECURITY.md`.
+- [x] Enable secret scanning, push protection, code scanning, and private vulnerability reporting; then update `SECURITY.md`.
+- [ ] Try code scanning for Swift, and keep it if it builds reliably without slowing pull requests.
 - [x] End the server session when a user signs out or removes a profile, while still signing out locally if the server is unreachable.
 - [ ] Decide whether saved sign-ins should stay on one device instead of moving through device backups.
 - [ ] Choose and add a license.
