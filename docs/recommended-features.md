@@ -113,7 +113,8 @@ the items that need confirmation first.
 - [x] Guard direct streams against formats Apple devices can't play
 - [x] Show a placeholder for missing artwork
 - [x] Give the subtitle style menu its own name
-- [ ] Fix skip-button and lock-screen music labels
+- [x] Label recap and preview skip buttons accurately
+- [ ] Fix lock-screen music details
 - [ ] Repair Dependabot automation and make nightly Xcode 27 UI failures visible
 - [ ] Automate TestFlight uploads and build numbers
 - [ ] Enable GitHub security features and end server sessions at sign-out

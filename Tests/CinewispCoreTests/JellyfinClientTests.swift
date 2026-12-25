@@ -460,6 +460,14 @@ struct JellyfinClientTests {
         #expect(item.placeholderSymbol == symbol)
     }
 
+    @Test(arguments: [
+        ("Intro", "Skip Intro"), ("Recap", "Skip Recap"), ("Preview", "Skip Preview"),
+        ("Outro", "Skip Credits"), ("Commercial", nil)
+    ] as [(String, String?)])
+    func namesWhatEachSkipButtonSkips(type: String, title: String?) {
+        #expect(PlaybackSegment(id: "id", type: type, startTicks: 0, endTicks: 1).actionTitle == title)
+    }
+
     @Test
     func updatesUserStateAndLoadsRelatedItems() async throws {
         URLProtocolStub.handler = { request in

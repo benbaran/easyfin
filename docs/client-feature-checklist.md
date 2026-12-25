@@ -198,7 +198,7 @@ before changing behavior. Work already planned in other phases is not repeated h
 - [x] Use the server's prepared stream for direct streams instead of the original container, which AVPlayer may not support (for example, MKV). Jellyfin 12.4.0 already avoided this path; the fix protects other server versions.
 - [x] Show a placeholder when artwork is missing or fails to load, instead of an endless spinner; use an item's main picture when it has no wide artwork.
 - [x] Name the subtitle appearance menu "Subtitle Style" so it is distinct from the subtitle language menu.
-- [ ] Label recap and preview skip buttons accurately instead of "Skip Intro".
+- [x] Label recap and preview skip buttons accurately instead of "Skip Intro".
 - [ ] Describe songs as music on the lock screen, with artist and next/previous controls.
 
 ### CI and release automation
