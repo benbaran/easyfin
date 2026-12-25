@@ -311,14 +311,15 @@ public final class JellyfinClient: @unchecked Sendable {
         return result.items
     }
 
-    public func latestItems(limit: Int = 18) async throws -> [JellyfinItem] {
+    /// What's new in one library. Several new episodes of a show appear as the show.
+    public func latestItems(in libraryID: String, limit: Int = 18) async throws -> [JellyfinItem] {
         try await request(
             path: "Items/Latest",
             query: [
                 "userId": session.userID,
+                "parentId": libraryID,
                 "limit": String(limit),
-                "includeItemTypes": "Movie,Series",
-                "fields": "Overview,ProductionYear,ImageTags,BackdropImageTags",
+                "fields": "Overview,ProductionYear,ImageTags,BackdropImageTags,SeriesName,ParentIndexNumber,IndexNumber",
                 "enableUserData": "true",
                 "groupItems": "true"
             ]
@@ -792,14 +793,13 @@ public final class JellyfinClient: @unchecked Sendable {
                 endTicks: $0.endTicks
             )
         }
-        let trickplay = metadata.trickplay?
-            .compactMap { width, values -> TrickplaySpec? in
-                guard let widthValue = Int(width),
-                      let info = values.values.compactMap({ $0 }).first else {
-                    return nil
-                }
+        // The server groups these by video file, then by picture width.
+        let sizes = metadata.trickplay?[itemID] ?? metadata.trickplay?.min { $0.key < $1.key }?.value
+        let trickplay = sizes?
+            .compactMap { width, info -> TrickplaySpec? in
+                guard let width = Int(width), let info else { return nil }
                 return TrickplaySpec(
-                    width: widthValue,
+                    width: width,
                     thumbnailWidth: info.width,
                     thumbnailHeight: info.height,
                     tileWidth: info.tileWidth,
@@ -808,9 +808,7 @@ public final class JellyfinClient: @unchecked Sendable {
                     intervalMilliseconds: info.interval
                 )
             }
-            .min { lhs, rhs in
-                abs(lhs.width - 320) < abs(rhs.width - 320)
-            }
+            .min { abs($0.width - 320) < abs($1.width - 320) }
         return PlaybackContext(
             chapters: chapters,
             segments: segments,
@@ -917,12 +915,13 @@ public final class JellyfinClient: @unchecked Sendable {
     }
 
     /// Loads an item's artwork: the album cover for songs, and the main picture for items without wide artwork.
+    /// "Wide" chooses the best wide picture available.
     public func artworkData(
         for item: JellyfinItem,
         type: String = "Primary",
         maxWidth: Int = 600
     ) async throws -> Data {
-        let item = item.artworkSource
+        let (item, type) = type == "Wide" ? item.wideArtwork : (item.artworkSource, type)
         do {
             return try await imageData(for: item, type: type, maxWidth: maxWidth)
         } catch JellyfinClientError.requestFailed(404) where type != "Primary" {

@@ -107,6 +107,9 @@ struct HomeView: View {
                                 }
                                 .padding(.horizontal)
                             }
+#if os(iOS)
+                            librariesRow
+#endif
                             if !appState.home.resumeItems.isEmpty {
                                 CardRow(title: "Continue Watching") {
                                     ForEach(appState.home.resumeItems) { item in
@@ -121,39 +124,12 @@ struct HomeView: View {
                                     }
                                 }
                             }
-                            if !appState.home.latestItems.isEmpty {
-                                CardRow(title: "Recently Added") {
-                                    ForEach(appState.home.latestItems) { item in
-                                        if item.isPlayable {
-                                            playCard(item, identifier: "recently-added-\(item.id)")
-                                        } else {
-                                            NavigationLink(value: item) {
-                                                MediaCard(item: item, client: appState.client, shape: .wide)
-                                            }
-                                            .cardButton()
-                                            .accessibilityIdentifier("recently-added-\(item.id)")
 #if os(tvOS)
-                                            .focused($focusedCardID, equals: "recently-added-\(item.id)")
+                            // Continuing comes first with a remote, where every row above it is another press.
+                            librariesRow
 #endif
-                                        }
-                                    }
-                                } accessory: {
-                                    NavigationLink {
-                                        ItemListView(
-                                            title: "Recently Added",
-                                            initialFilters: LibraryFilters(sort: .recent)
-                                        )
-                                    } label: {
-                                        Text("See All")
-                                            .font(.subheadline)
-                                            .tapTarget()
-                                    }
-#if os(iOS)
-                                    // The larger tap area shouldn't push the row down.
-                                    .padding(.vertical, -Style.spacing)
-#endif
-                                    .accessibilityIdentifier("see-all-recent")
-                                }
+                            ForEach(appState.home.recentlyAdded) { row in
+                                recentlyAddedRow(row)
                             }
                             if !appState.home.recommendedItems.isEmpty {
                                 CardRow(title: "Recommended for You") {
@@ -187,17 +163,63 @@ struct HomeView: View {
             if appState.home.libraries.isEmpty ||
                 appState.home.resumeItems.isEmpty ||
                 appState.home.nextUpItems.isEmpty ||
-                appState.home.latestItems.isEmpty {
+                appState.home.recentlyAdded.isEmpty {
                 await appState.home.load()
             }
         }
     }
 
-    private func playCard(_ item: JellyfinItem, identifier: String, showsProgress: Bool = false) -> some View {
+    private var librariesRow: some View {
+        CardRow(title: "Libraries") {
+            ForEach(appState.home.libraries) { library in
+                NavigationLink(value: library) {
+                    MediaCard(item: library, client: appState.client, shape: .library)
+                }
+                .cardButton()
+                .accessibilityIdentifier("home-library-\(library.id)")
+            }
+        }
+    }
+
+    private func recentlyAddedRow(_ row: RecentlyAdded) -> some View {
+        CardRow {
+            SectionLink(title: row.title) {
+                ItemListView(
+                    title: row.title,
+                    parentID: row.library.id,
+                    initialFilters: LibraryFilters(sort: .recent)
+                )
+            }
+            .accessibilityIdentifier("see-all-recent-\(row.id)")
+        } cards: {
+            ForEach(row.items) { item in
+                let identifier = "recently-added-\(item.id)"
+                if item.isPlayable {
+                    playCard(item, identifier: identifier, shape: .recent)
+                } else {
+                    NavigationLink(value: item) {
+                        MediaCard(item: item, client: appState.client, shape: .recent)
+                    }
+                    .cardButton()
+                    .accessibilityIdentifier(identifier)
+#if os(tvOS)
+                    .focused($focusedCardID, equals: identifier)
+#endif
+                }
+            }
+        }
+    }
+
+    private func playCard(
+        _ item: JellyfinItem,
+        identifier: String,
+        shape: MediaCard.Shape = .wide,
+        showsProgress: Bool = false
+    ) -> some View {
         Button {
             appState.play(item)
         } label: {
-            MediaCard(item: item, client: appState.client, shape: .wide, showsProgress: showsProgress)
+            MediaCard(item: item, client: appState.client, shape: shape, showsProgress: showsProgress)
         }
         .cardButton()
         .accessibilityIdentifier(identifier)
@@ -208,7 +230,7 @@ struct HomeView: View {
 
     private var hasNoRows: Bool {
         appState.home.resumeItems.isEmpty && appState.home.nextUpItems.isEmpty
-            && appState.home.latestItems.isEmpty && appState.home.recommendedItems.isEmpty
+            && appState.home.recentlyAdded.isEmpty && appState.home.recommendedItems.isEmpty
     }
 }
 

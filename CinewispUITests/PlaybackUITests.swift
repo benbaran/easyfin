@@ -5,11 +5,9 @@ final class PlaybackUITests: UITestCase {
     func testRecentlyAddedMovieStillPlaysImmediately() {
         let app = launchApp(signedIn: true)
 
-        let show = app.buttons["recently-added-demo-series"]
-        XCTAssertTrue(show.appears(within: 10))
-        show.swipeLeft()
+        XCTAssertTrue(app.buttons["continue-watching-demo-movie"].appears(within: 10))
         let movie = app.buttons["recently-added-demo-movie"]
-        XCTAssertTrue(movie.appears(within: 5))
+        scrollTo(movie, in: app)
         movie.tap()
         XCTAssertTrue(app.staticTexts["Demo playback"].appears(within: 10))
     }
@@ -94,7 +92,8 @@ final class PlaybackUITests: UITestCase {
         app.tabBars.buttons["Home"].tap()
         let movie = app.buttons["continue-watching-demo-movie"]
         XCTAssertTrue(movie.appears(within: 10))
-        movie.tap()
+        // The mini player can cover the middle of the card with large text.
+        movie.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
         XCTAssertTrue(app.staticTexts["Demo playback"].appears(within: 10))
         XCTAssertFalse(app.staticTexts["This video couldn't start"].exists)
     }
@@ -135,30 +134,94 @@ final class PlaybackUITests: UITestCase {
     }
 
     @MainActor
-    func testTimelineProvidesAccessibleSeekControl() {
+    func testTimelineMovesToTheChosenMoment() {
         continueAfterFailure = false
         let app = launchApp(signedIn: true)
+        openSampleMovie(in: app)
+        assertPlayerControlsFit(in: app)
 
+        let timeline = app.sliders["Playback position"]
+        XCTAssertTrue(timeline.exists)
+        XCTAssertEqual(timeline.value as? String, "6:00 of 18:00")
+        XCTAssertEqual(app.staticTexts["elapsedTime"].label, "6:00")
+        app.buttons["10 seconds forward"].tap()
+        XCTAssertEqual(app.staticTexts["elapsedTime"].label, "6:10")
+        app.buttons["10 seconds back"].tap()
+        XCTAssertEqual(app.staticTexts["elapsedTime"].label, "6:00")
+        scrub(to: 0, in: app)
+        XCTAssertEqual(app.staticTexts["elapsedTime"].label, "0:00")
+
+        app.buttons["chaptersButton"].tap()
+        let chapter = app.buttons["chapter-2"]
+        XCTAssertTrue(chapter.appears(within: 5))
+        XCTAssertTrue(chapter.label.contains("The turning point"))
+        chapter.tap()
+        XCTAssertEqual(app.staticTexts["elapsedTime"].label, "14:00")
+    }
+
+    @MainActor
+    func testControlsStepAsideWhilePlayingAndReturnWithATap() {
+        continueAfterFailure = false
+        let app = launchApp(signedIn: true)
+        openSampleMovie(in: app)
+        let playPause = app.buttons["playPauseButton"]
+        XCTAssertEqual(playPause.label, "Play")
+        playPause.tap()
+        XCTAssertTrue(playPause.waitForNonExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Close player"].exists)
+
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
+        XCTAssertTrue(playPause.appears(within: 3))
+        XCTAssertEqual(playPause.label, "Pause")
+
+        // Hiding the controls must not close a menu that's still open.
+        app.buttons["trackMenuButton"].tap()
+        XCTAssertTrue(app.buttons["Playback Speed"].appears(within: 5))
+        XCTAssertFalse(app.buttons["Playback Speed"].waitForNonExistence(timeout: 6))
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
+        XCTAssertTrue(app.buttons["Playback Speed"].waitForNonExistence(timeout: 5))
+        if !playPause.exists {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
+        }
+        XCTAssertTrue(playPause.appears(within: 3))
+        playPause.tap()
+        // Paused, the controls stay.
+        XCTAssertFalse(playPause.waitForNonExistence(timeout: 6))
+        XCTAssertEqual(playPause.label, "Play")
+    }
+
+    @MainActor
+    func testSubtitlesAndAudioAreOneTapAway() {
+        continueAfterFailure = false
+        let app = launchApp(signedIn: true)
+        openSampleMovie(in: app)
+        app.buttons["subtitlesButton"].tap()
+        let spanish = app.buttons["subtitle-track-4"]
+        XCTAssertTrue(spanish.appears(within: 5))
+        XCTAssertTrue(app.buttons["Subtitle Style"].exists)
+        spanish.tap()
+        XCTAssertTrue(app.buttons["audioButton"].appears(within: 5))
+        app.buttons["audioButton"].tap()
+        XCTAssertTrue(app.buttons["Director's commentary"].appears(within: 5))
+    }
+
+    @MainActor
+    private func openSampleMovie(in app: XCUIApplication) {
         let resume = app.buttons["continue-watching-demo-movie"]
         XCTAssertTrue(resume.appears(within: 10))
         resume.tap()
-        let chapters = app.buttons["chaptersButton"]
-        XCTAssertTrue(chapters.appears(within: 10))
-        assertPlayerControlsFit(in: app)
-        chapters.tap()
+        XCTAssertTrue(app.buttons["chaptersButton"].appears(within: 10))
+    }
 
-        let slider = app.sliders.firstMatch
-        XCTAssertTrue(slider.appears(within: 5))
-        XCTAssertEqual(slider.label, "Playback position")
-        let initialValue = slider.value as? String
-        slider.adjust(toNormalizedSliderPosition: 0.5)
-        XCTAssertNotEqual(slider.value as? String, initialValue)
-        XCTAssertFalse(app.buttons["Close player"].exists)
-        XCTAssertFalse(app.buttons["chaptersButton"].exists)
-        XCTAssertFalse(app.buttons["trackMenuButton"].exists)
-        app.buttons["timelineDoneButton"].tap()
-        XCTAssertTrue(app.buttons["Close player"].appears(within: 5))
-        XCTAssertTrue(chapters.exists)
+    /// Drags along the timeline to a part of the video, from 0 at the start to 1 at the end.
+    @MainActor
+    private func scrub(to position: CGFloat, in app: XCUIApplication) {
+        let timeline = app.sliders["Playback position"]
+        XCTAssertTrue(timeline.appears(within: 5))
+        // Letting go past an end still chooses that end, even on slow machines.
+        let target = position <= 0 ? -0.1 : position >= 1 ? 1.1 : position
+        timeline.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.2, thenDragTo: timeline.coordinate(withNormalizedOffset: CGVector(dx: target, dy: 0.5)))
     }
 
     @MainActor
@@ -171,13 +234,13 @@ final class PlaybackUITests: UITestCase {
         XCTAssertTrue(app.buttons["chaptersButton"].appears(within: 10))
         XCTAssertFalse(app.buttons["nextEpisodeButton"].exists)
 
-        app.buttons["chaptersButton"].tap()
-        let slider = app.sliders.firstMatch
-        XCTAssertTrue(slider.appears(within: 5))
-        slider.adjust(toNormalizedSliderPosition: 1)
-        app.buttons["Play from Here"].tap()
-
+        // Close to the end, but not finished, which would start the countdown.
+        scrub(to: 0.9, in: app)
         let next = app.buttons["nextEpisodeButton"]
+        let forward = app.buttons["10 seconds forward"]
+        for _ in 0..<30 where !next.exists {
+            forward.tap()
+        }
         XCTAssertTrue(next.appears(within: 5))
         XCTAssertFalse(app.buttons["skipSegmentButton"].exists)
         XCTAssertTrue(next.isHittable)
@@ -239,19 +302,7 @@ final class PlaybackUITests: UITestCase {
     @MainActor
     private func finishVideo(in app: XCUIApplication) {
         XCTAssertTrue(app.buttons["chaptersButton"].appears(within: 10))
-        app.buttons["chaptersButton"].tap()
-        let slider = app.sliders.firstMatch
-        XCTAssertTrue(slider.appears(within: 5))
-        slider.adjust(toNormalizedSliderPosition: 1)
-        // Slow machines can let go before the end, so drag past the edge until the time shows the last second.
-        let time = app.staticTexts["timeline-preview-time"]
-        let endTimes = ["0:44:59", "0:45:00"]
-        for _ in 0..<3 where !endTimes.contains(time.label) {
-            slider.coordinate(withNormalizedOffset: CGVector(dx: slider.normalizedSliderPosition, dy: 0.5))
-                .press(forDuration: 0.2, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 1.2, dy: 0.5)))
-        }
-        XCTAssertTrue(endTimes.contains(time.label), "The slider stopped at \(time.label)")
-        app.buttons["Play from Here"].tap()
+        scrub(to: 1, in: app)
     }
 
     @MainActor
@@ -264,13 +315,14 @@ final class PlaybackUITests: UITestCase {
         let chapters = app.buttons["chaptersButton"]
         XCTAssertTrue(chapters.appears(within: 10))
         chapters.tap()
-        app.staticTexts["The turning point"].tap()
+        let chapter = app.buttons["chapter-2"]
+        XCTAssertTrue(chapter.appears(within: 5))
+        chapter.tap()
 
         XCTAssertTrue(app.staticTexts["This video couldn't start"].appears(within: 5))
         app.buttons["Try Again"].tap()
         XCTAssertTrue(chapters.appears(within: 5))
-        chapters.tap()
-        XCTAssertEqual(app.staticTexts["timeline-preview-time"].label, "0:14:00")
+        XCTAssertEqual(app.staticTexts["elapsedTime"].label, "14:00")
     }
 
     @MainActor
@@ -278,7 +330,12 @@ final class PlaybackUITests: UITestCase {
         assertControlsFit([
             app.buttons["Close player"],
             app.otherElements["airPlayButton"],
+            app.buttons["10 seconds back"],
+            app.buttons["playPauseButton"],
+            app.buttons["10 seconds forward"],
             app.buttons["chaptersButton"],
+            app.buttons["subtitlesButton"],
+            app.buttons["audioButton"],
             app.buttons["trackMenuButton"]
         ], in: app)
     }

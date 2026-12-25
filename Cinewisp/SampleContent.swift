@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 
 /// Stands in for a media library in Demo Mode and UI tests. Only debug builds contain an implementation.
@@ -20,10 +21,10 @@ protocol SampleContent: AnyObject {
     var itemPageSize: Int { get }
     var resumeItems: [JellyfinItem] { get }
     var nextUpItems: [JellyfinItem] { get }
-    var latestItems: [JellyfinItem] { get }
     var featuredCollections: [JellyfinItem] { get }
     var filterOptions: LibraryFilterOptions { get }
     func libraries() throws -> [JellyfinItem]
+    func latestItems(in library: JellyfinItem) -> [JellyfinItem]
     func item(id: String) -> JellyfinItem
     func details(for item: JellyfinItem) -> JellyfinItem
     func similarItems(to item: JellyfinItem) -> [JellyfinItem]
@@ -46,6 +47,8 @@ protocol SampleContent: AnyObject {
     /// Whether playback should fail once, so recovery can be tested.
     var failsPlaybackAfterSeeking: Bool { get }
     func nextEpisode(after item: JellyfinItem) -> JellyfinItem?
+    /// Something for the system's own player to play, where the app uses it.
+    func playerItem(for item: JellyfinItem) -> AVPlayerItem?
     func playbackPlan(
         for item: JellyfinItem,
         startTimeTicks: Int64,

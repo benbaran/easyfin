@@ -39,9 +39,9 @@ struct MusicPlayerView: View {
                     .disabled(controller.currentPlaylistIndex == 0 || controller.isAdvancingPlaylist)
                     .accessibilityIdentifier("music-previous")
                     Button {
-                        controller.toggleMusicPlayback()
+                        controller.togglePlayback()
                     } label: {
-                        Label(controller.isMusicPlaying ? "Pause" : "Play", systemImage: controller.isMusicPlaying ? "pause.fill" : "play.fill")
+                        Label(controller.isPlaying ? "Pause" : "Play", systemImage: controller.isPlaying ? "pause.fill" : "play.fill")
                             .frame(minWidth: Style.iconButtonSize, minHeight: Style.iconButtonSize)
                     }
                     .accessibilityIdentifier("music-play-pause")

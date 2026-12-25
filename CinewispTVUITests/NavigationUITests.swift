@@ -116,28 +116,37 @@ final class NavigationUITests: XCTestCase {
         )
         XCTAssertEqual(XCTWaiter.wait(for: [focused], timeout: 5), .completed)
         XCUIRemote.shared.press(.select)
-        XCTAssertTrue(app.staticTexts["Demo playback"].appears(within: 10))
 
-        // The player ignores presses until it has taken focus.
-        let chooser = app.staticTexts["Choose a moment"]
-        for _ in 0..<5 where !chooser.exists {
-            XCUIRemote.shared.press(.up)
-            _ = chooser.appears(within: 1)
+        // The system's player names its controls differently in each version, so look for what people read.
+        func control(_ name: String) -> XCUIElement {
+            app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", name)).firstMatch
         }
-        XCTAssertTrue(chooser.exists)
-        assertFocused(app.buttons["timelineDoneButton"])
-        XCTAssertFalse(app.buttons["chaptersButton"].exists)
-        XCUIRemote.shared.press(.down)
-        assertFocused(app.buttons["30 seconds forward"])
-        let previewTime = app.staticTexts["timeline-preview-time"]
-        let previousTime = previewTime.label
+        // Skip Recap holds focus until it's used, and the system doesn't describe it to tests.
+        sleep(3)
         XCUIRemote.shared.press(.select)
-        XCTAssertNotEqual(previewTime.label, previousTime)
-        XCUIRemote.shared.press(.menu)
-        XCTAssertFalse(app.staticTexts["Choose a moment"].exists)
-        XCTAssertTrue(app.staticTexts["Demo playback"].exists)
-        XCTAssertTrue(app.buttons["chaptersButton"].exists)
-        XCUIRemote.shared.press(.menu)
+        // The player ignores presses until it has taken focus, and some versions list the playback bar's buttons
+        // while it's hidden, so highlighting Subtitles, its first button, is what shows that it's open.
+        let subtitles = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == 'Subtitles' AND hasFocus == true")).firstMatch
+        for _ in 0..<5 where !subtitles.exists {
+            XCUIRemote.shared.press(.up)
+            _ = subtitles.appears(within: 2)
+        }
+        XCTAssertTrue(subtitles.exists)
+        XCTAssertTrue(control("The Great Adventure").exists)
+        for name in ["Subtitles", "Audio", "Playback Speed", "Video Quality"] {
+            XCTAssertTrue(control(name).exists, "\(name) should be in the playback bar")
+        }
+        let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(control("Off").appears(within: 5))
+        XCTAssertTrue(control("High Contrast").exists)
+        for _ in 0..<5 where !resume.exists || !resume.isHittable {
+            XCUIRemote.shared.press(.menu)
+            sleep(1)
+        }
         XCTAssertTrue(resume.appears(within: 10))
         let restored = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "hasFocus == true"),
@@ -434,8 +443,9 @@ final class NavigationUITests: XCTestCase {
             context: nil,
             options: [CIDetectorAccuracy: CIDetectorAccuracyHigh]
         ))
-        // The code exists before its screen finishes appearing, so it may not be readable straight away.
-        let deadline = Date(timeIntervalSinceNow: 5)
+        // The code exists before it can be read: its screen is still appearing, and GitHub's simulators can show
+        // the startup logo over everything for their first few minutes.
+        let deadline = Date(timeIntervalSinceNow: 150)
         repeat {
             let image = try XCTUnwrap(element.screenshot().image.cgImage)
             let feature = detector.features(in: CIImage(cgImage: image)).first as? CIQRCodeFeature

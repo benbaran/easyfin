@@ -21,6 +21,39 @@ struct AppStateTests {
     }
 
     @Test
+    func homeShowsWhatIsNewInEachLibrary() async throws {
+        try store.save(StubServer.session(user: "ana"))
+        let appState = try makeAppState(server: StubServer { request in
+            let path = request.url?.path ?? ""
+            let query = request.url?.query() ?? ""
+            if path.hasSuffix("Views") {
+                return .init(json: """
+                {"Items":[
+                  {"Id":"movies","Name":"Movies","Type":"CollectionFolder","CollectionType":"movies"},
+                  {"Id":"empty","Name":"Home Videos","Type":"CollectionFolder","CollectionType":"homevideos"},
+                  {"Id":"sets","Name":"Collections","Type":"CollectionFolder","CollectionType":"boxsets"},
+                  {"Id":"music","Name":"Music","Type":"CollectionFolder","CollectionType":"music"}
+                ],"TotalRecordCount":4}
+                """)
+            }
+            if path.hasSuffix("Latest") {
+                if query.contains("parentId=movies") {
+                    return .init(json: #"[{"Id":"film","Name":"Film","Type":"Movie"}]"#)
+                }
+                if query.contains("parentId=music") {
+                    return .init(json: #"[{"Id":"album","Name":"Album","Type":"MusicAlbum"}]"#)
+                }
+                return .init(json: query.contains("parentId=sets") ? #"[{"Id":"set","Name":"Set"}]"# : "[]")
+            }
+            return .init(json: StubServer.items([]))
+        })
+        await appState.home.load()
+        #expect(appState.home.recentlyAdded.map(\.title) == ["Recently Added in Movies", "Recently Added in Music"])
+        #expect(appState.home.latestItems.map(\.id) == ["film"])
+        #expect(appState.home.noticeMessage == nil)
+    }
+
+    @Test
     func aProblemWithLibrariesIsExplainedWithoutSigningOut() async throws {
         try store.save(StubServer.session(user: "ana"))
         let appState = try makeAppState(server: StubServer { _ in .init(status: 500) })

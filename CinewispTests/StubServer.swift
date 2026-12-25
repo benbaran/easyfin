@@ -6,6 +6,8 @@ final class StubServer: @unchecked Sendable {
     struct Reply {
         var status = 200
         var json = "{}"
+        /// Sent instead of the text, for pictures.
+        var data: Data?
     }
 
     private static let identifierHeader = "X-Stub-Server"
@@ -64,7 +66,7 @@ private final class StubProtocol: URLProtocol, @unchecked Sendable {
             return
         }
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data(reply.json.utf8))
+        client?.urlProtocol(self, didLoad: reply.data ?? Data(reply.json.utf8))
         client?.urlProtocolDidFinishLoading(self)
     }
 
@@ -81,9 +83,10 @@ final class MemoryCredentials: CredentialDataStoring, @unchecked Sendable {
 }
 
 /// Waits for work the app starts in the background, such as telling the server about a sign-out.
+/// GitHub's machines can take several seconds over what is instant elsewhere, so this allows at least ten.
 @MainActor
 func eventually(_ condition: () -> Bool) async -> Bool {
-    for _ in 0..<200 {
+    for _ in 0..<1_000 {
         if condition() { return true }
         try? await Task.sleep(for: .milliseconds(10))
     }

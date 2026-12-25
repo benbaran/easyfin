@@ -27,6 +27,9 @@ This document is the short, prioritized product roadmap for Cinewisp. For detail
 - [x] Chapters and Trickplay thumbnail scrubbing
 - [x] Skip intro and skip credits
 - [x] AirPlay and Picture-in-Picture
+- [x] A simple iPhone and iPad player: large play and 10-second skip buttons, a timeline with chapter marks and preview pictures, one-tap subtitles, audio, and chapters, a fill-screen button, and controls that step aside while a video plays
+- [x] Show the server's preview pictures while choosing a moment; they were read in the wrong order and never appeared
+- [x] Apple TV playback in the system's own player, with subtitles, audio, speed, video quality, chapters, Skip, and Next Episode in its playback bar, hidden while a video plays
 - [x] Control Center and Now Playing controls
 
 ## Home and discovery
@@ -34,6 +37,8 @@ This document is the short, prioritized product roadmap for Cinewisp. For detail
 - [x] Continue Watching
 - [x] Next Up
 - [x] Recently Added, recommended titles, and collection rails
+- [x] Libraries on Home, and a Recently Added row for each library whose heading opens everything new in it
+- [x] Wide cards that prefer pictures including the title, and new episodes shown under their show's poster and name
 - [x] Open Recently Added shows to their seasons and episodes while playable titles start directly
 - [x] Watched/unwatched and favorite controls
 - [x] First-class season and episode navigation
@@ -64,7 +69,7 @@ This document is the short, prioritized product roadmap for Cinewisp. For detail
 - [x] Accessible playlist action labels and touch targets, with a large-text layout tested on iPhone and iPad
 - [x] Readable item-detail metadata at accessibility text sizes, with primary action touch targets tested on iPhone and iPad
 - [x] Simplify item details with Play or Resume and a labeled More action for watched, favorite, and playlist controls
-- [x] Label the playback timeline seek control and isolate the timeline from other player controls while it is open
+- [x] Label the playback timeline seek control
 - [x] Verify Dynamic Type and 44-point touch targets for primary navigation and item actions
 - [ ] Complete a VoiceOver and Apple TV focus-visibility review across core workflows
 - [x] Verify iPad profile switching with test fixtures
@@ -73,8 +78,8 @@ This document is the short, prioritized product roadmap for Cinewisp. For detail
 - [x] One minimal, compact style shared by every iPhone, iPad, and Apple TV screen (`Cinewisp/Style.swift`), with readable secondary text and plain setup wording
 - [x] Review every screen against Apple's design and accessibility guidance: full-size tap areas, readable accent contrast, names on player buttons, whole titles on cards, and layouts that hold together at the largest text size
 - [x] Check page consistency automatically: lint rules reject spacing, fonts, colors, and button styles outside the shared style, and UI tests audit tap areas and spoken names on the main screens
-- [ ] Review remaining compact-layout inconsistencies: long genre/studio and music-queue rows, chapter-panel and bottom-player layouts, and sheet behavior with unsaved edits
-- [ ] Make the Recently Added movie UI journey scroll Home before swiping its rail on compact phones; the unchanged test assumes the rail is already visible on the standard validation device
+- [ ] Review remaining compact-layout inconsistencies: long genre/studio and music-queue rows, and sheet behavior with unsaved edits
+- [x] Scroll Home to the Recently Added movie in its UI journey instead of assuming it's already visible
 
 Follow Apple's [buttons](https://developer.apple.com/design/human-interface-guidelines/buttons),
 [toolbars](https://developer.apple.com/design/human-interface-guidelines/toolbars), and

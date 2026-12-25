@@ -35,10 +35,10 @@ struct BrowseView: View {
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier("browse-music")
 
-                            LazyVGrid(columns: Style.posterGrid(isLargeText: dynamicTypeSize.isAccessibilitySize), spacing: Style.sectionSpacing) {
+                            LazyVGrid(columns: Style.libraryGrid(isLargeText: dynamicTypeSize.isAccessibilitySize), spacing: Style.sectionSpacing) {
                                 ForEach(appState.home.libraries) { library in
                                     NavigationLink(value: library) {
-                                        MediaCard(item: library, client: appState.client, fillsWidth: true)
+                                        MediaCard(item: library, client: appState.client, shape: .library, fillsWidth: true)
                                     }
                                     .cardButton()
                                     .accessibilityIdentifier("browse-library-\(library.id)")

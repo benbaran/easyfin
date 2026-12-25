@@ -1,4 +1,5 @@
 #if DEBUG
+import AVFoundation
 import Foundation
 
 /// A small made-up library, with switches that let UI tests recreate problems.
@@ -34,7 +35,6 @@ final class SampleLibrary: SampleContent {
     let quickConnectRequest = QuickConnectRequest(code: "123456", secret: "ui-test-secret")
     let resumeItems = [SampleLibrary.resumeMovie]
     let nextUpItems = [SampleLibrary.episode]
-    let latestItems = [SampleLibrary.series, SampleLibrary.movie]
     let featuredCollections = [SampleLibrary.collection]
     let failsPlaybackAfterSeeking = SampleLibrary.isTesting("playback-failure")
     let filterOptions = LibraryFilterOptions(
@@ -163,7 +163,11 @@ final class SampleLibrary: SampleContent {
             libraryFailuresRemaining -= 1
             throw JellyfinClientError.transport("Sample library failure")
         }
-        return Self.isTesting("no-libraries") ? [] : [Self.movieLibrary]
+        return Self.isTesting("no-libraries") ? [] : [Self.movieLibrary, Self.showLibrary]
+    }
+
+    func latestItems(in library: JellyfinItem) -> [JellyfinItem] {
+        library.id == Self.showLibrary.id ? [Self.series, Self.followingEpisode] : [Self.movie]
     }
 
     func item(id: String) -> JellyfinItem {
@@ -211,6 +215,8 @@ final class SampleLibrary: SampleContent {
 
     private func libraryItems(parentID: String?) -> [JellyfinItem] {
         switch parentID {
+        case Self.showLibrary.id:
+            return [Self.series]
         case Self.series.id:
             return [Self.season]
         case Self.season.id:
@@ -317,6 +323,19 @@ final class SampleLibrary: SampleContent {
         item.id == Self.episode.id ? Self.followingEpisode : nil
     }
 
+    func playerItem(for item: JellyfinItem) -> AVPlayerItem? {
+#if os(tvOS)
+        guard item.type != "Audio", let ticks = item.runTimeTicks else { return nil }
+        let recording = AVMutableComposition()
+        recording.insertEmptyTimeRange(
+            CMTimeRange(start: .zero, duration: CMTime(value: ticks, timescale: 10_000_000))
+        )
+        return AVPlayerItem(asset: recording)
+#else
+        return nil
+#endif
+    }
+
     func playbackPlan(
         for item: JellyfinItem,
         startTimeTicks: Int64,
@@ -386,6 +405,19 @@ final class SampleLibrary: SampleContent {
         imageTags: nil,
         backdropImageTags: nil,
         userData: nil
+    )
+
+    private static let showLibrary = JellyfinItem(
+        id: "demo-show-library",
+        name: "Shows",
+        type: "CollectionFolder",
+        overview: nil,
+        productionYear: nil,
+        runTimeTicks: nil,
+        imageTags: nil,
+        backdropImageTags: nil,
+        userData: nil,
+        collectionType: "tvshows"
     )
 
     private static let artist = JellyfinItem(

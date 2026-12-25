@@ -1,6 +1,15 @@
 import Foundation
 import Observation
 
+/// What's new in one library.
+struct RecentlyAdded: Identifiable {
+    let library: JellyfinItem
+    let items: [JellyfinItem]
+
+    var id: String { library.id }
+    var title: String { "Recently Added in \(library.name)" }
+}
+
 /// The rows on Home, and the libraries that Browse shows too.
 @MainActor
 @Observable
@@ -14,7 +23,7 @@ final class HomeModel {
     private(set) var noticeMessage: String?
     private(set) var resumeItems: [JellyfinItem] = []
     private(set) var nextUpItems: [JellyfinItem] = []
-    private(set) var latestItems: [JellyfinItem] = []
+    private(set) var recentlyAdded: [RecentlyAdded] = []
     private(set) var recommendedItems: [JellyfinItem] = []
     private(set) var featuredCollections: [JellyfinItem] = []
 
@@ -25,6 +34,11 @@ final class HomeModel {
     private let topShelfStore = TopShelfStore()
 #endif
 
+    /// New movies and shows from every library.
+    var latestItems: [JellyfinItem] {
+        recentlyAdded.flatMap(\.items).filter { ["Movie", "Series", "Episode", "Video"].contains($0.type) }
+    }
+
     init(account: AccountModel, playlists: PlaylistsModel) {
         self.account = account
         self.playlists = playlists
@@ -33,16 +47,14 @@ final class HomeModel {
     func load() async {
         let generation = loadGeneration.begin()
         noticeMessage = nil
-        async let libraries: Void = loadLibraries(generation)
+        async let libraries: Void = loadLibrariesAndLatestItems(generation)
         async let resume: Void = loadResumeItems(generation)
         async let nextUp: Void = loadNextUpItems(generation)
-        async let latest: Void = loadLatestItems(generation)
         async let collections: Void = loadFeaturedCollections(generation)
         async let playlists: Void = loadPlaylists(generation)
         await libraries
         await resume
         await nextUp
-        await latest
         await collections
         await playlists
         await loadRecommendations(generation)
@@ -75,7 +87,7 @@ final class HomeModel {
         noticeMessage = nil
         resumeItems = []
         nextUpItems = []
-        latestItems = []
+        recentlyAdded = []
         recommendedItems = []
         featuredCollections = []
 #if os(tvOS)
@@ -83,6 +95,11 @@ final class HomeModel {
             topShelfStore.clear()
         }
 #endif
+    }
+
+    private func loadLibrariesAndLatestItems(_ generation: UInt64) async {
+        await loadLibraries(generation)
+        await loadLatestItems(generation)
     }
 
     private func loadLibraries(_ generation: UInt64) async {
@@ -117,8 +134,26 @@ final class HomeModel {
     }
 
     private func loadLatestItems(_ generation: UInt64) async {
-        if let items = await fetch(generation, sample: { $0.latestItems }, from: { try await $0.latestItems() }) {
-            latestItems = items
+        let sources = libraries.filter(\.hasNewTitles)
+        let loads = sources.map { library in
+            Task {
+                await fetch(
+                    generation,
+                    sample: { $0.latestItems(in: library) },
+                    from: { try await $0.latestItems(in: library.id) }
+                )
+            }
+        }
+        var loaded: [String: [JellyfinItem]] = [:]
+        for (library, load) in zip(sources, loads) {
+            loaded[library.id] = await load.value
+        }
+        guard loadGeneration.isCurrent(generation) else { return }
+        let previous = Dictionary(uniqueKeysWithValues: recentlyAdded.map { ($0.id, $0.items) })
+        recentlyAdded = sources.compactMap { library in
+            // A row that couldn't refresh keeps what it already shows.
+            let items = loaded[library.id] ?? previous[library.id] ?? []
+            return items.isEmpty ? nil : RecentlyAdded(library: library, items: items)
         }
     }
 

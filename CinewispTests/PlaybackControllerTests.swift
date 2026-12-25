@@ -2,6 +2,7 @@ import AVFoundation
 @testable import Cinewisp
 import Foundation
 import Testing
+import UIKit
 
 @MainActor
 struct PlaybackControllerTests {
@@ -102,7 +103,7 @@ struct PlaybackControllerTests {
 
         await controller.advancePlaylistIfNeeded()
         endCurrentItem(of: controller)
-        #expect(await eventually { !controller.isMusicPlaying })
+        #expect(await eventually { !controller.isPlaying })
         #expect(controller.item.id == "song-2")
         controller.stop()
     }
@@ -121,6 +122,69 @@ struct PlaybackControllerTests {
         await controller.chooseSubtitles(nil)
         #expect(controller.selectedSubtitleIndex == -1)
         #expect(store.load().languages.subtitles == .off)
+        controller.stop()
+    }
+
+    @Test
+    func skippingStaysInsideTheVideo() async {
+        let controller = makeController(server: mediaServer(), queue: [Self.episode(1)])
+        await controller.prepare()
+        #expect(controller.duration == 30)
+        controller.skip(by: -10)
+        #expect(controller.currentPlaybackSeconds == 0)
+        controller.skip(by: 10)
+        #expect(controller.currentPlaybackSeconds == 10)
+        controller.skip(by: 100)
+        #expect(controller.currentPlaybackSeconds == 30)
+        controller.stop()
+    }
+
+    @Test
+    func playingAFinishedVideoStartsItAgain() async {
+        let controller = makeController(server: mediaServer(), queue: [Self.episode(1)])
+        await controller.prepare()
+        controller.seek(to: 30)
+        if controller.isPlaying {
+            controller.togglePlayback()
+        }
+        controller.togglePlayback()
+        #expect(controller.currentPlaybackSeconds == 0)
+        controller.stop()
+    }
+
+    @Test
+    func previewsChangeWithinOnePictureSheetWithoutLoadingItAgain() async throws {
+        // One sheet holds two moments side by side: red, then blue.
+        let sheet = UIGraphicsImageRenderer(size: CGSize(width: 20, height: 10), format: .init(for: .init(displayScale: 1)))
+            .pngData { context in
+                UIColor.red.setFill()
+                context.fill(CGRect(x: 0, y: 0, width: 10, height: 10))
+                UIColor.blue.setFill()
+                context.fill(CGRect(x: 10, y: 0, width: 10, height: 10))
+            }
+        let media = mediaServer()
+        let server = StubServer { request in
+            let path = request.url?.path ?? ""
+            if path.hasSuffix("0.jpg") {
+                return .init(data: sheet)
+            }
+            if request.url?.query()?.contains("Trickplay") == true {
+                return .init(json: """
+                {"Trickplay":{"source":{"320":{"Width":10,"Height":10,"TileWidth":2,"TileHeight":1,\
+                "ThumbnailCount":2,"Interval":10000}}}}
+                """)
+            }
+            return media.reply(request)
+        }
+        let controller = makeController(server: server, queue: [Self.episode(1)])
+        await controller.prepare()
+        #expect(await eventually { controller.playbackContext.trickplay != nil })
+        await controller.loadPreview(at: 0)
+        let first = try #require(controller.previewImage?.pngData())
+        await controller.loadPreview(at: 15)
+        let second = try #require(controller.previewImage?.pngData())
+        #expect(first != second)
+        #expect(server.requestedPaths.filter { $0.hasSuffix("0.jpg") }.count == 1)
         controller.stop()
     }
 

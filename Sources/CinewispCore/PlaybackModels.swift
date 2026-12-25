@@ -85,6 +85,21 @@ public struct PlaybackContext: Equatable, Sendable {
             self.segments = segments
             self.trickplay = trickplay
         }
+
+        public func chapter(at seconds: Double) -> PlaybackChapter? {
+            chapters.last { $0.seconds <= seconds }
+        }
+}
+
+/// A position in a video as people read it, such as 4:05 or 1:04:05.
+public enum PlaybackTime {
+    public static func text(_ seconds: Double) -> String {
+        let total = seconds.isFinite ? Int(max(seconds, 0)) : 0
+        let hours = total / 3_600
+        return hours > 0
+            ? String(format: "%d:%02d:%02d", hours, total % 3_600 / 60, total % 60)
+            : String(format: "%d:%02d", total / 60, total % 60)
+    }
 }
 
 public struct PlaybackChapter: Equatable, Identifiable, Sendable {
@@ -97,6 +112,8 @@ public struct PlaybackChapter: Equatable, Identifiable, Sendable {
             self.name = name
             self.startTicks = startTicks
         }
+
+        public var seconds: Double { Double(startTicks) / 10_000_000 }
 }
 
 public struct PlaybackSegment: Equatable, Identifiable, Sendable {

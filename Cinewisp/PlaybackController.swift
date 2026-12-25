@@ -23,14 +23,20 @@ final class PlaybackController {
     private(set) var playlist: [JellyfinItem]
     private(set) var currentPlaylistIndex = 0
     private(set) var isAdvancingPlaylist = false
-    private(set) var isMusicPlaying = true
+    private(set) var isPlaying = true
     /// The video that just played to its end, until the viewer goes back or cancels the countdown.
     private var finishedItemID: String?
     /// Where Try Again should begin, or `nil` to use the item's saved position.
     private var retryPositionTicks: Int64?
     private var retryMediaSourceID: String?
     private var hasSimulatedFailure = false
-    private var lastPreviewTileIndex: Int?
+    /// The picture the server made of many moments, and which moment to show from it.
+    private var previewSheet: (index: Int, picture: CGImage)?
+    private var previewPosition: TrickplayTilePosition?
+    private var loadingSheetIndex: Int?
+    private var contextItemID: String?
+    /// While the player moves, it still reports where it was.
+    private var pendingSeeks = 0
     private var progressObserver: Any?
     private var positionObserver: Any?
     private var endObserver: (any NSObjectProtocol)?
@@ -61,10 +67,6 @@ final class PlaybackController {
     }
 
     var isMusic: Bool { item.type == "Audio" }
-
-    var hasTimeline: Bool {
-        !isMusic && (!playbackContext.chapters.isEmpty || playbackContext.trickplay != nil)
-    }
 
     /// Ends playback for good. A video that's still being prepared won't start afterwards.
     func stop() {
@@ -113,14 +115,15 @@ final class PlaybackController {
                     subtitleStreamIndex: subtitleStreamIndex
                 )
                 guard preparationGeneration.isCurrent(generation) else { return }
-                let nextPlayer = AVPlayer()
+                let nextPlayer = AVPlayer(playerItem: samples.playerItem(for: item))
                 player = nextPlayer
                 playbackPlan = plan
                 selectedAudioIndex = plan.selectedAudioIndex
                 selectedSubtitleIndex = plan.selectedSubtitleIndex
                 nextPlayer.defaultRate = playbackSpeed
                 currentPlaybackSeconds = Double(plan.startTimeTicks) / 10_000_000
-                isMusicPlaying = true
+                // Sample videos have no media, so they wait for the viewer instead of pretending to play.
+                isPlaying = isMusic
                 if !isMusic {
                     loadPlaybackContext(for: item.id)
                 }
@@ -148,7 +151,7 @@ final class PlaybackController {
             selectedAudioIndex = plan.selectedAudioIndex
             selectedSubtitleIndex = plan.selectedSubtitleIndex
             currentPlaybackSeconds = Double(plan.startTimeTicks) / 10_000_000
-            isMusicPlaying = true
+            isPlaying = true
             installProgressObserver(on: nextPlayer)
             if !isMusic {
                 loadPlaybackContext(for: item.id)
@@ -216,6 +219,13 @@ final class PlaybackController {
     }
 
     private func loadPlaybackContext(for itemID: String) {
+        if contextItemID != itemID {
+            // The previous episode's chapters and pictures don't belong to this one.
+            contextItemID = itemID
+            playbackContext = PlaybackContext(chapters: [], segments: [], trickplay: nil)
+            previewSheet = nil
+            previewImage = nil
+        }
         if let samples = AppState.samples {
             playbackContext = samples.playbackContext
             return
@@ -233,8 +243,29 @@ final class PlaybackController {
         }
     }
 
+    /// The length in seconds, or 0 while it's unknown.
+    var duration: Double {
+        if let seconds = player?.currentItem?.duration.seconds, seconds.isFinite, seconds > 0 {
+            return seconds
+        }
+        return Double(item.runTimeTicks ?? 0) / 10_000_000
+    }
+
+    func skip(by seconds: Double) {
+        let end = duration > 0 ? duration : .infinity
+        seek(to: min(max(currentPlaybackSeconds + seconds, 0), end))
+    }
+
     func seek(to seconds: Double) {
-        player?.seek(to: CMTime(seconds: seconds, preferredTimescale: 1_000))
+        if let player {
+            pendingSeeks += 1
+            player.seek(to: CMTime(seconds: seconds, preferredTimescale: 1_000)) { [weak self, weak player] _ in
+                Task { @MainActor in
+                    guard let self, let player, player === self.player else { return }
+                    self.pendingSeeks -= 1
+                }
+            }
+        }
         currentPlaybackSeconds = seconds
         finishedItemID = nil
         if AppState.samples != nil, let durationTicks = item.runTimeTicks,
@@ -257,61 +288,64 @@ final class PlaybackController {
             ?? "Playback was interrupted. Try again."
     }
 
-    func toggleMusicPlayback() {
-        guard let player else { return }
-        if isMusicPlaying {
-            player.pause()
-        } else {
-            player.play()
-        }
-        isMusicPlaying.toggle()
-        remoteControls.update(player: player)
-    }
-
     func togglePlayback() {
         guard let player else { return }
-        if isMusic {
-            toggleMusicPlayback()
-            return
-        }
-        if player.timeControlStatus == .playing {
+        if isPlaying {
             player.pause()
         } else {
+            if !isMusic, duration > 0, currentPlaybackSeconds >= duration - 1 {
+                // Playing a finished video starts it again.
+                seek(to: 0)
+            }
             player.play()
         }
+        isPlaying.toggle()
         remoteControls.update(player: player)
     }
 
     func loadPreview(at seconds: Double) async {
         guard let trickplay = playbackContext.trickplay,
               let plan = playbackPlan,
-              let position = trickplay.tilePosition(for: seconds),
-              lastPreviewTileIndex != position.tileIndex else {
+              let position = trickplay.tilePosition(for: seconds) else {
+            previewImage = nil
             return
         }
-        lastPreviewTileIndex = position.tileIndex
-        do {
-            let data = try await client.trickplayTile(
-                itemID: plan.itemID,
-                tileIndex: position.tileIndex,
-                width: trickplay.width,
-                mediaSourceID: plan.mediaSourceID
-            )
-            guard let image = UIImage(data: data),
-                  let cgImage = image.cgImage else {
-                return
-            }
-            let cropRect = CGRect(
-                x: position.column * trickplay.thumbnailWidth,
-                y: position.row * trickplay.thumbnailHeight,
-                width: trickplay.thumbnailWidth,
-                height: trickplay.thumbnailHeight
-            )
-            guard let thumbnail = cgImage.cropping(to: cropRect) else { return }
-            previewImage = UIImage(cgImage: thumbnail)
-        } catch {
-            previewImage = nil
+        previewPosition = position
+        if previewSheet?.index == position.tileIndex {
+            showPreview(from: trickplay)
+            return
         }
+        previewImage = nil
+        // Dragging asks many times a second, but each sheet is needed only once.
+        guard loadingSheetIndex != position.tileIndex else { return }
+        loadingSheetIndex = position.tileIndex
+        let data = try? await client.trickplayTile(
+            itemID: plan.itemID,
+            tileIndex: position.tileIndex,
+            width: trickplay.width,
+            mediaSourceID: plan.mediaSourceID
+        )
+        if loadingSheetIndex == position.tileIndex {
+            loadingSheetIndex = nil
+        }
+        // The viewer may have moved on to another part, or another episode.
+        guard plan.itemID == item.id, previewPosition?.tileIndex == position.tileIndex,
+              let picture = data.flatMap(UIImage.init(data:))?.cgImage else {
+            return
+        }
+        previewSheet = (position.tileIndex, picture)
+        showPreview(from: trickplay)
+    }
+
+    private func showPreview(from trickplay: TrickplaySpec) {
+        guard let previewSheet, let previewPosition else { return }
+        let area = CGRect(
+            x: previewPosition.column * trickplay.thumbnailWidth,
+            y: previewPosition.row * trickplay.thumbnailHeight,
+            width: trickplay.thumbnailWidth,
+            height: trickplay.thumbnailHeight
+        )
+        previewImage = previewSheet.picture.cropping(to: area).map { UIImage(cgImage: $0) }
     }
 
     func updatePlaybackSpeed(_ speed: Float) {
@@ -428,7 +462,9 @@ final class PlaybackController {
 
     private func updatePosition(seconds: Double, player: AVPlayer) async {
         guard player === self.player else { return }
-        currentPlaybackSeconds = max(seconds, 0)
+        if pendingSeeks == 0 {
+            currentPlaybackSeconds = max(seconds, 0)
+        }
         if player.timeControlStatus == .playing {
             // The viewer went back with the system's controls.
             finishedItemID = nil
@@ -498,12 +534,11 @@ final class PlaybackController {
                 await self.playbackEnded()
             }
         }
-        if isMusic {
-            playerStatusObserver = player.observe(\.timeControlStatus, options: [.initial, .new]) { [weak self] observed, _ in
-                Task { @MainActor in
-                    guard let self, observed === self.player else { return }
-                    self.isMusicPlaying = observed.timeControlStatus != .paused
-                }
+        playerStatusObserver = player.observe(\.timeControlStatus, options: [.initial, .new]) { [weak self] observed, _ in
+            Task { @MainActor in
+                guard let self, observed === self.player else { return }
+                self.isPlaying = observed.timeControlStatus != .paused
+                self.isBuffering = observed.timeControlStatus == .waitingToPlayAtSpecifiedRate
             }
         }
         itemStatusObserver = player.currentItem?.observe(\.status, options: [.new]) { [weak self, weak player] item, _ in
@@ -531,7 +566,7 @@ final class PlaybackController {
     private func rewindMusic() {
         player?.seek(to: .zero)
         player?.pause()
-        isMusicPlaying = false
+        isPlaying = false
     }
 
     private func loadNextEpisode(for itemID: String) {
@@ -578,6 +613,7 @@ final class PlaybackController {
         }
         endObserver = nil
         isBuffering = false
+        pendingSeeks = 0
         player?.pause()
         if let progressObserver, let player {
             player.removeTimeObserver(progressObserver)

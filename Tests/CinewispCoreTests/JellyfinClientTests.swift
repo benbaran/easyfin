@@ -471,6 +471,53 @@ struct JellyfinClientTests {
     }
 
     @Test
+    func wideCardsPreferPicturesThatIncludeTheTitle() async throws {
+        URLProtocolStub.handler = { response(to: $0, json: $0.url?.path ?? "") }
+        defer { URLProtocolStub.handler = nil }
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+        func path(_ details: String) async throws -> String? {
+            let item = try JSONDecoder().decode(
+                JellyfinItem.self,
+                from: Data(#"{"Id":"id","Name":"Name","Type":"Episode",\#(details)}"#.utf8)
+            )
+            return String(bytes: try await client.artworkData(for: item, type: "Wide"), encoding: .utf8)
+        }
+
+        let ownPicture = try await path(#""ImageTags":{"Thumb":"a","Primary":"b"},"BackdropImageTags":["c"]"#)
+        #expect(ownPicture?.hasSuffix("/Items/id/Images/Thumb") == true)
+        let showPicture = try await path(#""ImageTags":{"Primary":"b"},"ParentThumbItemId":"show","ParentThumbImageTag":"d""#)
+        #expect(showPicture?.hasSuffix("/Items/show/Images/Thumb") == true)
+        let scene = try await path(#""ImageTags":{"Primary":"b"},"BackdropImageTags":["c"]"#)
+        #expect(scene?.hasSuffix("/Items/id/Images/Backdrop") == true)
+        let mainPicture = try await path(#""ImageTags":{"Primary":"b"},"BackdropImageTags":[]"#)
+        #expect(mainPicture?.hasSuffix("/Items/id/Images/Primary") == true)
+    }
+
+    @Test
+    func newEpisodesUseTheirShowsPoster() throws {
+        let episode = try JSONDecoder().decode(JellyfinItem.self, from: Data("""
+        {"Id":"episode","Name":"Pilot","Type":"Episode","SeriesId":"show","SeriesName":"Show","SeriesPrimaryImageTag":"a"}
+        """.utf8))
+        #expect(episode.posterSource.id == "show")
+        #expect(episode.posterSource.imageTags == ["Primary": "a"])
+        #expect(playbackItem().posterSource == playbackItem())
+    }
+
+    @Test
+    func homeSkipsLibrariesWithoutTitlesOfTheirOwn() throws {
+        func hasNewTitles(_ kind: String) throws -> Bool {
+            try JSONDecoder().decode(
+                JellyfinItem.self,
+                from: Data(#"{"Id":"id","Name":"Name","CollectionType":"\#(kind)"}"#.utf8)
+            ).hasNewTitles
+        }
+        #expect(try hasNewTitles("movies"))
+        #expect(try hasNewTitles("tvshows"))
+        #expect(try !hasNewTitles("boxsets"))
+        #expect(try !hasNewTitles("livetv"))
+    }
+
+    @Test
     func reusesSavedArtworkUntilTheServerChangesIt() async throws {
         let picture = Data(
             base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
@@ -663,7 +710,7 @@ struct JellyfinClientTests {
     func loadsLatestMediaAndFeaturedCollections() async throws {
         URLProtocolStub.handler = { request in
             if request.url?.path == "/Items/Latest" {
-                #expect(request.url?.query()?.contains("includeItemTypes=Movie,Series") == true)
+                #expect(request.url?.query()?.contains("parentId=library-id") == true)
                 return response(
                     to: request,
                     json: #"[{"Id":"latest-id","Name":"Latest Movie","Type":"Movie"}]"#
@@ -678,7 +725,7 @@ struct JellyfinClientTests {
         defer { URLProtocolStub.handler = nil }
 
         let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
-        #expect(try await client.latestItems().first?.id == "latest-id")
+        #expect(try await client.latestItems(in: "library-id").first?.id == "latest-id")
         #expect(try await client.featuredCollections().first?.id == "collection-id")
     }
 
@@ -1293,8 +1340,8 @@ struct JellyfinClientTests {
                         {"StartPositionTicks":600000000,"Name":"The story"}
                       ],
                       "Trickplay": {
-                        "320": {
-                          "default": {
+                        "movie-id": {
+                          "320": {
                             "Width":320,
                             "Height":180,
                             "TileWidth":10,
