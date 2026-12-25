@@ -98,7 +98,7 @@ jobs:
           CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
         run: ./Scripts/validate.sh ios-1 build
       - name: Prepare iPhone simulator
-        timeout-minutes: 5
+        timeout-minutes: 8
         env:
           CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
         run: ./Scripts/validate.sh ios-1 prepare
@@ -142,7 +142,7 @@ jobs:
           CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
         run: ./Scripts/validate.sh ios-2 build
       - name: Prepare iPhone simulator
-        timeout-minutes: 5
+        timeout-minutes: 8
         env:
           CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
         run: ./Scripts/validate.sh ios-2 prepare
@@ -186,7 +186,7 @@ jobs:
           CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
         run: ./Scripts/validate.sh ios-rest build
       - name: Prepare iPhone simulator
-        timeout-minutes: 5
+        timeout-minutes: 8
         env:
           CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
         run: ./Scripts/validate.sh ios-rest prepare
@@ -231,7 +231,7 @@ jobs:
           CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
         run: ./Scripts/validate.sh ipad build
       - name: Prepare iPad simulator
-        timeout-minutes: 5
+        timeout-minutes: 8
         env:
           CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
         run: ./Scripts/validate.sh ipad prepare
@@ -275,8 +275,9 @@ jobs:
           CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
         run: ./Scripts/validate.sh tvos build
       - name: Prepare Apple TV simulator
-        timeout-minutes: 5
+        timeout-minutes: 8
         env:
+          CINEWISP_UI_TEST_RESULTS_DIR: ${{ runner.temp }}/cinewisp-ui-results
           CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
         run: ./Scripts/validate.sh tvos prepare
       - name: Run Apple TV UI tests
@@ -321,7 +322,7 @@ jobs:
           CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
         run: ./Scripts/validate.sh ios build
       - name: Prepare iPhone simulator
-        timeout-minutes: 5
+        timeout-minutes: 8
         env:
           CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
         run: ./Scripts/validate.sh ios prepare

@@ -120,13 +120,23 @@ trap finish_validation EXIT
 shows_home_screen() {
     local picture="$derived_data/simulator-screen.jpg"
     local wait="${CINEWISP_SCREEN_CHECK_INTERVAL:-2}"
-    for _ in {1..10}; do
-        if xcrun simctl io "$1" screenshot --type=jpeg "$picture" >/dev/null 2>&1 &&
-            [[ "$(wc -c <"$picture")" -gt 120000 ]]; then
-            return 0
+    local size=0
+    # GitHub's machines can take over a minute, and starting again would lose that progress.
+    for _ in {1..45}; do
+        if xcrun simctl io "$1" screenshot --type=jpeg "$picture" >/dev/null 2>&1; then
+            size="$(wc -c <"$picture" | tr -d ' ')"
+            if [[ "$size" -gt 120000 ]]; then
+                echo "==> The home screen is showing ($size bytes)"
+                return 0
+            fi
         fi
         sleep "$wait"
     done
+    echo "==> The last picture of the screen was $size bytes"
+    if [[ -n "${CINEWISP_UI_TEST_RESULTS_DIR:-}" && -f "$picture" ]]; then
+        mkdir -p "$CINEWISP_UI_TEST_RESULTS_DIR"
+        cp "$picture" "$CINEWISP_UI_TEST_RESULTS_DIR/"
+    fi
     return 1
 }
 
