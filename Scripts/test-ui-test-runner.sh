@@ -111,15 +111,17 @@ run_case ios-failure Cinewisp
 run_case tvos-failure CinewispTV
 run_single_case ios Cinewisp CinewispTV ""
 run_single_case ios Cinewisp CinewispTV Cinewisp
-run_single_case ios-long Cinewisp CinewispTV ""
-run_single_case ios-long Cinewisp CinewispTV Cinewisp
+run_single_case ios-1 Cinewisp CinewispTV ""
+run_single_case ios-1 Cinewisp CinewispTV Cinewisp
+run_single_case ios-2 Cinewisp CinewispTV ""
+run_single_case ios-2 Cinewisp CinewispTV Cinewisp
 run_single_case ios-rest Cinewisp CinewispTV ""
 run_single_case ios-rest Cinewisp CinewispTV Cinewisp
 run_single_case ipad Cinewisp CinewispTV ""
 run_single_case ipad Cinewisp CinewispTV Cinewisp
 run_single_case tvos CinewispTV Cinewisp ""
 run_single_case tvos CinewispTV Cinewisp CinewispTV
-for mode in ios-long ios-rest ipad tvos; do
+for mode in ios-1 ios-2 ios-rest ipad tvos; do
     case_dir="$test_dir/results-$mode"
     mkdir "$case_dir"
     result_dir="$case_dir/results"
@@ -155,7 +157,8 @@ if ! grep -Fxq -- '-only-testing:CinewispUITests' "$test_dir/ios-success/args" |
     echo "Full iPhone validation must run the complete suite." >&2
     exit 1
 fi
-grep '^-only-testing:' "$test_dir/ios-long-success/args" | sed 's/^-only-testing://' | sort >"$test_dir/long"
+cat "$test_dir/ios-1-success/args" "$test_dir/ios-2-success/args" |
+    grep '^-only-testing:' | sed 's/^-only-testing://' | sort >"$test_dir/long"
 grep '^-skip-testing:' "$test_dir/ios-rest-success/args" | sed 's/^-skip-testing://' | sort >"$test_dir/skipped"
 if [[ ! -s "$test_dir/long" ]] || ! cmp -s "$test_dir/long" "$test_dir/skipped" ||
     [[ "$(uniq "$test_dir/long" | wc -l)" != "$(wc -l <"$test_dir/long")" ]] ||
@@ -164,6 +167,14 @@ if [[ ! -s "$test_dir/long" ]] || ! cmp -s "$test_dir/long" "$test_dir/skipped" 
     echo "iPhone shards must select complementary test sets." >&2
     exit 1
 fi
+# A misspelled or renamed test would otherwise be left out of its group without an error.
+while IFS=/ read -r _ class test; do
+    file="$repo_root/CinewispUITests/$class.swift"
+    if [[ ! -f "$file" ]] || { [[ -n "$test" ]] && ! grep -q "func $test()" "$file"; }; then
+        echo "The iPhone test groups list $class${test:+/$test}, which doesn't exist." >&2
+        exit 1
+    fi
+done <"$test_dir/long"
 # iPad-only tests are skipped on iPhone, so the iPad run must select every one of them.
 if [[ "$(grep -c '^-only-testing:CinewispUITests/[A-Za-z]*/testIPad' "$test_dir/ipad-success/args")" != \
     "$(grep -h 'userInterfaceIdiom == .pad else' "$repo_root"/CinewispUITests/*.swift | wc -l | tr -d ' ')" ]]; then
@@ -223,7 +234,13 @@ EOF
 cat >"$test_dir/selection-bin/xcodebuild" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
-if [[ ! -f "$MOCK_BOOTED" ]]; then
+arguments="$*"
+if [[ "$arguments" == *" build-for-testing "* ]]; then
+    if [[ "$arguments" != *"generic/platform="*" Simulator "* || "$arguments" != *" ARCHS="* ]]; then
+        echo "Building must not depend on a running simulator." >&2
+        exit 1
+    fi
+elif [[ ! -f "$MOCK_BOOTED" ]]; then
     echo "xcodebuild started before the simulator finished booting." >&2
     exit 1
 fi
@@ -329,7 +346,7 @@ for tvos_runtime in tvOS-27-2 tvOS-27-3; do
     fi
 done
 
-for boot_mode in ios-long ios-rest; do
+for boot_mode in ios-1 ios-2 ios-rest; do
     for boot_result in success failure; do
         boot_call="$test_dir/$boot_mode-$boot_result.boot-call"
         booted="$test_dir/$boot_mode-$boot_result.booted"
@@ -373,16 +390,16 @@ run_phase() {
         bash "$repo_root/Scripts/validate.sh" "$phase_mode" "$phase" >"$phase_dir/$phase.output" 2>&1
 }
 
-for phase_mode in ios-long ios-rest tvos; do
+for phase_mode in ios-1 ios-2 ios-rest ipad tvos; do
     phase_dir="$test_dir/phases-$phase_mode"
     mkdir "$phase_dir"
     fail_phase=""
     if run_phase test; then
-        echo "$phase_mode: tests must require simulator preparation." >&2
+        echo "$phase_mode: tests must require a build and simulator preparation." >&2
         exit 1
     fi
     if [[ -f "$phase_dir/actions" ]]; then
-        echo "$phase_mode: xcodebuild ran before preparation." >&2
+        echo "$phase_mode: tests ran before building." >&2
         exit 1
     fi
     phase_fail_boot=1
@@ -392,17 +409,19 @@ for phase_mode in ios-long ios-rest tvos; do
     fi
     phase_fail_boot=0
     platform=ios
-    [[ "$phase_mode" == tvos ]] && platform=tvos
-    for phase in prepare build test privacy; do
+    bundle=ios
+    [[ "$phase_mode" == tvos ]] && platform=tvos && bundle=tvos
+    [[ "$phase_mode" == ipad ]] && bundle=ipad
+    for phase in build prepare test privacy; do
         run_phase "$phase" || {
             cat "$phase_dir/$phase.output" >&2
             exit 1
         }
-        if [[ "$phase" == prepare ]] && run_phase test; then
-            echo "$phase_mode: tests must require a successful build." >&2
+        if [[ "$phase" == build ]] && run_phase test; then
+            echo "$phase_mode: tests must require simulator preparation." >&2
             exit 1
         fi
-        if [[ "$phase" == build && -d "$phase_dir/results/$platform.xcresult" ]]; then
+        if [[ "$phase" == build && -d "$phase_dir/results/$bundle.xcresult" ]]; then
             echo "$phase_mode: building must not create the test result bundle." >&2
             exit 1
         fi
@@ -410,19 +429,19 @@ for phase_mode in ios-long ios-rest tvos; do
     if [[ "$(cat "$phase_dir/actions")" != \
         "$(printf 'build-for-testing:%s/%s\ntest-without-building:%s/%s' \
             "$phase_dir/build" "$platform" "$phase_dir/build" "$platform")" ]] ||
-        [[ ! -f "$phase_dir/results/$platform.xcresult/data" ]] ||
+        [[ ! -f "$phase_dir/results/$bundle.xcresult/data" ]] ||
         ! grep -q "$phase_mode / privacy" "$phase_dir/summary"; then
         echo "$phase_mode: phase execution, result retention, or timing summary is incorrect." >&2
         exit 1
     fi
     fail_phase=test-without-building
-    rm -f "$phase_dir/results/$platform.xcresult/data"
-    rmdir "$phase_dir/results/$platform.xcresult"
+    rm -f "$phase_dir/results/$bundle.xcresult/data"
+    rmdir "$phase_dir/results/$bundle.xcresult"
     if run_phase test; then
         echo "$phase_mode: failed test execution must fail the phase." >&2
         exit 1
     fi
-    if [[ ! -f "$phase_dir/results/$platform.xcresult/data" ]] ||
+    if [[ ! -f "$phase_dir/results/$bundle.xcresult/data" ]] ||
         ! grep -q 'Result: failed' "$phase_dir/summary"; then
         echo "$phase_mode: failed test results and timing must remain available." >&2
         exit 1
@@ -439,12 +458,19 @@ for phase_mode in ios-long ios-rest tvos; do
     fail_phase=""
     rm "$phase_dir/build/.cinewisp-ui-state"
     printf 'wrong-mode\nnew\ntv\n' >"$phase_dir/build/.cinewisp-ui-state"
-    if run_phase build; then
+    echo "$phase_mode" >"$phase_dir/build/.cinewisp-ui-build"
+    if run_phase test; then
         echo "$phase_mode: a mismatched preparation must be rejected." >&2
         exit 1
     fi
+    printf '%s\nnew\ntv\n' "$phase_mode" >"$phase_dir/build/.cinewisp-ui-state"
+    echo wrong-mode >"$phase_dir/build/.cinewisp-ui-build"
+    if run_phase test; then
+        echo "$phase_mode: a mismatched build must be rejected." >&2
+        exit 1
+    fi
 done
-if bash "$repo_root/Scripts/validate.sh" ios-long build >"$test_dir/no-build-dir.output" 2>&1 ||
+if bash "$repo_root/Scripts/validate.sh" ios-1 build >"$test_dir/no-build-dir.output" 2>&1 ||
     bash "$repo_root/Scripts/validate.sh" core build >"$test_dir/invalid-phase.output" 2>&1; then
     echo "Invalid or unshared validation phases must be rejected." >&2
     exit 1

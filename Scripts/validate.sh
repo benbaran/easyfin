@@ -9,10 +9,10 @@ mode="${1:-all}"
 phase="${2:-all}"
 phase_started=$SECONDS
 if [[ $# -gt 2 ]] || [[ "$mode" != all && "$mode" != core && "$mode" != ios &&
-    "$mode" != ios-long && "$mode" != ios-rest && "$mode" != ipad && "$mode" != tvos ]] ||
-    [[ "$phase" != all && "$phase" != prepare && "$phase" != build && "$phase" != test && "$phase" != privacy ]] ||
-    [[ "$phase" != all && ("$mode" == all || "$mode" == core || "$mode" == ipad) ]]; then
-    echo "Usage: $0 [all|core|ios|ios-long|ios-rest|ipad|tvos] [prepare|build|test|privacy]" >&2
+    "$mode" != ios-1 && "$mode" != ios-2 && "$mode" != ios-rest && "$mode" != ipad && "$mode" != tvos ]] ||
+    [[ "$phase" != all && "$phase" != build && "$phase" != prepare && "$phase" != test && "$phase" != privacy ]] ||
+    [[ "$phase" != all && ("$mode" == all || "$mode" == core) ]]; then
+    echo "Usage: $0 [all|core|ios|ios-1|ios-2|ios-rest|ipad|tvos] [build|prepare|test|privacy]" >&2
     exit 1
 fi
 
@@ -119,15 +119,16 @@ trap finish_validation EXIT
 simulator=""
 tvos_simulator=""
 if [[ "$phase" == prepare ]]; then
-    rm -f "$derived_data/.cinewisp-ui-state" "$derived_data/.cinewisp-ui-build"
+    rm -f "$derived_data/.cinewisp-ui-state"
 fi
-if [[ "$phase" != all && "$phase" != prepare ]]; then
-    if [[ ! -f "$derived_data/.cinewisp-ui-state" ]]; then
-        echo "Simulator preparation must succeed before running $phase." >&2
+if [[ "$phase" == test || "$phase" == privacy ]]; then
+    if [[ ! -f "$derived_data/.cinewisp-ui-build" ]] ||
+        [[ "$(cat "$derived_data/.cinewisp-ui-build")" != "$mode" ]]; then
+        echo "Building $mode must succeed before running $phase." >&2
         exit 1
     fi
-    if [[ ("$phase" == test || "$phase" == privacy) && ! -f "$derived_data/.cinewisp-ui-build" ]]; then
-        echo "Building must succeed before running $phase." >&2
+    if [[ ! -f "$derived_data/.cinewisp-ui-state" ]]; then
+        echo "Simulator preparation must succeed before running $phase." >&2
         exit 1
     fi
     if ! {
@@ -139,7 +140,7 @@ if [[ "$phase" != all && "$phase" != prepare ]]; then
         exit 1
     fi
     if [[ "$prepared_mode" != "$mode" ]] ||
-        [[ "$mode" == ios* && -z "$simulator" ]] ||
+        [[ ("$mode" == ios* || "$mode" == ipad) && -z "$simulator" ]] ||
         [[ "$mode" == tvos && -z "$tvos_simulator" ]]; then
         echo "The saved simulator preparation does not match $mode; rerun the prepare phase." >&2
         exit 1
@@ -204,9 +205,10 @@ if [[ "$phase" == prepare ]]; then
     printf '%s\n' "$mode" "$simulator" "$tvos_simulator" >"$derived_data/.cinewisp-ui-state"
     exit 0
 elif [[ "$phase" == build ]]; then
+    # Builds before any simulator starts: Xcode can stall for minutes while a new simulator settles.
     rm -f "$derived_data/.cinewisp-ui-build"
-    bash "$repo_root/Scripts/run-ui-tests.sh" "$simulator" "$tvos_simulator" "$derived_data" "$mode" build-for-testing
-    touch "$derived_data/.cinewisp-ui-build"
+    bash "$repo_root/Scripts/run-ui-tests.sh" "" "" "$derived_data" "$mode" build-for-testing
+    echo "$mode" >"$derived_data/.cinewisp-ui-build"
     exit 0
 elif [[ "$phase" == test ]]; then
     bash "$repo_root/Scripts/run-ui-tests.sh" "$simulator" "$tvos_simulator" "$derived_data" "$mode" test-without-building

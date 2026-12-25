@@ -118,8 +118,12 @@ final class ProfileUITests: UITestCase {
         }
         let app = launchApp(signedIn: true)
         XCTAssertTrue(app.buttons["continue-watching-demo-movie"].appears(within: 10))
-        let profileTab = app.buttons.matching(NSPredicate(format: "label == 'Profile'")).firstMatch
-        XCTAssertTrue(profileTab.appears(within: 10))
+        // A narrow window hides the last tabs behind an arrow, but the sidebar always lists them all.
+        let sidebarToggle = app.buttons["ToggleSideBar"]
+        XCTAssertTrue(sidebarToggle.appears(within: 10))
+        sidebarToggle.tap()
+        let profileTab = app.cells["person.crop.circle"]
+        XCTAssertTrue(profileTab.appears(within: 5))
         profileTab.tap()
         let kidsProfile = app.buttons["profile-ui-test-kids-user"]
         XCTAssertTrue(kidsProfile.appears(within: 5))
