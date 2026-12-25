@@ -37,6 +37,18 @@ class UITestCase: XCTestCase {
         return app
     }
 
+    @MainActor
+    func openProfile(in app: XCUIApplication) {
+        let profile = app.buttons["profileButton"]
+        if !profile.appears(within: 5) {
+            // Only the main screens have the button.
+            app.tabBars.buttons["Home"].tap()
+        }
+        XCTAssertTrue(profile.appears(within: 10))
+        profile.tap()
+        XCTAssertTrue(app.buttons["profileDoneButton"].appears(within: 5))
+    }
+
     /// Rows below the bottom of the screen may not exist until they're scrolled into view.
     @MainActor
     func scrollTo(_ element: XCUIElement, in app: XCUIApplication) {

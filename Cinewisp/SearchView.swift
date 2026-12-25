@@ -64,14 +64,19 @@ struct SearchView: View {
     @Environment(AppState.self) private var appState
     @State private var query = ""
     @State private var model = SearchModel()
+    @State private var path = NavigationPath()
+    @State private var recentSearches: [String] = []
+#if os(tvOS)
+    @FocusState private var focusedSearch: String?
+#endif
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             Group {
                 if !model.groupsWithResults.isEmpty {
                     results
                 } else if model.isSearching {
-                    LoadingStateView("Searching...")
+                    LoadingStateView("Searching…")
                 } else if let errorMessage = model.errorMessage {
                     PrimaryErrorView(
                         title: "Search didn't finish",
@@ -80,7 +85,7 @@ struct SearchView: View {
                         Task { await model.search(for: term, appState: appState) }
                     }
                 } else if model.searchedTerm.isEmpty {
-                    ContentUnavailableView("Find something to watch", systemImage: "magnifyingglass")
+                    suggestions
                 } else {
                     ContentUnavailableView(
                         "No results",
@@ -92,6 +97,7 @@ struct SearchView: View {
             .mainTitle("Search")
             .searchable(text: $query, prompt: "Movies, shows, music")
             .onSubmit(of: .search) {
+                remember(term)
                 Task { await model.search(for: term, appState: appState) }
             }
             .task(id: term) {
@@ -104,11 +110,96 @@ struct SearchView: View {
                 await model.search(for: term, appState: appState)
             }
             .cinewispNavigationDestination()
+            .onChange(of: appState.account.revision, initial: true) {
+                recentSearches = appState.account.searches
+            }
         }
     }
 
     private var term: String {
         query.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private func remember(_ search: String) {
+        appState.account.rememberSearch(search)
+        recentSearches = appState.account.searches
+    }
+
+    /// Something to choose before typing, which is slow on a TV remote.
+    @ViewBuilder
+    private var suggestions: some View {
+        let home = appState.home
+        let items = home.recommendedItems.isEmpty ? home.latestItems : home.recommendedItems
+        if items.isEmpty && recentSearches.isEmpty {
+            ContentUnavailableView("Find something to watch", systemImage: "magnifyingglass")
+        } else {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Style.sectionSpacing) {
+                    if !recentSearches.isEmpty {
+                        recentSearchRow
+                    }
+                    if !items.isEmpty {
+                        CardRow(title: "Suggestions") {
+                            ForEach(items) { item in
+                                NavigationLink(value: item) {
+                                    MediaCard(item: item, client: appState.client)
+                                }
+                                .cardButton()
+                                .accessibilityIdentifier("search-suggestion-\(item.id)")
+                            }
+                        }
+                    }
+                }
+                .padding(.vertical)
+            }
+        }
+    }
+
+    private var recentSearchRow: some View {
+        CardRow(title: "Recent Searches") {
+            ForEach(recentSearches, id: \.self) { search in
+                Button {
+                    query = search
+                } label: {
+                    Text(search)
+                        .font(.subheadline)
+                        .frame(minHeight: Style.buttonHeight)
+                }
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier("recent-search-\(search)")
+#if os(tvOS)
+                .focused($focusedSearch, equals: search)
+#endif
+            }
+#if os(tvOS)
+            // Beside the heading, the remote would reach this before the searches.
+            clearSearchesButton
+#endif
+        } accessory: {
+#if os(iOS)
+            clearSearchesButton
+                // The larger tap area shouldn't push the row down.
+                .padding(.vertical, -Style.spacing)
+#endif
+        }
+#if os(tvOS)
+        // Otherwise the remote enters this row at whichever button is closest, which can be Clear.
+        .defaultFocus($focusedSearch, recentSearches.first, priority: .userInitiated)
+#endif
+    }
+
+    private var clearSearchesButton: some View {
+        Button {
+            appState.account.clearSearches()
+            recentSearches = []
+        } label: {
+            Text("Clear")
+                .font(.subheadline)
+                .frame(minHeight: Style.buttonHeight)
+                .tapTarget()
+        }
+        .accessibilityLabel("Clear Recent Searches")
+        .accessibilityIdentifier("clearRecentSearchesButton")
     }
 
     private var results: some View {
@@ -126,7 +217,11 @@ struct SearchView: View {
                     .padding(.horizontal)
                 }
                 ForEach(model.groupsWithResults) { group in
-                    SearchResultsRow(group: group, pager: model.pager(for: group))
+                    SearchResultsRow(group: group, pager: model.pager(for: group)) { item in
+                        // The name is easier to recognize later than a half-typed word.
+                        remember(item.name)
+                        path.append(item)
+                    }
                 }
             }
             .padding(.vertical)
@@ -138,11 +233,14 @@ private struct SearchResultsRow: View {
     @Environment(AppState.self) private var appState
     let group: SearchGroup
     let pager: ItemPager
+    let onOpen: (JellyfinItem) -> Void
 
     var body: some View {
         CardRow(title: group.title) {
             ForEach(pager.items) { item in
-                NavigationLink(value: item) {
+                Button {
+                    onOpen(item)
+                } label: {
                     MediaCard(item: item, client: appState.client)
                 }
                 .cardButton()

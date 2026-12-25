@@ -19,7 +19,7 @@ struct PlaylistView: View {
     var body: some View {
         Group {
             if isLoading {
-                LoadingStateView("Loading playlist...")
+                LoadingStateView("Loading playlist…")
             } else if let errorMessage, items.isEmpty {
                 PrimaryErrorView(
                     title: "Couldn't load this playlist",
@@ -67,6 +67,7 @@ struct PlaylistView: View {
                         }
                     }
                 }
+                .alignedRows()
             }
 
             if let errorMessage, !items.isEmpty {
@@ -151,8 +152,9 @@ struct PlaylistView: View {
             appState.play(item, queue: items)
         } label: {
             Image(systemName: "play.circle.fill")
+                .foregroundStyle(Style.accent)
                 .frame(minWidth: Style.iconButtonSize, minHeight: Style.iconButtonSize)
-                .contentShape(Rectangle())
+                .contentShape([.interaction, .accessibility], Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Play \(item.name)")
@@ -193,8 +195,9 @@ struct PlaylistView: View {
             }
         } label: {
             Image(systemName: "ellipsis.circle")
+                .foregroundStyle(Style.accent)
                 .frame(minWidth: Style.iconButtonSize, minHeight: Style.iconButtonSize)
-                .contentShape(Rectangle())
+                .contentShape([.interaction, .accessibility], Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("More options for \(item.name)")
@@ -297,7 +300,7 @@ struct PlaylistNameView: View {
                             if isSaving {
                                 ProgressView()
                             }
-                            Text(isSaving ? "Saving..." : buttonTitle)
+                            Text(isSaving ? "Saving…" : buttonTitle)
                         }
                     }
                     .bold()
@@ -364,6 +367,7 @@ struct PlaylistPickerView: View {
                 MessageLabel(message: errorMessage)
             }
         }
+        .alignedRows()
         .screenTitle("Add to Playlist")
         .sheet(isPresented: $isCreatingPlaylist) {
             PlaylistNameView(title: "New Playlist", buttonTitle: "Create") { name in

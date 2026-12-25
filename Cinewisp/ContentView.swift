@@ -43,10 +43,13 @@ struct ContentView: View {
                     .miniPlayer(for: appState)
                     .tabItem { Label("Search", systemImage: "magnifyingglass") }
 
+#if os(tvOS)
+                // iPhone and iPad open this from the top of each main screen, which leaves room for every tab in a narrow window.
                 AccountView()
-                    .miniPlayer(for: appState)
                     .tabItem { Label("Profile", systemImage: "person.crop.circle") }
+#endif
         }
+        .systemMiniPlayer(for: appState)
         .onOpenURL { url in
             Task { await appState.open(url) }
         }

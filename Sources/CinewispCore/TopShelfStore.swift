@@ -21,15 +21,19 @@ public struct TopShelfSnapshot: Codable, Equatable, Sendable {
     public let profileID: String
     public let continueWatching: [TopShelfEntry]
     public let nextUp: [TopShelfEntry]
+    /// Shown when there is nothing to continue. Older versions didn't save it.
+    public let recentlyAdded: [TopShelfEntry]?
 
     public init(
         profileID: String,
         continueWatching: [TopShelfEntry],
-        nextUp: [TopShelfEntry]
+        nextUp: [TopShelfEntry],
+        recentlyAdded: [TopShelfEntry]? = nil
     ) {
         self.profileID = profileID
         self.continueWatching = continueWatching
         self.nextUp = nextUp
+        self.recentlyAdded = recentlyAdded
     }
 }
 
@@ -81,7 +85,7 @@ public final class TopShelfStore: @unchecked Sendable {
     public func save(_ snapshot: TopShelfSnapshot) {
         guard let data = try? JSONEncoder().encode(snapshot) else { return }
         defaults.set(data, forKey: snapshotKey)
-        removeUnusedImages(keeping: snapshot.continueWatching + snapshot.nextUp)
+        removeUnusedImages(keeping: snapshot.continueWatching + snapshot.nextUp + (snapshot.recentlyAdded ?? []))
 #if canImport(TVServices)
         TVTopShelfContentProvider.topShelfContentDidChange()
 #endif

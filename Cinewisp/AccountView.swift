@@ -2,6 +2,7 @@ import SwiftUI
 
 struct AccountView: View {
     @Environment(AppState.self) private var appState
+    @Environment(\.dismiss) private var dismiss
     @State private var isConfirmingSignOut = false
     @State private var isConfirmingProfileRemoval = false
     @State private var isAddingProfile = false
@@ -104,7 +105,18 @@ struct AccountView: View {
                     HelpAndPrivacyButton()
                 }
             }
+            .alignedRows()
+#if os(tvOS)
             .mainTitle("Profile")
+#else
+            .screenTitle("Profile")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                        .accessibilityIdentifier("profileDoneButton")
+                }
+            }
+#endif
             .onAppear {
                 let preferences = preferencesStore.load()
                 autoplaysNextEpisode = preferences.autoplaysNextEpisode
@@ -164,9 +176,14 @@ private struct ProfileRowStyle: ButtonStyle {
 private struct ProfileRow: View {
     let profile: SavedProfile
     let isCurrent: Bool
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        HStack(spacing: Style.spacing) {
+        let isLargeText = dynamicTypeSize.isAccessibilitySize
+        let layout = isLargeText
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Style.tightSpacing))
+            : AnyLayout(HStackLayout(spacing: Style.spacing))
+        layout {
             Image(systemName: "person.crop.circle.fill")
                 .font(.title)
                 .foregroundStyle(isCurrent ? Style.accent : Style.detail)
@@ -180,14 +197,16 @@ private struct ProfileRow: View {
                     .foregroundStyle(Style.detail)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
 
-            Spacer()
             if isCurrent {
                 Label("Current", systemImage: "checkmark.circle.fill")
                     .font(.subheadline)
-                    .foregroundStyle(Style.accent)
                     .labelStyle(.titleAndIcon)
-            } else {
+#if os(iOS)
+                    .foregroundStyle(Style.accent)
+#endif
+            } else if !isLargeText {
                 Image(systemName: "chevron.forward")
                     .foregroundStyle(Style.detail)
             }

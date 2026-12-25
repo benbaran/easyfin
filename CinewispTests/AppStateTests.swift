@@ -126,6 +126,29 @@ struct AppStateTests {
         #expect(appState.playback == nil)
     }
 
+    @Test
+    func recentSearchesStayWithTheirProfileUntilItIsRemoved() async throws {
+        try store.save(StubServer.session(user: "ana"))
+        try store.save(StubServer.session(user: "ben"))
+        let appState = try makeAppState(server: homeServer())
+        let ana = try #require(appState.account.savedProfiles.first { $0.session.userID == "ana" })
+        let ben = try #require(appState.account.savedProfiles.first { $0.session.userID == "ben" })
+        appState.account.rememberSearch("trains")
+
+        try await appState.switchProfile(ana)
+        #expect(appState.account.searches.isEmpty)
+        appState.account.rememberSearch("comedy")
+        #expect(appState.account.searches == ["comedy"])
+
+        try await appState.switchProfile(ben)
+        #expect(appState.account.searches == ["trains"])
+        try appState.removeProfile(ben)
+        #expect(appState.account.session?.userID == "ana")
+        #expect(appState.account.searches == ["comedy"])
+        appState.account.clearSearches()
+        #expect(appState.account.searches.isEmpty)
+    }
+
     private func item(_ id: String, type: String) -> JellyfinItem {
         JellyfinItem(
             id: id, name: id, type: type, overview: nil, productionYear: nil,

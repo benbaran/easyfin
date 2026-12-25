@@ -3,6 +3,7 @@ import SwiftUI
 /// Speed, quality, audio, and subtitle choices.
 struct PlaybackOptionsMenu: View {
     let controller: PlaybackController
+    let showsName: Bool
 
     var body: some View {
         Menu {
@@ -98,10 +99,11 @@ struct PlaybackOptionsMenu: View {
                     }
                 }
         } label: {
-            Label("Playback Options", systemImage: "slider.horizontal.3")
-                .floatingControl()
+            Label("Options", systemImage: "slider.horizontal.3")
+                .floatingControl(showsName: showsName)
         }
-        .buttonStyle(.plain)
+        .floatingButton()
+        .accessibilityLabel("Playback Options")
         .accessibilityIdentifier("trackMenuButton")
     }
 

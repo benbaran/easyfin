@@ -45,7 +45,7 @@ This document is the short, prioritized product roadmap for Cinewisp. For detail
 ## Apple TV polish
 
 - [ ] Quick Connect as the complete default login flow
-- [x] tvOS Top Shelf Continue Watching and Next Up
+- [x] tvOS Top Shelf Continue Watching and Next Up, or recently added videos when there is nothing to continue
 - [x] Siri Remote playback, seeking, timeline, and focus feedback
 - [x] Frame-rate matching, next-episode prompts, and reconnect status
 - [x] Large profile and server tiles
@@ -53,7 +53,7 @@ This document is the short, prioritized product roadmap for Cinewisp. For detail
 
 ## Clear interface and navigation
 
-- [x] Home, Browse, My Lists, Search, and Profile destinations
+- [x] Home, Browse, My Lists, and Search destinations, with Profile one tap away from each (a tab on Apple TV, a button on iPhone and iPad)
 - [x] iPad sidebar and Apple TV Browse/Back navigation with fixtures
 - [ ] Visible item actions and inline list creation
 - [x] Unified loading, empty, and retry states
@@ -71,6 +71,8 @@ This document is the short, prioritized product roadmap for Cinewisp. For detail
 - [x] Apply a shared accent color, accessible iOS Help toolbar dismissal, matching item-action widths, and native playlist editor actions with saving feedback; verify large-text Help, item actions, and create/rename/cancel journeys on iPhone and iPad
 - [x] Use one non-overlapping player control row with accessible icon labels and 44-point targets; verify compact iPhone and iPad video controls in portrait/landscape and compact iPhone music controls at normal and largest text sizes
 - [x] One minimal, compact style shared by every iPhone, iPad, and Apple TV screen (`Cinewisp/Style.swift`), with readable secondary text and plain setup wording
+- [x] Review every screen against Apple's design and accessibility guidance: full-size tap areas, readable accent contrast, names on player buttons, whole titles on cards, and layouts that hold together at the largest text size
+- [x] Check page consistency automatically: lint rules reject spacing, fonts, colors, and button styles outside the shared style, and UI tests audit tap areas and spoken names on the main screens
 - [ ] Review remaining compact-layout inconsistencies: long genre/studio and music-queue rows, chapter-panel and bottom-player layouts, and sheet behavior with unsaved edits
 - [ ] Make the Recently Added movie UI journey scroll Home before swiping its rail on compact phones; the unchanged test assumes the rail is already visible on the standard validation device
 
@@ -124,7 +126,7 @@ the items that need confirmation first.
 - [x] Load large libraries in pages
 - [x] Cache artwork
 - [x] Make player and app-state logic easier to test
-- [x] Search as you type
+- [x] Search as you type, with suggestions and recent searches before typing
 - [x] Play the next episode automatically, with an off switch
 - [x] Remember language choices
 - [x] Simple video quality choices

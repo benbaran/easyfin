@@ -186,10 +186,15 @@ final class HomeModel {
         }
         guard loadGeneration.isCurrent(generation) else { return }
         let profileID = SavedProfile.identifier(for: session)
+        // Without anything to continue, new videos are more useful than a fixed picture.
+        let newVideos = resumeItems.isEmpty && nextUpItems.isEmpty
+            ? latestItems.filter { $0.isPlayable && $0.type != "Audio" }.prefix(8)
+            : []
         let snapshot = TopShelfSnapshot(
             profileID: profileID,
             continueWatching: await topShelfEntries(from: resumeItems.prefix(8)),
-            nextUp: await topShelfEntries(from: nextUpItems.prefix(8))
+            nextUp: await topShelfEntries(from: nextUpItems.prefix(8)),
+            recentlyAdded: await topShelfEntries(from: newVideos)
         )
         guard loadGeneration.isCurrent(generation) else { return }
         topShelfStore.save(snapshot)

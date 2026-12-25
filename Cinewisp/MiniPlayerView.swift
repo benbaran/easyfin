@@ -40,37 +40,80 @@ struct MiniPlayerView: View {
                     controller.isMusicPlaying ? "Pause" : "Play",
                     systemImage: controller.isMusicPlaying ? "pause.fill" : "play.fill"
                 )
-                .frame(width: Style.iconButtonSize, height: Style.iconButtonSize)
+                .tapTarget()
             }
             .disabled(controller.player == nil)
             .accessibilityIdentifier("mini-player-play-pause")
             Button {
                 appState.stopPlayback()
             } label: {
-                Label("Stop music", systemImage: "xmark")
-                    .frame(width: Style.iconButtonSize, height: Style.iconButtonSize)
+                Label("Stop Music", systemImage: "xmark")
+                    .tapTarget()
             }
             .accessibilityIdentifier("mini-player-stop")
         }
         .labelStyle(.iconOnly)
         .buttonStyle(.plain)
         .font(.title3)
-        .padding(Style.tightSpacing)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Style.cornerRadius * 1.6))
-        .padding(.horizontal, Style.spacing)
-        .padding(.bottom, 8)
+        .modifier(MiniPlayerBackground())
         // The controls stay the same size so they always fit; the full player follows the text size.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+    }
+}
+
+/// The system draws its own shape around a player attached to the tab bar.
+private struct MiniPlayerBackground: ViewModifier {
+    func body(content: Content) -> some View {
+        if MiniPlayerView.isAttachedToTabBar {
+            content
+                .padding(.horizontal, Style.spacing)
+        } else {
+            content
+                .padding(Style.tightSpacing)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Style.cornerRadius * 1.6))
+                .padding(.horizontal, Style.spacing)
+                .padding(.bottom, Style.tightSpacing * 2)
+        }
+    }
+}
+
+extension MiniPlayerView {
+    /// Recent systems have a place for this next to the tab bar, as in Apple's Music app.
+    static var isAttachedToTabBar: Bool {
+#if compiler(>=6.2.1)
+        if #available(iOS 26.1, *) {
+            return true
+        }
+#endif
+        return false
     }
 }
 #endif
 
 extension View {
+    /// Attaches the mini player to the tab bar where the system supports it.
+    @ViewBuilder
+    func systemMiniPlayer(for appState: AppState) -> some View {
+#if os(iOS) && compiler(>=6.2.1)
+        if #available(iOS 26.1, *) {
+            tabViewBottomAccessory(isEnabled: appState.minimizedMusic != nil) {
+                if let controller = appState.minimizedMusic {
+                    MiniPlayerView(controller: controller)
+                }
+            }
+        } else {
+            self
+        }
+#else
+        self
+#endif
+    }
+
     /// Shows the mini player above the tab bar while music plays. Closing the player on Apple TV stops music instead.
     func miniPlayer(for appState: AppState) -> some View {
 #if os(iOS)
         safeAreaInset(edge: .bottom, spacing: 0) {
-            if let controller = appState.minimizedMusic {
+            if !MiniPlayerView.isAttachedToTabBar, let controller = appState.minimizedMusic {
                 MiniPlayerView(controller: controller)
             }
         }

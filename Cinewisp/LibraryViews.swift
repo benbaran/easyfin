@@ -87,7 +87,7 @@ struct HomeView: View {
             Group {
                 if appState.home.libraries.isEmpty, let error = appState.home.librariesErrorMessage {
                     PrimaryErrorView(
-                        title: "Library unavailable",
+                        title: "Couldn't load your library",
                         message: error
                     ) {
                         Task { await appState.home.load() }
@@ -97,7 +97,7 @@ struct HomeView: View {
                         Task { await appState.home.load() }
                     }
                 } else if appState.home.libraries.isEmpty {
-                    LoadingStateView("Loading libraries...")
+                    LoadingStateView("Loading your library…")
                 } else {
                     ScrollView {
                         VStack(alignment: .leading, spacing: Style.sectionSpacing) {
@@ -138,13 +138,20 @@ struct HomeView: View {
                                         }
                                     }
                                 } accessory: {
-                                    NavigationLink("See All") {
+                                    NavigationLink {
                                         ItemListView(
                                             title: "Recently Added",
                                             initialFilters: LibraryFilters(sort: .recent)
                                         )
+                                    } label: {
+                                        Text("See All")
+                                            .font(.subheadline)
+                                            .tapTarget()
                                     }
-                                    .font(.subheadline)
+#if os(iOS)
+                                    // The larger tap area shouldn't push the row down.
+                                    .padding(.vertical, -Style.spacing)
+#endif
                                     .accessibilityIdentifier("see-all-recent")
                                 }
                             }
@@ -230,7 +237,7 @@ struct ItemListView: View {
     var body: some View {
         Group {
             if pager.isLoading {
-                LoadingStateView("Loading items...")
+                LoadingStateView("Loading items…")
             } else if let errorMessage = pager.errorMessage {
                 PrimaryErrorView(
                     title: "Couldn't load these items",
@@ -394,10 +401,13 @@ struct ItemListView: View {
                     .accessibilityIdentifier("clearFiltersMenuButton")
                 }
             } label: {
-                Label(
-                    filters.isActive ? "Filters On" : "Sort & Filter",
-                    systemImage: "line.3.horizontal.decrease"
-                )
+                let title = filters.isActive ? "Filters On" : "Sort & Filter"
+#if os(tvOS)
+                // The toolbar shows only the icon of a label, too small to recognize from the sofa.
+                Text(title)
+#else
+                Label(title, systemImage: "line.3.horizontal.decrease")
+#endif
             }
             .accessibilityIdentifier("filterMenuButton")
         }

@@ -92,7 +92,7 @@ struct PageFooter: View {
 
     var body: some View {
         if pager.isLoadingMore {
-            ProgressView("Loading more...")
+            ProgressView("Loading more…")
                 .frame(maxWidth: .infinity)
                 .padding()
         } else if let message = pager.loadMoreErrorMessage {

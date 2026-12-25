@@ -22,6 +22,11 @@ final class ContentProvider: TVTopShelfContentProvider {
                 title: "Next Up",
                 entries: snapshot.nextUp,
                 profileID: snapshot.profileID
+            ),
+            makeSection(
+                title: "Recently Added",
+                entries: snapshot.recentlyAdded ?? [],
+                profileID: snapshot.profileID
             )
         ]
         .compactMap { $0 }

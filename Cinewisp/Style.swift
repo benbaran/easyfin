@@ -3,6 +3,8 @@ import SwiftUI
 /// The one place for sizes and colors, so every screen looks the same. Screens shouldn't choose their own.
 enum Style {
     static let tightSpacing: CGFloat = 4
+    /// Keeps prompts clear of the video player's own controls.
+    static let playerBottomSpacing: CGFloat = 80
     static let spacing: CGFloat = 12
 
 #if os(tvOS)
@@ -30,17 +32,17 @@ enum Style {
     static let buttonHeight: CGFloat = 32
     static let iconButtonSize: CGFloat = 44
     static let logoSize: CGFloat = 56
-    static let actionWidth: CGFloat = 320
+    static let actionWidth: CGFloat = 448
     static let panelPadding: CGFloat = 16
 #endif
 
     /// The icon's violet, behind white text.
-    static let accentFill = Color(red: 0.54, green: 0.17, blue: 0.89)
+    static let accentFill = Color(red: 0.47, green: 0.13, blue: 0.80)
 
     /// The same violet for text and icons, lighter in dark mode so it stays readable.
     static let accent = Color(uiColor: UIColor { traits in
         traits.userInterfaceStyle == .dark
-            ? UIColor(red: 0.69, green: 0.40, blue: 0.94, alpha: 1)
+            ? UIColor(red: 0.76, green: 0.52, blue: 0.97, alpha: 1)
             : UIColor(accentFill)
     })
 
@@ -123,6 +125,9 @@ struct MediaCard: View {
     }
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+#if os(iOS)
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+#endif
     let item: JellyfinItem
     let client: JellyfinClient?
     var shape = Shape.poster
@@ -141,7 +146,7 @@ struct MediaCard: View {
                 .font(.caption)
                 .foregroundStyle(Style.detail)
         }
-        .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 1)
+        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
         .multilineTextAlignment(.leading)
         .frame(width: fillsWidth ? nil : cardWidth, alignment: .leading)
         .contentShape(Rectangle())
@@ -222,10 +227,16 @@ struct MediaCard: View {
     }
 
     private var cardWidth: CGFloat {
-        Style.cardWidth(
+        let width = Style.cardWidth(
             shape == .wide ? Style.wideCardWidth : Style.posterWidth,
             isLargeText: dynamicTypeSize.isAccessibilitySize
         )
+#if os(iOS)
+        // An iPad has room for larger pictures.
+        return horizontalSizeClass == .regular ? width * 1.25 : width
+#else
+        return width
+#endif
     }
 
     private var detailParts: [String] {
@@ -267,8 +278,44 @@ struct MessageLabel: View {
     }
 }
 
+#if os(iOS)
+private struct ProfileButton: ViewModifier {
+    @State private var isShowingProfile = false
+
+    func body(content: Content) -> some View {
+        content
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        isShowingProfile = true
+                    } label: {
+                        Label("Profile", systemImage: "person.crop.circle")
+                    }
+                    .accessibilityIdentifier("profileButton")
+                }
+            }
+            .sheet(isPresented: $isShowingProfile) {
+                AccountView()
+            }
+    }
+}
+#endif
+
+#if os(tvOS)
+private struct RowLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: Style.spacing) {
+            configuration.icon
+                .foregroundStyle(.primary)
+                .frame(width: Style.thumbnailSize)
+            configuration.title
+        }
+    }
+}
+#endif
+
 extension View {
-    /// The name at the top of a main screen. Apple TV already shows it in the tab bar.
+    /// The name at the top of a main screen, with the Profile button. Apple TV shows both in the tab bar.
     @ViewBuilder
     func mainTitle(_ title: String) -> some View {
 #if os(tvOS)
@@ -276,6 +323,28 @@ extension View {
 #else
         navigationTitle(title)
             .toolbarTitleDisplayMode(.inlineLarge)
+            .modifier(ProfileButton())
+#endif
+    }
+
+    /// The color of buttons and icons. Apple TV turns a highlighted button this color,
+    /// and only white keeps its name easy to read from the sofa.
+    func appTint() -> some View {
+#if os(tvOS)
+        tint(.white)
+#else
+        tint(Style.accent)
+#endif
+    }
+
+    /// Lines up the icons and names in a list. Apple TV otherwise lets wide icons touch the name,
+    /// and hides white icons on the highlighted row.
+    @ViewBuilder
+    func alignedRows() -> some View {
+#if os(tvOS)
+        labelStyle(RowLabelStyle())
+#else
+        self
 #endif
     }
 
@@ -312,6 +381,24 @@ extension View {
             .tint(Style.accentFill)
     }
 
+    /// A box to type in, as tall as the buttons around it.
+    @ViewBuilder
+    func inputField() -> some View {
+#if os(iOS)
+        textFieldStyle(.plain)
+            .padding(.horizontal, Style.spacing)
+            .frame(minHeight: Style.iconButtonSize)
+            .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: Style.cornerRadius))
+            .overlay {
+                RoundedRectangle(cornerRadius: Style.cornerRadius)
+                    .strokeBorder(Color(.systemGray))
+                    .allowsHitTesting(false)
+            }
+#else
+        self
+#endif
+    }
+
     /// The label of a full-size button.
     func actionLabel() -> some View {
         font(.headline)
@@ -319,24 +406,53 @@ extension View {
     }
 
     /// A button that floats over a video. Apple TV shows its name too, which is easier to follow from the sofa.
-    func floatingControl() -> some View {
+    @ViewBuilder
+    func floatingControl(showsName: Bool = false) -> some View {
 #if os(tvOS)
         font(.headline)
-            .padding(.horizontal, Style.sectionSpacing / 2)
-            .frame(minHeight: Style.iconButtonSize)
-            .background(.thinMaterial, in: Capsule())
 #else
-        labelStyle(.iconOnly)
-            .font(.system(size: 18, weight: .semibold))
-            .frame(width: Style.iconButtonSize, height: Style.iconButtonSize)
-            .background(.thinMaterial, in: Circle())
+        if showsName {
+            labelStyle(.titleAndIcon)
+                .font(.subheadline.weight(.semibold))
+                .padding(.horizontal, Style.spacing)
+                .frame(minHeight: Style.iconButtonSize)
+                .background(.regularMaterial, in: Capsule())
+                .contentShape([.interaction, .accessibility], Capsule())
+        } else {
+            labelStyle(.iconOnly)
+                .font(.system(size: 18, weight: .semibold))
+                .frame(width: Style.iconButtonSize, height: Style.iconButtonSize)
+                .background(.regularMaterial, in: Circle())
+                .contentShape([.interaction, .accessibility], Circle())
+        }
+#endif
+    }
+
+    /// The button around a floating control. Apple TV draws the shape itself.
+    @ViewBuilder
+    func floatingButton() -> some View {
+#if os(tvOS)
+        buttonStyle(.bordered)
+            .tint(.white)
+#else
+        buttonStyle(.plain)
+#endif
+    }
+
+    /// Makes a small label easy to tap without making it look bigger.
+    func tapTarget() -> some View {
+#if os(iOS)
+        frame(minWidth: Style.iconButtonSize, minHeight: Style.iconButtonSize)
+            .contentShape([.interaction, .accessibility], Rectangle())
+#else
+        self
 #endif
     }
 
     /// A box that groups a few related controls.
-    func panel() -> some View {
+    func panel(_ material: Material = .thinMaterial) -> some View {
         padding(Style.panelPadding)
             .frame(maxWidth: Style.readableWidth)
-            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: Style.cornerRadius * 1.6))
+            .background(material, in: RoundedRectangle(cornerRadius: Style.cornerRadius * 1.6))
     }
 }

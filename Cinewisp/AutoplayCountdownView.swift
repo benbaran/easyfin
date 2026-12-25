@@ -2,7 +2,8 @@ import SwiftUI
 
 /// Counts down to the next episode after one ends, with a clear way to stop it.
 struct AutoplayCountdownView: View {
-    static let countdownSeconds = 10
+    /// Long enough to read the choices and reach a remote.
+    static let countdownSeconds = 15
 
     @Environment(\.scenePhase) private var scenePhase
     @State private var secondsLeft = Self.countdownSeconds

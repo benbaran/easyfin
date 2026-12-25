@@ -14,6 +14,9 @@ private enum DetailLibraryFilter: Hashable {
 struct ItemDetailView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+#if os(iOS)
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+#endif
 #if os(tvOS)
     @FocusState private var isPlayActionFocused: Bool
 #endif
@@ -33,6 +36,10 @@ struct ItemDetailView: View {
             VStack(alignment: .leading, spacing: Style.sectionSpacing) {
                 hero
                 VStack(alignment: .leading, spacing: Style.spacing) {
+                    if dynamicTypeSize.isAccessibilitySize {
+                        // Over the picture, a very large title would run into the Back button.
+                        title
+                    }
                     metadata
                     primaryActions
                     messages
@@ -106,11 +113,18 @@ struct ItemDetailView: View {
             )
             .frame(height: artworkHeight)
 
-            Text(displayedItem.name)
-                .font(.title.bold())
-                .foregroundStyle(.white)
-                .padding()
+            if !dynamicTypeSize.isAccessibilitySize {
+                title
+                    .foregroundStyle(.white)
+                    .padding()
+            }
         }
+    }
+
+    private var title: some View {
+        Text(displayedItem.name)
+            .font(.title.bold())
+            .accessibilityAddTraits(.isHeader)
     }
 
     private var metadata: some View {
@@ -123,9 +137,9 @@ struct ItemDetailView: View {
             }
             if let officialRating = displayedItem.officialRating {
                 Text(officialRating)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 3)
-                    .overlay(RoundedRectangle(cornerRadius: 4).stroke(.secondary))
+                    .padding(.horizontal, Style.tightSpacing * 2)
+                    .padding(.vertical, Style.tightSpacing / 2)
+                    .overlay(RoundedRectangle(cornerRadius: Style.tightSpacing).stroke(Style.detail))
             }
             if let duration = displayedItem.duration {
                 Text(duration)
@@ -177,16 +191,20 @@ struct ItemDetailView: View {
         }
     }
 
-    @ViewBuilder
     private var secondaryActions: some View {
+        let layout = hasRoomForActionRow
+            ? AnyLayout(HStackLayout(spacing: Style.spacing))
+            : AnyLayout(VStackLayout(spacing: Style.spacing))
+        return layout {
+            secondaryActionButtons
+        }
+    }
+
+    private var hasRoomForActionRow: Bool {
 #if os(tvOS)
-        HStack(spacing: Style.spacing) {
-            secondaryActionButtons
-        }
+        true
 #else
-        VStack(spacing: Style.spacing) {
-            secondaryActionButtons
-        }
+        horizontalSizeClass == .regular && !dynamicTypeSize.isAccessibilitySize
 #endif
     }
 

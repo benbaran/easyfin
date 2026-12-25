@@ -3,6 +3,7 @@ import SwiftUI
 /// Chapters and scrubbing with a preview picture.
 struct PlaybackTimelineView: View {
     @State private var previewSeconds: Double
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @FocusState private var isDoneFocused: Bool
     @ScaledMetric private var chapterRowHeight = Style.iconButtonSize
     @Binding var isPresented: Bool
@@ -19,8 +20,11 @@ struct PlaybackTimelineView: View {
             HStack {
                 SectionTitle("Choose a moment")
                 Spacer()
-                Button("Done") {
+                Button {
                     isPresented = false
+                } label: {
+                    Text("Done")
+                        .tapTarget()
                 }
                 .focused($isDoneFocused)
                 .accessibilityIdentifier("timelineDoneButton")
@@ -68,7 +72,7 @@ struct PlaybackTimelineView: View {
                 }
 #endif
 
-                Button("Play from here") {
+                Button("Play from Here") {
                     controller.seek(to: previewSeconds)
                     isPresented = false
                 }
@@ -78,10 +82,10 @@ struct PlaybackTimelineView: View {
             if !controller.playbackContext.chapters.isEmpty {
                 ScrollView { chapterList }
                     // A short list shouldn't leave an empty space below it.
-                    .frame(maxHeight: min(280, chapterRowHeight * CGFloat(controller.playbackContext.chapters.count)))
+                    .frame(maxHeight: chapterListHeight)
             }
         }
-        .panel()
+        .panel(.thickMaterial)
         .padding()
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
@@ -98,6 +102,18 @@ struct PlaybackTimelineView: View {
 #endif
     }
 
+    /// Very large text puts the time under the name, so neither breaks apart.
+    private var chapterLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading))
+            : AnyLayout(HStackLayout())
+    }
+
+    private var chapterListHeight: CGFloat {
+        let rowHeight = chapterRowHeight * (dynamicTypeSize.isAccessibilitySize ? 2 : 1)
+        return min(280, rowHeight * CGFloat(controller.playbackContext.chapters.count))
+    }
+
     private var chapterList: some View {
         VStack(spacing: 0) {
             ForEach(controller.playbackContext.chapters) { chapter in
@@ -107,10 +123,11 @@ struct PlaybackTimelineView: View {
                     controller.seek(to: seconds)
                     isPresented = false
                 } label: {
-                    HStack {
+                    chapterLayout {
                         Text(chapter.name)
-                        Spacer()
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         Text(timeString(seconds))
+                            .fixedSize()
                             .foregroundStyle(Style.detail)
                             .monospacedDigit()
                     }

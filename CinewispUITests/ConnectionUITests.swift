@@ -42,14 +42,7 @@ final class ConnectionUITests: UITestCase {
         app.buttons["helpDoneButton"].tap()
         app.buttons["moreSignInOptionsButton"].tap()
         app.buttons["quickConnectButton"].tap()
-        if UIDevice.current.userInterfaceIdiom == .pad {
-            let sidebar = app.buttons["ToggleSideBar"]
-            XCTAssertTrue(sidebar.appears(within: 10))
-            sidebar.tap()
-            app.cells["person.crop.circle"].tap()
-        } else {
-            app.tabBars.buttons["Profile"].tap()
-        }
+        openProfile(in: app)
         XCTAssertTrue(app.buttons["add-profile"].appears(within: 10))
         scrollTo(help, in: app)
         help.tap()
@@ -158,7 +151,7 @@ final class ConnectionUITests: UITestCase {
         XCTAssertTrue(app.tabBars.buttons["Browse"].exists)
         XCTAssertTrue(app.tabBars.buttons["My Lists"].exists)
         XCTAssertTrue(app.tabBars.buttons["Search"].exists)
-        XCTAssertTrue(app.tabBars.buttons["Profile"].exists)
+        XCTAssertTrue(app.buttons["profileButton"].exists)
         XCTAssertTrue(app.staticTexts["Continue Watching"].appears(within: 5))
         XCTAssertTrue(app.buttons["continue-watching-demo-movie"].exists)
         XCTAssertTrue(app.staticTexts["12m left"].exists)
@@ -236,7 +229,7 @@ final class ConnectionUITests: UITestCase {
         XCTAssertFalse(app.buttons["watchedActionButton"].exists)
         XCTAssertTrue(app.buttons["Resume"].exists)
 
-        app.tabBars.buttons["Profile"].tap()
+        openProfile(in: app)
         XCTAssertTrue(app.buttons["profile-ui-test-user"].appears(within: 5))
         XCTAssertTrue(app.buttons["profile-ui-test-kids-user"].exists)
         XCTAssertTrue(app.buttons["add-profile"].exists)
@@ -312,5 +305,19 @@ final class ConnectionUITests: UITestCase {
         backButton.tap()
 
         XCTAssertTrue(app.textFields["serverAddressField"].appears(within: 5))
+    }
+
+    @MainActor
+    func testSignInPointsToTheFieldThatIsMissing() {
+        let app = launchApp()
+        let server = app.buttons["confirmDiscoveredServerButton"]
+        XCTAssertTrue(server.appears(within: 10))
+        server.tap()
+        let signIn = app.buttons["signInButton"]
+        XCTAssertTrue(signIn.appears(within: 5))
+        signIn.tap()
+        let username = app.textFields["usernameField"]
+        let focused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: username)
+        XCTAssertEqual(XCTWaiter.wait(for: [focused], timeout: 5), .completed)
     }
 }

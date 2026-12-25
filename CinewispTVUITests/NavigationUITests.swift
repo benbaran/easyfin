@@ -368,10 +368,57 @@ final class NavigationUITests: XCTestCase {
         XCTAssertTrue(setupMessage.appears(within: 5))
     }
 
+    /// VoiceOver reads these names aloud, so a button without one is unusable.
     @MainActor
-    private func launchSignedInApp() -> XCUIApplication {
+    func testMainScreensHaveSpokenNames() throws {
+        let app = launchSignedInApp()
+        XCTAssertTrue(app.buttons["continue-watching-demo-movie"].appears(within: 10))
+        try app.performAccessibilityAudit(for: .sufficientElementDescription)
+        focusHomeTab(in: app)
+        for _ in 0..<4 {
+            XCUIRemote.shared.press(.right)
+            try app.performAccessibilityAudit(for: .sufficientElementDescription)
+        }
+    }
+
+    @MainActor
+    func testMusicMenuOpensTheHighlightedRow() {
+        let app = launchSignedInApp()
+        XCTAssertTrue(app.buttons["continue-watching-demo-movie"].appears(within: 10))
+        focusHomeTab(in: app)
+        XCUIRemote.shared.press(.right)
+        moveDownUntilFocused(app.buttons["browse-music"])
+        XCUIRemote.shared.press(.select)
+        let artists = app.cells.containing(.button, identifier: "music-artists").firstMatch
+        XCTAssertTrue(artists.appears(within: 5))
+        assertFocused(artists)
+        XCUIRemote.shared.press(.down)
+        XCUIRemote.shared.press(.down)
+        assertFocused(app.cells.containing(.button, identifier: "music-songs").firstMatch)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.staticTexts["First Light"].appears(within: 5))
+    }
+
+    @MainActor
+    func testRecentSearchesComeBeforeTheClearButton() throws {
+        let searches = ["http://jellyfin.test:8096|ui-test-user": ["The Great Adventure", "comedy"]]
+        let saved = try JSONEncoder().encode(searches).map { String(format: "%02x", $0) }.joined()
+        let app = launchSignedInApp(extraArguments: ["-easyfin.recentSearches", "<\(saved)>"])
+        XCTAssertTrue(app.buttons["continue-watching-demo-movie"].appears(within: 10))
+        focusHomeTab(in: app)
+        for _ in 0..<3 { XCUIRemote.shared.press(.right) }
+        assertFocused(app.buttons["Search"])
+        let search = app.buttons["recent-search-The Great Adventure"]
+        XCTAssertTrue(search.appears(within: 5))
+        moveDownUntilFocused(search)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.buttons["search-result-demo-movie"].appears(within: 5))
+    }
+
+    @MainActor
+    private func launchSignedInApp(extraArguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-ui-testing", "-ApplePersistenceIgnoreState", "YES"]
+        app.launchArguments = ["-ui-testing", "-ApplePersistenceIgnoreState", "YES"] + extraArguments
         app.launch()
         let server = app.buttons["confirmDiscoveredServerButton"]
         XCTAssertTrue(server.appears(within: 10))
