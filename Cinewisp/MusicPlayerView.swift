@@ -26,7 +26,7 @@ struct MusicPlayerView: View {
                     Text(album)
                         .foregroundStyle(.secondary)
                 }
-                if AppState.isFixtureMode {
+                if AppState.samples != nil {
                     Text("Demo playback")
                         .foregroundStyle(.secondary)
                 }

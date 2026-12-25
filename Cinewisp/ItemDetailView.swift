@@ -359,9 +359,9 @@ struct ItemDetailView: View {
         isFavorite = item.userData?.isFavorite == true
         guard let client = appState.client else { return }
         do {
-            if AppState.isFixtureMode {
-                detailedItem = appState.demoDetail(for: item)
-                similarItems = appState.demoLibraryItems().filter { $0.id != item.id }
+            if let samples = AppState.samples {
+                detailedItem = samples.details(for: item)
+                similarItems = samples.similarItems(to: item)
             } else {
                 async let detail = client.item(id: item.id)
                 async let similar = client.similarItems(to: item.id)
@@ -391,12 +391,12 @@ struct ItemDetailView: View {
         defer { isUpdatingState = false }
         do {
             let newValue = !isPlayed
-            if !AppState.isFixtureMode, let client = appState.client {
+            if AppState.samples == nil, let client = appState.client {
                 _ = try await client.setPlayed(newValue, for: displayedItem.id)
             }
             isPlayed = newValue
             actionError = nil
-            Task { await appState.loadHome() }
+            Task { await appState.home.load() }
         } catch {
             if let message = appState.presentableMessage(for: error) {
                 actionError = message
@@ -410,7 +410,7 @@ struct ItemDetailView: View {
         defer { isUpdatingState = false }
         do {
             let newValue = !isFavorite
-            if !AppState.isFixtureMode, let client = appState.client {
+            if AppState.samples == nil, let client = appState.client {
                 _ = try await client.setFavorite(newValue, for: displayedItem.id)
             }
             isFavorite = newValue

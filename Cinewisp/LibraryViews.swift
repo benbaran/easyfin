@@ -85,36 +85,36 @@ struct HomeView: View {
     var body: some View {
         NavigationStack {
             Group {
-                if appState.libraries.isEmpty, let error = appState.librariesErrorMessage {
+                if appState.home.libraries.isEmpty, let error = appState.home.librariesErrorMessage {
                     PrimaryErrorView(
                         title: "Library unavailable",
                         message: error
                     ) {
-                        Task { await appState.loadHome() }
+                        Task { await appState.home.load() }
                     }
-                } else if appState.libraries.isEmpty, appState.hasLoadedLibraries {
+                } else if appState.home.libraries.isEmpty, appState.home.hasLoadedLibraries {
                     EmptyLibraryView {
-                        Task { await appState.loadHome() }
+                        Task { await appState.home.load() }
                     }
-                } else if appState.libraries.isEmpty {
+                } else if appState.home.libraries.isEmpty {
                     LoadingStateView("Loading libraries...")
                 } else {
                     ScrollView {
                         VStack(alignment: .leading, spacing: homeSectionSpacing) {
-                            if let notice = appState.homeNoticeMessage {
+                            if let notice = appState.home.noticeMessage {
                                 HomeNoticeView(message: notice) {
-                                    Task { await appState.loadHome() }
+                                    Task { await appState.home.load() }
                                 }
                                 .padding(.horizontal)
                             }
-                            if !appState.resumeItems.isEmpty {
+                            if !appState.home.resumeItems.isEmpty {
                                 VStack(alignment: .leading, spacing: 16) {
                                     Text("Continue Watching")
                                         .font(.title2.bold())
                                         .padding(.horizontal)
                                     ScrollView(.horizontal, showsIndicators: false) {
                                         LazyHStack(spacing: railSpacing) {
-                                            ForEach(appState.resumeItems) { item in
+                                            ForEach(appState.home.resumeItems) { item in
                                                 Button {
                                                     appState.play(item)
                                                 } label: {
@@ -144,14 +144,14 @@ struct HomeView: View {
                                 .padding(.horizontal)
                             }
 
-                            if !appState.nextUpItems.isEmpty {
+                            if !appState.home.nextUpItems.isEmpty {
                                 VStack(alignment: .leading, spacing: 16) {
                                     Text("Next Up")
                                         .font(.title2.bold())
                                         .padding(.horizontal)
                                     ScrollView(.horizontal, showsIndicators: false) {
                                         LazyHStack(spacing: railSpacing) {
-                                            ForEach(appState.nextUpItems) { item in
+                                            ForEach(appState.home.nextUpItems) { item in
                                                 Button {
                                                     appState.play(item)
                                                 } label: {
@@ -186,7 +186,7 @@ struct HomeView: View {
                                 .padding(.horizontal)
                             }
 
-                            if !appState.latestItems.isEmpty {
+                            if !appState.home.latestItems.isEmpty {
                                 VStack(alignment: .leading, spacing: 16) {
                                     HStack {
                                         Text("Recently Added")
@@ -205,7 +205,7 @@ struct HomeView: View {
                                     .padding(.horizontal)
                                     ScrollView(.horizontal, showsIndicators: false) {
                                         LazyHStack(spacing: railSpacing) {
-                                            ForEach(appState.latestItems) { item in
+                                            ForEach(appState.home.latestItems) { item in
                                                 Group {
                                                     if item.isPlayable {
                                                         Button {
@@ -234,14 +234,14 @@ struct HomeView: View {
                                 }
                             }
 
-                            if !appState.recommendedItems.isEmpty {
+                            if !appState.home.recommendedItems.isEmpty {
                                 VStack(alignment: .leading, spacing: 16) {
                                     Text("Recommended for You")
                                         .font(.title2.bold())
                                         .padding(.horizontal)
                                     ScrollView(.horizontal, showsIndicators: false) {
                                         LazyHStack(spacing: railSpacing) {
-                                            ForEach(appState.recommendedItems) { item in
+                                            ForEach(appState.home.recommendedItems) { item in
                                                 Button {
                                                     appState.play(item)
                                                 } label: {
@@ -274,18 +274,18 @@ struct HomeView: View {
             .navigationTitle("Home")
             .cinewispNavigationDestination()
 #if os(tvOS)
-            .defaultFocus($focusedCardID, appState.resumeItems.first?.id)
+            .defaultFocus($focusedCardID, appState.home.resumeItems.first?.id)
 #endif
             .refreshable {
-                await appState.loadHome()
+                await appState.home.load()
             }
         }
         .task {
-            if appState.libraries.isEmpty ||
-                appState.resumeItems.isEmpty ||
-                appState.nextUpItems.isEmpty ||
-                appState.latestItems.isEmpty {
-                await appState.loadHome()
+            if appState.home.libraries.isEmpty ||
+                appState.home.resumeItems.isEmpty ||
+                appState.home.nextUpItems.isEmpty ||
+                appState.home.latestItems.isEmpty {
+                await appState.home.load()
             }
         }
     }
@@ -542,8 +542,8 @@ struct ItemListView: View {
     private func load(reset: Bool = false) async {
         let filters = filters
         await pager.load(appState: appState, reset: reset) { startIndex, limit in
-            if AppState.isFixtureMode {
-                return AppState.demoPage(of: filteredDemoItems(), startIndex: startIndex, limit: limit)
+            if let samples = AppState.samples {
+                return samples.itemPage(parentID: parentID, filters: filters, startIndex: startIndex, limit: limit)
             }
             guard let client = appState.client else { throw CancellationError() }
             return try await client.itemPage(
@@ -558,8 +558,8 @@ struct ItemListView: View {
     private func loadFilterOptions() async {
             guard let client = appState.client else { return }
             do {
-                if AppState.isFixtureMode {
-                    filterOptions = appState.demoFilterOptions()
+                if let samples = AppState.samples {
+                    filterOptions = samples.filterOptions
                 } else {
                     filterOptions = try await client.filterOptions(parentID: parentID)
                 }
@@ -687,43 +687,6 @@ struct ItemListView: View {
             self.filters = filters
             filterStore.save(filters, for: filterStorageID)
             Task { await load(reset: true) }
-        }
-
-        private func filteredDemoItems() -> [JellyfinItem] {
-            var result = appState.demoLibraryItems(parentID: parentID).filter(matchesFilters)
-            result.sort { lhs, rhs in
-                switch filters.sort {
-                case .name:
-                    return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
-                case .year, .recent:
-                    return (lhs.productionYear ?? 0) > (rhs.productionYear ?? 0)
-                case .rating:
-                    return (lhs.communityRating ?? 0) > (rhs.communityRating ?? 0)
-                }
-            }
-            return result
-        }
-
-        private func matchesFilters(_ item: JellyfinItem) -> Bool {
-            (!filters.favoritesOnly || item.userData?.isFavorite == true)
-                && matchesWatchFilter(item)
-                && (!filters.collectionsOnly || item.type == "BoxSet")
-                && (filters.genre.map { item.genres?.contains($0) == true } ?? true)
-                && (filters.studio.map { selectedStudio in
-                    item.studios?.contains(where: { $0.name == selectedStudio }) == true
-                } ?? true)
-                && (filters.year.map { item.productionYear == $0 } ?? true)
-        }
-
-        private func matchesWatchFilter(_ item: JellyfinItem) -> Bool {
-            switch filters.watch {
-            case .any:
-                return true
-            case .watched:
-                return item.userData?.played == true
-            case .unwatched:
-                return item.userData?.played != true
-            }
         }
 
     private var columns: [GridItem] {

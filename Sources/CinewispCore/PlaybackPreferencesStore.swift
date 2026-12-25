@@ -85,7 +85,9 @@ public final class PlaybackPreferencesStore: @unchecked Sendable {
 
     public func load() -> PlaybackPreferences {
         guard let data = defaults.data(forKey: key),
-              let preferences = try? JSONDecoder().decode(PlaybackPreferences.self, from: data) else {
+              let preferences = Diagnostics.attempt("Reading playback settings", in: .storage, {
+                  try JSONDecoder().decode(PlaybackPreferences.self, from: data)
+              }) else {
             return .defaults
         }
         return preferences
@@ -95,7 +97,9 @@ public final class PlaybackPreferencesStore: @unchecked Sendable {
     public func update(_ change: (inout PlaybackPreferences) -> Void) {
         var preferences = load()
         change(&preferences)
-        guard let data = try? JSONEncoder().encode(preferences) else { return }
+        guard let data = Diagnostics.attempt("Saving playback settings", in: .storage, {
+            try JSONEncoder().encode(preferences)
+        }) else { return }
         defaults.set(data, forKey: key)
     }
 }

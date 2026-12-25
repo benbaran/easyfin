@@ -222,10 +222,10 @@ before changing behavior. Work already planned in other phases is not repeated h
 ### Code quality
 
 - [x] Move playback logic from `PlayerView` into a testable controller and split the remaining interface into smaller views.
-- [ ] Split `AppState` into focused session, discovery, home, and playlist components.
-- [ ] Move demo and test fixtures behind a protocol and exclude them from Release builds, keeping `make demo` working.
+- [x] Split `AppState` into focused session, discovery, home, and playlist components.
+- [x] Move demo and test fixtures behind a protocol and exclude them from Release builds, keeping `make demo` working.
 - [x] Add unit tests for app-level logic outside `CinewispCore`: profiles, sign-out, expired sign-ins, paging, and search.
-- [ ] Add privacy-safe diagnostic logging and review silently ignored failures.
+- [x] Add privacy-safe diagnostic logging and review silently ignored failures.
 - [x] Remove the unused initial-discovery methods from `SavedServerStore`.
 
 ### Performance

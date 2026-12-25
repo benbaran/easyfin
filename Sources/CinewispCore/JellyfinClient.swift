@@ -1092,16 +1092,25 @@ public final class JellyfinClient: @unchecked Sendable {
         for request: URLRequest,
         with urlSession: URLSession
     ) async throws -> Data {
-        let data: Data
-        let response: URLResponse
         do {
-            (data, response) = try await urlSession.data(for: request)
+            return try await checkedData(for: request, with: urlSession)
         } catch {
             if UserFacingError.isCancellation(error) {
                 throw CancellationError()
             }
+            Diagnostics.recordFailure(of: request, error: error)
+            if let error = error as? JellyfinClientError {
+                throw error
+            }
             throw JellyfinClientError.transport(error.localizedDescription)
         }
+    }
+
+    private static func checkedData(
+        for request: URLRequest,
+        with urlSession: URLSession
+    ) async throws -> Data {
+        let (data, response) = try await urlSession.data(for: request)
         guard let httpResponse = response as? HTTPURLResponse else {
             throw JellyfinClientError.invalidResponse
         }
@@ -1155,6 +1164,7 @@ public final class JellyfinClient: @unchecked Sendable {
         do {
             return try JSONDecoder().decode(T.self, from: data)
         } catch {
+            Diagnostics.recordFailure(of: request, error: error)
             throw JellyfinClientError.decodingFailed
         }
     }

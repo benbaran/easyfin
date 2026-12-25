@@ -45,6 +45,10 @@ archive_app() {
         echo "$scheme archive must display Cinewisp." >&2
         exit 1
     fi
+    if grep -rqaE 'demo-mode|ui-testing|demo-movie' "$archive/Products/Applications/$scheme.app"; then
+        echo "$scheme archive must not contain the sample library used by Demo Mode and UI tests." >&2
+        exit 1
+    fi
     echo "Verified $scheme archive SDK: $sdk"
 }
 

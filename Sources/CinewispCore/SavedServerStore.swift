@@ -10,7 +10,9 @@ public final class SavedServerStore: @unchecked Sendable {
 
     public func load() -> [SavedServer] {
         guard let data = defaults.data(forKey: key),
-              let servers = try? JSONDecoder().decode([SavedServer].self, from: data) else {
+              let servers = Diagnostics.attempt("Reading saved servers", in: .storage, {
+                  try JSONDecoder().decode([SavedServer].self, from: data)
+              }) else {
             return []
         }
         return servers.sorted { $0.lastConnected > $1.lastConnected }
@@ -43,7 +45,9 @@ public final class SavedServerStore: @unchecked Sendable {
     }
 
     private func save(_ servers: [SavedServer]) {
-        guard let data = try? JSONEncoder().encode(servers) else { return }
+        guard let data = Diagnostics.attempt("Saving servers", in: .storage, {
+            try JSONEncoder().encode(servers)
+        }) else { return }
         defaults.set(data, forKey: key)
     }
 }

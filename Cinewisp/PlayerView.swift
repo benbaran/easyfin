@@ -25,10 +25,10 @@ struct PlayerView: View {
                             // The full-screen player would otherwise take focus from the countdown's buttons.
                             .disabled(controller.autoplayEpisode != nil)
 #endif
-                        if AppState.isFixtureMode {
+                        if AppState.samples != nil {
                             demoPlaybackOverlay
                         }
-                        if controller.isBuffering && !AppState.isFixtureMode {
+                        if controller.isBuffering && AppState.samples == nil {
                             VStack(spacing: 12) {
                                 ProgressView()
                                     .scaleEffect(1.2)

@@ -731,6 +731,8 @@ struct JellyfinClientTests {
         #expect(try await client.playlists().first?.id == "playlist")
         let items = try await client.playlistItems("playlist")
         #expect(items.first?.playlistItemID == "entry")
+        #expect(items.first?.copy(name: "Renamed").name == "Renamed")
+        #expect(items.first?.copy(name: "Renamed").copy(name: items.first?.name) == items.first)
         #expect(try await client.createPlaylist(name: "Weekend", itemIDs: ["movie"]) == "new-playlist")
         try await client.renamePlaylist("playlist", name: "Renamed")
         try await client.deletePlaylist("playlist")

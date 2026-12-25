@@ -36,9 +36,9 @@ struct SignInView: View {
             ScrollView {
                 VStack(spacing: 24) {
                     branding
-                    if appState.isDiscoveringServers, !isShowingServerOptions {
+                    if appState.servers.isSearching, !isShowingServerOptions {
                         initialDiscoveryProgress
-                    } else if let discoveredServer = appState.automaticDiscoveryServer,
+                    } else if let discoveredServer = appState.servers.suggestion,
                               !isShowingServerOptions {
                         automaticDiscoveryConfirmation(discoveredServer)
                     } else {
@@ -46,7 +46,7 @@ struct SignInView: View {
                         manualServerEntry
                     }
 
-                    if let message = localError ?? appState.errorMessage {
+                    if let message = localError ?? appState.account.errorMessage {
                         connectionError(message, title: "We couldn't connect")
                     }
                     HelpAndPrivacyButton()
@@ -74,7 +74,7 @@ struct SignInView: View {
             cancelAuthentication()
         }
         .task {
-            await appState.discoverServers(automatic: true)
+            await appState.servers.search(automatic: true)
         }
 #endif
     }
@@ -85,7 +85,7 @@ struct SignInView: View {
             VStack(spacing: 24) {
                 signInStepHeading(server)
                 authenticationOptions
-                if let message = localError ?? appState.errorMessage {
+                if let message = localError ?? appState.account.errorMessage {
                     connectionError(message, title: "We couldn't sign you in")
                 }
                 HelpAndPrivacyButton()
@@ -120,9 +120,9 @@ struct SignInView: View {
                         if let resolvedServer {
                             selectedServer(resolvedServer)
                             authenticationOptions
-                        } else if appState.isDiscoveringServers, !isShowingServerOptions {
+                        } else if appState.servers.isSearching, !isShowingServerOptions {
                             initialDiscoveryProgress
-                        } else if let discoveredServer = appState.automaticDiscoveryServer,
+                        } else if let discoveredServer = appState.servers.suggestion,
                                   !isShowingServerOptions {
                             automaticDiscoveryConfirmation(discoveredServer)
                         } else {
@@ -130,7 +130,7 @@ struct SignInView: View {
                             manualServerEntry
                         }
 
-                        if let message = localError ?? appState.errorMessage {
+                        if let message = localError ?? appState.account.errorMessage {
                             Text(message)
                                 .foregroundStyle(.red)
                                 .multilineTextAlignment(.center)
@@ -155,7 +155,7 @@ struct SignInView: View {
             cancelAuthentication()
         }
         .task {
-            await appState.discoverServers(automatic: true)
+            await appState.servers.search(automatic: true)
         }
     }
 
@@ -262,7 +262,7 @@ struct SignInView: View {
 
     private func showManualServerOptions() {
         isShowingServerOptions = true
-        appState.finishFixtureDiscoveryAfterManualEntry()
+        AppState.samples?.finishDiscoveryAfterManualEntry()
     }
 
     private func automaticDiscoveryConfirmation(_ server: DiscoveredServer) -> some View {
@@ -357,7 +357,7 @@ struct SignInView: View {
                 .foregroundStyle(.red)
                 .font(.title3)
             VStack(alignment: .leading, spacing: 4) {
-                Text(message == AppState.sessionExpiredMessage ? "Please sign in again" : title)
+                Text(message == AccountModel.sessionExpiredMessage ? "Please sign in again" : title)
                     .font(.headline)
                 Text(message)
                     .font(.subheadline)
@@ -379,7 +379,7 @@ struct SignInView: View {
                 Text("Your servers")
                     .font(.headline)
                 Spacer()
-                if appState.isDiscoveringServers {
+                if appState.servers.isSearching {
                     ProgressView()
                 }
             }
@@ -411,13 +411,13 @@ struct SignInView: View {
             }
 
             Button {
-                Task { await appState.discoverServers() }
+                Task { await appState.searchForServers() }
             } label: {
                 Label("Find My Server", systemImage: "dot.radiowaves.left.and.right")
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
-            .disabled(appState.isDiscoveringServers)
+            .disabled(appState.servers.isSearching)
             .accessibilityIdentifier("findServerButton")
         }
 #if os(tvOS)
@@ -676,11 +676,11 @@ struct SignInView: View {
 
     private var serverChoices: [DiscoveredServer] {
         var choices = Dictionary(
-            uniqueKeysWithValues: appState.savedServers.map {
+            uniqueKeysWithValues: appState.servers.saved.map {
                 ($0.id, DiscoveredServer(id: $0.id, name: $0.name, address: $0.address, version: nil))
             }
         )
-        for server in appState.discoveredServers {
+        for server in appState.servers.discovered {
             choices[server.id] = server
         }
         return choices.values.sorted {
@@ -701,14 +701,15 @@ struct SignInView: View {
         localError = nil
         defer { isWorking = false }
         do {
-            let resolved = try await appState.resolveServer(candidate.address.absoluteString)
+            let resolved = try await appState.servers.resolve(candidate.address.absoluteString)
+            appState.account.errorMessage = nil
             resolvedServer = resolved
             server = candidate.address.absoluteString
 #if os(iOS)
             setupPath.append(.signIn(resolved))
 #endif
 #if os(tvOS)
-            if appState.session == nil {
+            if appState.account.session == nil {
                 await beginQuickConnect()
             }
 #endif
@@ -722,7 +723,8 @@ struct SignInView: View {
         localError = nil
         defer { isWorking = false }
         do {
-            let resolved = try await appState.resolveServer(server)
+            let resolved = try await appState.servers.resolve(server)
+            appState.account.errorMessage = nil
             resolvedServer = resolved
             server = resolved.address.absoluteString
 #if os(iOS)
@@ -742,7 +744,7 @@ struct SignInView: View {
                 throw JellyfinClientError.invalidServerURL
             }
             server = resolvedServer.address.absoluteString
-            try await appState.signIn(server: server, username: username, password: password)
+            try await appState.account.signIn(server: server, username: username, password: password)
             password = ""
         } catch {
             if !UserFacingError.isCancellation(error) {
@@ -757,12 +759,12 @@ struct SignInView: View {
         localError = nil
         defer { isWorking = false }
         do {
-            let request = try await appState.beginQuickConnect(at: resolvedServer.address)
+            let request = try await appState.account.beginQuickConnect(at: resolvedServer.address)
             try Task.checkCancellation()
             quickConnectCode = request.code
             quickConnectTask = Task {
                 do {
-                    try await appState.completeQuickConnect(
+                    try await appState.account.completeQuickConnect(
                         at: resolvedServer.address,
                         secret: request.secret
                     )

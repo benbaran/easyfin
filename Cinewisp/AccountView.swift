@@ -13,22 +13,22 @@ struct AccountView: View {
     var body: some View {
         NavigationStack {
             List {
-                if let message = appState.errorMessage {
+                if let message = appState.account.errorMessage {
                     Section("Notice") {
                         Label(message, systemImage: "exclamationmark.circle")
                     }
                 }
 
-                if !appState.savedProfiles.isEmpty {
+                if !appState.account.savedProfiles.isEmpty {
                     Section("Profiles") {
-                        ForEach(appState.savedProfiles) { profile in
+                        ForEach(appState.account.savedProfiles) { profile in
                             Button {
                                 guard !isCurrent(profile) else { return }
                                 Task {
                                     do {
                                         try await appState.switchProfile(profile)
                                     } catch {
-                                        appState.errorMessage = UserFacingError.message(for: error)
+                                        appState.account.errorMessage = UserFacingError.message(for: error)
                                     }
                                 }
                             } label: {
@@ -49,14 +49,14 @@ struct AccountView: View {
                     }
                     .accessibilityIdentifier("add-profile")
 
-                    if appState.session != nil {
+                    if appState.account.session != nil {
                         Button("Remove This Profile", role: .destructive) {
                             isConfirmingProfileRemoval = true
                         }
                     }
                 }
 
-                if let session = appState.session {
+                if let session = appState.account.session {
                     Section("Current Profile") {
                         Button("Details") {
                             showsProfileDetails.toggle()
@@ -115,11 +115,11 @@ struct AccountView: View {
                 isPresented: $isConfirmingSignOut
             ) {
                 Button("Sign Out of All", role: .destructive) {
-                    appState.signOut()
+                    appState.account.signOut()
                 }
             }
             .confirmationDialog(
-                "Remove \(appState.session?.username ?? "this profile")?",
+                "Remove \(appState.account.session?.username ?? "this profile")?",
                 isPresented: $isConfirmingProfileRemoval
             ) {
                 Button("Remove Profile", role: .destructive) {
@@ -127,7 +127,7 @@ struct AccountView: View {
                     do {
                         try appState.removeProfile(profile)
                     } catch {
-                        appState.errorMessage = UserFacingError.message(for: error)
+                        appState.account.errorMessage = UserFacingError.message(for: error)
                     }
                 }
             }
@@ -136,16 +136,16 @@ struct AccountView: View {
                     isAddingProfile = false
                 }
             }
-            .onChange(of: appState.profileRevision) { _, _ in
+            .onChange(of: appState.account.revision) { _, _ in
                 isAddingProfile = false
             }
         }
     }
 
     private var currentProfile: SavedProfile? {
-        guard let session = appState.session else { return nil }
+        guard let session = appState.account.session else { return nil }
         let identifier = SavedProfile.identifier(for: session)
-        return appState.savedProfiles.first { $0.id == identifier }
+        return appState.account.savedProfiles.first { $0.id == identifier }
     }
 
     private func isCurrent(_ profile: SavedProfile) -> Bool {
