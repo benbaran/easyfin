@@ -252,6 +252,12 @@ struct MediaSourceInfo: Decodable {
     let defaultSubtitleStreamIndex: Int?
     let mediaStreams: [MediaStream]?
 
+    /// Whether AVPlayer can open this file type directly.
+    var isAppleContainer: Bool {
+        let supported: Set = ["mp4", "m4v", "mov", "m4a", "mp3", "aac", "flac"]
+        return (container ?? "").lowercased().split(separator: ",").contains { supported.contains(String($0)) }
+    }
+
     /// The audio track that should play but wouldn't if the original file were played as is.
     func audioIndexUnavailableInDirectPlay(requested: Int?) -> Int? {
         let audioStreams = (mediaStreams ?? []).filter { $0.type == "Audio" }
