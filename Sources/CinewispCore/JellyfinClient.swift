@@ -326,8 +326,7 @@ public final class JellyfinClient: @unchecked Sendable {
         var filters = LibraryFilters.defaults
         filters.collectionsOnly = true
         filters.sort = .name
-        let items = try await items(filters: filters)
-        return Array(items.prefix(limit))
+        return try await itemPage(filters: filters, limit: limit).items
     }
 
     public func nextEpisode(after item: JellyfinItem) async throws -> JellyfinItem? {
@@ -444,14 +443,19 @@ public final class JellyfinClient: @unchecked Sendable {
         try await Self.performRequest(request, with: urlSession)
     }
 
-    public func items(
+    public func itemPage(
         parentID: String? = nil,
         searchTerm: String? = nil,
-        filters: LibraryFilters = .defaults
-    ) async throws -> [JellyfinItem] {
+        filters: LibraryFilters = .defaults,
+        startIndex: Int = 0,
+        limit: Int = ItemPages.defaultPageSize
+    ) async throws -> ItemsResponse {
         var query = [
             "userId": session.userID,
-            "sortBy": filters.sort.rawValue,
+            "startIndex": String(startIndex),
+            "limit": String(limit),
+            // Names settle ties, so items keep their order from one page to the next.
+            "sortBy": filters.sort == .name ? filters.sort.rawValue : "\(filters.sort.rawValue),SortName",
             "sortOrder": filters.sort.order,
             "recursive": "false",
             "fields": "Overview,ProductionYear,ImageTags,BackdropImageTags"
@@ -487,24 +491,33 @@ public final class JellyfinClient: @unchecked Sendable {
             query["includeItemTypes"] = "BoxSet"
             query["recursive"] = "true"
         }
-        let result: ItemsResponse = try await request(path: "Items", query: query)
-        return result.items
+        return try await request(path: "Items", query: query)
     }
 
-    public func musicArtists() async throws -> [JellyfinItem] {
-        let result: ItemsResponse = try await request(
+    public func musicArtistPage(
+        startIndex: Int = 0,
+        limit: Int = ItemPages.defaultPageSize
+    ) async throws -> ItemsResponse {
+        try await request(
             path: "Artists",
             query: [
                 "userId": session.userID,
+                "startIndex": String(startIndex),
+                "limit": String(limit),
                 "sortBy": "SortName",
                 "sortOrder": "Ascending"
             ]
         )
-        return result.items
     }
 
-    public func musicAlbums(artistID: String? = nil) async throws -> [JellyfinItem] {
+    public func musicAlbumPage(
+        artistID: String? = nil,
+        startIndex: Int = 0,
+        limit: Int = ItemPages.defaultPageSize
+    ) async throws -> ItemsResponse {
         var query = [
+            "startIndex": String(startIndex),
+            "limit": String(limit),
             "userId": session.userID,
             "includeItemTypes": "MusicAlbum",
             "recursive": "true",
@@ -514,12 +527,17 @@ public final class JellyfinClient: @unchecked Sendable {
         if let artistID {
             query["artistIds"] = artistID
         }
-        let result: ItemsResponse = try await request(path: "Items", query: query)
-        return result.items
+        return try await request(path: "Items", query: query)
     }
 
-    public func musicSongs(albumID: String? = nil) async throws -> [JellyfinItem] {
+    public func musicSongPage(
+        albumID: String? = nil,
+        startIndex: Int = 0,
+        limit: Int = ItemPages.defaultPageSize
+    ) async throws -> ItemsResponse {
         var query = [
+            "startIndex": String(startIndex),
+            "limit": String(limit),
             "userId": session.userID,
             "includeItemTypes": "Audio",
             "recursive": "true",
@@ -529,8 +547,7 @@ public final class JellyfinClient: @unchecked Sendable {
         if let albumID {
             query["parentId"] = albumID
         }
-        let result: ItemsResponse = try await request(path: "Items", query: query)
-        return result.items
+        return try await request(path: "Items", query: query)
     }
 
     public func filterOptions(parentID: String?) async throws -> LibraryFilterOptions {

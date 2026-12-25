@@ -3,23 +3,21 @@ import SwiftUI
 struct SearchView: View {
     @Environment(AppState.self) private var appState
     @State private var query = ""
-    @State private var results: [JellyfinItem] = []
-    @State private var errorMessage: String?
-    @State private var isSearching = false
+    @State private var pager = ItemPager()
 
     var body: some View {
         NavigationStack {
             Group {
-                if isSearching {
+                if pager.isLoading {
                     LoadingStateView("Searching...")
-                } else if let errorMessage {
+                } else if let errorMessage = pager.errorMessage {
                     PrimaryErrorView(
                         title: "Search didn't finish",
                         message: errorMessage
                     ) {
                         Task { await search() }
                     }
-                } else if results.isEmpty {
+                } else if pager.items.isEmpty {
                     ContentUnavailableView(
                         query.isEmpty ? "Find something to watch" : "No results",
                         systemImage: "magnifyingglass"
@@ -27,14 +25,16 @@ struct SearchView: View {
                 } else {
                     ScrollView {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: cardWidth), spacing: 20)], spacing: 24) {
-                            ForEach(results) { item in
+                            ForEach(pager.items) { item in
                                 NavigationLink(value: item) {
                                     ItemCard(item: item, client: appState.client)
                                 }
                                 .buttonStyle(.plain)
+                                .loadsMore(from: pager, after: item, appState: appState)
                             }
                         }
                         .padding()
+                        PageFooter(pager: pager)
                     }
                 }
             }
@@ -45,8 +45,7 @@ struct SearchView: View {
             }
             .onChange(of: query) { _, newValue in
                 if newValue.isEmpty {
-                    results = []
-                    errorMessage = nil
+                    pager.clear()
                 }
             }
             .cinewispNavigationDestination()
@@ -55,15 +54,10 @@ struct SearchView: View {
 
     private func search() async {
         guard !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        isSearching = true
-        defer { isSearching = false }
-        do {
-            results = try await appState.client?.items(searchTerm: query) ?? []
-            errorMessage = nil
-        } catch {
-            if let message = appState.presentableMessage(for: error) {
-                errorMessage = message
-            }
+        let term = query
+        await pager.load(appState: appState, reset: true) { startIndex, limit in
+            guard let client = appState.client else { throw CancellationError() }
+            return try await client.itemPage(searchTerm: term, startIndex: startIndex, limit: limit)
         }
     }
 

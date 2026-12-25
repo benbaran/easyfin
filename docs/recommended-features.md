@@ -120,7 +120,8 @@ the items that need confirmation first.
 - [ ] Automate TestFlight uploads and build numbers
 - [x] End server sessions at sign-out
 - [ ] Enable GitHub security features
-- [ ] Load large libraries in pages and cache artwork
+- [x] Load large libraries in pages
+- [ ] Cache artwork
 - [ ] Make player and app-state logic easier to test
 - [ ] Search as you type, autoplay the next episode, and remember language choices
 - [ ] Simple video quality choices, album artwork, and a music mini player

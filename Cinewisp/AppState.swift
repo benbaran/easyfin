@@ -31,6 +31,9 @@ final class AppState {
     static let isUITestingKeepSavedServers = ProcessInfo.processInfo.arguments.contains("-ui-testing-keep-saved-servers")
     static let isUITestingDiscoveryFailure = ProcessInfo.processInfo.arguments.contains("-ui-testing-discovery-failure")
     static let isUITestingPlaybackFailure = ProcessInfo.processInfo.arguments.contains("-ui-testing-playback-failure")
+    static let isUITestingLargeLibrary = ProcessInfo.processInfo.arguments.contains("-ui-testing-large-library")
+    /// Smaller in tests so a short list still needs several pages.
+    static let itemPageSize = isUITestingLargeLibrary ? 12 : ItemPages.defaultPageSize
     static let isUITestingSlowProfileAuthentication =
         ProcessInfo.processInfo.arguments.contains("-ui-testing-slow-profile-authentication")
     /// Long enough for a slow test machine to act while sign-in is still pending.
@@ -600,8 +603,15 @@ final class AppState {
         case Self.uiTestSeason.id:
             return [Self.uiTestNextUpItem]
         default:
+            if Self.isUITestingLargeLibrary {
+                return (1...30).map { Self.copy(Self.uiTestDetailItem, name: String(format: "Movie %02d", $0), id: "demo-large-\($0)") }
+            }
             return [Self.uiTestDetailItem, Self.uiTestNextUpItem, Self.uiTestCollection]
         }
+    }
+
+    static func demoPage(of items: [JellyfinItem], startIndex: Int, limit: Int) -> ItemsResponse {
+        ItemsResponse(items: Array(items.dropFirst(startIndex).prefix(limit)), totalRecordCount: items.count)
     }
 
     func demoMusicArtists() -> [JellyfinItem] {
@@ -1122,9 +1132,9 @@ final class AppState {
         ]
     }
 
-    private static func copy(_ item: JellyfinItem, name: String) -> JellyfinItem {
+    private static func copy(_ item: JellyfinItem, name: String, id: String? = nil) -> JellyfinItem {
         JellyfinItem(
-            id: item.id,
+            id: id ?? item.id,
             name: name,
             type: item.type,
             overview: item.overview,

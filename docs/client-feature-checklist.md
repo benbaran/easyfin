@@ -230,7 +230,7 @@ before changing behavior. Work already planned in other phases is not repeated h
 
 ### Performance
 
-- [ ] Load library, music, and search results in pages instead of all at once.
+- [x] Load library, music, and search results in pages instead of all at once; keep the viewer's place when returning to a list.
 - [ ] Cache artwork in memory and on disk, separated by profile and cleared at sign-out.
 - [x] Allow HEVC in the streaming profile to avoid unnecessary H.264 conversion when subtitles are off. Jellyfin 12.4.0 text subtitles are out of time with the MP4 segments HEVC needs, so streams with subtitles still use H.264. HDR behavior remains part of Phase 4.
 
