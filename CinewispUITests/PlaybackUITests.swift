@@ -235,6 +235,14 @@ final class PlaybackUITests: UITestCase {
         let slider = app.sliders.firstMatch
         XCTAssertTrue(slider.appears(within: 5))
         slider.adjust(toNormalizedSliderPosition: 1)
+        // Slow machines can let go before the end, so drag past the edge until the time shows the last second.
+        let time = app.staticTexts["timeline-preview-time"]
+        let endTimes = ["0:44:59", "0:45:00"]
+        for _ in 0..<3 where !endTimes.contains(time.label) {
+            slider.coordinate(withNormalizedOffset: CGVector(dx: slider.normalizedSliderPosition, dy: 0.5))
+                .press(forDuration: 0.2, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 1.2, dy: 0.5)))
+        }
+        XCTAssertTrue(endTimes.contains(time.label), "The slider stopped at \(time.label)")
         app.buttons["Play from here"].tap()
     }
 
