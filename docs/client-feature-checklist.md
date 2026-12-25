@@ -205,7 +205,7 @@ before changing behavior. Work already planned in other phases is not repeated h
 
 - [x] Fix the Dependabot automation startup failure. GitHub blocks `pull_request_target` on public repositories by default, so the workflow now relies on pushes to `main` and a more frequent weekday schedule.
 - [ ] Get the full UI suite passing on the Xcode 27 simulators used by nightly and manual validation.
-- [ ] Open or update an issue automatically when nightly validation fails.
+- [x] Open or update an issue automatically when nightly validation fails, and close it after a nightly run passes.
 - [ ] Add a small Xcode 27 UI smoke test to pull requests, which otherwise run UI tests with Xcode 16.4 and iOS/tvOS 18.5.
 - [ ] Automate signed TestFlight uploads, including entitlement and embedded-profile checks.
 - [ ] Automate build numbers, release tags, and release notes.

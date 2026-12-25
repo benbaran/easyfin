@@ -258,3 +258,23 @@ jobs:
           bash ./Scripts/check-validation-results.sh
           "$DOCS_ONLY" "$CHANGES_RESULT" "$DOCS_RESULT" "$CORE_RESULT"
           "$IOS_LONG_RESULT" "$IOS_REST_RESULT" "$TVOS_RESULT" "$RELEASE_RESULT"
+
+  report_nightly:
+    name: Report nightly result
+    if: always() && github.event_name == 'schedule'
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Open, update, or close the nightly issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RESULT: ${{ needs.validate.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: bash ./Scripts/report-nightly.sh "$RESULT" "$RUN_URL"
