@@ -83,14 +83,8 @@ final class ProfileUITests: UITestCase {
         guard UIDevice.current.userInterfaceIdiom == .pad else {
             throw XCTSkip("This test verifies iPad profile switching.")
         }
-        let app = launchApp()
-        let server = app.buttons["confirmDiscoveredServerButton"]
-        XCTAssertTrue(server.appears(within: 5))
-        server.tap()
-        let options = app.buttons["moreSignInOptionsButton"]
-        XCTAssertTrue(options.appears(within: 5))
-        options.tap()
-        app.buttons["quickConnectButton"].tap()
+        let app = launchApp(signedIn: true)
+        XCTAssertTrue(app.buttons["continue-watching-demo-movie"].appears(within: 10))
         let profileTab = app.buttons.matching(NSPredicate(format: "label == 'Profile'")).firstMatch
         XCTAssertTrue(profileTab.appears(within: 10))
         profileTab.tap()
