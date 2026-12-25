@@ -6,6 +6,8 @@ final class StubServer: @unchecked Sendable {
     struct Reply {
         var status = 200
         var json = "{}"
+        /// Sent instead of the text, for pictures.
+        var data: Data?
     }
 
     private static let identifierHeader = "X-Stub-Server"
@@ -64,7 +66,7 @@ private final class StubProtocol: URLProtocol, @unchecked Sendable {
             return
         }
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data(reply.json.utf8))
+        client?.urlProtocol(self, didLoad: reply.data ?? Data(reply.json.utf8))
         client?.urlProtocolDidFinishLoading(self)
     }
 

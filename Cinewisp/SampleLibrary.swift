@@ -34,7 +34,6 @@ final class SampleLibrary: SampleContent {
     let quickConnectRequest = QuickConnectRequest(code: "123456", secret: "ui-test-secret")
     let resumeItems = [SampleLibrary.resumeMovie]
     let nextUpItems = [SampleLibrary.episode]
-    let latestItems = [SampleLibrary.series, SampleLibrary.movie]
     let featuredCollections = [SampleLibrary.collection]
     let failsPlaybackAfterSeeking = SampleLibrary.isTesting("playback-failure")
     let filterOptions = LibraryFilterOptions(
@@ -163,7 +162,11 @@ final class SampleLibrary: SampleContent {
             libraryFailuresRemaining -= 1
             throw JellyfinClientError.transport("Sample library failure")
         }
-        return Self.isTesting("no-libraries") ? [] : [Self.movieLibrary]
+        return Self.isTesting("no-libraries") ? [] : [Self.movieLibrary, Self.showLibrary]
+    }
+
+    func latestItems(in library: JellyfinItem) -> [JellyfinItem] {
+        library.id == Self.showLibrary.id ? [Self.series, Self.followingEpisode] : [Self.movie]
     }
 
     func item(id: String) -> JellyfinItem {
@@ -211,6 +214,8 @@ final class SampleLibrary: SampleContent {
 
     private func libraryItems(parentID: String?) -> [JellyfinItem] {
         switch parentID {
+        case Self.showLibrary.id:
+            return [Self.series]
         case Self.series.id:
             return [Self.season]
         case Self.season.id:
@@ -386,6 +391,19 @@ final class SampleLibrary: SampleContent {
         imageTags: nil,
         backdropImageTags: nil,
         userData: nil
+    )
+
+    private static let showLibrary = JellyfinItem(
+        id: "demo-show-library",
+        name: "Shows",
+        type: "CollectionFolder",
+        overview: nil,
+        productionYear: nil,
+        runTimeTicks: nil,
+        imageTags: nil,
+        backdropImageTags: nil,
+        userData: nil,
+        collectionType: "tvshows"
     )
 
     private static let artist = JellyfinItem(

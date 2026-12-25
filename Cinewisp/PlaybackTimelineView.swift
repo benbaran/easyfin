@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Chapters and scrubbing with a preview picture.
+#if os(tvOS)
+/// Chapters and seeking with a preview picture, for the Apple TV remote.
 struct PlaybackTimelineView: View {
     @State private var previewSeconds: Double
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -38,23 +39,12 @@ struct PlaybackTimelineView: View {
                     .clipShape(RoundedRectangle(cornerRadius: Style.cornerRadius))
             }
 
-            Text(timeString(previewSeconds))
+            Text(PlaybackTime.text(previewSeconds))
                 .font(.headline.monospacedDigit())
                 .accessibilityIdentifier("timeline-preview-time")
 
             if let duration = controller.item.runTimeTicks.map({ Double($0) / 10_000_000 }),
                duration > 0 {
-#if os(iOS)
-                Slider(
-                    value: $previewSeconds,
-                    in: 0...duration,
-                    step: Double(controller.playbackContext.trickplay?.intervalMilliseconds ?? 1_000) / 1_000
-                )
-                .accessibilityLabel("Playback position")
-                .onChange(of: previewSeconds) { _, seconds in
-                    Task { await controller.loadPreview(at: seconds) }
-                }
-#else
                 HStack(spacing: Style.spacing) {
                     Button {
                         previewSeconds = max(0, previewSeconds - 30)
@@ -70,7 +60,6 @@ struct PlaybackTimelineView: View {
                 .onChange(of: previewSeconds) { _, seconds in
                     Task { await controller.loadPreview(at: seconds) }
                 }
-#endif
 
                 Button("Play from Here") {
                     controller.seek(to: previewSeconds)
@@ -89,7 +78,6 @@ struct PlaybackTimelineView: View {
         .padding()
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
-#if os(tvOS)
         .focusSection()
         .defaultFocus($isDoneFocused, true)
         .onAppear {
@@ -99,7 +87,6 @@ struct PlaybackTimelineView: View {
             isPresented = false
             isDoneFocused = false
         }
-#endif
     }
 
     /// Very large text puts the time under the name, so neither breaks apart.
@@ -117,16 +104,14 @@ struct PlaybackTimelineView: View {
     private var chapterList: some View {
         VStack(spacing: 0) {
             ForEach(controller.playbackContext.chapters) { chapter in
-                let seconds = Double(chapter.startTicks) / 10_000_000
                 Button {
-                    previewSeconds = seconds
-                    controller.seek(to: seconds)
+                    controller.seek(to: chapter.seconds)
                     isPresented = false
                 } label: {
                     chapterLayout {
                         Text(chapter.name)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                        Text(timeString(seconds))
+                        Text(PlaybackTime.text(chapter.seconds))
                             .fixedSize()
                             .foregroundStyle(Style.detail)
                             .monospacedDigit()
@@ -138,9 +123,5 @@ struct PlaybackTimelineView: View {
             }
         }
     }
-
-    private func timeString(_ seconds: Double) -> String {
-        let total = max(Int(seconds), 0)
-        return String(format: "%d:%02d:%02d", total / 3_600, (total % 3_600) / 60, total % 60)
-    }
 }
+#endif

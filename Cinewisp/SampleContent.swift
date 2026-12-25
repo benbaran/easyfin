@@ -20,10 +20,10 @@ protocol SampleContent: AnyObject {
     var itemPageSize: Int { get }
     var resumeItems: [JellyfinItem] { get }
     var nextUpItems: [JellyfinItem] { get }
-    var latestItems: [JellyfinItem] { get }
     var featuredCollections: [JellyfinItem] { get }
     var filterOptions: LibraryFilterOptions { get }
     func libraries() throws -> [JellyfinItem]
+    func latestItems(in library: JellyfinItem) -> [JellyfinItem]
     func item(id: String) -> JellyfinItem
     func details(for item: JellyfinItem) -> JellyfinItem
     func similarItems(to item: JellyfinItem) -> [JellyfinItem]

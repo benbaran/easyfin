@@ -156,7 +156,17 @@ struct SearchView: View {
     }
 
     private var recentSearchRow: some View {
-        CardRow(title: "Recent Searches") {
+        CardRow {
+            HStack(alignment: .firstTextBaseline) {
+                SectionTitle("Recent Searches")
+#if os(iOS)
+                Spacer(minLength: Style.spacing)
+                clearSearchesButton
+                    // The larger tap area shouldn't push the row down.
+                    .padding(.vertical, -Style.spacing)
+#endif
+            }
+        } cards: {
             ForEach(recentSearches, id: \.self) { search in
                 Button {
                     query = search
@@ -174,12 +184,6 @@ struct SearchView: View {
 #if os(tvOS)
             // Beside the heading, the remote would reach this before the searches.
             clearSearchesButton
-#endif
-        } accessory: {
-#if os(iOS)
-            clearSearchesButton
-                // The larger tap area shouldn't push the row down.
-                .padding(.vertical, -Style.spacing)
 #endif
         }
 #if os(tvOS)

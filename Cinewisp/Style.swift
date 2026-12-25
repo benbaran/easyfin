@@ -3,8 +3,6 @@ import SwiftUI
 /// The one place for sizes and colors, so every screen looks the same. Screens shouldn't choose their own.
 enum Style {
     static let tightSpacing: CGFloat = 4
-    /// Keeps prompts clear of the video player's own controls.
-    static let playerBottomSpacing: CGFloat = 80
     static let spacing: CGFloat = 12
 
 #if os(tvOS)
@@ -13,6 +11,7 @@ enum Style {
     static let cornerRadius: CGFloat = 12
     static let wideCardWidth: CGFloat = 380
     static let posterWidth: CGFloat = 220
+    static let libraryWidth: CGFloat = 300
     static let thumbnailSize: CGFloat = 80
     static let readableWidth: CGFloat = 584
     static let buttonHeight: CGFloat = 40
@@ -20,12 +19,15 @@ enum Style {
     static let logoSize: CGFloat = 96
     static let actionWidth: CGFloat = 520
     static let panelPadding: CGFloat = 32
+    /// Keeps prompts clear of the video player's own controls.
+    static let playerBottomSpacing: CGFloat = 80
 #else
     static let sectionSpacing: CGFloat = 20
     static let cardSpacing: CGFloat = 12
     static let cornerRadius: CGFloat = 10
     static let wideCardWidth: CGFloat = 220
     static let posterWidth: CGFloat = 108
+    static let libraryWidth: CGFloat = 150
     static let thumbnailSize: CGFloat = 44
     static let readableWidth: CGFloat = 480
     /// With the padding a button adds, this makes a 44-point target.
@@ -34,6 +36,10 @@ enum Style {
     static let logoSize: CGFloat = 56
     static let actionWidth: CGFloat = 448
     static let panelPadding: CGFloat = 16
+    static let playButtonSize: CGFloat = 72
+    static let previewWidth: CGFloat = 176
+    /// Lifts a message above the play button.
+    static let playerCenterClearance: CGFloat = 140
 #endif
 
     /// The icon's violet, behind white text.
@@ -56,7 +62,15 @@ enum Style {
     )
 
     static func posterGrid(isLargeText: Bool) -> [GridItem] {
-        [GridItem(.adaptive(minimum: cardWidth(posterWidth, isLargeText: isLargeText)), spacing: cardSpacing, alignment: .top)]
+        grid(posterWidth, isLargeText: isLargeText)
+    }
+
+    static func libraryGrid(isLargeText: Bool) -> [GridItem] {
+        grid(libraryWidth, isLargeText: isLargeText)
+    }
+
+    private static func grid(_ width: CGFloat, isLargeText: Bool) -> [GridItem] {
+        [GridItem(.adaptive(minimum: cardWidth(width, isLargeText: isLargeText)), spacing: cardSpacing, alignment: .top)]
     }
 
     /// Very large text needs a wider card to stay readable.
@@ -80,20 +94,43 @@ struct SectionTitle: View {
     }
 }
 
-/// A heading with a row of cards that scrolls sideways.
-struct CardRow<Cards: View, Accessory: View>: View {
+/// A heading that opens everything in its row.
+struct SectionLink<Destination: View>: View {
     let title: String
+    @ViewBuilder let destination: Destination
+
+    var body: some View {
+        NavigationLink {
+            destination
+        } label: {
+            HStack(spacing: Style.tightSpacing * 2) {
+                SectionTitle(title)
+                Image(systemName: "chevron.forward")
+                    .font(.subheadline.bold())
+                    .foregroundStyle(Style.detail)
+                    .accessibilityHidden(true)
+            }
+            .multilineTextAlignment(.leading)
+            .tapTarget()
+        }
+        .buttonStyle(.plain)
+#if os(iOS)
+        // The larger tap area shouldn't push the row down.
+        .padding(.vertical, -Style.spacing)
+#endif
+        .accessibilityHint("Shows everything")
+    }
+}
+
+/// A heading with a row of cards that scrolls sideways.
+struct CardRow<Heading: View, Cards: View>: View {
+    @ViewBuilder let heading: Heading
     @ViewBuilder let cards: Cards
-    @ViewBuilder let accessory: Accessory
 
     var body: some View {
         VStack(alignment: .leading, spacing: Style.spacing) {
-            HStack(alignment: .firstTextBaseline) {
-                SectionTitle(title)
-                Spacer(minLength: Style.spacing)
-                accessory
-            }
-            .padding(.horizontal)
+            heading
+                .padding(.horizontal)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: Style.cardSpacing) {
                     cards
@@ -109,9 +146,9 @@ struct CardRow<Cards: View, Accessory: View>: View {
     }
 }
 
-extension CardRow where Accessory == EmptyView {
+extension CardRow where Heading == SectionTitle {
     init(title: String, @ViewBuilder cards: () -> Cards) {
-        self.init(title: title, cards: cards) { EmptyView() }
+        self.init(heading: { SectionTitle(title) }, cards: cards)
     }
 }
 
@@ -122,6 +159,10 @@ struct MediaCard: View {
         case wide
         /// A tall poster, for titles that open.
         case poster
+        /// A poster for something new. Titles that play start right away; new episodes show their show's poster.
+        case recent
+        /// A small wide picture with only a name, for libraries.
+        case library
     }
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -138,13 +179,14 @@ struct MediaCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Style.tightSpacing) {
             artwork
-            Text(item.name)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.primary)
-            // An empty line keeps every card in a row the same height.
-            Text(details.isEmpty ? " " : details)
-                .font(.caption)
-                .foregroundStyle(Style.detail)
+            ZStack(alignment: .topLeading) {
+                if isInRow {
+                    // A long name in a row would otherwise shrink its own picture to make room.
+                    caption(name: "\n", details: " ")
+                        .hidden()
+                }
+                caption(name: name, details: details)
+            }
         }
         .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
         .multilineTextAlignment(.leading)
@@ -154,21 +196,40 @@ struct MediaCard: View {
         .accessibilityLabel(accessibilitySummary)
     }
 
+    private var isInRow: Bool {
+        !fillsWidth && shape != .library && !dynamicTypeSize.isAccessibilitySize
+    }
+
+    private func caption(name: String, details: String) -> some View {
+        VStack(alignment: .leading, spacing: Style.tightSpacing) {
+            Text(name)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.primary)
+            if shape != .library {
+                // An empty line keeps every card in a grid the same height.
+                Text(details.isEmpty ? " " : details)
+                    .font(.caption)
+                    .foregroundStyle(Style.detail)
+                    .lineLimit(isInRow ? 1 : nil)
+            }
+        }
+    }
+
     private var artwork: some View {
         Color.clear
-            .aspectRatio(shape == .wide ? 16 / 9 : 2 / 3, contentMode: .fit)
+            .aspectRatio(pictureShape, contentMode: .fit)
             .overlay {
                 AuthenticatedArtworkImage(
                     client: client,
-                    item: item,
-                    type: shape == .wide ? "Backdrop" : "Primary",
-                    maxWidth: shape == .wide ? Int(cardWidth * 2) : 600,
-                    contentMode: shape == .wide ? .fill : .fit
+                    item: shape == .recent ? item.posterSource : item,
+                    type: shape == .wide ? "Wide" : "Primary",
+                    maxWidth: isWide ? Int(cardWidth * 3) : 600,
+                    contentMode: isWide ? .fill : .fit
                 )
             }
             .background(Style.artworkBackground)
-            .overlay(alignment: .bottomLeading) {
-                if shape == .wide, item.isPlayable {
+            .overlay(alignment: .bottomTrailing) {
+                if shape == .wide || shape == .recent, item.isPlayable {
                     Image(systemName: "play.circle.fill")
                         .font(.title2)
                         .symbolRenderingMode(.palette)
@@ -192,7 +253,7 @@ struct MediaCard: View {
     private var marks: some View {
         let isFavorite = item.userData?.isFavorite == true
         let isWatched = item.userData?.played == true
-        if shape == .poster, isFavorite || isWatched {
+        if !isWide, isFavorite || isWatched {
             HStack(spacing: Style.tightSpacing) {
                 if isFavorite {
                     Image(systemName: "heart.fill")
@@ -226,9 +287,18 @@ struct MediaCard: View {
         CGFloat(min(max(item.userData?.playedPercentage ?? 0, 0), 100) / 100)
     }
 
+    private var pictureShape: CGFloat {
+        if isWide { return 16 / 9 }
+        // Album covers are square.
+        return ["MusicAlbum", "MusicArtist", "Audio"].contains(item.type) ? 1 : 2 / 3
+    }
+
+    private var isWide: Bool { shape == .wide || shape == .library }
+
     private var cardWidth: CGFloat {
+        let widths: [Shape: CGFloat] = [.wide: Style.wideCardWidth, .library: Style.libraryWidth]
         let width = Style.cardWidth(
-            shape == .wide ? Style.wideCardWidth : Style.posterWidth,
+            widths[shape] ?? Style.posterWidth,
             isLargeText: dynamicTypeSize.isAccessibilitySize
         )
 #if os(iOS)
@@ -239,7 +309,14 @@ struct MediaCard: View {
 #endif
     }
 
+    /// A new episode is easier to recognize by its show.
+    private var name: String {
+        shape == .recent && item.type == "Episode" ? item.seriesName ?? item.name : item.name
+    }
+
     private var detailParts: [String] {
+        if shape == .library { return [] }
+        if shape == .recent, item.type == "Episode" { return [item.numberedName].compactMap { $0 } }
         let duration = showsProgress ? item.remainingDuration : item.duration
         let first = shape == .wide ? item.episodeLabel : item.productionYear.map(String.init)
         return [first, duration].compactMap { $0 }
@@ -248,7 +325,7 @@ struct MediaCard: View {
     private var details: String { detailParts.joined(separator: " · ") }
 
     private var accessibilitySummary: String {
-        ([item.name] + detailParts).joined(separator: ", ")
+        ([name] + detailParts).joined(separator: ", ")
     }
 }
 
@@ -427,6 +504,32 @@ extension View {
         }
 #endif
     }
+
+#if os(iOS)
+    /// A plain white control over a darkened video.
+    @ViewBuilder
+    func playerControl(showsName: Bool = false) -> some View {
+        if showsName {
+            labelStyle(.titleAndIcon)
+                .font(.subheadline.weight(.semibold))
+                .fixedSize()
+                .padding(.horizontal, Style.tightSpacing)
+                .tapTarget()
+        } else {
+            labelStyle(.iconOnly)
+                .font(.system(size: 20, weight: .semibold))
+                .tapTarget()
+        }
+    }
+
+    /// Play, pause, and skip in the middle of the video.
+    func playerMainControl(isLarge: Bool = false) -> some View {
+        labelStyle(.iconOnly)
+            .font(.system(size: isLarge ? 44 : 30, weight: .semibold))
+            .frame(width: Style.playButtonSize, height: Style.playButtonSize)
+            .contentShape([.interaction, .accessibility], Circle())
+    }
+#endif
 
     /// The button around a floating control. Apple TV draws the shape itself.
     @ViewBuilder

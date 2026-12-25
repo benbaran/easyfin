@@ -15,10 +15,12 @@ The app, Xcode project, targets, schemes, and `CinewispCore` module use Cinewisp
 - Library and media browsing
 - Recursive media search
 - Item artwork, metadata, negotiated direct/remux/transcode playback with AVKit, and synchronized resume position
+- A clean iPhone and iPad player with large play and skip buttons, a timeline with chapter marks and preview pictures, and one-tap subtitles and audio
 - Audio/subtitle selection, chapters, Trickplay, AirPlay, Picture-in-Picture, and Siri Remote playback controls
 - tvOS Top Shelf recommendations for Continue Watching and Next Up
 - Playlists with simple creation, ordering, management, and automatic sequential playback
 - Clear Home, Browse, My Lists, and Search destinations with visible item actions, and Profile one tap away
+- Home shows your libraries, what to continue, and what's new in each library
 - Recently Added opens shows to their seasons and episodes while playable titles start directly
 - Item details keep Play or Resume prominent, with watched, favorite, and playlist actions under More
 - Shared implementation with platform-specific iOS and tvOS presentation

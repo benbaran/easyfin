@@ -3,7 +3,9 @@ import SwiftUI
 
 struct PlayerView: View {
     @Environment(\.dismiss) private var dismiss
+#if os(tvOS)
     @State private var isShowingTimeline = false
+#endif
     let controller: PlaybackController
 
     var body: some View {
@@ -15,31 +17,11 @@ struct PlayerView: View {
                 if controller.isMusic {
                     MusicPlayerView(controller: controller)
                 } else {
-                    ZStack {
 #if os(iOS)
-                        NativePlayerView(player: player)
-                            .ignoresSafeArea()
+                    VideoPlayerView(controller: controller) { dismiss() }
 #else
-                        NativePlayerView(player: player)
-                            .ignoresSafeArea()
-                            // The full-screen player would otherwise take focus from the countdown's buttons.
-                            .disabled(controller.autoplayEpisode != nil)
+                    televisionVideo(player)
 #endif
-                        if AppState.samples != nil {
-                            demoPlaybackOverlay
-                        }
-                        if controller.isBuffering && AppState.samples == nil {
-                            VStack(spacing: Style.spacing) {
-                                ProgressView()
-                                    .scaleEffect(1.2)
-                                Text("Getting the video ready…")
-                                    .font(.headline)
-                            }
-                            .foregroundStyle(.white)
-                            .padding(Style.panelPadding)
-                            .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: Style.cornerRadius * 1.6))
-                        }
-                    }
                 }
             } else {
                 ProgressView(controller.isMusic ? "Getting your music ready…" : "Getting your video ready…")
@@ -60,25 +42,23 @@ struct PlayerView: View {
             guard controller.player == nil else { return }
             await controller.prepare()
         }
-        .accessibilityHidden(isShowingTimeline)
 #if os(iOS)
         .safeAreaInset(edge: .top, spacing: 0) {
-            if !isShowingTimeline {
-                ViewThatFits(in: .horizontal) {
-                    topControls(showsNames: true)
-                    topControls(showsNames: false)
-                }
-                .foregroundStyle(.white)
-                .padding(.horizontal)
-                .padding(.vertical, Style.tightSpacing)
+            // A video has its own controls once it's ready.
+            if controller.isMusic || controller.errorMessage != nil || controller.player == nil {
+                topControls
+                    .foregroundStyle(.white)
+                    .padding(.horizontal)
+                    .padding(.vertical, Style.tightSpacing)
             }
         }
 #else
+        .accessibilityHidden(isShowingTimeline)
         .overlay(alignment: .topTrailing) {
             if !isShowingTimeline {
                 HStack(spacing: Style.cardSpacing) {
                     if controller.hasTimeline {
-                        chaptersButton(showsName: true)
+                        chaptersButton
                     }
                     if !controller.isMusic, controller.playbackPlan != nil {
                         PlaybackOptionsMenu(controller: controller, showsName: true)
@@ -87,20 +67,11 @@ struct PlayerView: View {
                 .padding(Style.panelPadding)
             }
         }
-#endif
         .overlay(alignment: .bottomTrailing) {
             if !isShowingTimeline, !controller.isMusic {
-                if let episode = controller.autoplayEpisode {
-                    AutoplayCountdownView(episode: episode) {
-                        Task { await controller.playNextEpisode() }
-                    } onCancel: {
-                        controller.cancelAutoplay()
-                    }
+                PlaybackPrompts(controller: controller)
                     .padding(.horizontal)
                     .padding(.bottom, Style.playerBottomSpacing)
-                } else {
-                    playbackPrompts
-                }
             }
         }
         .overlay {
@@ -108,13 +79,13 @@ struct PlayerView: View {
                 PlaybackTimelineView(controller: controller, isPresented: $isShowingTimeline)
             }
         }
+#endif
         // Players are always dark, whatever the device uses elsewhere.
         .environment(\.colorScheme, .dark)
     }
 
 #if os(iOS)
-    /// Names are easier to understand than pictures alone, so they show whenever there's room.
-    private func topControls(showsNames: Bool) -> some View {
+    private var topControls: some View {
         HStack(spacing: Style.spacing) {
             Button {
                 dismiss()
@@ -125,63 +96,61 @@ struct PlayerView: View {
             .floatingButton()
             .accessibilityHint(controller.isMusic ? "Music keeps playing" : "")
             Spacer(minLength: 0)
-            AirPlayButton()
-                .frame(width: Style.iconButtonSize, height: Style.iconButtonSize)
-                .background(.regularMaterial, in: Circle())
-                .accessibilityLabel("Choose playback destination")
-                .accessibilityIdentifier("airPlayButton")
-            if controller.hasTimeline {
-                chaptersButton(showsName: showsNames)
-            }
-            if !controller.isMusic, controller.playbackPlan != nil {
-                PlaybackOptionsMenu(controller: controller, showsName: showsNames)
+            if controller.isMusic {
+                AirPlayButton()
+                    .frame(width: Style.iconButtonSize, height: Style.iconButtonSize)
+                    .background(.regularMaterial, in: Circle())
+                    .accessibilityLabel("Choose playback destination")
+                    .accessibilityIdentifier("airPlayButton")
             }
         }
     }
-#endif
-
-    /// Next Episode and Skip are independent: either can appear without the other.
-    private var playbackPrompts: some View {
-        VStack(alignment: .trailing, spacing: Style.spacing) {
-            if controller.shouldPromptForNextEpisode, let nextEpisode = controller.nextEpisode {
-                Button {
-                    Task { await controller.playNextEpisode() }
-                } label: {
-                    VStack(alignment: .leading, spacing: Style.tightSpacing) {
-                        Text("Next Episode")
-                            .font(.caption)
-                        Text(nextEpisode.name)
-                            .font(.headline)
-                    }
-                }
-                .accessibilityIdentifier("nextEpisodeButton")
+#else
+    private func televisionVideo(_ player: AVPlayer) -> some View {
+        ZStack {
+            NativePlayerView(player: player)
+                .ignoresSafeArea()
+                // The full-screen player would otherwise take focus from the countdown's buttons.
+                .disabled(controller.autoplayEpisode != nil)
+            if AppState.samples != nil {
+                demoPlaybackOverlay
             }
-            if let segment = controller.activeSkipSegment, let title = segment.actionTitle {
-                Button {
-                    controller.seek(to: Double(segment.endTicks) / 10_000_000)
-                } label: {
-                    Label(title, systemImage: "forward.fill")
+            if controller.isBuffering && AppState.samples == nil {
+                VStack(spacing: Style.spacing) {
+                    ProgressView()
+                        .scaleEffect(1.2)
+                    Text("Getting the video ready…")
                         .font(.headline)
-                        .frame(minHeight: Style.buttonHeight)
                 }
-                .accessibilityIdentifier("skipSegmentButton")
+                .foregroundStyle(.white)
+                .padding(Style.panelPadding)
+                .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: Style.cornerRadius * 1.6))
             }
         }
-        .prominentButton()
-        .padding(.horizontal)
-        .padding(.bottom, Style.playerBottomSpacing)
     }
 
-    private func chaptersButton(showsName: Bool) -> some View {
+    private var chaptersButton: some View {
         Button {
             isShowingTimeline = true
         } label: {
             Label("Chapters", systemImage: "list.bullet.rectangle")
-                .floatingControl(showsName: showsName)
+                .floatingControl(showsName: true)
         }
         .floatingButton()
         .accessibilityIdentifier("chaptersButton")
     }
+
+    private var demoPlaybackOverlay: some View {
+        VStack(spacing: Style.tightSpacing) {
+            Text(controller.item.episodeLabel ?? controller.item.name)
+                .font(.title2.bold())
+            Text("Demo playback")
+                .foregroundStyle(Style.detail)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Style.artworkBackground)
+    }
+#endif
 
     private func playbackError(_ message: String) -> some View {
         ContentUnavailableView {
@@ -203,24 +172,13 @@ struct PlayerView: View {
         }
     }
 
-    private var demoPlaybackOverlay: some View {
-        VStack(spacing: Style.tightSpacing) {
-            Text(controller.item.episodeLabel ?? controller.item.name)
-                .font(.title2.bold())
-            Text("Demo playback")
-                .foregroundStyle(Style.detail)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Style.artworkBackground)
-    }
-
 #if os(tvOS)
     private func handleRemoteMove(_ direction: MoveCommandDirection) {
         switch direction {
         case .left:
-            controller.seek(to: max(0, controller.currentPlaybackSeconds - 10))
+            controller.skip(by: -10)
         case .right:
-            controller.seek(to: controller.currentPlaybackSeconds + 10)
+            controller.skip(by: 10)
         case .up:
             if controller.hasTimeline {
                 isShowingTimeline = true
@@ -256,7 +214,6 @@ private extension View {
         }
     }
 }
-#endif
 
 private struct NativePlayerView: UIViewControllerRepresentable {
     let player: AVPlayer
@@ -265,14 +222,7 @@ private struct NativePlayerView: UIViewControllerRepresentable {
         let controller = AVPlayerViewController()
         controller.player = player
         controller.showsPlaybackControls = true
-#if os(iOS)
-        controller.entersFullScreenWhenPlaybackBegins = true
-        controller.allowsPictureInPicturePlayback = true
-        controller.canStartPictureInPictureAutomaticallyFromInline = true
-#endif
-        #if os(tvOS)
         controller.appliesPreferredDisplayCriteriaAutomatically = true
-        #endif
         player.allowsExternalPlayback = true
         player.usesExternalPlaybackWhileExternalScreenIsActive = true
         return controller
@@ -282,17 +232,51 @@ private struct NativePlayerView: UIViewControllerRepresentable {
         controller.player = player
     }
 }
+#endif
 
-#if os(iOS)
-private struct AirPlayButton: UIViewRepresentable {
-    func makeUIView(context: Context) -> AVRoutePickerView {
-        let view = AVRoutePickerView()
-        view.activeTintColor = UIColor(Style.accent)
-        view.tintColor = .white
-        view.prioritizesVideoDevices = true
-        return view
+/// What to do next: skip an introduction or recap, or continue with the next episode.
+struct PlaybackPrompts: View {
+    let controller: PlaybackController
+
+    var body: some View {
+        if let episode = controller.autoplayEpisode {
+            AutoplayCountdownView(episode: episode) {
+                Task { await controller.playNextEpisode() }
+            } onCancel: {
+                controller.cancelAutoplay()
+            }
+        } else {
+            buttons
+        }
     }
 
-    func updateUIView(_ uiView: AVRoutePickerView, context: Context) {}
+    /// Next Episode and Skip are independent: either can appear without the other.
+    private var buttons: some View {
+        VStack(alignment: .trailing, spacing: Style.spacing) {
+            if controller.shouldPromptForNextEpisode, let nextEpisode = controller.nextEpisode {
+                Button {
+                    Task { await controller.playNextEpisode() }
+                } label: {
+                    VStack(alignment: .leading, spacing: Style.tightSpacing) {
+                        Text("Next Episode")
+                            .font(.caption)
+                        Text(nextEpisode.name)
+                            .font(.headline)
+                    }
+                }
+                .accessibilityIdentifier("nextEpisodeButton")
+            }
+            if let segment = controller.activeSkipSegment, let title = segment.actionTitle {
+                Button {
+                    controller.seek(to: Double(segment.endTicks) / 10_000_000)
+                } label: {
+                    Label(title, systemImage: "forward.fill")
+                        .font(.headline)
+                        .frame(minHeight: Style.buttonHeight)
+                }
+                .accessibilityIdentifier("skipSegmentButton")
+            }
+        }
+        .prominentButton()
+    }
 }
-#endif

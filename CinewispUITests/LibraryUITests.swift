@@ -113,7 +113,8 @@ final class LibraryUITests: UITestCase {
         let app = launchApp(signedIn: true)
 
         let show = app.buttons["recently-added-demo-series"]
-        XCTAssertTrue(show.appears(within: 10))
+        XCTAssertTrue(app.buttons["continue-watching-demo-movie"].appears(within: 10))
+        scrollTo(show, in: app)
         show.tap()
         XCTAssertTrue(app.navigationBars["The Great Story"].appears(within: 5))
         let season = app.staticTexts["Season 2"]
@@ -126,6 +127,23 @@ final class LibraryUITests: UITestCase {
         XCTAssertTrue(app.buttons["Play"].appears(within: 5))
         app.buttons["Play"].tap()
         XCTAssertTrue(app.staticTexts["Demo playback"].appears(within: 10))
+    }
+
+    @MainActor
+    func testHomeOpensALibraryAndEverythingNewInIt() {
+        let app = launchApp(signedIn: true)
+        let library = app.buttons["home-library-demo-show-library"]
+        XCTAssertTrue(library.appears(within: 10))
+        library.tap()
+        XCTAssertTrue(app.navigationBars["Shows"].appears(within: 5))
+        app.navigationBars.buttons["Home"].tap()
+
+        let heading = app.buttons["see-all-recent-demo-show-library"]
+        scrollTo(heading, in: app)
+        // A new episode goes by its show's name, which is what people look for.
+        XCTAssertTrue(app.buttons["The Great Story, S2 E5 · The Road Ahead"].exists)
+        heading.tap()
+        XCTAssertTrue(app.navigationBars["Recently Added in Shows"].appears(within: 5))
     }
 
     @MainActor

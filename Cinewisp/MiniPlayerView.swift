@@ -34,11 +34,11 @@ struct MiniPlayerView: View {
             .accessibilityHint("Opens the music player")
             .accessibilityIdentifier("mini-player")
             Button {
-                controller.toggleMusicPlayback()
+                controller.togglePlayback()
             } label: {
                 Label(
-                    controller.isMusicPlaying ? "Pause" : "Play",
-                    systemImage: controller.isMusicPlaying ? "pause.fill" : "play.fill"
+                    controller.isPlaying ? "Pause" : "Play",
+                    systemImage: controller.isPlaying ? "pause.fill" : "play.fill"
                 )
                 .tapTarget()
             }
