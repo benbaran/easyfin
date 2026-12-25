@@ -668,6 +668,7 @@ final class AppState {
             let endedSessions = savedProfiles.map(\.session)
             try credentialStore.delete()
             endOnServer(endedSessions)
+            Task { await ArtworkCache.shared.removeAll() }
             session = nil
             savedProfiles = []
             clearHomeData()
@@ -707,6 +708,7 @@ final class AppState {
         } else {
             session = try credentialStore.remove(profile.id)
             endOnServer([profile.session])
+            Task { await ArtworkCache.shared.removePictures(forProfile: profile.id) }
             savedProfiles = try credentialStore.loadProfiles()
         }
         profileRevision += 1
@@ -800,6 +802,7 @@ final class AppState {
         topShelfStore.clear()
 #endif
         profileRevision += 1
+        Task { await ArtworkCache.shared.removePictures(forProfile: profileID) }
         errorMessage = Self.sessionExpiredMessage
         if Self.isFixtureMode {
             savedProfiles.removeAll { $0.id == profileID }

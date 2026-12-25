@@ -84,16 +84,19 @@ public final class JellyfinClient: @unchecked Sendable {
 
     public let session: JellyfinSession
     private let urlSession: URLSession
+    private let artworkCache: ArtworkCache?
     static let apiURLSession = URLSession(configuration: apiURLSessionConfiguration())
 
     public init(session: JellyfinSession) {
         self.session = session
         urlSession = Self.apiURLSession
+        artworkCache = .shared
     }
 
-    public init(session: JellyfinSession, urlSession: URLSession) {
+    public init(session: JellyfinSession, urlSession: URLSession, artworkCache: ArtworkCache? = nil) {
         self.session = session
         self.urlSession = urlSession
+        self.artworkCache = artworkCache
     }
 
     static func apiURLSessionConfiguration() -> URLSessionConfiguration {
@@ -876,7 +879,17 @@ public final class JellyfinClient: @unchecked Sendable {
         guard let request = imageRequest(for: item, type: type, maxWidth: maxWidth) else {
             throw JellyfinClientError.invalidServerURL
         }
-        return try await Self.validatedData(for: request, with: urlSession)
+        // The server gives a picture a new tag when it changes. Without one, a saved copy could be outdated.
+        let tag = type == "Backdrop" ? item.backdropImageTags?.first : item.imageTags?[type]
+        guard let artworkCache, let tag else {
+            return try await Self.validatedData(for: request, with: urlSession)
+        }
+        return try await artworkCache.data(
+            for: "\(item.id)|\(type)|\(maxWidth)|\(tag)",
+            profileID: SavedProfile.identifier(for: session)
+        ) { [urlSession] in
+            try await Self.validatedData(for: request, with: urlSession)
+        }
     }
 
     /// Loads wide artwork, falling back to the main picture for items that don't have any.

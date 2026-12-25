@@ -121,7 +121,7 @@ the items that need confirmation first.
 - [x] End server sessions at sign-out
 - [ ] Enable GitHub security features
 - [x] Load large libraries in pages
-- [ ] Cache artwork
+- [x] Cache artwork
 - [ ] Make player and app-state logic easier to test
 - [ ] Search as you type, autoplay the next episode, and remember language choices
 - [ ] Simple video quality choices, album artwork, and a music mini player
