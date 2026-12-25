@@ -468,9 +468,7 @@ struct ItemListView: View {
     let title: String
     let parentID: String?
     let initialFilters: LibraryFilters
-    @State private var items: [JellyfinItem] = []
-    @State private var errorMessage: String?
-    @State private var isLoading = true
+    @State private var pager = ItemPager(startsLoading: true)
     @State private var filters: LibraryFilters
     @State private var filterOptions = LibraryFilterOptions.empty
     private let filterStore = LibraryFilterStore()
@@ -488,28 +486,30 @@ struct ItemListView: View {
 
     var body: some View {
         Group {
-            if isLoading {
+            if pager.isLoading {
                 LoadingStateView("Loading items...")
-            } else if let errorMessage {
+            } else if let errorMessage = pager.errorMessage {
                 PrimaryErrorView(
                     title: "Couldn't load these items",
                     message: errorMessage
                 ) {
                     Task { await load() }
                 }
-            } else if items.isEmpty {
+            } else if pager.items.isEmpty {
                 ContentUnavailableView("No items", systemImage: "tray")
             } else {
                 ScrollView {
                     LazyVGrid(columns: columns, spacing: 24) {
-                        ForEach(items) { item in
+                        ForEach(pager.items) { item in
                             NavigationLink(value: item) {
                                 ItemCard(item: item, client: appState.client)
                             }
                             .buttonStyle(.plain)
+                            .loadsMore(from: pager, after: item, appState: appState)
                         }
                     }
                     .padding()
+                    PageFooter(pager: pager)
                 }
                 if filters.isActive {
                     Button("Clear Filters") {
@@ -539,23 +539,19 @@ struct ItemListView: View {
         .cinewispNavigationDestination()
     }
 
-    private func load() async {
-        isLoading = true
-        defer { isLoading = false }
-        do {
+    private func load(reset: Bool = false) async {
+        let filters = filters
+        await pager.load(appState: appState, reset: reset) { startIndex, limit in
             if AppState.isFixtureMode {
-                items = filteredDemoItems()
-            } else {
-                items = try await appState.client?.items(
-                    parentID: parentID,
-                    filters: filters
-                ) ?? []
+                return AppState.demoPage(of: filteredDemoItems(), startIndex: startIndex, limit: limit)
             }
-            errorMessage = nil
-        } catch {
-            if let message = appState.presentableMessage(for: error) {
-                errorMessage = message
-            }
+            guard let client = appState.client else { throw CancellationError() }
+            return try await client.itemPage(
+                parentID: parentID,
+                filters: filters,
+                startIndex: startIndex,
+                limit: limit
+            )
         }
     }
 
@@ -690,7 +686,7 @@ struct ItemListView: View {
         private func applyFilters(_ filters: LibraryFilters) {
             self.filters = filters
             filterStore.save(filters, for: filterStorageID)
-            Task { await load() }
+            Task { await load(reset: true) }
         }
 
         private func filteredDemoItems() -> [JellyfinItem] {

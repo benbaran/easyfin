@@ -112,19 +112,18 @@ private struct MusicListView: View {
     @Environment(AppState.self) private var appState
     let title: String
     let category: MusicCategory
-    @State private var items: [JellyfinItem] = []
-    @State private var isLoading = true
-    @State private var errorMessage: String?
+    @State private var pager = ItemPager(startsLoading: true)
+    @State private var isPreparingQueue = false
 
     var body: some View {
         Group {
-            if isLoading {
+            if pager.isLoading {
                 LoadingStateView("Loading music...")
-            } else if let errorMessage {
+            } else if let errorMessage = pager.errorMessage {
                 PrimaryErrorView(title: "Couldn't load your music", message: errorMessage) {
                     Task { await load() }
                 }
-            } else if items.isEmpty {
+            } else if pager.items.isEmpty {
                 ContentUnavailableView(
                     "No music here yet",
                     systemImage: "music.note",
@@ -134,15 +133,22 @@ private struct MusicListView: View {
                 List {
                     if case .songs = category {
                         Button {
-                            appState.play(items[0], queue: items)
+                            play(pager.items[0])
                         } label: {
-                            Label("Play All", systemImage: "play.fill")
+                            if isPreparingQueue {
+                                ProgressView("Getting your songs ready...")
+                            } else {
+                                Label("Play All", systemImage: "play.fill")
+                            }
                         }
+                        .disabled(isPreparingQueue)
                         .accessibilityIdentifier("music-play-all")
                     }
-                    ForEach(items) { item in
+                    ForEach(pager.items) { item in
                         musicRow(item)
+                            .loadsMore(from: pager, after: item, appState: appState)
                     }
+                    PageFooter(pager: pager)
                 }
             }
         }
@@ -169,7 +175,7 @@ private struct MusicListView: View {
             .accessibilityIdentifier("music-album-\(item.id)")
         case .songs:
             Button {
-                appState.play(item, queue: items)
+                play(item)
             } label: {
                 musicLabel(item, symbol: "music.note")
             }
@@ -192,37 +198,44 @@ private struct MusicListView: View {
         }
     }
 
+    /// Loads the rest of a long list first, so the queue includes every song.
+    private func play(_ item: JellyfinItem) {
+        guard !isPreparingQueue else { return }
+        isPreparingQueue = true
+        Task {
+            await pager.loadAll(appState: appState)
+            isPreparingQueue = false
+            appState.play(item, queue: pager.items)
+        }
+    }
+
     private func load() async {
-        isLoading = true
-        defer { isLoading = false }
-        do {
+        await pager.load(appState: appState) { startIndex, limit in
             if AppState.isFixtureMode {
-                switch category {
-                case .artists:
-                    items = appState.demoMusicArtists()
-                case .albums(let artistID):
-                    items = appState.demoMusicAlbums(artistID: artistID)
-                case .songs(let albumID):
-                    items = appState.demoMusicSongs(albumID: albumID)
-                }
-            } else {
-                guard let client = appState.client else {
-                    throw JellyfinClientError.unauthorized
-                }
-                switch category {
-                case .artists:
-                    items = try await client.musicArtists()
-                case .albums(let artistID):
-                    items = try await client.musicAlbums(artistID: artistID)
-                case .songs(let albumID):
-                    items = try await client.musicSongs(albumID: albumID)
-                }
+                return AppState.demoPage(of: demoItems, startIndex: startIndex, limit: limit)
             }
-            errorMessage = nil
-        } catch {
-            if let message = appState.presentableMessage(for: error) {
-                errorMessage = message
+            guard let client = appState.client else {
+                throw JellyfinClientError.unauthorized
             }
+            switch category {
+            case .artists:
+                return try await client.musicArtistPage(startIndex: startIndex, limit: limit)
+            case .albums(let artistID):
+                return try await client.musicAlbumPage(artistID: artistID, startIndex: startIndex, limit: limit)
+            case .songs(let albumID):
+                return try await client.musicSongPage(albumID: albumID, startIndex: startIndex, limit: limit)
+            }
+        }
+    }
+
+    private var demoItems: [JellyfinItem] {
+        switch category {
+        case .artists:
+            return appState.demoMusicArtists()
+        case .albums(let artistID):
+            return appState.demoMusicAlbums(artistID: artistID)
+        case .songs(let albumID):
+            return appState.demoMusicSongs(albumID: albumID)
         }
     }
 }

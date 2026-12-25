@@ -383,9 +383,9 @@ struct JellyfinClientTests {
 
         let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
         #expect(try await client.libraries().map(\.id) == ["movie-id"])
-        #expect(try await client.items().map(\.name) == ["Movie"])
-        #expect(try await client.items(parentID: "library-id").map(\.name) == ["Movie"])
-        #expect(try await client.items(searchTerm: "matrix").map(\.name) == ["Movie"])
+        #expect(try await client.itemPage().items.map(\.name) == ["Movie"])
+        #expect(try await client.itemPage(parentID: "library-id").items.map(\.name) == ["Movie"])
+        #expect(try await client.itemPage(searchTerm: "matrix").items.map(\.name) == ["Movie"])
         let resumeItem = try #require(await client.resumeItems().first)
         #expect(resumeItem.episodeLabel == "Show · S2 E5")
         #expect(resumeItem.remainingDuration == "5m left")
@@ -497,6 +497,23 @@ struct JellyfinClientTests {
     }
 
     @Test
+    func requestsOnePageAtATime() async throws {
+        URLProtocolStub.handler = { request in
+            let query = request.url?.query() ?? ""
+            #expect(query.contains("startIndex=100"))
+            #expect(query.contains("limit=50"))
+            return response(to: request, json: #"{"Items":[],"TotalRecordCount":120}"#)
+        }
+        defer { URLProtocolStub.handler = nil }
+
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+        #expect(try await client.itemPage(startIndex: 100, limit: 50).totalRecordCount == 120)
+        #expect(try await client.musicArtistPage(startIndex: 100, limit: 50).totalRecordCount == 120)
+        #expect(try await client.musicAlbumPage(startIndex: 100, limit: 50).totalRecordCount == 120)
+        #expect(try await client.musicSongPage(startIndex: 100, limit: 50).totalRecordCount == 120)
+    }
+
+    @Test
     func updatesUserStateAndLoadsRelatedItems() async throws {
         URLProtocolStub.handler = { request in
             switch request.url?.path {
@@ -565,7 +582,7 @@ struct JellyfinClientTests {
             year: 2025,
             collectionsOnly: true
         )
-        #expect(try await client.items(parentID: "movies", filters: filters).first?.id == "movie-id")
+        #expect(try await client.itemPage(parentID: "movies", filters: filters).items.first?.id == "movie-id")
         let options = try await client.filterOptions(parentID: "movies")
         #expect(options.genres == ["Movie"])
         #expect(options.studios == ["Movie"])
@@ -725,9 +742,9 @@ struct JellyfinClientTests {
         }
         defer { URLProtocolStub.handler = nil }
         let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
-        #expect(try await client.musicArtists().first?.name == "Artist")
-        #expect(try await client.musicAlbums(artistID: "artist").first?.name == "Album")
-        let song = try #require(await client.musicSongs(albumID: "album").first)
+        #expect(try await client.musicArtistPage().items.first?.name == "Artist")
+        #expect(try await client.musicAlbumPage(artistID: "artist").items.first?.name == "Album")
+        let song = try #require(await client.musicSongPage(albumID: "album").items.first)
         #expect(song.artists == ["Artist"])
         #expect(song.album == "Album")
     }
@@ -777,8 +794,8 @@ struct JellyfinClientTests {
         }
         defer { URLProtocolStub.handler = nil }
         let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
-        #expect(try await client.musicAlbums().isEmpty)
-        #expect(try await client.musicSongs().isEmpty)
+        #expect(try await client.musicAlbumPage().items.isEmpty)
+        #expect(try await client.musicSongPage().items.isEmpty)
     }
 
     @Test

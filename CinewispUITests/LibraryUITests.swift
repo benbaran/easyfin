@@ -3,6 +3,28 @@ import XCTest
 
 final class LibraryUITests: UITestCase {
     @MainActor
+    func testLargeLibraryLoadsMoreWhileScrolling() {
+        continueAfterFailure = false
+        let app = launchApp(signedIn: true, extraArguments: ["-ui-testing-large-library"])
+        let browse = app.tabBars.buttons["Browse"]
+        XCTAssertTrue(browse.appears(within: 10))
+        browse.tap()
+        app.buttons["browse-library-demo-library"].tap()
+        XCTAssertTrue(app.staticTexts["Movie 01"].appears(within: 5) || app.buttons["Movie 01, 2025, 18m"].exists)
+        let last = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Movie 30'")).firstMatch
+        for _ in 0..<12 {
+            if last.exists { break }
+            app.swipeUp(velocity: .fast)
+        }
+        XCTAssertTrue(last.appears(within: 5))
+
+        last.tap()
+        XCTAssertTrue(app.buttons["moreItemActionsButton"].appears(within: 5))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(last.appears(within: 5), "Returning to a list should keep the viewer's place")
+    }
+
+    @MainActor
     func testMissingArtworkStopsLoading() {
         let app = launchApp(signedIn: true)
         XCTAssertTrue(app.buttons["continue-watching-demo-movie"].appears(within: 10))

@@ -1,0 +1,54 @@
+@testable import CinewispCore
+import Testing
+
+struct ItemPagesTests {
+    @Test
+    func addsPagesUntilEverythingIsLoaded() {
+        var pages = ItemPages()
+        #expect(pages.hasMore)
+        pages.append(page(0..<100, total: 130))
+        #expect(pages.items.count == 100)
+        #expect(pages.nextIndex == 100)
+        #expect(pages.hasMore)
+        pages.append(page(100..<130, total: 130))
+        #expect(pages.items.count == 130)
+        #expect(!pages.hasMore)
+    }
+
+    @Test
+    func skipsRepeatedItemsWithoutLosingItsPlace() {
+        var pages = ItemPages()
+        pages.append(page(0..<10, total: 30))
+        pages.append(page(5..<15, total: 30))
+        #expect(pages.items.map(\.id) == (0..<15).map(String.init))
+        #expect(pages.nextIndex == 20)
+    }
+
+    @Test
+    func stopsWhenTheServerReturnsAnEmptyPage() {
+        var pages = ItemPages()
+        pages.append(page(0..<0, total: 50))
+        #expect(!pages.hasMore)
+    }
+
+    @Test
+    func loadsAheadOnlyNearTheEnd() {
+        var pages = ItemPages()
+        pages.append(page(0..<100, total: 200))
+        #expect(!pages.shouldLoadMore(whenShowing: item(10)))
+        #expect(pages.shouldLoadMore(whenShowing: item(90)))
+        pages.append(page(100..<200, total: 200))
+        #expect(!pages.shouldLoadMore(whenShowing: item(199)))
+    }
+
+    private func page(_ range: Range<Int>, total: Int) -> ItemsResponse {
+        ItemsResponse(items: range.map(item), totalRecordCount: total)
+    }
+
+    private func item(_ number: Int) -> JellyfinItem {
+        JellyfinItem(
+            id: String(number), name: "Item \(number)", type: "Movie", overview: nil, productionYear: nil,
+            runTimeTicks: nil, imageTags: nil, backdropImageTags: nil, userData: nil
+        )
+    }
+}
