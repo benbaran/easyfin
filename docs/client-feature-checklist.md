@@ -209,7 +209,7 @@ before changing behavior. Work already planned in other phases is not repeated h
 - [ ] Add a small Xcode 27 UI smoke test to pull requests, which otherwise run UI tests with Xcode 16.4 and iOS/tvOS 18.5.
 - [ ] Automate signed TestFlight uploads, including entitlement and embedded-profile checks.
 - [ ] Automate build numbers, release tags, and release notes.
-- [ ] Include `CinewispTVUITests` and `CinewispTopShelf` in SwiftLint.
+- [x] Include `CinewispTVUITests` and `CinewispTopShelf` in SwiftLint.
 - [ ] Update `actions/upload-artifact` to a release that supports the current GitHub Actions Node.js runtime.
 
 ### Security and repository settings

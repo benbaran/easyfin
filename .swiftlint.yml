@@ -1,5 +1,7 @@
 included:
   - Cinewisp
+  - CinewispTopShelf
+  - CinewispTVUITests
   - CinewispUITests
   - Sources
   - Tests
