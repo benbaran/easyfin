@@ -238,7 +238,7 @@ before changing behavior. Work already planned in other phases is not repeated h
 
 - [x] Search as the user types, cancel outdated requests, and group results by type.
 - [x] Automatically play the next episode after a short countdown, with a setting to turn it off.
-- [ ] Remember preferred audio and subtitle languages.
+- [x] Remember preferred audio and subtitle languages.
 - [ ] Offer plain-language video quality choices such as Automatic, Save Data, and Best.
 - [ ] Show album artwork in music and add a mini player for browsing while listening.
 

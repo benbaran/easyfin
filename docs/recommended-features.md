@@ -125,7 +125,7 @@ the items that need confirmation first.
 - [ ] Make player and app-state logic easier to test
 - [x] Search as you type
 - [x] Play the next episode automatically, with an off switch
-- [ ] Remember language choices
+- [x] Remember language choices
 - [ ] Simple video quality choices, album artwork, and a music mini player
 
 ## App Store readiness
