@@ -224,7 +224,7 @@ before changing behavior. Work already planned in other phases is not repeated h
 ### Security and repository settings
 
 - [x] Enable secret scanning, push protection, code scanning, and private vulnerability reporting; then update `SECURITY.md`.
-- [ ] Try code scanning for Swift, and keep it if it builds reliably without slowing pull requests.
+- [x] Scan the app's Swift code every week. It takes about 16 minutes, so it doesn't run on pull requests. CodeQL can't scan Swift on macOS 27, so this uses macOS 15 and Xcode 16.4.
 - [x] End the server session when a user signs out or removes a profile, while still signing out locally if the server is unreachable.
 - [ ] Decide whether saved sign-ins should stay on one device instead of moving through device backups.
 - [ ] Choose and add a license.

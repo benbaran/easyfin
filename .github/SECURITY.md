@@ -20,5 +20,5 @@ You will receive an acknowledgement as soon as reasonably possible. Public discl
 ## Automated checks
 
 - Secret scanning looks for credentials in the repository, and push protection blocks a push that contains one. If a push is blocked, remove the credential and replace it at its source; don't bypass the block.
-- Code scanning checks the GitHub workflows and Ruby scripts on every pull request. Swift code is not scanned yet.
+- Code scanning checks the GitHub workflows and Ruby scripts on every pull request, and the app's Swift code every week. Results appear only on the repository's private Security tab.
 - Dependabot opens pull requests for outdated or vulnerable dependencies.
