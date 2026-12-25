@@ -28,14 +28,11 @@ struct PlaylistView: View {
                     Task { await load() }
                 }
             } else if items.isEmpty {
-                VStack(spacing: 16) {
-                    ContentUnavailableView(
-                        "This playlist is empty",
-                        systemImage: "music.note.list",
-                        description: Text("Add a title from its More menu.")
-                    )
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                ContentUnavailableView(
+                    "This playlist is empty",
+                    systemImage: "music.note.list",
+                    description: Text("Add a title from its More menu.")
+                )
             } else {
                 List {
                     Section {
@@ -43,25 +40,23 @@ struct PlaylistView: View {
                             appState.play(items[0], queue: items)
                         } label: {
                             Label("Play All", systemImage: "play.fill")
-                                .font(.headline)
                         }
-                        .buttonStyle(.borderedProminent)
                         .accessibilityIdentifier("play-all-playlist")
                     }
 
-                    Section("Items") {
+                    Section(titled: "Items") {
                         ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                             Group {
                                 if dynamicTypeSize.isAccessibilitySize {
-                                    VStack(alignment: .leading, spacing: 8) {
+                                    VStack(alignment: .leading, spacing: Style.tightSpacing) {
                                         itemLink(item)
-                                        HStack(spacing: 14) {
+                                        HStack(spacing: Style.spacing) {
                                             playButton(item)
                                             itemMenu(item, index: index)
                                         }
                                     }
                                 } else {
-                                    HStack(spacing: 14) {
+                                    HStack(spacing: Style.spacing) {
                                         playButton(item)
                                         itemLink(item)
                                         itemMenu(item, index: index)
@@ -75,12 +70,11 @@ struct PlaylistView: View {
             }
 
             if let errorMessage, !items.isEmpty {
-                Label(errorMessage, systemImage: "exclamationmark.circle")
-                    .foregroundStyle(.red)
+                MessageLabel(message: errorMessage)
                     .padding()
             }
         }
-        .navigationTitle(playlist.name)
+        .screenTitle(playlist.name)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
@@ -157,7 +151,7 @@ struct PlaylistView: View {
             appState.play(item, queue: items)
         } label: {
             Image(systemName: "play.circle.fill")
-                .frame(minWidth: 44, minHeight: 44)
+                .frame(minWidth: Style.iconButtonSize, minHeight: Style.iconButtonSize)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -166,12 +160,12 @@ struct PlaylistView: View {
 
     private func itemLink(_ item: JellyfinItem) -> some View {
         NavigationLink(value: item) {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: Style.tightSpacing) {
                 Text(item.name)
                     .font(.headline)
                 Text(item.episodeLabel ?? item.duration ?? "Media")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Style.detail)
             }
         }
     }
@@ -199,7 +193,7 @@ struct PlaylistView: View {
             }
         } label: {
             Image(systemName: "ellipsis.circle")
-                .frame(minWidth: 44, minHeight: 44)
+                .frame(minWidth: Style.iconButtonSize, minHeight: Style.iconButtonSize)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -279,20 +273,16 @@ struct PlaylistNameView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Playlist Name") {
+                Section(titled: "Playlist Name") {
                     TextField("e.g. Family Night", text: $name)
                         .disabled(isSaving)
                         .accessibilityIdentifier("playlistNameField")
                 }
                 if let errorMessage {
-                    Text(errorMessage)
-                        .foregroundStyle(.red)
+                    MessageLabel(message: errorMessage)
                 }
             }
-            .navigationTitle(title)
-#if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-#endif
+            .screenTitle(title)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
@@ -349,15 +339,14 @@ struct PlaylistPickerView: View {
                     isCreatingPlaylist = true
                 } label: {
                     Label("New Playlist", systemImage: "plus")
-                        .frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .accessibilityIdentifier("new-playlist-from-picker")
             }
 
-            Section("Choose a Playlist") {
+            Section(titled: "Choose a Playlist") {
                 if appState.playlists.all.isEmpty {
                     Text("Create your first playlist above.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Style.detail)
                 } else {
                     ForEach(appState.playlists.all) { playlist in
                         Button {
@@ -372,11 +361,10 @@ struct PlaylistPickerView: View {
             }
 
             if let errorMessage {
-                Text(errorMessage)
-                    .foregroundStyle(.red)
+                MessageLabel(message: errorMessage)
             }
         }
-        .navigationTitle("Add to Playlist")
+        .screenTitle("Add to Playlist")
         .sheet(isPresented: $isCreatingPlaylist) {
             PlaylistNameView(title: "New Playlist", buttonTitle: "Create") { name in
                 try await appState.playlists.create(named: name)

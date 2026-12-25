@@ -7,37 +7,34 @@ struct MusicPlayerView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 24) {
+            VStack(spacing: Style.sectionSpacing) {
                 AuthenticatedArtworkImage(client: controller.client, item: controller.item, maxWidth: 800)
                     .frame(width: artworkSize, height: artworkSize)
-                    .background(.purple.gradient)
-                    .clipShape(RoundedRectangle(cornerRadius: 24))
+                    .background(Style.artworkBackground)
+                    .clipShape(RoundedRectangle(cornerRadius: Style.cornerRadius * 1.6))
                     .accessibilityHidden(true)
-                Text("Now Playing")
-                    .font(.headline)
-                    .foregroundStyle(.secondary)
-                Text(controller.item.name)
-                    .font(.title.bold())
-                    .accessibilityIdentifier("music-now-playing")
-                if let artists = controller.item.artists, !artists.isEmpty {
-                    Text(artists.joined(separator: ", "))
+                VStack(spacing: Style.tightSpacing) {
+                    Text(controller.item.name)
+                        .font(.title2.bold())
+                        .accessibilityIdentifier("music-now-playing")
+                    if let artists = controller.item.artists, !artists.isEmpty {
+                        Text(artists.joined(separator: ", "))
+                    }
+                    if let album = controller.item.album {
+                        Text(album)
+                            .foregroundStyle(Style.detail)
+                    }
+                    if AppState.samples != nil {
+                        Text("Demo playback")
+                            .foregroundStyle(Style.detail)
+                    }
                 }
-                if let album = controller.item.album {
-                    Text(album)
-                        .foregroundStyle(.secondary)
-                }
-                if AppState.samples != nil {
-                    Text("Demo playback")
-                        .foregroundStyle(.secondary)
-                }
-                HStack(spacing: 24) {
+                HStack(spacing: Style.sectionSpacing) {
                     Button {
                         Task { await controller.playMusicTrack(at: controller.currentPlaylistIndex - 1) }
                     } label: {
                         Label("Previous", systemImage: "backward.end.fill")
-#if os(iOS)
-                            .frame(minWidth: 44, minHeight: 44)
-#endif
+                            .frame(minWidth: Style.iconButtonSize, minHeight: Style.iconButtonSize)
                     }
                     .disabled(controller.currentPlaylistIndex == 0 || controller.isAdvancingPlaylist)
                     .accessibilityIdentifier("music-previous")
@@ -45,30 +42,23 @@ struct MusicPlayerView: View {
                         controller.toggleMusicPlayback()
                     } label: {
                         Label(controller.isMusicPlaying ? "Pause" : "Play", systemImage: controller.isMusicPlaying ? "pause.fill" : "play.fill")
-#if os(iOS)
-                            .frame(minWidth: 44, minHeight: 44)
-#endif
+                            .frame(minWidth: Style.iconButtonSize, minHeight: Style.iconButtonSize)
                     }
                     .accessibilityIdentifier("music-play-pause")
                     Button {
                         Task { await controller.advancePlaylistIfNeeded() }
                     } label: {
                         Label("Next", systemImage: "forward.end.fill")
-#if os(iOS)
-                            .frame(minWidth: 44, minHeight: 44)
-#endif
+                            .frame(minWidth: Style.iconButtonSize, minHeight: Style.iconButtonSize)
                     }
                     .disabled(controller.currentPlaylistIndex >= controller.playlist.count - 1 || controller.isAdvancingPlaylist)
                     .accessibilityIdentifier("music-next")
                 }
                 .buttonStyle(.bordered)
-#if os(iOS)
                 .labelStyle(.iconOnly)
-                .font(.system(size: 22, weight: .semibold))
-#endif
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Up Next")
-                        .font(.headline)
+                .font(.title3)
+                VStack(alignment: .leading, spacing: 0) {
+                    SectionTitle("Up Next")
                     ForEach(Array(controller.playlist.enumerated()), id: \.offset) { index, track in
                         Button {
                             Task { await controller.playMusicTrack(at: index) }
@@ -78,7 +68,7 @@ struct MusicPlayerView: View {
                                 Spacer()
                                 if index == controller.currentPlaylistIndex {
                                     Text("Playing")
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(Style.detail)
                                 }
                             }
                             .frame(maxWidth: .infinity, minHeight: 44)
@@ -87,14 +77,12 @@ struct MusicPlayerView: View {
                         .accessibilityIdentifier("music-queue-\(index)")
                     }
                 }
-                .frame(maxWidth: 560)
+                .frame(maxWidth: Style.readableWidth)
             }
 #if os(iOS)
             .multilineTextAlignment(.center)
-            .padding(20)
-#else
-            .padding(48)
 #endif
+            .padding()
             .frame(maxWidth: .infinity)
         }
         .foregroundStyle(.white)

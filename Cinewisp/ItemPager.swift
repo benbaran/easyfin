@@ -96,9 +96,9 @@ struct PageFooter: View {
                 .frame(maxWidth: .infinity)
                 .padding()
         } else if let message = pager.loadMoreErrorMessage {
-            VStack(spacing: 12) {
+            VStack(spacing: Style.spacing) {
                 Text(message)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Style.detail)
                     .multilineTextAlignment(.center)
                 Button("Try Again") {
                     Task { await pager.loadMore(appState: appState) }

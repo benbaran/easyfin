@@ -7,22 +7,22 @@ struct MiniPlayerView: View {
     let controller: PlaybackController
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: Style.tightSpacing) {
             Button {
                 appState.showPlayer()
             } label: {
-                HStack(spacing: 12) {
+                HStack(spacing: Style.spacing) {
                     AuthenticatedArtworkImage(client: controller.client, item: controller.item, maxWidth: 200)
-                        .frame(width: 44, height: 44)
-                        .background(.purple.gradient)
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .frame(width: Style.iconButtonSize, height: Style.iconButtonSize)
+                        .background(Style.artworkBackground)
+                        .clipShape(RoundedRectangle(cornerRadius: Style.cornerRadius))
                     VStack(alignment: .leading) {
                         Text(controller.item.name)
-                            .font(.headline)
+                            .font(.subheadline.weight(.semibold))
                         if let artist = controller.item.nowPlayingArtist {
                             Text(artist)
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
+                                .font(.caption)
+                                .foregroundStyle(Style.detail)
                         }
                     }
                     .lineLimit(1)
@@ -40,7 +40,7 @@ struct MiniPlayerView: View {
                     controller.isMusicPlaying ? "Pause" : "Play",
                     systemImage: controller.isMusicPlaying ? "pause.fill" : "play.fill"
                 )
-                .frame(width: 44, height: 44)
+                .frame(width: Style.iconButtonSize, height: Style.iconButtonSize)
             }
             .disabled(controller.player == nil)
             .accessibilityIdentifier("mini-player-play-pause")
@@ -48,16 +48,16 @@ struct MiniPlayerView: View {
                 appState.stopPlayback()
             } label: {
                 Label("Stop music", systemImage: "xmark")
-                    .frame(width: 44, height: 44)
+                    .frame(width: Style.iconButtonSize, height: Style.iconButtonSize)
             }
             .accessibilityIdentifier("mini-player-stop")
         }
         .labelStyle(.iconOnly)
         .buttonStyle(.plain)
         .font(.title3)
-        .padding(8)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
-        .padding(.horizontal, 12)
+        .padding(Style.tightSpacing)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Style.cornerRadius * 1.6))
+        .padding(.horizontal, Style.spacing)
         .padding(.bottom, 8)
         // The controls stay the same size so they always fit; the full player follows the text size.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)

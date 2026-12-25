@@ -61,8 +61,7 @@ private struct HelpAndPrivacyView: View {
                         .textCase(nil)
                 }
             }
-            .navigationTitle("Help & Privacy")
-            .navigationBarTitleDisplayMode(.inline)
+            .screenTitle("Help & Privacy")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button {
@@ -82,15 +81,15 @@ private struct HelpAndPrivacyView: View {
         }
 #else
         ScrollView {
-            VStack(spacing: 24) {
+            VStack(spacing: Style.sectionSpacing) {
                 Text("Help & Privacy")
-                    .font(.largeTitle.bold())
+                    .font(.title2.bold())
                 Text("Find answers or learn how \(ClientIdentity.applicationName) handles your information.")
                     .multilineTextAlignment(.center)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Style.detail)
                 Text("Scan a code with your phone or tablet.")
                     .multilineTextAlignment(.center)
-                HStack(alignment: .top, spacing: 80) {
+                HStack(alignment: .top, spacing: Style.sectionSpacing * 2) {
                     ForEach(HelpResource.allCases, id: \.self) { resource in
                         code(for: resource)
                     }
@@ -101,7 +100,7 @@ private struct HelpAndPrivacyView: View {
                 .accessibilityIdentifier("helpDetailsButton")
                 if showingDetails {
                     ForEach(HelpResource.allCases, id: \.self) { resource in
-                        VStack(spacing: 4) {
+                        VStack(spacing: Style.tightSpacing) {
                             Text(resource.title).bold()
                             Text(resource.address)
                                 .accessibilityIdentifier("helpAddress-\(resource)")
@@ -113,7 +112,7 @@ private struct HelpAndPrivacyView: View {
                 }
                 .accessibilityIdentifier("helpDoneButton")
             }
-            .padding(32)
+            .padding()
             .frame(maxWidth: .infinity)
         }
 #endif
@@ -136,7 +135,7 @@ private struct HelpAndPrivacyView: View {
                 resource.title,
                 systemImage: resource == .support ? "questionmark.circle" : "hand.raised"
             )
-            .frame(minHeight: 44)
+            .frame(minHeight: Style.iconButtonSize)
         }
         .accessibilityIdentifier("helpLink-\(resource)")
     }
@@ -144,9 +143,8 @@ private struct HelpAndPrivacyView: View {
 
 #if os(tvOS)
     private func code(for resource: HelpResource) -> some View {
-        VStack(spacing: 12) {
-            Text(resource.title)
-                .font(.title2.bold())
+        VStack(spacing: Style.spacing) {
+            SectionTitle(resource.title)
             if let image = qrCode(for: resource.address) {
                 Image(uiImage: image)
                     .interpolation(.none)

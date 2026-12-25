@@ -89,7 +89,7 @@ struct SearchView: View {
                     )
                 }
             }
-            .navigationTitle("Search")
+            .mainTitle("Search")
             .searchable(text: $query, prompt: "Movies, shows, music")
             .onSubmit(of: .search) {
                 Task { await model.search(for: term, appState: appState) }
@@ -113,11 +113,11 @@ struct SearchView: View {
 
     private var results: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 28) {
+            LazyVStack(alignment: .leading, spacing: Style.sectionSpacing) {
                 if let errorMessage = model.errorMessage {
-                    VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: Style.spacing) {
                         Text("Some results are missing. \(errorMessage)")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Style.detail)
                         Button("Try Again") {
                             Task { await model.search(for: term, appState: appState) }
                         }
@@ -140,37 +140,16 @@ private struct SearchResultsRow: View {
     let pager: ItemPager
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(group.title)
-                .font(.title2.bold())
-                .accessibilityAddTraits(.isHeader)
-                .padding(.horizontal)
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .top, spacing: 16) {
-                    ForEach(pager.items) { item in
-                        NavigationLink(value: item) {
-                            ItemCard(item: item, client: appState.client)
-                                .frame(width: cardWidth)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("search-result-\(item.id)")
-                        .loadsMore(from: pager, after: item, appState: appState)
-                    }
-                    PageFooter(pager: pager)
+        CardRow(title: group.title) {
+            ForEach(pager.items) { item in
+                NavigationLink(value: item) {
+                    MediaCard(item: item, client: appState.client)
                 }
-                .padding(.horizontal)
+                .cardButton()
+                .accessibilityIdentifier("search-result-\(item.id)")
+                .loadsMore(from: pager, after: item, appState: appState)
             }
+            PageFooter(pager: pager)
         }
-#if os(tvOS)
-        .focusSection()
-#endif
-    }
-
-    private var cardWidth: CGFloat {
-#if os(tvOS)
-        260
-#else
-        140
-#endif
     }
 }

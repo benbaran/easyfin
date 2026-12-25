@@ -2,6 +2,7 @@ import SwiftUI
 
 struct BrowseView: View {
     @Environment(AppState.self) private var appState
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 #if os(tvOS)
     @FocusState private var focusedLibraryID: String?
 #endif
@@ -24,22 +25,22 @@ struct BrowseView: View {
                     LoadingStateView("Loading your library...")
                 } else {
                     ScrollView {
-                        VStack(alignment: .leading, spacing: 24) {
+                        VStack(alignment: .leading, spacing: Style.sectionSpacing) {
                             NavigationLink {
                                 MusicHomeView()
                             } label: {
                                 Label("Music", systemImage: "music.note")
-                                    .font(.headline)
-                                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                    .actionLabel()
                             }
+                            .buttonStyle(.bordered)
                             .accessibilityIdentifier("browse-music")
 
-                            LazyVGrid(columns: columns, spacing: 24) {
+                            LazyVGrid(columns: Style.posterGrid(isLargeText: dynamicTypeSize.isAccessibilitySize), spacing: Style.sectionSpacing) {
                                 ForEach(appState.home.libraries) { library in
                                     NavigationLink(value: library) {
-                                        ItemCard(item: library, client: appState.client)
+                                        MediaCard(item: library, client: appState.client, fillsWidth: true)
                                     }
-                                    .buttonStyle(.plain)
+                                    .cardButton()
                                     .accessibilityIdentifier("browse-library-\(library.id)")
 #if os(tvOS)
                                     .focused($focusedLibraryID, equals: library.id)
@@ -54,7 +55,7 @@ struct BrowseView: View {
                     }
                 }
             }
-            .navigationTitle("Browse")
+            .mainTitle("Browse")
             .cinewispNavigationDestination()
 #if os(tvOS)
             .defaultFocus($focusedLibraryID, appState.home.libraries.first?.id)
@@ -65,14 +66,6 @@ struct BrowseView: View {
                 }
             }
         }
-    }
-
-    private var columns: [GridItem] {
-#if os(tvOS)
-        [GridItem(.adaptive(minimum: 320), spacing: 32)]
-#else
-        [GridItem(.adaptive(minimum: 150), spacing: 18)]
-#endif
     }
 }
 
@@ -104,7 +97,7 @@ private struct MusicHomeView: View {
             }
             .accessibilityIdentifier("music-songs")
         }
-        .navigationTitle("Music")
+        .screenTitle("Music")
     }
 }
 
@@ -152,7 +145,7 @@ struct MusicListView: View {
                 }
             }
         }
-        .navigationTitle(title)
+        .screenTitle(title)
         .task { await load() }
     }
 
@@ -184,18 +177,19 @@ struct MusicListView: View {
     }
 
     private func musicLabel(_ item: JellyfinItem) -> some View {
-        HStack(spacing: 14) {
+        HStack(spacing: Style.spacing) {
             AuthenticatedArtworkImage(client: appState.client, item: item, maxWidth: 200)
-                .frame(width: artworkSize, height: artworkSize)
-                .background(.purple.gradient)
+                .frame(width: Style.thumbnailSize, height: Style.thumbnailSize)
+                .background(Style.artworkBackground)
                 .clipShape(artworkShape)
                 .accessibilityHidden(true)
             VStack(alignment: .leading) {
                 Text(item.name)
+                    .foregroundStyle(Color.primary)
                 if let artists = item.artists, !artists.isEmpty {
                     Text(artists.joined(separator: ", "))
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Style.detail)
                 }
             }
         }
@@ -206,15 +200,7 @@ struct MusicListView: View {
         if case .artists = category {
             return AnyShape(Circle())
         }
-        return AnyShape(RoundedRectangle(cornerRadius: 8))
-    }
-
-    private var artworkSize: CGFloat {
-#if os(tvOS)
-        96
-#else
-        52
-#endif
+        return AnyShape(RoundedRectangle(cornerRadius: Style.cornerRadius))
     }
 
     /// Loads the rest of a long list first, so the queue includes every song.
@@ -258,7 +244,7 @@ struct MyListsView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("Favorites and Collections") {
+                Section(titled: "Favorites and Collections") {
                     NavigationLink {
                         ItemListView(
                             title: "Favorites",
@@ -280,14 +266,12 @@ struct MyListsView: View {
                     .accessibilityIdentifier("collections-list")
                 }
 
-                Section {
+                Section(titled: "Playlists") {
                     Button {
                         isCreatingPlaylist = true
                     } label: {
                         Label("New Playlist", systemImage: "plus")
-                            .frame(maxWidth: .infinity, minHeight: 44)
                     }
-                    .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("new-playlist-button")
 #if os(tvOS)
                     .focused($isNewPlaylistFocused)
@@ -295,7 +279,7 @@ struct MyListsView: View {
 
                     if appState.playlists.all.isEmpty {
                         Text("Create a playlist to keep related videos together.")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Style.detail)
                     } else {
                         ForEach(appState.playlists.all) { playlist in
                             NavigationLink(value: playlist) {
@@ -304,12 +288,9 @@ struct MyListsView: View {
                             .accessibilityIdentifier("playlist-\(playlist.id)")
                         }
                     }
-
-                } header: {
-                    Text("Playlists")
                 }
             }
-            .navigationTitle("My Lists")
+            .mainTitle("My Lists")
             .cinewispNavigationDestination()
 #if os(tvOS)
             .defaultFocus($isNewPlaylistFocused, true)
@@ -336,7 +317,10 @@ struct LoadingStateView: View {
     }
 
     var body: some View {
-        ProgressView(message)
+        ProgressView {
+            Text(message)
+                .foregroundStyle(Style.detail)
+        }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
@@ -352,7 +336,7 @@ struct EmptyLibraryView: View {
             Text("There aren't any movies, shows, or music here yet. Ask the person who set up your library to add some, then try again.")
         } actions: {
             Button("Try Again", action: retry)
-                .buttonStyle(.borderedProminent)
+                .prominentButton()
                 .accessibilityIdentifier("empty-library-retry")
         }
     }
@@ -364,14 +348,14 @@ struct HomeNoticeView: View {
     let retry: () -> Void
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
+        HStack(alignment: .firstTextBaseline, spacing: Style.spacing) {
             Label {
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: Style.tightSpacing) {
                     Text("Some rows couldn't load")
                         .font(.headline)
                     Text(message)
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Style.detail)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             } icon: {
@@ -384,7 +368,7 @@ struct HomeNoticeView: View {
                 .accessibilityIdentifier("home-notice-retry")
         }
         .padding()
-        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
+        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: Style.cornerRadius))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("home-notice")
     }
@@ -396,19 +380,13 @@ struct PrimaryErrorView: View {
     let retry: () -> Void
 
     var body: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .font(.largeTitle)
-                .foregroundStyle(.orange)
-            Text(title)
-                .font(.title3.bold())
+        ContentUnavailableView {
+            Label(title, systemImage: "exclamationmark.triangle")
+        } description: {
             Text(message)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
+        } actions: {
             Button("Try Again", action: retry)
-                .buttonStyle(.borderedProminent)
+                .prominentButton()
         }
-        .padding()
-        .frame(maxWidth: 560)
     }
 }

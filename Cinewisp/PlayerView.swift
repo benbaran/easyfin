@@ -29,7 +29,7 @@ struct PlayerView: View {
                             demoPlaybackOverlay
                         }
                         if controller.isBuffering && AppState.samples == nil {
-                            VStack(spacing: 12) {
+                            VStack(spacing: Style.spacing) {
                                 ProgressView()
                                     .scaleEffect(1.2)
                                 Text("Getting the video ready…")
@@ -37,7 +37,7 @@ struct PlayerView: View {
                             }
                             .foregroundStyle(.white)
                             .padding(24)
-                            .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 18))
+                            .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: Style.cornerRadius * 1.6))
                         }
                     }
                 }
@@ -64,21 +64,18 @@ struct PlayerView: View {
 #if os(iOS)
         .safeAreaInset(edge: .top, spacing: 0) {
             if !isShowingTimeline {
-                HStack(spacing: 12) {
+                HStack(spacing: Style.spacing) {
                     Button {
                         dismiss()
                     } label: {
                         Label("Close player", systemImage: controller.isMusic ? "chevron.down" : "xmark")
-                            .labelStyle(.iconOnly)
-                            .font(.system(size: 20, weight: .semibold))
-                            .frame(width: 44, height: 44)
-                            .background(.thinMaterial, in: Circle())
+                            .floatingControl()
                     }
                     .buttonStyle(.plain)
                     .accessibilityHint(controller.isMusic ? "Music keeps playing" : "")
                     Spacer(minLength: 12)
                     AirPlayButton()
-                        .frame(width: 44, height: 44)
+                        .frame(width: Style.iconButtonSize, height: Style.iconButtonSize)
                         .background(.thinMaterial, in: Circle())
                         .accessibilityLabel("Choose playback destination")
                         .accessibilityIdentifier("airPlayButton")
@@ -97,7 +94,7 @@ struct PlayerView: View {
 #else
         .overlay(alignment: .topTrailing) {
             if !isShowingTimeline {
-                HStack(spacing: 12) {
+                HStack(spacing: Style.spacing) {
                     if controller.hasTimeline {
                         chaptersButton
                     }
@@ -129,24 +126,23 @@ struct PlayerView: View {
                 PlaybackTimelineView(controller: controller, isPresented: $isShowingTimeline)
             }
         }
+        // Players are always dark, whatever the device uses elsewhere.
+        .environment(\.colorScheme, .dark)
     }
 
     /// Next Episode and Skip are independent: either can appear without the other.
     private var playbackPrompts: some View {
-        VStack(alignment: .trailing, spacing: 12) {
+        VStack(alignment: .trailing, spacing: Style.spacing) {
             if controller.shouldPromptForNextEpisode, let nextEpisode = controller.nextEpisode {
                 Button {
                     Task { await controller.playNextEpisode() }
                 } label: {
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: Style.tightSpacing) {
                         Text("Next Episode")
-                            .font(.caption.bold())
-                            .foregroundStyle(.white.opacity(0.7))
+                            .font(.caption)
                         Text(nextEpisode.name)
                             .font(.headline)
                     }
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, 12)
                 }
                 .accessibilityIdentifier("nextEpisodeButton")
             }
@@ -156,13 +152,12 @@ struct PlayerView: View {
                 } label: {
                     Label(title, systemImage: "forward.fill")
                         .font(.headline)
-                        .padding(.horizontal, 20)
-                        .padding(.vertical, 12)
+                        .frame(minHeight: Style.buttonHeight)
                 }
                 .accessibilityIdentifier("skipSegmentButton")
             }
         }
-        .buttonStyle(.borderedProminent)
+        .prominentButton()
         .padding(.horizontal, 32)
         .padding(.bottom, 80)
     }
@@ -172,64 +167,41 @@ struct PlayerView: View {
             isShowingTimeline = true
         } label: {
             Label("Chapters", systemImage: "list.bullet.rectangle")
-#if os(iOS)
-                .labelStyle(.iconOnly)
-                .font(.system(size: 20, weight: .semibold))
-                .frame(width: 44, height: 44)
-                .background(.thinMaterial, in: Circle())
-#else
-                .font(.headline)
-                .padding(.horizontal, 18)
-                .padding(.vertical, 12)
-                .background(.thinMaterial, in: Capsule())
-#endif
+                .floatingControl()
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("chaptersButton")
     }
 
     private func playbackError(_ message: String) -> some View {
-        VStack(spacing: 18) {
-            Image(systemName: "exclamationmark.triangle")
-                .font(.system(size: 56))
-            Text(controller.isMusic ? "This song couldn't start" : "This video couldn't start")
-                .font(.title2.bold())
+        ContentUnavailableView {
+            Label(
+                controller.isMusic ? "This song couldn't start" : "This video couldn't start",
+                systemImage: "exclamationmark.triangle"
+            )
+        } description: {
             Text(message)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
+        } actions: {
             Button("Try Again") {
                 Task { await controller.prepare() }
             }
-            .buttonStyle(.borderedProminent)
+            .prominentButton()
             Button("Close") {
                 dismiss()
             }
             .buttonStyle(.bordered)
         }
-        .foregroundStyle(.white)
-        .padding(40)
-        .frame(maxWidth: 560)
     }
 
     private var demoPlaybackOverlay: some View {
-        VStack(spacing: 20) {
-            Image(systemName: "play.rectangle.on.rectangle.fill")
-                .font(.system(size: 72))
-                .foregroundStyle(.white.opacity(0.85))
+        VStack(spacing: Style.tightSpacing) {
             Text(controller.item.episodeLabel ?? controller.item.name)
                 .font(.title2.bold())
             Text("Demo playback")
-                .foregroundStyle(.white.opacity(0.65))
+                .foregroundStyle(Style.detail)
         }
-        .foregroundStyle(.white)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(
-            LinearGradient(
-                colors: [.purple.opacity(0.4), .black],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        )
+        .background(Style.artworkBackground)
     }
 
 #if os(tvOS)
@@ -305,7 +277,7 @@ private struct NativePlayerView: UIViewControllerRepresentable {
 private struct AirPlayButton: UIViewRepresentable {
     func makeUIView(context: Context) -> AVRoutePickerView {
         let view = AVRoutePickerView()
-        view.activeTintColor = .systemPurple
+        view.activeTintColor = UIColor(Style.accent)
         view.tintColor = .white
         view.prioritizesVideoDevices = true
         return view

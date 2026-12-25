@@ -99,17 +99,7 @@ struct PlaybackOptionsMenu: View {
                 }
         } label: {
             Label("Playback Options", systemImage: "slider.horizontal.3")
-#if os(iOS)
-                .labelStyle(.iconOnly)
-                .font(.system(size: 20, weight: .semibold))
-                .frame(width: 44, height: 44)
-                .background(.thinMaterial, in: Circle())
-#else
-                .font(.headline)
-                .padding(.horizontal, 18)
-                .padding(.vertical, 12)
-                .background(.thinMaterial, in: Capsule())
-#endif
+                .floatingControl()
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("trackMenuButton")

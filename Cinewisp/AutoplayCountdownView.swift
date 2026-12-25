@@ -12,19 +12,19 @@ struct AutoplayCountdownView: View {
     let onCancel: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: Style.spacing) {
+            VStack(alignment: .leading, spacing: Style.tightSpacing) {
                 Text("Next episode in \(secondsLeft)")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Style.detail)
                     .monospacedDigit()
                     .accessibilityIdentifier("autoplay-countdown")
                 Text(episode.name)
                     .font(.headline)
             }
-            HStack(spacing: 12) {
+            HStack(spacing: Style.spacing) {
                 Button("Play Now", action: onPlay)
-                    .buttonStyle(.borderedProminent)
+                    .prominentButton()
                     .focused($isPlayNowFocused)
                     .accessibilityIdentifier("nextEpisodeButton")
                 Button("Cancel", action: onCancel)
@@ -32,9 +32,8 @@ struct AutoplayCountdownView: View {
                     .accessibilityIdentifier("cancelAutoplayButton")
             }
         }
-        .padding(20)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18))
-        .environment(\.colorScheme, .dark)
+        .padding()
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Style.cornerRadius * 1.6))
         .accessibilityElement(children: .contain)
         .onAppear {
             isPlayNowFocused = true

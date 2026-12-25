@@ -170,16 +170,21 @@ final class NavigationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["favoriteActionButton"].exists)
         XCTAssertFalse(app.buttons["addToPlaylistButton"].exists)
         let more = app.buttons["moreItemActionsButton"]
-        moveDownUntilFocused(more)
+        XCUIRemote.shared.press(.right)
+        assertFocused(more)
         XCUIRemote.shared.press(.select)
         let watched = app.buttons["watchedActionButton"]
         XCTAssertTrue(watched.appears(within: 5))
         XCTAssertTrue(app.buttons["favoriteActionButton"].exists)
         XCTAssertTrue(app.buttons["addToPlaylistButton"].exists)
-        moveDownUntilFocused(watched)
+        moveDownUntilFocused(app.buttons["favoriteActionButton"])
+        XCUIRemote.shared.press(.left)
+        assertFocused(watched)
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(app.buttons["Mark Unwatched"].appears(within: 5))
-        moveUpUntilFocused(more)
+        moveUpUntilFocused(app.buttons["Play"])
+        XCUIRemote.shared.press(.right)
+        assertFocused(more)
         XCUIRemote.shared.press(.select)
         XCTAssertFalse(watched.exists)
         XCTAssertTrue(app.buttons["Play"].exists)
@@ -231,7 +236,7 @@ final class NavigationUITests: XCTestCase {
         XCUIRemote.shared.press(.right)
         let myLists = app.buttons["My Lists"]
         assertFocused(myLists)
-        let newPlaylist = app.buttons["new-playlist-button"]
+        let newPlaylist = app.cells.containing(.button, identifier: "new-playlist-button").firstMatch
         moveDownUntilFocused(newPlaylist)
         moveUpUntilFocused(myLists)
 

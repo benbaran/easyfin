@@ -41,7 +41,7 @@ struct AuthenticatedArtworkImage: View {
                 }
             } else if isUnavailable {
                 Image(systemName: item.placeholderSymbol)
-                    .font(.largeTitle)
+                    .font(.title)
                     .foregroundStyle(.white.opacity(0.7))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .accessibilityHidden(true)
@@ -100,7 +100,7 @@ struct HomeView: View {
                     LoadingStateView("Loading libraries...")
                 } else {
                     ScrollView {
-                        VStack(alignment: .leading, spacing: homeSectionSpacing) {
+                        VStack(alignment: .leading, spacing: Style.sectionSpacing) {
                             if let notice = appState.home.noticeMessage {
                                 HomeNoticeView(message: notice) {
                                     Task { await appState.home.load() }
@@ -108,173 +108,69 @@ struct HomeView: View {
                                 .padding(.horizontal)
                             }
                             if !appState.home.resumeItems.isEmpty {
-                                VStack(alignment: .leading, spacing: 16) {
-                                    Text("Continue Watching")
-                                        .font(.title2.bold())
-                                        .padding(.horizontal)
-                                    ScrollView(.horizontal, showsIndicators: false) {
-                                        LazyHStack(spacing: railSpacing) {
-                                            ForEach(appState.home.resumeItems) { item in
-                                                Button {
-                                                    appState.play(item)
-                                                } label: {
-                                                    ResumeItemCard(item: item, client: appState.client)
-                                                }
-                                                .buttonStyle(.plain)
-                                                .accessibilityIdentifier("library-\(item.id)")
-                                                .accessibilityIdentifier("continue-watching-\(item.id)")
-#if os(tvOS)
-                                                .focused($focusedCardID, equals: item.id)
-#endif
-                                            }
-#if os(tvOS)
-                                            .focusSection()
-#endif
-                                        }
-                                        .padding(.horizontal)
+                                CardRow(title: "Continue Watching") {
+                                    ForEach(appState.home.resumeItems) { item in
+                                        playCard(item, identifier: "continue-watching-\(item.id)", showsProgress: true)
                                     }
                                 }
-                            } else {
-                                VStack(alignment: .leading, spacing: 8) {
-                                    Text("Continue Watching")
-                                        .font(.title2.bold())
-                                    Text("Start something, and you can pick up here.")
-                                        .foregroundStyle(.secondary)
-                                }
-                                .padding(.horizontal)
                             }
-
                             if !appState.home.nextUpItems.isEmpty {
-                                VStack(alignment: .leading, spacing: 16) {
-                                    Text("Next Up")
-                                        .font(.title2.bold())
-                                        .padding(.horizontal)
-                                    ScrollView(.horizontal, showsIndicators: false) {
-                                        LazyHStack(spacing: railSpacing) {
-                                            ForEach(appState.home.nextUpItems) { item in
-                                                Button {
-                                                    appState.play(item)
-                                                } label: {
-                                                    ResumeItemCard(
-                                                        item: item,
-                                                        client: appState.client,
-                                                        isNextUp: true,
-                                                        showsProgress: false
-                                                    )
-                                                }
-                                                .buttonStyle(.plain)
-                                                .accessibilityIdentifier("item-\(item.id)")
-                                                .accessibilityIdentifier("next-up-\(item.id)")
-#if os(tvOS)
-                                                .focused($focusedCardID, equals: item.id)
-#endif
-                                            }
-#if os(tvOS)
-                                            .focusSection()
-#endif
-                                        }
-                                        .padding(.horizontal)
+                                CardRow(title: "Next Up") {
+                                    ForEach(appState.home.nextUpItems) { item in
+                                        playCard(item, identifier: "next-up-\(item.id)")
                                     }
                                 }
-                            } else {
-                                VStack(alignment: .leading, spacing: 8) {
-                                    Text("Next Up")
-                                        .font(.title2.bold())
-                                    Text("New episodes will appear here after you watch a series.")
-                                        .foregroundStyle(.secondary)
-                                }
-                                .padding(.horizontal)
                             }
-
                             if !appState.home.latestItems.isEmpty {
-                                VStack(alignment: .leading, spacing: 16) {
-                                    HStack {
-                                        Text("Recently Added")
-                                            .font(.title2.bold())
-                                        Spacer()
-                                        NavigationLink {
-                                            ItemListView(
-                                                title: "Recently Added",
-                                                initialFilters: LibraryFilters(sort: .recent)
-                                            )
-                                        } label: {
-                                            Text("See All")
-                                        }
-                                        .accessibilityIdentifier("see-all-recent")
-                                    }
-                                    .padding(.horizontal)
-                                    ScrollView(.horizontal, showsIndicators: false) {
-                                        LazyHStack(spacing: railSpacing) {
-                                            ForEach(appState.home.latestItems) { item in
-                                                Group {
-                                                    if item.isPlayable {
-                                                        Button {
-                                                            appState.play(item)
-                                                        } label: {
-                                                            recentItemCard(item)
-                                                        }
-                                                    } else {
-                                                        NavigationLink(value: item) {
-                                                            recentItemCard(item)
-                                                        }
-                                                    }
-                                                }
-                                                .buttonStyle(.plain)
-                                                .accessibilityIdentifier("recently-added-\(item.id)")
-#if os(tvOS)
-                                                .focused($focusedCardID, equals: item.id)
-#endif
+                                CardRow(title: "Recently Added") {
+                                    ForEach(appState.home.latestItems) { item in
+                                        if item.isPlayable {
+                                            playCard(item, identifier: "recently-added-\(item.id)")
+                                        } else {
+                                            NavigationLink(value: item) {
+                                                MediaCard(item: item, client: appState.client, shape: .wide)
                                             }
+                                            .cardButton()
+                                            .accessibilityIdentifier("recently-added-\(item.id)")
 #if os(tvOS)
-                                            .focusSection()
+                                            .focused($focusedCardID, equals: "recently-added-\(item.id)")
 #endif
                                         }
-                                        .padding(.horizontal)
                                     }
+                                } accessory: {
+                                    NavigationLink("See All") {
+                                        ItemListView(
+                                            title: "Recently Added",
+                                            initialFilters: LibraryFilters(sort: .recent)
+                                        )
+                                    }
+                                    .font(.subheadline)
+                                    .accessibilityIdentifier("see-all-recent")
                                 }
                             }
-
                             if !appState.home.recommendedItems.isEmpty {
-                                VStack(alignment: .leading, spacing: 16) {
-                                    Text("Recommended for You")
-                                        .font(.title2.bold())
-                                        .padding(.horizontal)
-                                    ScrollView(.horizontal, showsIndicators: false) {
-                                        LazyHStack(spacing: railSpacing) {
-                                            ForEach(appState.home.recommendedItems) { item in
-                                                Button {
-                                                    appState.play(item)
-                                                } label: {
-                                                    ResumeItemCard(
-                                                        item: item,
-                                                        client: appState.client,
-                                                        showsProgress: false
-                                                    )
-                                                }
-                                                .buttonStyle(.plain)
-                                                .accessibilityIdentifier("recommended-\(item.id)")
-#if os(tvOS)
-                                                .focused($focusedCardID, equals: item.id)
-#endif
-                                            }
-#if os(tvOS)
-                                            .focusSection()
-#endif
-                                        }
-                                        .padding(.horizontal)
+                                CardRow(title: "Recommended for You") {
+                                    ForEach(appState.home.recommendedItems) { item in
+                                        playCard(item, identifier: "recommended-\(item.id)")
                                     }
                                 }
                             }
-
+                            if hasNoRows, appState.home.noticeMessage == nil {
+                                ContentUnavailableView(
+                                    "Find something to watch",
+                                    systemImage: "square.grid.2x2",
+                                    description: Text("Choose Browse to see everything in your library.")
+                                )
+                            }
                         }
                         .padding(.vertical)
                     }
                 }
             }
-            .navigationTitle("Home")
+            .mainTitle("Home")
             .cinewispNavigationDestination()
 #if os(tvOS)
-            .defaultFocus($focusedCardID, appState.home.resumeItems.first?.id)
+            .defaultFocus($focusedCardID, appState.home.resumeItems.first.map { "continue-watching-\($0.id)" })
 #endif
             .refreshable {
                 await appState.home.load()
@@ -290,181 +186,28 @@ struct HomeView: View {
         }
     }
 
-    private func recentItemCard(_ item: JellyfinItem) -> some View {
-        ResumeItemCard(
-            item: item,
-            client: appState.client,
-            showsProgress: false,
-            badgeText: "New"
-        )
-    }
-
-    private var railSpacing: CGFloat {
-#if os(tvOS)
-        36
-#else
-        16
-#endif
-    }
-
-    private var homeSectionSpacing: CGFloat {
-#if os(tvOS)
-        64
-#else
-        32
-#endif
-    }
-}
-
-private struct ResumeItemCard: View {
-    @Environment(\.isFocused) private var isFocused
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    let item: JellyfinItem
-    let client: JellyfinClient?
-    var isNextUp = false
-    var showsProgress = true
-    var badgeText: String?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            ZStack(alignment: .bottomLeading) {
-                ZStack {
-                    LinearGradient(colors: [.purple.opacity(0.45), .black], startPoint: .top, endPoint: .bottom)
-                    AuthenticatedArtworkImage(
-                        client: client,
-                        item: item,
-                        type: "Backdrop",
-                        maxWidth: backdropWidth
-                    )
-                }
-                .frame(width: cardWidth, height: cardHeight)
-                .clipped()
-
-                LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .center, endPoint: .bottom)
-                    .frame(width: cardWidth, height: cardHeight)
-
-                if item.isPlayable {
-                    Image(systemName: "play.circle.fill")
-                        .font(.system(size: playIconSize))
-                        .symbolRenderingMode(.hierarchical)
-                        .foregroundStyle(.white)
-                        .padding(playIconPadding)
-                }
-
-                if showsProgress {
-                    progressBar
-                } else if let badge = badgeText ?? (isNextUp ? "Next episode" : nil) {
-                    Text(badge)
-                        .font(.caption.bold())
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 7)
-                        .background(.thinMaterial, in: Capsule())
-                        .padding(14)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                }
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 16))
-
-            VStack(alignment: .leading, spacing: 4) {
-                if let episodeLabel = item.episodeLabel {
-                    Text(episodeLabel)
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-                Text(item.name)
-                    .font(.headline)
-                    .lineLimit(2)
-                if let remainingDuration = showsProgress ? item.remainingDuration : item.duration {
-                    Text(remainingDuration)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-            }
+    private func playCard(_ item: JellyfinItem, identifier: String, showsProgress: Bool = false) -> some View {
+        Button {
+            appState.play(item)
+        } label: {
+            MediaCard(item: item, client: appState.client, shape: .wide, showsProgress: showsProgress)
         }
-        .frame(width: cardWidth, alignment: .leading)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(accessibilitySummary)
-        .scaleEffect(tvFocusScale)
-        .shadow(color: .black.opacity(isFocused ? 0.4 : 0), radius: isFocused ? 24 : 0)
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: isFocused)
-    }
-
-    private var progressBar: some View {
-        GeometryReader { geometry in
-            Rectangle()
-                .fill(.white.opacity(0.28))
-                .frame(height: 5)
-                .overlay(alignment: .leading) {
-                    Rectangle()
-                        .fill(.purple)
-                        .frame(
-                            width: geometry.size.width * progress,
-                            height: 5
-                        )
-                }
-        }
-        .frame(height: 5)
-    }
-
-    private var progress: CGFloat {
-        CGFloat(min(max(item.userData?.playedPercentage ?? 0, 0), 100) / 100)
-    }
-
-    private var cardWidth: CGFloat {
+        .cardButton()
+        .accessibilityIdentifier(identifier)
 #if os(tvOS)
-        420
-#else
-        300
+        .focused($focusedCardID, equals: identifier)
 #endif
     }
 
-    private var cardHeight: CGFloat {
-        cardWidth * 9 / 16
-    }
-
-    private var backdropWidth: Int {
-        Int(cardWidth * 2)
-    }
-
-    private var playIconSize: CGFloat {
-#if os(tvOS)
-        44
-#else
-        34
-#endif
-    }
-
-    private var playIconPadding: CGFloat {
-#if os(tvOS)
-        24
-#else
-        14
-#endif
-    }
-
-    private var tvFocusScale: CGFloat {
-#if os(tvOS)
-        isFocused ? 1.06 : 1
-#else
-        1
-#endif
-    }
-
-    private var accessibilitySummary: String {
-        var parts = [item.name]
-        if let episodeLabel = item.episodeLabel {
-            parts.append(episodeLabel)
-        }
-        if let duration = showsProgress ? item.remainingDuration : item.duration {
-            parts.append(duration)
-        }
-        return parts.joined(separator: ", ")
+    private var hasNoRows: Bool {
+        appState.home.resumeItems.isEmpty && appState.home.nextUpItems.isEmpty
+            && appState.home.latestItems.isEmpty && appState.home.recommendedItems.isEmpty
     }
 }
 
 struct ItemListView: View {
     @Environment(AppState.self) private var appState
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let title: String
     let parentID: String?
     let initialFilters: LibraryFilters
@@ -499,12 +242,12 @@ struct ItemListView: View {
                 ContentUnavailableView("No items", systemImage: "tray")
             } else {
                 ScrollView {
-                    LazyVGrid(columns: columns, spacing: 24) {
+                    LazyVGrid(columns: Style.posterGrid(isLargeText: dynamicTypeSize.isAccessibilitySize), spacing: Style.sectionSpacing) {
                         ForEach(pager.items) { item in
                             NavigationLink(value: item) {
-                                ItemCard(item: item, client: appState.client)
+                                MediaCard(item: item, client: appState.client, fillsWidth: true)
                             }
-                            .buttonStyle(.plain)
+                            .cardButton()
                             .loadsMore(from: pager, after: item, appState: appState)
                         }
                     }
@@ -521,7 +264,7 @@ struct ItemListView: View {
                 }
             }
         }
-        .navigationTitle(title)
+        .screenTitle(title)
         .toolbar {
             ToolbarItem(placement: .automatic) {
                 filterMenu
@@ -689,105 +432,7 @@ struct ItemListView: View {
             Task { await load(reset: true) }
         }
 
-    private var columns: [GridItem] {
-#if os(tvOS)
-        [GridItem(.adaptive(minimum: 260), spacing: 28)]
-#else
-        [GridItem(.adaptive(minimum: 140), spacing: 16)]
-#endif
-    }
-
     private var filterStorageID: String {
         parentID ?? "all-items"
-    }
-}
-
-struct ItemCard: View {
-    @Environment(\.isFocused) private var isFocused
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    let item: JellyfinItem
-    let client: JellyfinClient?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            poster
-                .clipShape(RoundedRectangle(cornerRadius: 12))
-                .overlay(alignment: .topTrailing) {
-                    HStack(spacing: 5) {
-                        if item.userData?.isFavorite == true {
-                            Image(systemName: "heart.fill")
-                        }
-                        if item.userData?.played == true {
-                            Image(systemName: "checkmark.circle.fill")
-                        }
-                    }
-                    .font(.caption)
-                    .foregroundStyle(.white)
-                    .padding(8)
-                    .background(.black.opacity(0.45), in: Capsule())
-                    .padding(8)
-                }
-            Text(item.name)
-                .font(.headline)
-                .lineLimit(2)
-            HStack {
-                if let productionYear = item.productionYear {
-                    Text(String(productionYear))
-                }
-                if let duration = item.duration {
-                    Text(duration)
-                }
-            }
-            .font(.caption)
-            .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(cardAccessibilitySummary)
-        .scaleEffect(tvFocusScale)
-        .shadow(color: .black.opacity(isFocused ? 0.4 : 0), radius: isFocused ? 20 : 0)
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: isFocused)
-    }
-
-    @ViewBuilder
-    private var poster: some View {
-        ZStack {
-            placeholder
-            AuthenticatedArtworkImage(
-                client: client,
-                item: item,
-                contentMode: .fit
-            )
-        }
-        .aspectRatio(2 / 3, contentMode: .fit)
-    }
-
-    private var placeholder: some View {
-        ZStack {
-            Color.purple.opacity(0.15)
-            Image(systemName: "photo")
-                .font(.largeTitle)
-                .foregroundStyle(.purple)
-        }
-    }
-
-    private var tvFocusScale: CGFloat {
-#if os(tvOS)
-        isFocused ? 1.05 : 1
-#else
-        1
-#endif
-    }
-
-    private var cardAccessibilitySummary: String {
-        var parts = [item.name]
-        if let productionYear = item.productionYear {
-            parts.append(String(productionYear))
-        }
-        if let duration = item.duration {
-            parts.append(duration)
-        }
-        return parts.joined(separator: ", ")
     }
 }

@@ -3,6 +3,12 @@ import SwiftUI
 private enum DetailLibraryFilter: Hashable {
     case genre(String)
     case studio(String)
+
+    var title: String {
+        switch self {
+        case .genre(let title), .studio(let title): title
+        }
+    }
 }
 
 struct ItemDetailView: View {
@@ -24,37 +30,23 @@ struct ItemDetailView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
+            VStack(alignment: .leading, spacing: Style.sectionSpacing) {
                 hero
-                VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: Style.spacing) {
                     metadata
                     primaryActions
+                    messages
                     if let overview = displayedItem.overview, !overview.isEmpty {
                         Text(overview)
-                            .font(.body)
-                            .lineSpacing(5)
                     }
                     metadataSections
-                    peopleSection
-                    seasonsSection
-                    similarSection
-                    if let actionError {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Label(actionError, systemImage: "exclamationmark.circle")
-                                .foregroundStyle(.red)
-                            Button("Try Again") {
-                                Task { await loadDetails() }
-                            }
-                            .buttonStyle(.bordered)
-                        }
-                    }
-                    if let actionNotice {
-                        Label(actionNotice, systemImage: "checkmark.circle.fill")
-                            .foregroundStyle(.green)
-                    }
                 }
-                .padding([.horizontal, .bottom])
+                .padding(.horizontal)
+                peopleSection
+                cardRow("Seasons", seasons)
+                cardRow("You might also like", similarItems)
             }
+            .padding(.bottom)
         }
         .ignoresSafeArea(edges: .top)
         .task {
@@ -76,14 +68,26 @@ struct ItemDetailView: View {
         }
     }
 
+    @ViewBuilder
+    private var messages: some View {
+        if let actionError {
+            VStack(alignment: .leading, spacing: Style.spacing) {
+                MessageLabel(message: actionError)
+                Button("Try Again") {
+                    Task { await loadDetails() }
+                }
+                .buttonStyle(.bordered)
+            }
+        }
+        if let actionNotice {
+            MessageLabel(message: actionNotice, isError: false)
+        }
+    }
+
     private var hero: some View {
         ZStack(alignment: .bottomLeading) {
             ZStack {
-                LinearGradient(
-                    colors: [.purple.opacity(0.6), .black],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
+                Style.artworkBackground
                 AuthenticatedArtworkImage(
                     client: appState.client,
                     item: displayedItem,
@@ -103,7 +107,7 @@ struct ItemDetailView: View {
             .frame(height: artworkHeight)
 
             Text(displayedItem.name)
-                .font(.largeTitle.bold())
+                .font(.title.bold())
                 .foregroundStyle(.white)
                 .padding()
         }
@@ -111,8 +115,8 @@ struct ItemDetailView: View {
 
     private var metadata: some View {
         let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
-            : AnyLayout(HStackLayout(spacing: 10))
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Style.spacing))
+            : AnyLayout(HStackLayout(spacing: Style.spacing))
         return layout {
             if let productionYear = displayedItem.productionYear {
                 Text(String(productionYear))
@@ -128,25 +132,26 @@ struct ItemDetailView: View {
             }
             if let communityRating = displayedItem.communityRating {
                 Label(String(format: "%.1f", communityRating), systemImage: "star.fill")
-                    .foregroundStyle(.yellow)
             }
         }
-        .foregroundStyle(.secondary)
+        .font(.subheadline)
+        .foregroundStyle(Style.detail)
     }
 
     @ViewBuilder
     private var primaryActions: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Style.spacing))
+            : AnyLayout(HStackLayout(spacing: Style.spacing))
+        layout {
             if displayedItem.isPlayable, appState.client != nil {
                 Button {
                     appState.play(displayedItem)
                 } label: {
                     Label(hasProgress ? "Resume" : "Play", systemImage: "play.fill")
-                        .font(.headline)
-                        .frame(maxWidth: 320)
-                        .frame(minHeight: 44)
+                        .actionLabel()
                 }
-                .buttonStyle(.borderedProminent)
+                .prominentButton()
 #if os(tvOS)
                 .focused($isPlayActionFocused)
                 .defaultFocus($isPlayActionFocused, true)
@@ -160,28 +165,26 @@ struct ItemDetailView: View {
                     showsMoreActions ? "Show Less" : "More",
                     systemImage: showsMoreActions ? "chevron.up" : "ellipsis"
                 )
-                .frame(maxWidth: 320)
-                .frame(minHeight: 44)
+                .actionLabel()
             }
             .buttonStyle(.bordered)
             .accessibilityIdentifier("moreItemActionsButton")
             .accessibilityValue(showsMoreActions ? "Expanded" : "Collapsed")
-
-            if showsMoreActions {
-                secondaryActions
-                    .disabled(isUpdatingState)
-            }
+        }
+        if showsMoreActions {
+            secondaryActions
+                .disabled(isUpdatingState)
         }
     }
 
     @ViewBuilder
     private var secondaryActions: some View {
 #if os(tvOS)
-        HStack(spacing: 12) {
+        HStack(spacing: Style.spacing) {
             secondaryActionButtons
         }
 #else
-        VStack(spacing: 12) {
+        VStack(spacing: Style.spacing) {
             secondaryActionButtons
         }
 #endif
@@ -196,8 +199,7 @@ struct ItemDetailView: View {
                 isPlayed ? "Mark Unwatched" : "Mark Watched",
                 systemImage: isPlayed ? "eye.slash" : "checkmark.circle"
             )
-            .frame(maxWidth: actionButtonWidth)
-            .frame(minHeight: 44)
+            .actionLabel()
         }
         .buttonStyle(.bordered)
         .accessibilityIdentifier("watchedActionButton")
@@ -209,8 +211,7 @@ struct ItemDetailView: View {
                 isFavorite ? "Remove Favorite" : "Add to Favorites",
                 systemImage: isFavorite ? "heart.fill" : "heart"
             )
-            .frame(maxWidth: actionButtonWidth)
-            .frame(minHeight: 44)
+            .actionLabel()
         }
         .buttonStyle(.bordered)
         .accessibilityIdentifier("favoriteActionButton")
@@ -223,124 +224,62 @@ struct ItemDetailView: View {
                 }
             } label: {
                 Label("Add to Playlist", systemImage: "music.note.list")
-                    .frame(maxWidth: actionButtonWidth)
-                    .frame(minHeight: 44)
+                    .actionLabel()
             }
             .buttonStyle(.bordered)
             .accessibilityIdentifier("addToPlaylistButton")
         }
     }
 
-    private var actionButtonWidth: CGFloat? {
-#if os(tvOS)
-        280
-#else
-        320
-#endif
-    }
-
     @ViewBuilder
     private var metadataSections: some View {
-        if let genres = displayedItem.genres, !genres.isEmpty {
-            HStack(spacing: 8) {
-                ForEach(genres, id: \.self) { genre in
-                    NavigationLink(value: DetailLibraryFilter.genre(genre)) {
-                        Text(genre)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 7)
-                            .background(.purple.opacity(0.12), in: Capsule())
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-        }
-        if let studios = displayedItem.studios, !studios.isEmpty {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Studio")
-                    .font(.caption.bold())
-                    .foregroundStyle(.secondary)
-                HStack(spacing: 8) {
-                    ForEach(studios) { studio in
-                        NavigationLink(value: DetailLibraryFilter.studio(studio.name)) {
-                            Text(studio.name)
+        let filters = (displayedItem.genres ?? []).map(DetailLibraryFilter.genre)
+            + (displayedItem.studios ?? []).map { .studio($0.name) }
+        if !filters.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: Style.spacing) {
+                    ForEach(filters, id: \.self) { filter in
+                        NavigationLink(value: filter) {
+                            Text(filter.title)
+                                .font(.subheadline)
+                                .frame(minHeight: Style.buttonHeight)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.bordered)
                     }
                 }
             }
+            .scrollClipDisabled()
         }
     }
 
     @ViewBuilder
     private var peopleSection: some View {
         if let people = displayedItem.people, !people.isEmpty {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("People")
-                    .font(.title2.bold())
-                ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(spacing: 16) {
-                        ForEach(people.prefix(10)) { person in
-                            VStack(spacing: 6) {
-                                ZStack {
-                                    Circle()
-                                        .fill(.purple.opacity(0.18))
-                                    Image(systemName: "person.fill")
-                                        .foregroundStyle(.purple)
-                                }
-                                .frame(width: 72, height: 72)
-                                Text(person.name ?? "Unknown")
-                                    .font(.footnote.bold())
-                                    .lineLimit(1)
-                                Text(person.role ?? person.type ?? "")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                            }
-                            .frame(width: 110)
-                        }
+            CardRow(title: "People") {
+                ForEach(people.prefix(10)) { person in
+                    VStack(alignment: .leading) {
+                        Text(person.name ?? "Unknown")
+                            .font(.subheadline.weight(.semibold))
+                        Text(person.role ?? person.type ?? "")
+                            .font(.caption)
+                            .foregroundStyle(Style.detail)
                     }
+                    .lineLimit(1)
+                    .accessibilityElement(children: .combine)
                 }
             }
         }
     }
 
     @ViewBuilder
-    private var seasonsSection: some View {
-        if !seasons.isEmpty {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Seasons")
-                    .font(.title2.bold())
-                ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(spacing: 16) {
-                        ForEach(seasons) { season in
-                            NavigationLink(value: season) {
-                                ItemCard(item: season, client: appState.client)
-                                    .frame(width: cardWidth)
-                            }
-                            .buttonStyle(.plain)
-                        }
+    private func cardRow(_ title: String, _ items: [JellyfinItem]) -> some View {
+        if !items.isEmpty {
+            CardRow(title: title) {
+                ForEach(items) { item in
+                    NavigationLink(value: item) {
+                        MediaCard(item: item, client: appState.client)
                     }
-                }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var similarSection: some View {
-        if !similarItems.isEmpty {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("You might also like")
-                    .font(.title2.bold())
-                ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(spacing: 16) {
-                        ForEach(similarItems) { similarItem in
-                            NavigationLink(value: similarItem) {
-                                ItemCard(item: similarItem, client: appState.client)
-                                    .frame(width: cardWidth)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
+                    .cardButton()
                 }
             }
         }
@@ -424,17 +363,9 @@ struct ItemDetailView: View {
 
     private var artworkHeight: CGFloat {
 #if os(tvOS)
-        700
+        480
 #else
-        360
-#endif
-    }
-
-    private var cardWidth: CGFloat {
-#if os(tvOS)
-        260
-#else
-        140
+        240
 #endif
     }
 }
