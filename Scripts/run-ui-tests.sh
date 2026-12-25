@@ -56,6 +56,8 @@ run_ios() {
     [[ "$mode" == ipad ]] && platform=ipad
     if [[ -n "${CINEWISP_UI_TEST_RESULTS_DIR:-}" && "$action" != build-for-testing ]]; then
         result_args=(-resultBundlePath "$CINEWISP_UI_TEST_RESULTS_DIR/$platform.xcresult")
+        # The result bundle already explains failures; a full system report takes most of a minute.
+        result_args+=(-collect-test-diagnostics never)
     fi
     if [[ -n "${CINEWISP_UI_TEST:-}" ]]; then
         selections+=("-only-testing:CinewispUITests/$CINEWISP_UI_TEST")
@@ -107,6 +109,8 @@ run_tvos() {
     local -a result_args=()
     if [[ -n "${CINEWISP_UI_TEST_RESULTS_DIR:-}" && "$action" != build-for-testing ]]; then
         result_args=(-resultBundlePath "$CINEWISP_UI_TEST_RESULTS_DIR/tvos.xcresult")
+        # The result bundle already explains failures; a full system report takes most of a minute.
+        result_args+=(-collect-test-diagnostics never)
     fi
     exec xcodebuild \
         -project Cinewisp.xcodeproj \

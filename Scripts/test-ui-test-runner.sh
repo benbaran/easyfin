@@ -226,6 +226,14 @@ elif [[ "$*" == "simctl bootstatus new -b" || "$*" == "simctl bootstatus demo -b
         exit 1
     fi
     touch "$MOCK_BOOTED"
+elif [[ "$*" == "simctl io "*" screenshot --type=jpeg "* ]]; then
+    size=70000
+    if [[ -n "${MOCK_STUCK_SCREENS:-}" && "$(cat "$MOCK_BOOTED.restarts" 2>/dev/null | wc -l)" -lt "$MOCK_STUCK_SCREENS" ]]; then
+        size=25000
+    fi
+    head -c "$size" /dev/zero >"${!#}"
+elif [[ "$*" == "simctl shutdown "* ]]; then
+    echo restarted >>"$MOCK_BOOTED.restarts"
 else
     echo "Unexpected xcrun arguments: $*" >&2
     exit 1
@@ -383,7 +391,8 @@ run_phase() {
         MOCK_DESTINATION="$phase_dir/destination" MOCK_REPO="$repo_root" \
         MOCK_BOOT_CALL="$phase_dir/boot-call" MOCK_BOOTED="$phase_dir/booted" \
         MOCK_ACTION_LOG="$phase_dir/actions" MOCK_FAIL_PHASE="${fail_phase:-}" \
-        MOCK_FAIL_BOOT="${phase_fail_boot:-0}" \
+        MOCK_FAIL_BOOT="${phase_fail_boot:-0}" MOCK_STUCK_SCREENS="${stuck_screens:-}" \
+        CINEWISP_SCREEN_CHECK_INTERVAL=0 \
         CINEWISP_IOS_SIMULATOR_RUNTIME=com.apple.CoreSimulator.SimRuntime.iOS-27-2 \
         CINEWISP_UI_DERIVED_DATA="$phase_dir/build" \
         CINEWISP_UI_TEST_RESULTS_DIR="$phase_dir/results" GITHUB_STEP_SUMMARY="$phase_dir/summary" \
@@ -408,6 +417,19 @@ for phase_mode in ios-1 ios-2 ios-rest ipad tvos; do
         exit 1
     fi
     phase_fail_boot=0
+    stuck_screens=5
+    if run_phase prepare || [[ "$(wc -l <"$phase_dir/booted.restarts")" -ne 3 ]]; then
+        echo "$phase_mode: a simulator that never shows its home screen must fail preparation." >&2
+        exit 1
+    fi
+    rm "$phase_dir/booted.restarts"
+    stuck_screens=1
+    if ! run_phase prepare || [[ "$(wc -l <"$phase_dir/booted.restarts")" -ne 1 ]]; then
+        echo "$phase_mode: a simulator stuck on its startup screen must be started again." >&2
+        exit 1
+    fi
+    rm "$phase_dir/build/.cinewisp-ui-state"
+    stuck_screens=""
     platform=ios
     bundle=ios
     [[ "$phase_mode" == tvos ]] && platform=tvos && bundle=tvos
