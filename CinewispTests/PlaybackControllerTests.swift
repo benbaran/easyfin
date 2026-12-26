@@ -75,6 +75,140 @@ struct PlaybackControllerTests {
     }
 
     @Test
+    func startingOverIgnoresTheSavedPosition() async {
+        let item = Self.episode(1).copy(userData: UserData(playbackPositionTicks: 100_000_000, played: false))
+        let controller = makeController(server: mediaServer(), queue: [item], fromBeginning: true)
+        await controller.prepare()
+        #expect(controller.playbackPlan?.startTimeTicks == 0)
+        #expect(controller.currentPlaybackSeconds == 0)
+        controller.stop()
+    }
+
+    @Test
+    func asksWhetherSomeoneIsWatchingAfterSeveralUnattendedEpisodes() async {
+        let controller = makeController(server: endlessShow(), queue: [Self.episode(1)])
+        await controller.prepare()
+        for number in 1...PlaybackController.unattendedEpisodeLimit {
+            #expect(!controller.asksIfStillWatching)
+            #expect(await eventually { controller.nextEpisode?.id == "episode-\(number + 1)" })
+            await controller.playNextEpisode(isUnattended: true)
+        }
+        #expect(controller.asksIfStillWatching)
+
+        #expect(await eventually { controller.nextEpisode != nil })
+        await controller.playNextEpisode()
+        #expect(!controller.asksIfStillWatching)
+        controller.stop()
+    }
+
+    @Test
+    func touchingTheControlsShowsThatSomeoneIsWatching() async {
+        let controller = makeController(server: endlessShow(), queue: [Self.episode(1)])
+        await controller.prepare()
+        for number in 1...PlaybackController.unattendedEpisodeLimit {
+            #expect(await eventually { controller.nextEpisode?.id == "episode-\(number + 1)" })
+            await controller.playNextEpisode(isUnattended: true)
+        }
+        #expect(controller.asksIfStillWatching)
+        controller.skip(by: 10)
+        #expect(!controller.asksIfStillWatching)
+        controller.stop()
+    }
+
+    @Test
+    func theSleepTimerPausesAndStopsTheCountdown() async {
+        let controller = makeController(server: mediaServer(), queue: [Self.episode(1)], minute: .milliseconds(20))
+        await controller.prepare()
+        #expect(await eventually { controller.nextEpisode != nil })
+        endCurrentItem(of: controller)
+        #expect(await eventually { controller.autoplayEpisode != nil })
+        controller.setSleepTimer(.minutes(15))
+        #expect(controller.sleepTimer == .minutes(15))
+        #expect(await eventually { controller.sleepTimer == .off })
+        #expect(controller.autoplayEpisode == nil)
+        #expect(controller.player?.rate == 0)
+        #expect(!controller.isPlaying)
+        controller.stop()
+    }
+
+    @Test
+    func turningTheSleepTimerOffKeepsPlaying() async {
+        let controller = makeController(server: mediaServer(), queue: [Self.episode(1)], minute: .milliseconds(20))
+        await controller.prepare()
+        #expect(await eventually { controller.nextEpisode != nil })
+        endCurrentItem(of: controller)
+        #expect(await eventually { controller.autoplayEpisode != nil })
+        controller.setSleepTimer(.minutes(15))
+        controller.setSleepTimer(.off)
+        try? await Task.sleep(for: .milliseconds(600))
+        #expect(controller.autoplayEpisode != nil)
+        controller.stop()
+    }
+
+    @Test
+    func theSleepTimerStopsAVideoThatIsStillGettingReady() async {
+        let server = mediaServer(startDelay: 1)
+        let controller = makeController(server: server, queue: [Self.episode(1)], minute: .milliseconds(1))
+        let preparation = Task { await controller.prepare() }
+        #expect(await eventually { server.requestedPaths.contains("/Sessions/Playing") })
+        controller.setSleepTimer(.minutes(15))
+        await preparation.value
+        #expect(controller.sleepTimer == .off)
+        #expect(controller.player?.rate == 0)
+        #expect(!controller.isPlaying)
+        controller.stop()
+    }
+
+    @Test
+    func sleepingAtTheEndStartsNothingElse() async {
+        let show = makeController(server: mediaServer(), queue: [Self.episode(1)])
+        await show.prepare()
+        #expect(await eventually { show.nextEpisode != nil })
+        show.setSleepTimer(.endOfItem)
+        endCurrentItem(of: show)
+        #expect(await eventually { show.sleepTimer == .off })
+        #expect(show.autoplayEpisode == nil)
+        show.stop()
+
+        let songs = (1...2).map { Self.item("song-\($0)", type: "Audio") }
+        let music = makeController(server: mediaServer(), queue: songs)
+        await music.prepare()
+        music.setSleepTimer(.endOfItem)
+        endCurrentItem(of: music)
+        #expect(await eventually { music.sleepTimer == .off })
+        #expect(music.item.id == "song-1")
+        #expect(!music.isPlaying)
+        music.stop()
+    }
+
+    @Test
+    func repeatingAndShufflingMusic() async {
+        let songs = (1...3).map { Self.item("song-\($0)", type: "Audio") }
+        let controller = makeController(server: mediaServer(), queue: songs)
+        await controller.prepare()
+        controller.setRepeatMode(.one)
+        endCurrentItem(of: controller)
+        try? await Task.sleep(for: .milliseconds(200))
+        #expect(controller.item.id == "song-1")
+
+        controller.setRepeatMode(.all)
+        await controller.playMusicTrack(at: 2)
+        #expect(controller.canPlayNext)
+        endCurrentItem(of: controller)
+        #expect(await eventually { controller.item.id == "song-1" && !controller.isAdvancingPlaylist })
+
+        controller.setShuffled(true)
+        #expect(controller.item.id == "song-1")
+        #expect(Set(controller.playlist.map(\.id)) == Set(songs.map(\.id)))
+        await controller.playNext()
+        let playing = controller.item
+        controller.setShuffled(false)
+        #expect(controller.item == playing)
+        #expect(controller.playlist == songs)
+        controller.stop()
+    }
+
+    @Test
     func waitsForTheViewerWhenAutoplayIsOff() async {
         PlaybackPreferencesStore(defaults: defaults).update { $0.autoplaysNextEpisode = false }
         let controller = makeController(server: mediaServer(), queue: [Self.episode(1)])
@@ -188,18 +322,44 @@ struct PlaybackControllerTests {
         controller.stop()
     }
 
-    private func makeController(server: StubServer, queue: [JellyfinItem]) -> PlaybackController {
+    private func makeController(
+        server: StubServer,
+        queue: [JellyfinItem],
+        fromBeginning: Bool = false,
+        minute: Duration = .seconds(60)
+    ) -> PlaybackController {
         PlaybackController(
             client: server.client(for: StubServer.session(user: "ana")),
             item: queue[0],
             queue: queue,
+            fromBeginning: fromBeginning,
             preferencesStore: PlaybackPreferencesStore(defaults: defaults),
+            minute: minute,
             presentableMessage: { UserFacingError.message(for: $0) }
         )
     }
 
     private func endCurrentItem(of controller: PlaybackController) {
         NotificationCenter.default.post(name: .AVPlayerItemDidPlayToEndTime, object: controller.player?.currentItem)
+    }
+
+    /// Every episode is followed by another one.
+    private func endlessShow() -> StubServer {
+        let media = mediaServer()
+        return StubServer { request in
+            guard let url = request.url, url.path.hasSuffix("Episodes"),
+                  let start = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?
+                    .first(where: { $0.name == "startItemId" })?.value,
+                  let number = Int(start.dropFirst("episode-".count)) else {
+                return media.reply(request)
+            }
+            return .init(json: """
+            {"Items":[
+              {"Id":"\(start)","Name":"\(start)","Type":"Episode","SeriesId":"series"},
+              {"Id":"episode-\(number + 1)","Name":"Next","Type":"Episode","SeriesId":"series","RunTimeTicks":300000000}
+            ],"TotalRecordCount":2}
+            """)
+        }
     }
 
     private func mediaServer(startDelay: TimeInterval = 0) -> StubServer {

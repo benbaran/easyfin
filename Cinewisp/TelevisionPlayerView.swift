@@ -20,6 +20,7 @@ struct TelevisionPlayerView: UIViewControllerRepresentable {
         let subtitleAppearance: SubtitleAppearance
         let speed: Float
         let quality: VideoQuality
+        let sleepTimer: SleepTimer
         let skipSegment: PlaybackSegment?
         let nextEpisode: JellyfinItem?
     }
@@ -38,6 +39,7 @@ struct TelevisionPlayerView: UIViewControllerRepresentable {
             subtitleAppearance: controller.subtitleAppearance,
             speed: controller.playbackSpeed,
             quality: controller.videoQuality,
+            sleepTimer: controller.sleepTimer,
             skipSegment: controller.activeSkipSegment,
             nextEpisode: offersNextEpisode ? controller.nextEpisode : nil
         )
@@ -137,7 +139,7 @@ struct TelevisionPlayerView: UIViewControllerRepresentable {
                 }
             ))
         }
-        menus += [speeds, qualities]
+        menus += [speeds, qualities, sleepTimers]
         return menus
     }
 
@@ -182,6 +184,19 @@ struct TelevisionPlayerView: UIViewControllerRepresentable {
             children: VideoQuality.allCases.map { quality in
                 choice(quality.title, isSelected: quality == content.quality) {
                     Task { await controller.updateVideoQuality(quality) }
+                }
+            }
+        )
+    }
+
+    private var sleepTimers: UIMenu {
+        UIMenu(
+            title: "Sleep Timer",
+            image: UIImage(systemName: "moon.zzz"),
+            options: .singleSelection,
+            children: SleepTimer.choices.map { timer in
+                choice(timer.title(for: content.item), isSelected: timer == content.sleepTimer) {
+                    controller.setSleepTimer(timer)
                 }
             }
         )

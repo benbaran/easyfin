@@ -449,6 +449,7 @@ public final class JellyfinClient: @unchecked Sendable {
 
     public func itemPage(
         parentID: String? = nil,
+        personID: String? = nil,
         searchTerm: String? = nil,
         itemTypes: [String] = [],
         filters: LibraryFilters = .defaults,
@@ -470,6 +471,10 @@ public final class JellyfinClient: @unchecked Sendable {
         }
         if let searchTerm, !searchTerm.isEmpty {
             query["searchTerm"] = searchTerm
+            query["recursive"] = "true"
+        }
+        if let personID {
+            query["personIds"] = personID
             query["recursive"] = "true"
         }
         if !itemTypes.isEmpty {
@@ -643,6 +648,16 @@ public final class JellyfinClient: @unchecked Sendable {
         try await updateUserState(
             path: "UserFavoriteItems/\(itemID)",
             method: isFavorite ? "POST" : "DELETE"
+        )
+    }
+
+    /// Clears where playback stopped, which takes the item out of Continue Watching on every device.
+    /// The server has no other way to hide it.
+    public func forgetPosition(of itemID: String) async throws -> UserData {
+        try await mutation(
+            path: "UserItems/\(itemID)/UserData",
+            query: ["userId": session.userID],
+            body: PositionUpdate(positionTicks: 0)
         )
     }
 
@@ -935,9 +950,10 @@ public final class JellyfinClient: @unchecked Sendable {
 
     private func mutation<T: Decodable, Body: Encodable>(
         path: String,
+        query: [String: String] = [:],
         body: Body
     ) async throws -> T {
-        var request = authenticatedRequest(path: path, query: [:])
+        var request = authenticatedRequest(path: path, query: query)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONEncoder().encode(body)
@@ -1183,6 +1199,15 @@ public final class JellyfinClient: @unchecked Sendable {
         }
     }
 
+    private struct PositionUpdate: Encodable {
+        let positionTicks: Int64
+
+        func encode(to encoder: Encoder) throws {
+            var container = encoder.container(keyedBy: PositionKeys.self)
+            try container.encode(positionTicks, forKey: .positionTicks)
+        }
+    }
+
     private struct UpdatePlaylistRequest: Encodable {
         let name: String
 
@@ -1199,6 +1224,10 @@ public final class JellyfinClient: @unchecked Sendable {
             let container = try decoder.container(keyedBy: PlaylistCreationKeys.self)
             id = try container.decode(String.self, forKey: .id)
         }
+    }
+
+    private enum PositionKeys: String, CodingKey {
+        case positionTicks = "PlaybackPositionTicks"
     }
 
     private enum CreatePlaylistKeys: String, CodingKey {

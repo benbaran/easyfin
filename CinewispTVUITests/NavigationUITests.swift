@@ -134,7 +134,7 @@ final class NavigationUITests: XCTestCase {
         }
         XCTAssertTrue(subtitles.exists)
         XCTAssertTrue(control("The Great Adventure").exists)
-        for name in ["Subtitles", "Audio", "Playback Speed", "Video Quality"] {
+        for name in ["Subtitles", "Audio", "Playback Speed", "Video Quality", "Sleep Timer"] {
             XCTAssertTrue(control(name).exists, "\(name) should be in the playback bar")
         }
         let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
@@ -153,6 +153,47 @@ final class NavigationUITests: XCTestCase {
             object: resume
         )
         XCTAssertEqual(XCTWaiter.wait(for: [restored], timeout: 5), .completed)
+    }
+
+    @MainActor
+    func testHoldingAPictureOpensItsMenuWithRemote() {
+        continueAfterFailure = false
+        let app = launchSignedInApp()
+        let movie = app.buttons["continue-watching-demo-movie"]
+        XCTAssertTrue(movie.appears(within: 10))
+        focusHomeTab(in: app)
+        moveDownUntilFocused(movie)
+        XCUIRemote.shared.press(.select, forDuration: 1.5)
+        let details = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Show Details'")).firstMatch
+        XCTAssertTrue(details.appears(within: 5))
+        let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+        // The menu begins with Resume, then Start from Beginning.
+        XCUIRemote.shared.press(.down)
+        XCUIRemote.shared.press(.down)
+        XCUIRemote.shared.press(.select)
+
+        XCTAssertTrue(app.buttons["startOverButton"].appears(within: 10))
+        assertFocused(app.buttons["Resume"])
+        let actor = app.buttons["person-demo-person-1"]
+        // The highlight moves to whichever card is closest, which can be the second one.
+        let director = app.buttons["person-demo-person-2"]
+        for _ in 0..<6 where !actor.hasFocus && !director.hasFocus {
+            XCUIRemote.shared.press(.down)
+            waitBriefly(for: director)
+        }
+        if director.hasFocus {
+            XCUIRemote.shared.press(.left)
+        }
+        assertFocused(actor)
+        XCUIRemote.shared.press(.select)
+        let title = app.buttons["person-title-demo-movie"]
+        XCTAssertTrue(title.appears(within: 10))
+        assertFocused(title)
+        XCUIRemote.shared.press(.menu)
+        XCTAssertTrue(actor.appears(within: 5))
+        assertFocused(actor)
     }
 
     @MainActor
@@ -321,6 +362,9 @@ final class NavigationUITests: XCTestCase {
         XCTAssertEqual(playing.label, "First Light")
         let pause = app.buttons["music-play-pause"]
         assertFocused(pause)
+        let start = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        start.lifetime = .keepAlways
+        add(start)
         XCUIRemote.shared.press(.playPause)
         XCTAssertTrue(pause.label.contains("Play"))
         XCUIRemote.shared.press(.playPause)
@@ -330,6 +374,18 @@ final class NavigationUITests: XCTestCase {
         assertFocused(next)
         XCUIRemote.shared.press(.select)
         XCTAssertEqual(playing.label, "Open Sky")
+        let shuffle = app.buttons["music-shuffle"]
+        for _ in 0..<3 where !shuffle.hasFocus {
+            // The highlight moves to whichever option is closest.
+            XCUIRemote.shared.press(app.buttons["music-play-pause"].hasFocus || next.hasFocus ? .down : .left)
+            waitBriefly(for: shuffle)
+        }
+        assertFocused(shuffle)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.staticTexts["Shuffle: On"].appears(within: 5) || shuffle.label.contains("On"))
+        let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
         XCUIRemote.shared.press(.menu)
         XCTAssertTrue(playAll.appears(within: 5))
         assertFocused(playAllCell)

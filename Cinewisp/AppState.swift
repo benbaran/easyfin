@@ -19,6 +19,7 @@ final class AppState {
     let account: AccountModel
     let playlists: PlaylistsModel
     let home: HomeModel
+    let actions: ItemActions
     /// What's playing now. Music continues here after its screen closes.
     private(set) var playback: PlaybackController?
     private(set) var isPlayerPresented = false
@@ -38,10 +39,12 @@ final class AppState {
         )
         playlists = PlaylistsModel(account: account)
         home = HomeModel(account: account, playlists: playlists)
+        actions = ItemActions(account: account, home: home)
         account.onChange = { [weak self] in
             self?.stopPlayback()
             self?.home.clear()
             self?.playlists.clear()
+            self?.actions.clear()
         }
     }
 
@@ -105,13 +108,24 @@ final class AppState {
         }
     }
 
-    func play(_ item: JellyfinItem, queue: [JellyfinItem] = []) {
+    /// - Parameters:
+    ///   - queue: Everything to play, including the item. Empty plays only the item.
+    ///   - fromBeginning: Ignores where someone stopped last time.
+    ///   - isShuffled: Mixes up what follows the item.
+    func play(
+        _ item: JellyfinItem,
+        queue: [JellyfinItem] = [],
+        fromBeginning: Bool = false,
+        isShuffled: Bool = false
+    ) {
         guard let client else { return }
         playback?.stop()
         playback = PlaybackController(
             client: client,
             item: item,
             queue: queue,
+            fromBeginning: fromBeginning,
+            isShuffled: isShuffled,
             presentableMessage: { [weak self] in self?.account.presentableMessage(for: $0) }
         )
         isPlayerPresented = true
@@ -132,8 +146,16 @@ final class AppState {
 #if os(iOS)
         if let playback, playback.isMusic, playback.errorMessage == nil { return }
 #endif
+        let watched = playback
         stopPlayback()
-        Task { await home.loadProgress() }
+        Task {
+            // Asking sooner would show where the previous visit stopped.
+            await watched?.stopReport?.value
+            await home.loadProgress()
+            if let watched, !watched.isMusic {
+                await actions.refresh(watched.item)
+            }
+        }
     }
 
     func stopPlayback() {

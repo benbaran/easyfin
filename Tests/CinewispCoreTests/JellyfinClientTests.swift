@@ -103,6 +103,37 @@ struct JellyfinClientTests {
     }
 
     @Test
+    func forgetsWherePlaybackStopped() async throws {
+        URLProtocolStub.handler = { request in
+            #expect(request.url?.path == "/UserItems/film/UserData")
+            #expect(request.url?.query() == "userId=user-id")
+            #expect(request.httpMethod == "POST")
+            let body = try #require(request.bodyData())
+            // Anything else in the request would change it too, such as whether this is a favorite.
+            #expect(try JSONSerialization.jsonObject(with: body) as? [String: Int] == ["PlaybackPositionTicks": 0])
+            return response(to: request, json: #"{"PlaybackPositionTicks":0,"Played":false,"IsFavorite":true}"#)
+        }
+        defer { URLProtocolStub.handler = nil }
+        let result = try await JellyfinClient(session: session(), urlSession: stubbedURLSession()).forgetPosition(of: "film")
+        #expect(result == UserData(playbackPositionTicks: 0, played: false, isFavorite: true))
+    }
+
+    @Test
+    func findsEverythingWithAPerson() async throws {
+        URLProtocolStub.handler = { request in
+            let query = request.url?.query() ?? ""
+            #expect(request.url?.path == "/Items")
+            #expect(query.contains("personIds=person"))
+            #expect(query.contains("recursive=true"))
+            #expect(query.contains("includeItemTypes=Movie"))
+            return response(to: request, json: #"{"Items":[{"Id":"film","Name":"Film"}],"TotalRecordCount":1}"#)
+        }
+        defer { URLProtocolStub.handler = nil }
+        let page = try await JellyfinClient(session: session(), urlSession: stubbedURLSession()).itemPage(personID: "person", itemTypes: ["Movie"])
+        #expect(page.items.map(\.id) == ["film"])
+    }
+
+    @Test
     func mapsRejectedCredentialsToActionableSignInError() async {
         URLProtocolStub.handler = { request in
             response(to: request, status: 400)

@@ -127,7 +127,7 @@ struct MusicListView: View {
                 List {
                     if case .songs = category {
                         Button {
-                            play(pager.items[0])
+                            playAll()
                         } label: {
                             if isPreparingQueue {
                                 ProgressView("Getting your songs ready…")
@@ -137,9 +137,19 @@ struct MusicListView: View {
                         }
                         .disabled(isPreparingQueue)
                         .accessibilityIdentifier("music-play-all")
+                        if pager.items.count > 1 {
+                            Button {
+                                playAll(isShuffled: true)
+                            } label: {
+                                Label("Shuffle", systemImage: "shuffle")
+                            }
+                            .disabled(isPreparingQueue)
+                            .accessibilityIdentifier("music-shuffle-all")
+                        }
                     }
                     ForEach(pager.items) { item in
                         musicRow(item)
+                            .itemMenu(item)
                             .loadsMore(from: pager, after: item, appState: appState)
                     }
                     PageFooter(pager: pager)
@@ -147,6 +157,7 @@ struct MusicListView: View {
                 .alignedRows()
             }
         }
+        .updates(pager, from: appState.actions)
         .screenTitle(title)
         .task { await load() }
     }
@@ -205,14 +216,26 @@ struct MusicListView: View {
         return AnyShape(RoundedRectangle(cornerRadius: Style.cornerRadius))
     }
 
-    /// Loads the rest of a long list first, so the queue includes every song.
     private func play(_ item: JellyfinItem) {
+        prepareQueue { appState.play(item, queue: $0) }
+    }
+
+    private func playAll(isShuffled: Bool = false) {
+        prepareQueue { songs in
+            // A shuffle that always began with the same song wouldn't feel like one.
+            guard let first = isShuffled ? songs.randomElement() : songs.first else { return }
+            appState.play(first, queue: songs, isShuffled: isShuffled)
+        }
+    }
+
+    /// Loads the rest of a long list first, so the queue includes every song.
+    private func prepareQueue(_ start: @escaping @MainActor ([JellyfinItem]) -> Void) {
         guard !isPreparingQueue else { return }
         isPreparingQueue = true
         Task {
             await pager.loadAll(appState: appState)
             isPreparingQueue = false
-            appState.play(item, queue: pager.items)
+            start(pager.items)
         }
     }
 

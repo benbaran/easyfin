@@ -20,6 +20,10 @@ public struct ItemPages: Equatable, Sendable {
         hasMore = !page.items.isEmpty && nextIndex < page.totalRecordCount
     }
 
+    public mutating func apply(_ change: ItemChange) {
+        items = items.applying(change)
+    }
+
     public func shouldLoadMore(whenShowing item: JellyfinItem) -> Bool {
         hasMore && items.suffix(Self.loadAheadCount).contains { $0.id == item.id }
     }

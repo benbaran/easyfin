@@ -78,12 +78,13 @@ enum ArtworkContentMode {
 
 struct HomeView: View {
     @Environment(AppState.self) private var appState
+    @State private var path = NavigationPath()
 #if os(tvOS)
     @FocusState private var focusedCardID: String?
 #endif
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             Group {
                 if appState.home.libraries.isEmpty, let error = appState.home.librariesErrorMessage {
                     PrimaryErrorView(
@@ -113,7 +114,11 @@ struct HomeView: View {
                             if !appState.home.resumeItems.isEmpty {
                                 CardRow(title: "Continue Watching") {
                                     ForEach(appState.home.resumeItems) { item in
-                                        playCard(item, identifier: "continue-watching-\(item.id)", showsProgress: true)
+                                        playCard(
+                                            item,
+                                            identifier: "continue-watching-\(item.id)",
+                                            isInContinueWatching: true
+                                        )
                                     }
                                 }
                             }
@@ -201,6 +206,7 @@ struct HomeView: View {
                         MediaCard(item: item, client: appState.client, shape: .recent)
                     }
                     .cardButton()
+                    .itemMenu(item)
                     .accessibilityIdentifier(identifier)
 #if os(tvOS)
                     .focused($focusedCardID, equals: identifier)
@@ -214,14 +220,17 @@ struct HomeView: View {
         _ item: JellyfinItem,
         identifier: String,
         shape: MediaCard.Shape = .wide,
-        showsProgress: Bool = false
+        isInContinueWatching: Bool = false
     ) -> some View {
         Button {
             appState.play(item)
         } label: {
-            MediaCard(item: item, client: appState.client, shape: shape, showsProgress: showsProgress)
+            MediaCard(item: item, client: appState.client, shape: shape, showsProgress: isInContinueWatching)
         }
         .cardButton()
+        .itemMenu(item, isInContinueWatching: isInContinueWatching) {
+            path.append(item)
+        }
         .accessibilityIdentifier(identifier)
 #if os(tvOS)
         .focused($focusedCardID, equals: identifier)
@@ -277,6 +286,7 @@ struct ItemListView: View {
                                 MediaCard(item: item, client: appState.client, fillsWidth: true)
                             }
                             .cardButton()
+                            .itemMenu(item)
                             .loadsMore(from: pager, after: item, appState: appState)
                         }
                     }
@@ -308,6 +318,7 @@ struct ItemListView: View {
             await filterLoad
             await itemLoad
         }
+        .updates(pager, from: appState.actions)
         .cinewispNavigationDestination()
     }
 

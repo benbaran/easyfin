@@ -23,6 +23,9 @@ The app, Xcode project, targets, schemes, and `CinewispCore` module use Cinewisp
 - Home shows your libraries, what to continue, and what's new in each library
 - Recently Added opens shows to their seasons and episodes while playable titles start directly
 - Item details keep Play or Resume prominent, with watched, favorite, and playlist actions under More
+- Press and hold any title's picture to start over, mark it watched, favorite it, add it to a playlist, or remove it from Continue Watching
+- Open an actor or director to see everything else they're in
+- A sleep timer, an "Are you still watching?" question after several episodes, and shuffle and repeat for music
 - Shared implementation with platform-specific iOS and tvOS presentation
 
 ## Requirements

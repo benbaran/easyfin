@@ -30,6 +30,9 @@ protocol SampleContent: AnyObject {
     func similarItems(to item: JellyfinItem) -> [JellyfinItem]
     func itemPage(parentID: String?, filters: LibraryFilters, startIndex: Int, limit: Int) -> ItemsResponse
     func musicPage(_ category: MusicCategory, startIndex: Int, limit: Int) -> ItemsResponse
+    func titles(with person: JellyfinPerson, group: SearchGroup, startIndex: Int, limit: Int) -> ItemsResponse
+    /// Remembers something that was marked, until the app closes.
+    func update(_ userData: UserData, for item: JellyfinItem)
     func search(_ term: String, group: SearchGroup, startIndex: Int, limit: Int) -> ItemsResponse
 
     // Playlists
@@ -46,6 +49,8 @@ protocol SampleContent: AnyObject {
     var playbackContext: PlaybackContext { get }
     /// Whether playback should fail once, so recovery can be tested.
     var failsPlaybackAfterSeeking: Bool { get }
+    /// How many episodes start by themselves before asking whether anyone is still watching.
+    var unattendedEpisodeLimit: Int { get }
     func nextEpisode(after item: JellyfinItem) -> JellyfinItem?
     /// Something for the system's own player to play, where the app uses it.
     func playerItem(for item: JellyfinItem) -> AVPlayerItem?
