@@ -1252,13 +1252,13 @@ struct JellyfinClientTests {
     }
 
     @Test(arguments: [
-        SubtitleChoice(requested: nil, serverDefault: nil, codecs: ["hevc,h264"]),
-        SubtitleChoice(requested: -1, serverDefault: 3, codecs: ["hevc,h264"]),
-        SubtitleChoice(requested: 3, serverDefault: nil, codecs: ["hevc,h264"], isCorrected: true),
-        SubtitleChoice(requested: nil, serverDefault: 3, codecs: ["hevc,h264"], isCorrected: true),
-        SubtitleChoice(usesServerPlaylists: true, requested: nil, serverDefault: nil, codecs: ["hevc,h264"]),
+        SubtitleChoice(requested: nil, serverDefault: nil, codecs: [DeviceScreen.current.streamedCodecs]),
+        SubtitleChoice(requested: -1, serverDefault: 3, codecs: [DeviceScreen.current.streamedCodecs]),
+        SubtitleChoice(requested: 3, serverDefault: nil, codecs: [DeviceScreen.current.streamedCodecs], isCorrected: true),
+        SubtitleChoice(requested: nil, serverDefault: 3, codecs: [DeviceScreen.current.streamedCodecs], isCorrected: true),
+        SubtitleChoice(usesServerPlaylists: true, requested: nil, serverDefault: nil, codecs: [DeviceScreen.current.streamedCodecs]),
         SubtitleChoice(usesServerPlaylists: true, requested: 3, serverDefault: nil, codecs: ["h264"]),
-        SubtitleChoice(usesServerPlaylists: true, requested: nil, serverDefault: 3, codecs: ["hevc,h264", "h264"])
+        SubtitleChoice(usesServerPlaylists: true, requested: nil, serverDefault: 3, codecs: [DeviceScreen.current.streamedCodecs, "h264"])
     ])
     fileprivate func subtitlesOnlyChangeTheVideoWhenTheServerMustTimeThem(_ choice: SubtitleChoice) async throws {
         let requestedCodecs = LockedValue<[String]>([])

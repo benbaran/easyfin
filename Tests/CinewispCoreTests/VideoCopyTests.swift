@@ -40,6 +40,10 @@ struct VideoCopyTests {
         #expect(try playing([converted, copy("small", height: 480, plays: true), repackaged]) == "large")
         #expect(try playing([converted, copy("medium", height: 1_080, reasons: "ContainerBitrateExceedsLimit")]) == "medium")
 
+        // Another label for the same picture is only corrected.
+        let relabeled = copy("label", height: 2_160, reasons: "VideoCodecTagNotSupported")
+        #expect(try playing([relabeled, repackaged]) == "label")
+
         // The same picture is simplest as the original file.
         #expect(try playing([repackaged, copy("ready", height: 1_080, plays: true)]) == "ready")
     }

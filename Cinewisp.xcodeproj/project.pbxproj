@@ -53,6 +53,7 @@
 		10000000000000000000000C /* Sources/CinewispCore/CredentialStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000000C /* Sources/CinewispCore/CredentialStore.swift */; };
 		1000000000000000000000B4 /* Sources/CinewispCore/SubtitlePlaylist.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000B4 /* Sources/CinewispCore/SubtitlePlaylist.swift */; };
 		1000000000000000000000B6 /* Sources/CinewispCore/SubtitleMatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000B6 /* Sources/CinewispCore/SubtitleMatch.swift */; };
+		1000000000000000000000C4 /* Sources/CinewispCore/DeviceProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000C4 /* Sources/CinewispCore/DeviceProfile.swift */; };
 		1000000000000000000000BB /* Sources/CinewispCore/Downloads.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000BB /* Sources/CinewispCore/Downloads.swift */; };
 		1000000000000000000000BC /* Sources/CinewispCore/DownloadRequests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000BC /* Sources/CinewispCore/DownloadRequests.swift */; };
 		1000000000000000000000BD /* Sources/CinewispCore/SubtitleCues.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000BD /* Sources/CinewispCore/SubtitleCues.swift */; };
@@ -130,6 +131,7 @@
 		11000000000000000000000C /* Sources/CinewispCore/CredentialStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000000C /* Sources/CinewispCore/CredentialStore.swift */; };
 		1100000000000000000000B4 /* Sources/CinewispCore/SubtitlePlaylist.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000B4 /* Sources/CinewispCore/SubtitlePlaylist.swift */; };
 		1100000000000000000000B6 /* Sources/CinewispCore/SubtitleMatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000B6 /* Sources/CinewispCore/SubtitleMatch.swift */; };
+		1100000000000000000000C4 /* Sources/CinewispCore/DeviceProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000C4 /* Sources/CinewispCore/DeviceProfile.swift */; };
 		1100000000000000000000BB /* Sources/CinewispCore/Downloads.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000BB /* Sources/CinewispCore/Downloads.swift */; };
 		1100000000000000000000BC /* Sources/CinewispCore/DownloadRequests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000BC /* Sources/CinewispCore/DownloadRequests.swift */; };
 		1100000000000000000000BD /* Sources/CinewispCore/SubtitleCues.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000BD /* Sources/CinewispCore/SubtitleCues.swift */; };
@@ -267,6 +269,7 @@
 		20000000000000000000000C /* Sources/CinewispCore/CredentialStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CinewispCore/CredentialStore.swift; sourceTree = SOURCE_ROOT; };
 		2000000000000000000000B4 /* Sources/CinewispCore/SubtitlePlaylist.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CinewispCore/SubtitlePlaylist.swift; sourceTree = SOURCE_ROOT; };
 		2000000000000000000000B6 /* Sources/CinewispCore/SubtitleMatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CinewispCore/SubtitleMatch.swift; sourceTree = SOURCE_ROOT; };
+		2000000000000000000000C4 /* Sources/CinewispCore/DeviceProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CinewispCore/DeviceProfile.swift; sourceTree = SOURCE_ROOT; };
 		2000000000000000000000BB /* Sources/CinewispCore/Downloads.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CinewispCore/Downloads.swift; sourceTree = SOURCE_ROOT; };
 		2000000000000000000000BC /* Sources/CinewispCore/DownloadRequests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CinewispCore/DownloadRequests.swift; sourceTree = SOURCE_ROOT; };
 		2000000000000000000000BD /* Sources/CinewispCore/SubtitleCues.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CinewispCore/SubtitleCues.swift; sourceTree = SOURCE_ROOT; };
@@ -451,6 +454,7 @@
 				20000000000000000000000C /* Sources/CinewispCore/CredentialStore.swift */,
 				2000000000000000000000B4 /* Sources/CinewispCore/SubtitlePlaylist.swift */,
 				2000000000000000000000B6 /* Sources/CinewispCore/SubtitleMatch.swift */,
+				2000000000000000000000C4 /* Sources/CinewispCore/DeviceProfile.swift */,
 				2000000000000000000000BB /* Sources/CinewispCore/Downloads.swift */,
 				2000000000000000000000BC /* Sources/CinewispCore/DownloadRequests.swift */,
 				2000000000000000000000BD /* Sources/CinewispCore/SubtitleCues.swift */,
@@ -773,6 +777,7 @@
 				10000000000000000000000C /* Sources/CinewispCore/CredentialStore.swift in Sources */,
 				1000000000000000000000B4 /* Sources/CinewispCore/SubtitlePlaylist.swift in Sources */,
 				1000000000000000000000B6 /* Sources/CinewispCore/SubtitleMatch.swift in Sources */,
+				1000000000000000000000C4 /* Sources/CinewispCore/DeviceProfile.swift in Sources */,
 				1000000000000000000000BB /* Sources/CinewispCore/Downloads.swift in Sources */,
 				1000000000000000000000BC /* Sources/CinewispCore/DownloadRequests.swift in Sources */,
 				1000000000000000000000BD /* Sources/CinewispCore/SubtitleCues.swift in Sources */,
@@ -857,6 +862,7 @@
 				11000000000000000000000C /* Sources/CinewispCore/CredentialStore.swift in Sources */,
 				1100000000000000000000B4 /* Sources/CinewispCore/SubtitlePlaylist.swift in Sources */,
 				1100000000000000000000B6 /* Sources/CinewispCore/SubtitleMatch.swift in Sources */,
+				1100000000000000000000C4 /* Sources/CinewispCore/DeviceProfile.swift in Sources */,
 				1100000000000000000000BB /* Sources/CinewispCore/Downloads.swift in Sources */,
 				1100000000000000000000BC /* Sources/CinewispCore/DownloadRequests.swift in Sources */,
 				1100000000000000000000BD /* Sources/CinewispCore/SubtitleCues.swift in Sources */,

@@ -166,7 +166,7 @@ extension MediaSourceInfo {
         let repackaging: Set = ["ContainerNotSupported", "AudioCodecNotSupported", "AudioChannelsNotSupported",
                                 "AudioProfileNotSupported", "AudioSampleRateNotSupported", "AudioBitDepthNotSupported",
                                 "AudioBitrateNotSupported", "AudioIsExternal", "SecondaryAudioNotSupported",
-                                "StreamCountExceedsLimit", "DirectPlayError"]
+                                "StreamCountExceedsLimit", "DirectPlayError", "VideoCodecTagNotSupported"]
         return !reasons.split(separator: ",").allSatisfy { repackaging.contains(String($0)) }
     }
 }
