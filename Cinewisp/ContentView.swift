@@ -91,6 +91,7 @@ struct ContentView: View {
             }
         }
         .systemMiniPlayer(for: appState)
+        .keepsStatusBarClear()
         .itemActionPrompts(for: appState.actions)
 #if os(iOS)
         .popup(item: $deviceToApprove) { ApproveDeviceView(code: $0.id) }

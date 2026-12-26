@@ -698,6 +698,34 @@ extension View {
 #endif
     }
 
+    /// Pictures and lists fade out below the time, the battery, and the Dynamic Island instead of running into them.
+    /// Belongs on the outermost view, where the safe area is only what the device itself takes.
+    @ViewBuilder
+    func keepsStatusBarClear() -> some View {
+#if os(iOS)
+        overlay {
+            GeometryReader { screen in
+                let height = screen.safeAreaInsets.top
+                Rectangle()
+                    .fill(.ultraThinMaterial)
+                    .mask {
+                        LinearGradient(
+                            stops: [.init(color: .black, location: 0.75), .init(color: .clear, location: 1)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    }
+                    .frame(height: height)
+                    .offset(y: -height)
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+#else
+        self
+#endif
+    }
+
     /// Names a main screen for its Back button and VoiceOver, and adds the Profile button. The tab bar already
     /// shows the name, so it isn't repeated at the top.
     @ViewBuilder

@@ -33,6 +33,7 @@ This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, a
 - [x] Continue after a phone call, a restart of the server, and a restart of the system's player.
 - [x] Leave a slow conversion alone instead of starting it over, and play what has arrived after 20 seconds, which the system otherwise holds back.
 - [x] Play a real video over a real connection in the tests, with more than thirty kinds of trouble: refusals, silence, slow or cut-off answers, damaged or missing parts, failed conversions, and restarts.
+- [x] Keep pictures and lists from running into the time, the battery, and the Dynamic Island on iPhone and iPad.
 - [ ] Check the waiting messages on a physical iPhone and Apple TV with a slow server, a phone call, and Wi-Fi turned off during a video.
 - [x] Add audio track selection.
 - [x] Add subtitle track selection, including external and embedded subtitles.
