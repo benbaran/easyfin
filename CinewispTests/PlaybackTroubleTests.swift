@@ -274,6 +274,14 @@ private final class Theater {
     /// Waits pass faster than for people, but never so fast that a healthy video counts as stuck.
     static let second = Duration.milliseconds(isSmallComputer ? 250 : 100)
     private static var freeSeats = isSmallComputer ? 1 : 6
+    /// The system's player can take a long time to start for the first time, which would look like trouble.
+    private static let warmUp = Task { @MainActor in
+        for _ in 0..<5 {
+            guard let theater = try? await Theater(.init("first video", .file) { _ in .none }, isWarmUp: true) else { return }
+            defer { theater.close() }
+            if await eventually({ theater.controller.hasPlayed }) { return }
+        }
+    }
 
     let controller: PlaybackController
     let media: VideoServer
@@ -292,8 +300,12 @@ private final class Theater {
         _ situation: PlaybackTroubleTests.Situation,
         canConvert: Bool = true,
         answersOtherQuestions: Bool = true,
-        isOffline: Bool = false
+        isOffline: Bool = false,
+        isWarmUp: Bool = false
     ) async throws {
+        if !isWarmUp {
+            await Self.warmUp.value
+        }
         let video = try await TestVideo.shared.value
         let media = try await VideoServer(video: video, trouble: situation.trouble)
         let converter = try await VideoServer(video: video)

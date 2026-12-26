@@ -42,6 +42,7 @@ fi
 run_ios() {
     # Recorded durations balance these groups. Everything not listed, including new tests, runs in ios-rest.
     local -a group_1=(
+        CinewispTests/PlaybackTroubleTests
         CinewispUITests/ConnectionUITests
         CinewispUITests/ProfileUITests/testCancellingProfileSetupKeepsCurrentProfileDuringQuickConnect
     )
