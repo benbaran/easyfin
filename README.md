@@ -25,6 +25,7 @@ The app, Xcode project, targets, schemes, and `CinewispCore` module use Cinewisp
 - Title pages have one clear Play or Resume button, with watched, favorite, and playlist actions below it
 - Press and hold any title's picture to start over, mark it watched, favorite it, add it to a playlist, or remove it from Continue Watching
 - Open an actor or director to see everything else they're in
+- Ask Siri to continue watching, find titles in Spotlight, start the highlighted title with the Apple TV remote's Play button, and tap twice to skip on iPhone and iPad
 - A sleep timer, an "Are you still watching?" question after several episodes, and shuffle and repeat for music
 - Shared implementation with platform-specific iOS and tvOS presentation
 

@@ -638,6 +638,20 @@ func isPresent<Value>(_ value: Binding<Value?>) -> Binding<Bool> {
 }
 
 extension View {
+    /// Continues a large picture behind the bar at the side of a folding iPhone, instead of leaving a white strip.
+    @ViewBuilder
+    func continuesBehindSideBar() -> some View {
+#if compiler(>=6.2)
+        if #available(iOS 26.0, tvOS 26.0, *) {
+            backgroundExtensionEffect()
+        } else {
+            self
+        }
+#else
+        self
+#endif
+    }
+
     /// Something to choose or read before going back to this screen. Apple TV would squeeze a sheet into a small box,
     /// so it uses the whole screen there.
     func popup(

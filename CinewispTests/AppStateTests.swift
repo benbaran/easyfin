@@ -42,6 +42,50 @@ struct AppStateTests {
     }
 
     @Test
+    func siriAndSpotlightFindPlayAndShowTitles() async throws {
+        try store.save(StubServer.session(user: "ana"))
+        let appState = try makeAppState(server: StubServer { request in
+            let path = request.url?.path ?? ""
+            let query = request.url?.query() ?? ""
+            if path == "/Items" {
+                return .init(json: query.contains("includeItemTypes=Movie")
+                    ? StubServer.items(["film"]) : query.contains("includeItemTypes=Series")
+                    ? StubServer.items(["show"], type: "Series") : StubServer.items([]))
+            }
+            if path == "/Items/show" {
+                return .init(json: #"{"Id":"show","Name":"Show","Type":"Series"}"#)
+            }
+            if path == "/Items/film" {
+                return .init(json: #"{"Id":"film","Name":"Film","Type":"Movie"}"#)
+            }
+            if path.hasSuffix("NextUp") {
+                return .init(json: StubServer.items(["episode"], type: "Episode"))
+            }
+            if path.hasPrefix("/Items/") {
+                return .init(status: 404)
+            }
+            return .init(json: StubServer.items([]))
+        })
+        #expect(try await appState.titles(named: "sho").map(\.id) == ["film", "show"])
+
+        await appState.showTitle(id: "film")
+        #expect(appState.titleToShow?.id == "film")
+        #expect(appState.playback == nil)
+
+        // A show starts with the episode that comes next.
+        await appState.playTitle(id: "show")
+        #expect(await eventually { appState.playback?.item.id == "episode" })
+        appState.closePlayer()
+
+        await appState.playTitle(id: "deleted")
+        #expect(appState.account.errorMessage != nil)
+
+        await appState.continueWatching()
+        #expect(appState.playback?.item.id == "episode")
+        appState.closePlayer()
+    }
+
+    @Test
     func homeShowsWhatIsNewInEachLibrary() async throws {
         try store.save(StubServer.session(user: "ana"))
         let appState = try makeAppState(server: StubServer { request in

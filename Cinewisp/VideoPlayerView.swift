@@ -12,10 +12,12 @@ struct VideoPlayerView: View {
     /// Counts presses, so each one gives the viewer more time before the controls step aside.
     @State private var presses = 0
     @State private var isWide = false
+    @State private var lastTap: (side: Double, time: Date)?
     let controller: PlaybackController
     let close: () -> Void
 
     private static let skipSeconds = 10.0
+    private static let doubleTapInterval = 0.35
 
     var body: some View {
         ZStack {
@@ -25,13 +27,14 @@ struct VideoPlayerView: View {
                 shade.ignoresSafeArea()
             }
             // Behind the controls, so it only receives taps that miss them.
-            Color.clear
-                .contentShape(Rectangle())
-                .ignoresSafeArea()
-                .onTapGesture {
-                    showsControls.toggle()
-                }
-                .accessibilityHidden(true)
+            GeometryReader { geometry in
+                Color.clear
+                    .contentShape(Rectangle())
+                    .gesture(SpatialTapGesture().onEnded { tapped(at: $0.location.x / max(geometry.size.width, 1)) })
+            }
+            .environment(\.layoutDirection, .leftToRight)
+            .ignoresSafeArea()
+            .accessibilityHidden(true)
             if scrubSeconds == nil, controller.autoplayEpisode == nil {
                 mainControls
             }
@@ -72,6 +75,23 @@ struct VideoPlayerView: View {
             guard !Task.isCancelled else { return }
             showsControls = false
         }
+    }
+
+    /// One tap shows or hides the controls right away. Another on the same side of the picture skips, and so does
+    /// each one after that.
+    /// - Parameter position: Where the tap was, from 0 on the left to 1 on the right.
+    private func tapped(at position: Double) {
+        let side: Double = position < 0.35 ? -1 : position > 0.65 ? 1 : 0
+        let isRepeated = lastTap.map { $0.side == side && Date().timeIntervalSince($0.time) < Self.doubleTapInterval } ?? false
+        lastTap = (side, Date())
+        guard isRepeated, side != 0, controller.autoplayEpisode == nil else {
+            showsControls.toggle()
+            return
+        }
+        // The timeline shows how far the video moved.
+        showsControls = true
+        presses += 1
+        controller.skip(by: side * Self.skipSeconds)
     }
 
     private struct HidingConditions: Equatable {

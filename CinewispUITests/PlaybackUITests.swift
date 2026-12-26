@@ -225,6 +225,21 @@ final class PlaybackUITests: UITestCase {
     }
 
     @MainActor
+    func testTappingTwiceBesideThePictureSkips() {
+        continueAfterFailure = false
+        let app = launchApp(signedIn: true)
+        openSampleMovie(in: app)
+        let elapsed = app.staticTexts["elapsedTime"]
+        XCTAssertEqual(elapsed.label, "6:00")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.3)).doubleTap()
+        XCTAssertTrue(elapsed.waitForLabel("6:10"))
+        // Skipping shows the timeline.
+        XCTAssertTrue(app.buttons["playPauseButton"].exists)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.3)).doubleTap()
+        XCTAssertTrue(elapsed.waitForLabel("6:00"))
+    }
+
+    @MainActor
     func testSubtitlesAndAudioAreOneTapAway() {
         continueAfterFailure = false
         let app = launchApp(signedIn: true)
@@ -453,5 +468,13 @@ final class PlaybackUITests: UITestCase {
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.lifetime = .keepAlways
         add(screenshot)
+    }
+}
+
+private extension XCUIElement {
+    @MainActor
+    func waitForLabel(_ label: String) -> Bool {
+        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", label), object: self)
+        return XCTWaiter.wait(for: [expectation], timeout: 5) == .completed
     }
 }

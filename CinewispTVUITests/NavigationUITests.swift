@@ -121,18 +121,7 @@ final class NavigationUITests: XCTestCase {
         func control(_ name: String) -> XCUIElement {
             app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", name)).firstMatch
         }
-        // Skip Recap holds focus until it's used, and the system doesn't describe it to tests.
-        sleep(3)
-        XCUIRemote.shared.press(.select)
-        // The player ignores presses until it has taken focus, and some versions list the playback bar's buttons
-        // while it's hidden, so highlighting Subtitles, its first button, is what shows that it's open.
-        let subtitles = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label == 'Subtitles' AND hasFocus == true")).firstMatch
-        for _ in 0..<5 where !subtitles.exists {
-            XCUIRemote.shared.press(.up)
-            _ = subtitles.appears(within: 2)
-        }
-        XCTAssertTrue(subtitles.exists)
+        XCTAssertTrue(opensPlaybackBar(in: app))
         XCTAssertTrue(control("The Great Adventure").exists)
         for name in ["Subtitles", "Audio", "Playback Speed", "Video Quality", "Sleep Timer"] {
             XCTAssertTrue(control(name).exists, "\(name) should be in the playback bar")
@@ -153,6 +142,53 @@ final class NavigationUITests: XCTestCase {
             object: resume
         )
         XCTAssertEqual(XCTWaiter.wait(for: [restored], timeout: 5), .completed)
+    }
+
+    @MainActor
+    func testPlayButtonStartsTheHighlightedTitle() {
+        continueAfterFailure = false
+        let app = launchSignedInApp()
+        let movie = app.buttons["continue-watching-demo-movie"]
+        XCTAssertTrue(movie.appears(within: 10))
+        focusHomeTab(in: app)
+        moveDownUntilFocused(movie)
+        XCUIRemote.shared.press(.playPause)
+        XCTAssertTrue(opensPlaybackBar(in: app))
+    }
+
+    @MainActor
+    func testPlayButtonStartsTheTitleOnItsPage() {
+        continueAfterFailure = false
+        let app = launchSignedInApp()
+        let movie = app.buttons["continue-watching-demo-movie"]
+        XCTAssertTrue(movie.appears(within: 10))
+        focusHomeTab(in: app)
+        moveDownUntilFocused(movie)
+        XCUIRemote.shared.press(.right)
+        assertFocused(app.buttons["heroDetailsButton"])
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.buttons["addToPlaylistButton"].appears(within: 10))
+        // The page ignores presses until it has finished sliding in.
+        assertFocused(app.buttons["playButton"])
+        XCUIRemote.shared.press(.playPause)
+        XCTAssertTrue(opensPlaybackBar(in: app))
+    }
+
+    /// Opens the playback bar, which is only there while a video is.
+    @MainActor
+    private func opensPlaybackBar(in app: XCUIApplication) -> Bool {
+        // Skip Recap holds focus until it's used, and the system doesn't describe it to tests.
+        sleep(3)
+        XCUIRemote.shared.press(.select)
+        // The player ignores presses until it has taken focus, and some versions list the playback bar's buttons
+        // while it's hidden, so highlighting Subtitles, its first button, is what shows that it's open.
+        let subtitles = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == 'Subtitles' AND hasFocus == true")).firstMatch
+        for _ in 0..<5 where !subtitles.exists {
+            XCUIRemote.shared.press(.up)
+            _ = subtitles.appears(within: 2)
+        }
+        return subtitles.exists
     }
 
     @MainActor

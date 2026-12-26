@@ -39,6 +39,14 @@ final class HomeModel {
         recentlyAdded.flatMap(\.items).filter { ["Movie", "Series", "Episode", "Video"].contains($0.type) }
     }
 
+    /// Every video on Home, each one once.
+    var titles: [JellyfinItem] {
+        var known: Set<String> = []
+        return (resumeItems + nextUpItems + latestItems + recommendedItems).filter {
+            $0.type != "Audio" && known.insert($0.id).inserted
+        }
+    }
+
     init(account: AccountModel, playlists: PlaylistsModel) {
         self.account = account
         self.playlists = playlists
@@ -54,6 +62,9 @@ final class HomeModel {
             await loadRows(generation)
         }
         await loadRecommendations(generation)
+        if loadGeneration.isCurrent(generation), AppState.samples == nil {
+            SystemSearch.offer(titles)
+        }
 #if os(tvOS)
         await updateTopShelf(generation)
 #endif
@@ -110,6 +121,9 @@ final class HomeModel {
         recentlyAdded = []
         recommendedItems = []
         featuredCollections = []
+        if AppState.samples == nil {
+            SystemSearch.offer([])
+        }
 #if os(tvOS)
         if account.session == nil {
             topShelfStore.clear()

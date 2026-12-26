@@ -3,6 +3,11 @@ import SwiftUI
 struct ContentView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.scenePhase) private var scenePhase
+    @State private var selectedTab = MainTab.home
+
+    private enum MainTab {
+        case home, browse, lists, search, profile
+    }
 
     var body: some View {
         Group {
@@ -43,28 +48,38 @@ struct ContentView: View {
     }
 
     private var appTabs: some View {
-        TabView {
+        TabView(selection: $selectedTab) {
                 HomeView()
                     .miniPlayer(for: appState)
                     .tabItem { Label("Home", systemImage: "house.fill") }
+                    .tag(MainTab.home)
 
                 BrowseView()
                     .miniPlayer(for: appState)
                     .tabItem { Label("Browse", systemImage: "square.grid.2x2") }
+                    .tag(MainTab.browse)
 
                 MyListsView()
                     .miniPlayer(for: appState)
                     .tabItem { Label("My Lists", systemImage: "list.star") }
+                    .tag(MainTab.lists)
 
                 SearchView()
                     .miniPlayer(for: appState)
                     .tabItem { Label("Search", systemImage: "magnifyingglass") }
+                    .tag(MainTab.search)
 
 #if os(tvOS)
                 // iPhone and iPad open this from the top of each main screen, which leaves room for every tab in a narrow window.
                 AccountView()
                     .tabItem { Label("Profile", systemImage: "person.crop.circle") }
+                    .tag(MainTab.profile)
 #endif
+        }
+        .onChange(of: appState.titleToShow) { _, title in
+            if title != nil {
+                selectedTab = .home
+            }
         }
         .systemMiniPlayer(for: appState)
         .itemActionPrompts(for: appState.actions)

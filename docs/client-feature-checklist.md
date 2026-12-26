@@ -45,6 +45,8 @@ This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, a
 - [ ] Verify the Apple TV playback bar with a Siri Remote on a physical Apple TV.
 - [x] Add Now Playing metadata and lock-screen/Control Center remote commands.
 - [x] Integrate Siri Remote media controls and focus behavior.
+- [x] Start the highlighted title, or the open title page's, with the remote's Play button. While music plays, the button keeps controlling the music.
+- [x] Skip 10 seconds by tapping twice on either side of the picture on iPhone and iPad.
 - [x] Add tvOS Top Shelf Continue Watching and Next Up content with direct playback, or recently added videos when there is nothing to continue.
 - [ ] Respect iOS background-audio rules for audio playback.
 - [ ] Polish iPad split view, multitasking, and Stage Manager layouts.
@@ -115,7 +117,8 @@ This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, a
 - [x] Verify that Menu closes the chapter panel before closing playback on Apple TV with fixtures.
 - [x] Verify Apple TV focus across primary tabs, My Lists, music navigation, and the playback timeline; verify Browse and player Back restoration with fixtures.
 - [x] Give primary interactive cards a combined VoiceOver label and logical reading order.
-- [x] Respect Reduce Motion for Apple TV focus effects.
+- [x] Respect Reduce Motion for Apple TV focus effects and sign-in options.
+- [x] Continue large pictures behind the side bar on iPhone Duo and iPad instead of leaving an empty strip.
 - [x] Provide descriptive playlist action labels and 44-point item controls; verify the large-text playlist layout on iPhone and iPad and playlist navigation on Apple TV.
 - [x] Keep item-detail metadata readable at accessibility text sizes and verify primary action touch targets on iPhone and iPad.
 - [x] Give title pages an edge-to-edge picture, the title's own logo, one Play button, and small labeled actions for Start Over, Watched, Favorite, and Playlist.
@@ -174,7 +177,9 @@ Apple TV's remote-friendly controls rather than copying iPhone toolbar layouts.
 - [ ] Add DVR timer creation and management.
 - [x] Find subtitles from inside a video: the best matches first, in plain words, only for people the library allows. The new ones show as soon as the server has them. Searching was checked with Jellyfin 12.4.0; adding was only checked against a simulated server, because the test server has no subtitle service.
 - [ ] Add a found subtitle on a server with a subtitle service.
-- [ ] Add Spotlight, widgets, or Shortcuts where they improve repeat access.
+- [x] Offer "Continue watching in Cinewisp" and "Play a title in Cinewisp" to Siri and Shortcuts, and the titles on Home to Spotlight on iPhone and iPad (iOS 18 and later). They're forgotten when someone signs out or switches profiles. Demo Mode offers nothing to the system, because its titles aren't real.
+- [ ] Ask Siri for a title, and open one from Spotlight, on a physical iPhone and Apple TV.
+- [ ] Add a Home Screen widget with Continue Watching.
 - [ ] Add multi-server content search.
 
 **Exit criteria:** at least one differentiating workflow—music, playlists, SyncPlay, or Live TV—is complete and usable on iOS and tvOS.

@@ -186,6 +186,11 @@ struct HomeView: View {
                 await appState.home.load()
             }
         }
+        .onChange(of: appState.titleToShow, initial: true) { _, title in
+            guard let title else { return }
+            path = NavigationPath([title])
+            appState.titleToShow = nil
+        }
         .task {
             if appState.home.libraries.isEmpty ||
                 appState.home.resumeItems.isEmpty ||

@@ -1,10 +1,14 @@
+import AppIntents
 import SwiftUI
 
 @main
 struct CinewispApp: App {
-    @State private var appState = AppState()
+    @State private var appState: AppState
 
     init() {
+        let appState = AppState()
+        _appState = State(initialValue: appState)
+        AppDependencyManager.shared.add(dependency: appState)
         // The first reading takes a moment, so start before anything plays.
         _ = NetworkConditions.shared
     }
