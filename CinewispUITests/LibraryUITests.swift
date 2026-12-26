@@ -148,6 +148,23 @@ final class LibraryUITests: UITestCase {
     }
 
     @MainActor
+    func testTrailersAndExtrasPlayFromTheTitlePage() {
+        let app = launchApp(signedIn: true)
+        app.tabBars.buttons["Browse"].tap()
+        XCTAssertTrue(app.buttons["browse-library-demo-library"].appears(within: 10))
+        app.buttons["browse-library-demo-library"].tap()
+        let movie = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'The Great Adventure'")).firstMatch
+        XCTAssertTrue(movie.appears(within: 5))
+        movie.tap()
+
+        let extra = app.buttons["extra-demo-extra-making"]
+        scrollTo(extra, in: app)
+        XCTAssertEqual(extra.label, "Finding the Way Home, Behind the Scenes, 3m")
+        extra.tap()
+        XCTAssertTrue(app.staticTexts["Demo playback"].appears(within: 10))
+    }
+
+    @MainActor
     func testFiltersAreEasyToClear() {
         let app = launchApp(signedIn: true)
         app.tabBars.buttons["Browse"].tap()

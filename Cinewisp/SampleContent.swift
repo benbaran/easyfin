@@ -33,6 +33,7 @@ protocol SampleContent: AnyObject {
     func picture(for item: JellyfinItem, type: String) -> UIImage?
     func details(for item: JellyfinItem) -> JellyfinItem
     func similarItems(to item: JellyfinItem) -> [JellyfinItem]
+    func extras(for item: JellyfinItem) -> [JellyfinItem]
     func seasons(of series: JellyfinItem) -> [JellyfinItem]
     func episodeToPlay(in series: JellyfinItem) -> JellyfinItem?
     func itemPage(parentID: String?, filters: LibraryFilters, startIndex: Int, limit: Int) -> ItemsResponse

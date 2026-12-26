@@ -26,6 +26,7 @@ struct ItemDetailView: View {
     @State private var detailedItem: JellyfinItem?
     @State private var similarItems: [JellyfinItem] = []
     @State private var seasons: [JellyfinItem] = []
+    @State private var extras: [JellyfinItem] = []
     @State private var isUpdatingState = false
     /// The episode a show's Play button starts.
     @State private var episodeToPlay: JellyfinItem?
@@ -56,6 +57,7 @@ struct ItemDetailView: View {
                 .padding(.horizontal, Style.margin)
                 cardRow("Seasons", seasons)
                 peopleSection
+                extrasSection
                 if !similarItems.isEmpty {
                     CardGrid(title: "You Might Also Like") {
                         ForEach(similarItems) { item in
@@ -430,6 +432,23 @@ struct ItemDetailView: View {
     }
 
     @ViewBuilder
+    private var extrasSection: some View {
+        if !extras.isEmpty {
+            CardRow(title: "Trailers & Extras") {
+                ForEach(extras) { extra in
+                    Button {
+                        appState.play(extra)
+                    } label: {
+                        MediaCard(item: extra, client: appState.client, shape: .wide)
+                    }
+                    .cardButton()
+                    .accessibilityIdentifier("extra-\(extra.id)")
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
     private func cardRow(_ title: String, _ items: [JellyfinItem]) -> some View {
         if !items.isEmpty {
             CardRow(title: title) {
@@ -457,6 +476,7 @@ struct ItemDetailView: View {
             if let samples = AppState.samples {
                 detailedItem = samples.details(for: item)
                 similarItems = samples.similarItems(to: item)
+                extras = samples.extras(for: item)
                 if item.type == "Series" {
                     seasons = samples.seasons(of: item)
                     episodeToPlay = samples.episodeToPlay(in: item)
@@ -464,9 +484,11 @@ struct ItemDetailView: View {
             } else {
                 async let detail = client.item(id: item.id)
                 async let similar = client.similarItems(to: item.id)
+                async let extras = client.extras(for: item.id)
                 let resolvedItem = try await detail
                 detailedItem = resolvedItem
                 similarItems = try await similar
+                self.extras = await extras
                 if resolvedItem.type == "Series" {
                     let found = try await client.seasons(for: resolvedItem.id)
                     seasons = found
