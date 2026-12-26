@@ -26,12 +26,23 @@ public struct JellyfinSession: Codable, Equatable, Sendable {
     public let accessToken: String
     public let userID: String
     public let username: String
+    /// Where the server answers now, when that isn't where the person signed in.
+    private var otherAddress: URL?
 
     public init(serverURL: URL, accessToken: String, userID: String, username: String) {
         self.serverURL = serverURL
         self.accessToken = accessToken
         self.userID = userID
         self.username = username
+    }
+
+    /// Where to send requests. `serverURL` stays the same, because it identifies the profile.
+    public var address: URL { otherAddress ?? serverURL }
+
+    public func using(_ address: URL) -> JellyfinSession {
+        var session = self
+        session.otherAddress = address == serverURL ? nil : address
+        return session
     }
 }
 

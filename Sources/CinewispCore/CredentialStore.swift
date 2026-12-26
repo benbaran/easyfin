@@ -22,7 +22,13 @@ public struct CredentialStore: Sendable {
     }
 
     public func save(_ session: JellyfinSession, serverName: String = "Media Server") throws {
-        var vault = try loadVault()
+        var vault: CredentialVault
+        do {
+            vault = try loadVault()
+        } catch is DecodingError {
+            // Unreadable sign-ins would otherwise stop every new one from being saved.
+            vault = CredentialVault(activeID: nil, profiles: [])
+        }
         let profile = SavedProfile(serverName: serverName, session: session)
         vault.profiles.removeAll { $0.id == profile.id }
         vault.profiles.insert(profile, at: 0)

@@ -13,6 +13,8 @@ public enum JellyfinClientError: LocalizedError, Equatable, Sendable {
     case noCompatiblePlayback
     case requestFailed(Int)
     case decodingFailed
+    /// This device has no connection, or isn't allowed to use the local network.
+    case notConnected
     case transport(String)
 
     public var errorDescription: String? {
@@ -35,6 +37,8 @@ public enum JellyfinClientError: LocalizedError, Equatable, Sendable {
             return "The server returned an error (HTTP \(status))."
         case .decodingFailed:
             return "The server response could not be read."
+        case .notConnected:
+            return "This device isn't connected to a network."
         case .transport(let message):
             return message
         }
@@ -154,10 +158,14 @@ public final class JellyfinClient: @unchecked Sendable {
 
     public static func validateServer(
         at serverURL: URL,
+        timeout: TimeInterval? = nil,
         urlSession: URLSession? = nil
     ) async throws -> DiscoveredServer {
         let urlSession = urlSession ?? apiURLSession
-        let request = URLRequest(url: serverURL.appendingPathComponent("System/Info/Public"))
+        var request = URLRequest(url: serverURL.appendingPathComponent("System/Info/Public"))
+        if let timeout {
+            request.timeoutInterval = timeout
+        }
         let info: PublicSystemInfo = try await perform(request, with: urlSession)
         if info.startupWizardCompleted == false {
             throw JellyfinClientError.startupWizardIncomplete
@@ -271,6 +279,11 @@ public final class JellyfinClient: @unchecked Sendable {
         var request = authenticatedRequest(path: "Sessions/Logout", query: [:])
         request.httpMethod = "POST"
         try await Self.performRequest(request, with: urlSession)
+    }
+
+    /// Fails with `unauthorized` only when the server no longer accepts this sign-in.
+    public func checkSignIn() async throws {
+        try await Self.performRequest(authenticatedRequest(path: "Users/Me", query: [:]), with: urlSession)
     }
 
     public func libraries() async throws -> [JellyfinItem] {
@@ -886,7 +899,7 @@ public final class JellyfinClient: @unchecked Sendable {
 
     public func imageURL(for item: JellyfinItem, type: String = "Primary", maxWidth: Int = 600) -> URL? {
         var components = URLComponents(
-            url: session.serverURL.appendingPathComponent("Items/\(item.id)/Images/\(type)"),
+            url: session.address.appendingPathComponent("Items/\(item.id)/Images/\(type)"),
             resolvingAgainstBaseURL: false
         )
         components?.queryItems = [
@@ -970,7 +983,7 @@ public final class JellyfinClient: @unchecked Sendable {
 
     private func authenticatedRequest(path: String, query: [String: String]) -> URLRequest {
         var components = URLComponents(
-            url: session.serverURL.appendingPathComponent(path),
+            url: session.address.appendingPathComponent(path),
             resolvingAgainstBaseURL: false
         )
         components?.queryItems = query.map(URLQueryItem.init)
@@ -1016,7 +1029,7 @@ public final class JellyfinClient: @unchecked Sendable {
         static isStatic: Bool = true
     ) -> URL? {
         var components = URLComponents(
-            url: session.serverURL.appendingPathComponent("\(isAudio ? "Audio" : "Videos")/\(itemID)/stream"),
+            url: session.address.appendingPathComponent("\(isAudio ? "Audio" : "Videos")/\(itemID)/stream"),
             resolvingAgainstBaseURL: false
         )
         components?.queryItems = [
@@ -1077,10 +1090,10 @@ public final class JellyfinClient: @unchecked Sendable {
             return absoluteURL
         }
 
-        var components = URLComponents(url: session.serverURL, resolvingAgainstBaseURL: false)
+        var components = URLComponents(url: session.address, resolvingAgainstBaseURL: false)
         guard let relativeComponents = URLComponents(string: value) else { return nil }
         if value.hasPrefix("/") {
-            let basePath = session.serverURL.path
+            let basePath = session.address.path
             if !basePath.isEmpty, !relativeComponents.path.hasPrefix("\(basePath)/") {
                 components?.path = "\(basePath)\(relativeComponents.path)"
             } else {
@@ -1116,6 +1129,9 @@ public final class JellyfinClient: @unchecked Sendable {
             Diagnostics.recordFailure(of: request, error: error)
             if let error = error as? JellyfinClientError {
                 throw error
+            }
+            if (error as? URLError)?.code == .notConnectedToInternet {
+                throw JellyfinClientError.notConnected
             }
             throw JellyfinClientError.transport(error.localizedDescription)
         }

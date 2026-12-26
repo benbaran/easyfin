@@ -2,12 +2,24 @@ import SwiftUI
 
 struct ContentView: View {
     @Environment(AppState.self) private var appState
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        if appState.account.session == nil {
-            SignInView()
-        } else {
-            authenticatedView
+        Group {
+            if appState.account.session == nil {
+                SignInView()
+            } else {
+                authenticatedView
+            }
+        }
+        .onChange(of: scenePhase) { previous, phase in
+            guard phase == .active, previous != .active else { return }
+            Task { await appState.connectionMayHaveChanged() }
+        }
+        .task {
+            for await _ in NetworkConditions.shared.changes {
+                await appState.connectionMayHaveChanged()
+            }
         }
     }
 

@@ -227,6 +227,68 @@ struct JellyfinClientTests {
     }
 
     @Test
+    func findsTheAddressWhereTheSameServerAnswers() async throws {
+        let home = try #require(URL(string: "http://192.0.2.1:8096"))
+        let away = try #require(URL(string: "https://away.example"))
+        let other = try #require(URL(string: "https://other.example"))
+        URLProtocolStub.handler = { request in
+            #expect(request.value(forHTTPHeaderField: "Authorization") == nil)
+            switch request.url?.host() {
+            case "away.example":
+                return response(to: request, json: #"{"Id":"server-id","ServerName":"Home"}"#)
+            case "other.example":
+                return response(to: request, json: #"{"Id":"someone-else","ServerName":"Other"}"#)
+            default:
+                throw URLError(.timedOut)
+            }
+        }
+        defer { URLProtocolStub.handler = nil }
+
+        let nearby = DiscoveredServer(id: "server-id", name: "Home", address: home, version: nil)
+        let locator = ServerLocator(urlSession: stubbedURLSession(), nearby: { [nearby] })
+        #expect(await locator.firstReachable([home, other, away], serverID: "server-id") == away)
+        #expect(await locator.firstReachable([home, other], serverID: "server-id") == nil)
+        #expect(await locator.preferredReachable([other, away, home], serverID: "server-id") == away)
+        #expect(await locator.preferredReachable([other], serverID: "server-id") == nil)
+        #expect(try await locator.identify(away).name == "Home")
+        #expect(await locator.findNearby(serverID: "server-id") == nearby)
+        #expect(await locator.findNearby(serverID: "missing") == nil)
+
+        #expect(ServerLocator.canSwitch(from: home, to: away))
+        #expect(!ServerLocator.canSwitch(from: away, to: home))
+    }
+
+    @Test
+    func anotherAddressChangesWhereRequestsGoButNotTheProfile() async throws {
+        let away = try #require(URL(string: "https://away.example/media"))
+        let moved = session().using(away)
+        #expect(SavedProfile.identifier(for: moved) == SavedProfile.identifier(for: session()))
+        #expect(moved.using(serverURL) == session())
+
+        URLProtocolStub.handler = { request in
+            #expect(request.url?.absoluteString.hasPrefix("https://away.example/media/Users/Me") == true)
+            return response(to: request, status: 401)
+        }
+        defer { URLProtocolStub.handler = nil }
+        await #expect(throws: JellyfinClientError.unauthorized) {
+            try await JellyfinClient(session: moved, urlSession: stubbedURLSession()).checkSignIn()
+        }
+    }
+
+    @Test
+    func explainsWhenTheDeviceHasNoConnection() async {
+        URLProtocolStub.handler = { _ in throw URLError(.notConnectedToInternet) }
+        defer { URLProtocolStub.handler = nil }
+        await #expect(throws: JellyfinClientError.notConnected) {
+            try await JellyfinClient(session: session(), urlSession: stubbedURLSession()).checkSignIn()
+        }
+        let explanation = UserFacingError.presentation(for: URLError(.notConnectedToInternet))
+        #expect(explanation == UserFacingError.presentation(for: JellyfinClientError.notConnected))
+        #expect(explanation.message.contains("Wi-Fi"))
+        #expect(JellyfinClientError.notConnected.errorDescription != nil)
+    }
+
+    @Test
     func identifiesServerThatHasNotCompletedItsStartupWizard() async {
         URLProtocolStub.handler = { request in
             response(

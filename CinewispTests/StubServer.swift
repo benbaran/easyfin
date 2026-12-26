@@ -25,11 +25,15 @@ final class StubServer: @unchecked Sendable {
 
     var requestedPaths: [String] { Self.lock.withLock { recordedPaths } }
 
-    func client(for session: JellyfinSession) -> JellyfinClient {
+    var urlSession: URLSession {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [StubProtocol.self]
         configuration.httpAdditionalHeaders = [Self.identifierHeader: identifier]
-        return JellyfinClient(session: session, urlSession: URLSession(configuration: configuration))
+        return URLSession(configuration: configuration)
+    }
+
+    func client(for session: JellyfinSession) -> JellyfinClient {
+        JellyfinClient(session: session, urlSession: urlSession)
     }
 
     fileprivate static func reply(to request: URLRequest) -> Reply? {
@@ -76,8 +80,18 @@ private final class StubProtocol: URLProtocol, @unchecked Sendable {
 final class MemoryCredentials: CredentialDataStoring, @unchecked Sendable {
     private let lock = NSLock()
     private var data: Data?
+    private var isUnavailable = false
 
-    func load() throws -> Data? { lock.withLock { data } }
+    /// Like a device that hasn't been unlocked since it started.
+    var isLocked: Bool {
+        get { lock.withLock { isUnavailable } }
+        set { lock.withLock { isUnavailable = newValue } }
+    }
+
+    func load() throws -> Data? {
+        guard !isLocked else { throw CredentialStoreError.keychain(errSecInteractionNotAllowed) }
+        return lock.withLock { data }
+    }
     func save(_ data: Data) throws { lock.withLock { self.data = data } }
     func delete() throws { lock.withLock { data = nil } }
 }

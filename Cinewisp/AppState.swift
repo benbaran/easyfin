@@ -28,6 +28,7 @@ final class AppState {
     init(
         credentialStore: CredentialStore = CredentialStore(),
         defaults: UserDefaults = .standard,
+        locator: ServerLocator = ServerLocator(),
         makeClient: @escaping @MainActor (JellyfinSession) -> JellyfinClient = { JellyfinClient(session: $0) }
     ) {
         servers = ServerFinder(defaults: defaults)
@@ -35,6 +36,7 @@ final class AppState {
             credentialStore: credentialStore,
             servers: servers,
             recentSearches: RecentSearchesStore(defaults: defaults),
+            locator: locator,
             makeClient: makeClient
         )
         playlists = PlaylistsModel(account: account)
@@ -53,6 +55,18 @@ final class AppState {
     /// Returns text to show for a failed request, or `nil` when nothing should be shown.
     func presentableMessage(for error: Error) -> String? {
         account.presentableMessage(for: error)
+    }
+
+    /// The device joined another network, or the app came back. The server may answer somewhere else now.
+    func connectionMayHaveChanged() async {
+        // Sample content never moves, and tests decide when to try again.
+        guard Self.samples == nil else { return }
+        account.restoreIfNeeded()
+        guard account.session != nil else { return }
+        let hasMoved = await account.locateServer()
+        if hasMoved || home.librariesErrorMessage != nil {
+            await home.load()
+        }
     }
 
     func searchForServers() async {
@@ -126,6 +140,10 @@ final class AppState {
             queue: queue,
             fromBeginning: fromBeginning,
             isShuffled: isShuffled,
+            findClient: { [weak self] in
+                await self?.account.locateServer(searchesNearby: true)
+                return self?.client
+            },
             presentableMessage: { [weak self] in self?.account.presentableMessage(for: $0) }
         )
         isPlayerPresented = true

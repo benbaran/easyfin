@@ -52,10 +52,18 @@ class UITestCase: XCTestCase {
     /// Rows below the bottom of the screen may not exist until they're scrolled into view.
     @MainActor
     func scrollTo(_ element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<4 where !element.exists || !element.isHittable {
+        // A tap on a row at the very bottom would go to the home indicator instead.
+        let lowest = app.frame.maxY - 60
+        for _ in 0..<4 where !element.exists || !element.isHittable || element.frame.midY > lowest {
             app.swipeUp()
         }
         XCTAssertTrue(element.appears(within: 5))
+        // While the screen is still gliding, a tap would only stop it.
+        var frame = CGRect.null
+        for _ in 0..<10 where element.frame != frame {
+            frame = element.frame
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.3))
+        }
     }
 
     @MainActor

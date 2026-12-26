@@ -69,9 +69,109 @@ struct AppStateTests {
         try store.save(StubServer.session(user: "ben"))
         let appState = try makeAppState(server: StubServer { _ in .init(status: 401) })
         await appState.home.load()
-        #expect(appState.account.session == nil)
+        #expect(await eventually { appState.account.session == nil })
         #expect(appState.account.savedProfiles.map(\.session.userID) == ["ana"])
         #expect(appState.account.errorMessage == AccountModel.sessionExpiredMessage)
+    }
+
+    @Test
+    func oneRejectedRequestDoesNotSignAnyoneOut() async throws {
+        try store.save(StubServer.session(user: "ana"))
+        let server = StubServer { request in
+            request.url?.path == "/Users/Me" ? .init() : .init(status: 401)
+        }
+        let appState = try makeAppState(server: server)
+        await appState.home.load()
+        #expect(appState.home.librariesErrorMessage != nil)
+        #expect(await eventually { server.requestedPaths.contains("/Users/Me") })
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(appState.account.session?.userID == "ana")
+        #expect(try store.load()?.userID == "ana")
+    }
+
+    @Test
+    func signInsThatCouldNotBeReadAtLaunchReturnOnceTheyCan() async throws {
+        let locked = MemoryCredentials()
+        let store = CredentialStore(dataStore: locked)
+        try store.save(StubServer.session(user: "ana"))
+        locked.isLocked = true
+        let server = homeServer()
+        let appState = AppState(credentialStore: store, defaults: try newDefaults()) { server.client(for: $0) }
+        #expect(appState.account.session == nil)
+        await appState.connectionMayHaveChanged()
+        #expect(appState.account.session == nil)
+
+        locked.isLocked = false
+        await appState.connectionMayHaveChanged()
+        #expect(appState.account.session?.userID == "ana")
+        #expect(appState.account.errorMessage == nil)
+    }
+
+    @Test
+    func watchingAwayFromHomeSwitchesAddressesAndKeepsTheProfile() async throws {
+        try store.save(StubServer.session(user: "ana"))
+        let isHome = Flag()
+        isHome.set()
+        let server = StubServer { request in
+            let isHomeAddress = request.url?.host() == "library.test"
+            guard isHomeAddress == isHome.isSet else { return .init(status: 503) }
+            return request.url?.path == "/System/Info/Public"
+                ? .init(json: #"{"Id":"server","ServerName":"Home"}"#)
+                : .init(json: StubServer.items(["Movies"], type: "CollectionFolder"))
+        }
+        let appState = AppState(
+            credentialStore: store,
+            defaults: try newDefaults(),
+            locator: ServerLocator(urlSession: server.urlSession, nearby: { [] })
+        ) { server.client(for: $0) }
+        let profileID = try #require(appState.account.savedProfiles.first?.id)
+        await appState.home.load()
+        #expect(appState.account.server?.id == "server")
+
+        await #expect(throws: AwayAddressError.self) {
+            try await appState.account.setAwayAddress("away.test")
+        }
+        isHome.clear()
+        try await appState.account.setAwayAddress("away.test")
+        #expect(appState.account.server?.awayAddress == URL(string: "https://away.test"))
+
+        await appState.connectionMayHaveChanged()
+        let session = try #require(appState.account.session)
+        #expect(session.address == URL(string: "https://away.test"))
+        #expect(SavedProfile.identifier(for: session) == profileID)
+        #expect(!appState.home.libraries.isEmpty)
+
+        isHome.set()
+        await appState.connectionMayHaveChanged()
+        #expect(appState.account.session?.address.host() == "library.test")
+        appState.account.removeAwayAddress()
+        #expect(appState.account.server?.awayAddress == nil)
+    }
+
+    @Test
+    func aServerWithANewAddressIsFoundNearby() async throws {
+        let old = try #require(URL(string: "http://192.0.2.1:8096"))
+        let new = try #require(URL(string: "http://192.0.2.9:8096"))
+        try store.save(JellyfinSession(serverURL: old, accessToken: "token", userID: "ana", username: "ana"))
+        let defaults = try newDefaults()
+        SavedServerStore(defaults: defaults).remember(.init(id: "server", name: "Home", address: old, version: nil))
+        let server = StubServer { request in
+            request.url?.host() == "192.0.2.9"
+                ? .init(json: StubServer.items(["Movies"], type: "CollectionFolder"))
+                : .init(status: 503)
+        }
+        let appState = AppState(
+            credentialStore: store,
+            defaults: defaults,
+            locator: ServerLocator(
+                urlSession: server.urlSession,
+                nearby: { [.init(id: "server", name: "Home", address: new, version: nil)] }
+            )
+        ) { server.client(for: $0) }
+        await appState.home.load()
+        #expect(appState.account.session?.address == new)
+        #expect(appState.home.libraries.map(\.name) == ["Movies"])
+        #expect(appState.home.librariesErrorMessage == nil)
     }
 
     @Test
@@ -248,9 +348,16 @@ struct AppStateTests {
         }
     }
 
+    private func newDefaults() throws -> UserDefaults {
+        try #require(UserDefaults(suiteName: "CinewispTests.\(UUID().uuidString)"))
+    }
+
     private func makeAppState(server: StubServer) throws -> AppState {
-        let defaults = try #require(UserDefaults(suiteName: "CinewispTests.\(UUID().uuidString)"))
-        return AppState(credentialStore: store, defaults: defaults) { server.client(for: $0) }
+        AppState(
+            credentialStore: store,
+            defaults: try newDefaults(),
+            locator: ServerLocator(urlSession: server.urlSession, nearby: { [] })
+        ) { server.client(for: $0) }
     }
 }
 
@@ -260,4 +367,5 @@ private final class Flag: @unchecked Sendable {
 
     var isSet: Bool { lock.withLock { value } }
     func set() { lock.withLock { value = true } }
+    func clear() { lock.withLock { value = false } }
 }

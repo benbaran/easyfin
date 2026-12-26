@@ -337,6 +337,7 @@ struct MyListsView: View {
 
 struct LoadingStateView: View {
     let message: String
+    @State private var isSlow = false
 
     init(_ message: String) {
         self.message = message
@@ -344,10 +345,16 @@ struct LoadingStateView: View {
 
     var body: some View {
         ProgressView {
-            Text(message)
+            Text(isSlow ? "Still trying. Your library may be waking up…" : message)
                 .foregroundStyle(Style.detail)
+                .multilineTextAlignment(.center)
         }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .task {
+            try? await Task.sleep(for: .seconds(8))
+            isSlow = !Task.isCancelled
+        }
     }
 }
 

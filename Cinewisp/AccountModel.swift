@@ -17,6 +17,11 @@ final class AccountModel {
     private let servers: ServerFinder
     private let recentSearches: RecentSearchesStore
     private let makeClient: @MainActor (JellyfinSession) -> JellyfinClient
+    private let locator: ServerLocator
+    /// Asks the server whether the sign-in still works, before giving it up.
+    private var signInCheck: Task<Void, Never>?
+    /// Whether saved sign-ins couldn't be read yet, which happens until the device is first unlocked.
+    private var isWaitingForSavedSignIns = false
     /// Clears what belonged to the previous profile.
     @ObservationIgnored var onChange: @MainActor () -> Void = {}
 
@@ -24,24 +29,114 @@ final class AccountModel {
         credentialStore: CredentialStore,
         servers: ServerFinder,
         recentSearches: RecentSearchesStore,
+        locator: ServerLocator = ServerLocator(),
         makeClient: @escaping @MainActor (JellyfinSession) -> JellyfinClient
     ) {
         self.credentialStore = credentialStore
         self.servers = servers
         self.recentSearches = recentSearches
         self.makeClient = makeClient
+        self.locator = locator
         if let samples = AppState.samples {
             if let session = samples.initialSession {
                 completeSampleSignIn(session)
             }
             return
         }
+        restoreSavedSignIns()
+    }
+
+    /// Reads the saved sign-ins again if they weren't available when the app started.
+    func restoreIfNeeded() {
+        guard isWaitingForSavedSignIns, session == nil else { return }
+        restoreSavedSignIns()
+        if session != nil {
+            didChange()
+        }
+    }
+
+    private func restoreSavedSignIns() {
         do {
             session = try credentialStore.load()
             savedProfiles = try credentialStore.loadProfiles()
+            isWaitingForSavedSignIns = false
         } catch {
+            isWaitingForSavedSignIns = true
             errorMessage = UserFacingError.message(for: error)
         }
+    }
+
+    // MARK: Finding the server
+
+    /// The saved server behind the current profile.
+    var server: SavedServer? {
+        session.flatMap { servers.server(for: $0) }
+    }
+
+    /// Switches to whichever of the server's addresses answers now.
+    /// - Parameter searchesNearby: Also looks on this network, in case the server's address changed.
+    /// - Returns: Whether requests now go somewhere else.
+    @discardableResult
+    func locateServer(searchesNearby: Bool = false) async -> Bool {
+        guard AppState.samples == nil, let session else { return false }
+        guard let server = await knownServer(for: session) else { return false }
+        var addresses: [URL] = []
+        for address in [session.address, session.serverURL] + server.addresses where !addresses.contains(address) {
+            if address == server.awayAddress || ServerLocator.canSwitch(from: session.serverURL, to: address) {
+                addresses.append(address)
+            }
+        }
+        if addresses.count > 1 || searchesNearby,
+           let address = await locator.firstReachable(addresses, serverID: server.id) {
+            return use(address, for: session)
+        }
+        guard searchesNearby, let found = await locator.findNearby(serverID: server.id),
+              ServerLocator.canSwitch(from: session.serverURL, to: found.address) else { return false }
+        servers.noticed(found)
+        return use(found.address, for: session)
+    }
+
+    private func use(_ address: URL, for located: JellyfinSession) -> Bool {
+        // Someone may have switched profiles while the server was answering.
+        guard let session, SavedProfile.identifier(for: session) == SavedProfile.identifier(for: located),
+              session.address != address else { return false }
+        self.session = session.using(address)
+        return true
+    }
+
+    /// Profiles saved by early versions don't say which server they belong to, so it's asked once.
+    private func knownServer(for session: JellyfinSession) async -> SavedServer? {
+        if let server = servers.server(for: session) {
+            return server
+        }
+        guard let found = try? await locator.identify(session.address) else { return nil }
+        servers.noticed(found)
+        return servers.server(for: session)
+    }
+
+    /// Checks and saves an address for watching away from home.
+    func setAwayAddress(_ value: String) async throws {
+        guard let server else { throw JellyfinClientError.invalidServerURL }
+        let hasScheme = value.contains("://")
+        // An address outside the home should be encrypted, so that's tried first.
+        let candidates = (hasScheme ? [] : JellyfinURL.serverCandidates(from: "https://\(value)"))
+            + JellyfinURL.serverCandidates(from: value)
+        guard !candidates.isEmpty else { throw JellyfinClientError.invalidServerURL }
+        if AppState.samples != nil {
+            servers.setAwayAddress(candidates.first, for: server)
+            return
+        }
+        if let address = await locator.preferredReachable(candidates, serverID: server.id) {
+            servers.setAwayAddress(address, for: server)
+            return
+        }
+        throw AwayAddressError.noAnswer
+    }
+
+    func removeAwayAddress() {
+        guard let server else { return }
+        servers.setAwayAddress(nil, for: server)
+        session = session.map { $0.using($0.serverURL) }
     }
 
     var client: JellyfinClient? {
@@ -134,7 +229,7 @@ final class AccountModel {
     /// Returns text to show for a failed request, or `nil` when nothing should be shown.
     ///
     /// Stopped requests (for example, after leaving a screen) are not failures. When the
-    /// server rejects the saved sign-in, the session ends and sign-in explains why.
+    /// server rejects the saved sign-in, the session ends once the server confirms it.
     func presentableMessage(for error: Error) -> String? {
         if UserFacingError.isCancellation(error) {
             return nil
@@ -142,8 +237,12 @@ final class AccountModel {
         if let clientError = error as? JellyfinClientError,
            clientError == .unauthorized,
            session != nil {
-            expireSession()
-            return nil
+            if AppState.samples != nil {
+                expireSession()
+                return nil
+            }
+            confirmSignInEnded()
+            return UserFacingError.message(for: JellyfinClientError.requestFailed(401))
         }
         return UserFacingError.message(for: error)
     }
@@ -205,8 +304,26 @@ final class AccountModel {
     private func completeSampleSignIn(_ newSession: JellyfinSession) {
         guard let samples = AppState.samples else { return }
         session = newSession
+        servers.remember(samples.server)
         savedProfiles = samples.profiles(savedProfiles, afterSigningInTo: newSession)
         didChange()
+    }
+
+    /// One rejected request isn't enough to sign someone out, because a server that's starting,
+    /// or something in front of it, can answer the same way.
+    private func confirmSignInEnded() {
+        guard signInCheck == nil, let session, let client else { return }
+        signInCheck = Task {
+            defer { signInCheck = nil }
+            do {
+                try await client.checkSignIn()
+            } catch JellyfinClientError.unauthorized {
+                guard self.session == session else { return }
+                expireSession()
+            } catch {
+                Diagnostics.record("Checking the sign-in", in: .network, error: error)
+            }
+        }
     }
 
     /// Ends a session the server no longer accepts and returns to sign-in with a plain explanation.
@@ -257,5 +374,13 @@ final class AccountModel {
         let identifier = UUID().uuidString
         UserDefaults.standard.set(identifier, forKey: "easyfin.deviceIdentifier")
         return identifier
+    }
+}
+
+enum AwayAddressError: LocalizedError {
+    case noAnswer
+
+    var errorDescription: String? {
+        "Your library didn't answer at that address. Check the spelling, and that your library can be reached from outside your home."
     }
 }

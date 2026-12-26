@@ -31,6 +31,9 @@ public struct UserFacingError: Equatable, Sendable {
         if let jellyfinError = error as? JellyfinClientError {
             return presentation(for: jellyfinError)
         }
+        if let error = error as? URLError, error.code == .notConnectedToInternet {
+            return presentation(for: .notConnected)
+        }
         if error is URLError {
             return UserFacingError(
                 title: "Library unavailable",
@@ -94,6 +97,12 @@ public struct UserFacingError: Equatable, Sendable {
             return UserFacingError(
                 title: "Request didn't finish",
                 message: "Your library couldn't complete that request. Try again in a moment."
+            )
+        case .notConnected:
+            return UserFacingError(
+                title: "You're not connected",
+                message: "Connect this device to Wi-Fi, then try again. If it's already connected, open Settings and let "
+                    + "\(ClientIdentity.applicationName) use the local network."
             )
         case .transport:
             return UserFacingError(

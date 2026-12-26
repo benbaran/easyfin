@@ -72,7 +72,10 @@ This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, a
 - [x] Add Quick Connect, especially for tvOS sign-in.
 - [x] Add multiple users, servers, and fast profile switching.
 - [x] Allow profile setup to be cancelled without changing the current profile, including during sign-in.
-- [ ] Add clear empty, offline, unauthorized, and unavailable states.
+- [x] Add clear empty, offline, unauthorized, and unavailable states.
+- [x] Keep people signed in: confirm a rejected sign-in with the server before ending it, and read saved sign-ins again if the device wasn't unlocked yet when the app started.
+- [x] Remember an address for watching away from home and switch by itself. A server whose home address changed is found again nearby. The app never gives up encryption by itself, and never sends a sign-in before the server at the new address identifies itself.
+- [ ] Verify staying signed in across app and system updates, and switching between Wi-Fi and cellular, on physical devices.
 
 **Exit criteria:** a user can sign in, resume, discover, browse, mark, and search content without leaving the native app.
 
@@ -264,7 +267,7 @@ before changing behavior. Work already planned in other phases is not repeated h
 - [x] Shuffle and repeat music, from song lists, music playlists, and the music player.
 - [x] Keep the names of highlighted music buttons readable on Apple TV; they were white on white.
 - [ ] Verify the sleep timer on physical devices with the screen locked and while using AirPlay.
-- [ ] Explain the problem when a resumed video can't be reached after the server prepared it. A unit test showed that preparing it can wait forever.
+- [x] Explain the problem when a resumed video can't be reached after the server prepared it, and when a playing video stops arriving. Both could wait forever; both now offer Try Again, which also looks for the server again.
 - [x] Add a mini player for browsing while listening on iPhone and iPad, attached to the tab bar on iOS 26.1 and later. On Apple TV, closing the player still stops music.
 
 ## MVP App Store submission checklist
@@ -322,6 +325,7 @@ Work through these groups in order; mark items complete only after verification.
   - [x] Upload iOS 1.0 (3) with the audio-session correction; the user confirmed video playback on the physical iPhone.
   - [x] Upload iOS and Apple TV 1.0 (136) with the shared compact style and design review. Apple validated and accepted both, after the full UI suites passed on iPhone, iPad, and Apple TV simulators.
   - [x] Upload iOS and Apple TV 1.0 (139) with the new Home and video players. Apple accepted both uploads, after the iPhone and Apple TV UI suites passed on simulators.
+  - [x] Upload iOS and Apple TV 1.0 (141) with the everyday conveniences. Apple accepted both uploads, after the iPhone and Apple TV UI suites passed in CI.
   - Physical iPad and Apple TV testing remain open.
 - [ ] Test release builds on physical iPhone, iPad, and Apple TV devices through TestFlight.
 

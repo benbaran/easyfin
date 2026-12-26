@@ -92,6 +92,22 @@ final class ServerFinder {
         saved = store.load()
     }
 
+    /// What's known about the server someone signed in to.
+    func server(for session: JellyfinSession) -> SavedServer? {
+        store.server(at: session.serverURL)
+    }
+
+    /// Remembers where a server answers without counting it as a sign-in.
+    func noticed(_ server: DiscoveredServer) {
+        store.rememberDiscovered(server)
+        saved = store.load()
+    }
+
+    func setAwayAddress(_ address: URL?, for server: SavedServer) {
+        store.setAwayAddress(address, for: server.id)
+        saved = store.load()
+    }
+
     private func reachableSavedServers() async -> [DiscoveredServer] {
         if let samples = AppState.samples {
             return samples.reachableServers(from: saved)
@@ -101,7 +117,7 @@ final class ServerFinder {
             func addNext() {
                 guard !Task.isCancelled, let savedServer = iterator.next() else { return }
                 group.addTask {
-                    try? await JellyfinClient.validateServer(at: savedServer.address)
+                    try? await JellyfinClient.validateServer(at: savedServer.address, timeout: 8)
                 }
             }
             for _ in 0..<8 { addNext() }
