@@ -366,6 +366,66 @@ struct JellyfinClientTests {
         #expect(servers.first?.name == "Server A")
     }
 
+    /// What the server names, which address works, and where the app should find it.
+    @Test(arguments: [
+        ("http://172.17.0.2:8096", "192.168.1.50:8096", "http://192.168.1.50:8096"),
+        ("http://172.17.0.2:9000/jellyfin", "192.168.1.50:9000", "http://192.168.1.50:9000/jellyfin"),
+        ("https://movies.example", "192.168.1.50:8096", "http://192.168.1.50:8096"),
+        ("https://movies.example", "movies.example", "https://movies.example")
+    ])
+    func usesWhereAReplyCameFromWhenTheNamedAddressFails(named: String, working: String, expected: String) async throws {
+        URLProtocolStub.handler = { request in
+            guard let url = request.url, [url.host, url.port.map(String.init)].compactMap({ $0 }).joined(separator: ":") == working else {
+                throw URLError(.timedOut)
+            }
+            return response(to: request, json: #"{"Id":"home","ServerName":"Home","Version":"10.11.0"}"#)
+        }
+        defer { URLProtocolStub.handler = nil }
+        let reply = Data(#"{"Address":"\#(named)","Id":"home","Name":"Home"}"#.utf8)
+        let discovery = ServerDiscovery(
+            transport: ServerDiscoveryTransportStub(responses: [reply, reply], sender: "192.168.1.50"),
+            urlSession: stubbedURLSession(),
+            localCandidates: { [] }
+        )
+        #expect(try await discovery.discover(timeout: 0.1).map(\.address.absoluteString) == [expected])
+    }
+
+    @Test
+    func theNamedAddressComesFirstWhenEveryAddressWorks() async throws {
+        URLProtocolStub.handler = { request in
+            response(to: request, json: #"{"Id":"home","ServerName":"Home","Version":"10.11.0"}"#)
+        }
+        defer { URLProtocolStub.handler = nil }
+        let named = ["https://movies.example", "http://192.168.1.60:9000"].map {
+            Data(#"{"Address":"\#($0)","Id":"home","Name":"Home"}"#.utf8)
+        }
+        let discovery = ServerDiscovery(
+            transport: ServerDiscoveryTransportStub(responses: named + named, sender: "192.168.1.50"),
+            urlSession: stubbedURLSession(),
+            localCandidates: { [] }
+        )
+        #expect(try await discovery.discover(timeout: 0.1).map(\.address.absoluteString) == ["https://movies.example"])
+        #expect([3, 1, 3, 2, 1].uniqued() == [3, 1, 2])
+    }
+
+    @Test
+    func anotherServerAtTheNamedAddressIsNotMistakenForTheOneThatReplied() async throws {
+        URLProtocolStub.handler = { request in
+            let id = request.url?.host == "192.168.1.50" ? "home" : "neighbor"
+            return response(to: request, json: #"{"Id":"\#(id)","ServerName":"\#(id)","Version":"10.11.0"}"#)
+        }
+        defer { URLProtocolStub.handler = nil }
+        let discovery = ServerDiscovery(
+            transport: ServerDiscoveryTransportStub(
+                responses: [Data(#"{"Address":"http://172.17.0.2:8096","Id":"home","Name":"Home"}"#.utf8)],
+                sender: "192.168.1.50"
+            ),
+            urlSession: stubbedURLSession(),
+            localCandidates: { [] }
+        )
+        #expect(try await discovery.discover(timeout: 0.1).map(\.id) == ["home"])
+    }
+
     @Test
     func fallsBackToBoundedLocalHTTPDiscovery() async throws {
         URLProtocolStub.handler = { request in
@@ -1982,15 +2042,15 @@ private struct SubtitleChoice: Sendable {
 }
 
 private struct ServerDiscoveryTransportStub: ServerDiscoveryTransport {
-    let responses: [Data]
+    let responses: [ServerDiscoveryReply]
     let shouldFail: Bool
 
-    init(responses: [Data] = [], shouldFail: Bool = false) {
-        self.responses = responses
+    init(responses: [Data] = [], sender: String? = nil, shouldFail: Bool = false) {
+        self.responses = responses.map { ServerDiscoveryReply(data: $0, sender: sender) }
         self.shouldFail = shouldFail
     }
 
-    func responses(timeout: TimeInterval) async throws -> [Data] {
+    func responses(timeout: TimeInterval) async throws -> [ServerDiscoveryReply] {
         if shouldFail {
             throw JellyfinClientError.transport("Broadcast unavailable")
         }

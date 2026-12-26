@@ -8,7 +8,7 @@ import Glibc
 public struct JellyfinUDPDiscoveryTransport: ServerDiscoveryTransport {
     public init() {}
 
-    public func responses(timeout: TimeInterval) async throws -> [Data] {
+    public func responses(timeout: TimeInterval) async throws -> [ServerDiscoveryReply] {
         try await withCheckedThrowingContinuation { continuation in
             DispatchQueue.global(qos: .utility).async {
                 do {
@@ -20,7 +20,7 @@ public struct JellyfinUDPDiscoveryTransport: ServerDiscoveryTransport {
         }
     }
 
-    private func scan(timeout: TimeInterval) throws -> [Data] {
+    private func scan(timeout: TimeInterval) throws -> [ServerDiscoveryReply] {
         let descriptor = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
         guard descriptor >= 0 else {
             throw JellyfinClientError.transport("Unable to open local network discovery.")
@@ -70,19 +70,21 @@ public struct JellyfinUDPDiscoveryTransport: ServerDiscoveryTransport {
         }
 
         let deadline = Date().addingTimeInterval(timeout)
-        var responses: [Data] = []
+        var responses: [ServerDiscoveryReply] = []
         var buffer = [UInt8](repeating: 0, count: 16_384)
         while Date() < deadline {
-            let count = recvfrom(
-                descriptor,
-                &buffer,
-                buffer.count,
-                0,
-                nil,
-                nil
-            )
+            var sender = sockaddr_in()
+            var senderLength = socklen_t(MemoryLayout<sockaddr_in>.size)
+            let count = withUnsafeMutablePointer(to: &sender) {
+                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                    recvfrom(descriptor, &buffer, buffer.count, 0, $0, &senderLength)
+                }
+            }
             if count > 0 {
-                responses.append(Data(buffer.prefix(count)))
+                responses.append(ServerDiscoveryReply(
+                    data: Data(buffer.prefix(count)),
+                    sender: Self.text(of: sender.sin_addr)
+                ))
             } else if errno != EAGAIN, errno != EWOULDBLOCK {
                 throw JellyfinClientError.transport("Local server discovery was interrupted.")
             } else {
@@ -90,6 +92,13 @@ public struct JellyfinUDPDiscoveryTransport: ServerDiscoveryTransport {
             }
         }
         return responses
+    }
+
+    private static func text(of address: in_addr) -> String? {
+        var address = address
+        var text = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
+        guard inet_ntop(AF_INET, &address, &text, socklen_t(text.count)) != nil else { return nil }
+        return String(cString: text)
     }
 
     private static func broadcastAddresses() -> [in_addr] {

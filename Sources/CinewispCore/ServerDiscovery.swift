@@ -1,7 +1,18 @@
 import Foundation
 
+public struct ServerDiscoveryReply: Equatable, Sendable {
+    public let data: Data
+    /// The IP address the reply came from, which this device can reach.
+    public let sender: String?
+
+    public init(data: Data, sender: String? = nil) {
+        self.data = data
+        self.sender = sender
+    }
+}
+
 public protocol ServerDiscoveryTransport: Sendable {
-    func responses(timeout: TimeInterval) async throws -> [Data]
+    func responses(timeout: TimeInterval) async throws -> [ServerDiscoveryReply]
 }
 
 public final class ServerDiscovery: @unchecked Sendable {
@@ -20,35 +31,56 @@ public final class ServerDiscovery: @unchecked Sendable {
     }
 
     public func discover(timeout: TimeInterval = 3) async throws -> [DiscoveredServer] {
-        var responses: [Data] = []
+        var responses: [ServerDiscoveryReply] = []
         do {
             responses = try await transport.responses(timeout: timeout)
         } catch {
             // Servers may still answer the wider search below.
             Diagnostics.record("Asking nearby servers to answer", in: .network, error: error)
         }
-        var candidates: [String: ServerDiscoveryInfo] = [:]
-        for data in responses {
-            guard let candidate = try? JSONDecoder().decode(ServerDiscoveryInfo.self, from: data),
-                  !candidate.id.isEmpty,
-                  JellyfinURL.normalizedServerURL(from: candidate.address) != nil else {
-                continue
-            }
-            candidates[candidate.id] = candidate
-        }
-
-        var servers: [DiscoveredServer] = []
-        for candidate in candidates.values {
-            guard let address = JellyfinURL.normalizedServerURL(from: candidate.address),
-                  let server = try? await JellyfinClient.validateServer(at: address, urlSession: urlSession) else {
-                continue
-            }
-            servers.append(server)
-        }
+        var servers = await reachableServers(from: responses)
         if servers.isEmpty {
             servers = await discoverFromLocalHTTP()
         }
         return servers.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+
+    private func reachableServers(from replies: [ServerDiscoveryReply]) async -> [DiscoveredServer] {
+        // A server answers more than once, and not always from the same address.
+        var named: [String: [URL]] = [:]
+        var guessed: [String: [URL]] = [:]
+        for reply in replies {
+            guard let info = try? JSONDecoder().decode(ServerDiscoveryInfo.self, from: reply.data),
+                  !info.id.isEmpty,
+                  let address = JellyfinURL.normalizedServerURL(from: info.address) else {
+                continue
+            }
+            named[info.id, default: []].append(address)
+            guessed[info.id, default: []] += Self.addresses(of: reply.sender, insteadOf: address)
+        }
+        let locator = ServerLocator(urlSession: shortTimeoutSession())
+        return await withTaskGroup(of: DiscoveredServer?.self) { group in
+            for (id, addresses) in named {
+                let candidates = (addresses + guessed[id, default: []]).uniqued()
+                group.addTask {
+                    guard let address = await locator.preferredReachable(candidates, serverID: id) else { return nil }
+                    return try? await locator.identify(address)
+                }
+            }
+            return await group.reduce(into: []) { servers, server in
+                if let server {
+                    servers.append(server)
+                }
+            }
+        }
+    }
+
+    /// A server in a container, or with several networks, often names an address that only works from the inside.
+    /// Its reply still came from one that works.
+    private static func addresses(of sender: String?, insteadOf address: URL) -> [URL] {
+        guard let sender, var components = URLComponents(url: address, resolvingAgainstBaseURL: false) else { return [] }
+        components.host = sender
+        return [components.url, URL(string: "http://\(sender):8096")].compactMap { $0 }
     }
 
     private func discoverFromLocalHTTP() async -> [DiscoveredServer] {

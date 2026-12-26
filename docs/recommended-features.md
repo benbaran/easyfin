@@ -5,7 +5,7 @@ This document is the short, prioritized product roadmap for Cinewisp. For detail
 ## Completed
 
 - [x] Manual server address entry and Jellyfin default-port fallback
-- [x] Local UDP discovery with bounded HTTP fallback
+- [x] Local UDP discovery with bounded HTTP fallback, including servers in containers that name an unreachable address
 - [x] Search automatically whenever the connection screen opens, with manual entry available during discovery
 - [x] Saved servers
 - [x] Remember validated discovered servers before sign-in and retain temporarily unavailable servers for later retry

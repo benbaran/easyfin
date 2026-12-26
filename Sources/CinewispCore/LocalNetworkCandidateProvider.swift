@@ -52,8 +52,10 @@ public enum LocalNetworkCandidateProvider {
     }
 }
 
-private extension Array where Element: Hashable {
+extension Array where Element: Hashable {
+    /// Keeps the first of each, in the same order.
     func uniqued() -> [Element] {
-        Array(Set(self))
+        var seen: Set<Element> = []
+        return filter { seen.insert($0).inserted }
     }
 }
