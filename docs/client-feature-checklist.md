@@ -6,6 +6,8 @@ This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, a
 
 - [x] Configure a Jellyfin server URL.
 - [x] Discover Jellyfin servers automatically whenever the connection screen opens through UDP 7359, with a bounded HTTP 8096 fallback and manual entry available during the search.
+- [x] Find a server that names an address this device can't reach, such as one inside a container, at the address its reply came from. The app checks that the same server answers there.
+- [ ] Turn on the multicast entitlement when Apple approves it (requested December 26, 2026), and check UDP discovery on a physical iPhone and Apple TV. Until then, real devices only use the HTTP fallback.
 - [x] Validate discovered and manually entered server addresses before authentication.
 - [x] Remember recently connected server addresses.
 - [x] Remember validated discovered servers before sign-in; keep temporarily unavailable servers saved for later retry without automatically connecting to them.
