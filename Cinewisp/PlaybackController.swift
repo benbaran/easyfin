@@ -536,6 +536,8 @@ final class PlaybackController {
 
     /// Opens the video again where it broke off, and only bothers the viewer when that doesn't help.
     private func handlePlaybackFailure(_ error: Error?) {
+        // Nobody misses anything once the video is over.
+        guard finishedItemID != item.id else { return }
         Diagnostics.record("Playback", in: .playback, error: error)
         let problem = error as? PlaybackProblem
             ?? error.flatMap { PlaybackProblem(systemError: $0, isConverted: isConverted) }
@@ -547,8 +549,9 @@ final class PlaybackController {
         }
         reconnections += 1
         if !isMusic, problem != nil || reconnections == limit {
-            // The file itself may be the problem.
+            // The file itself may be the problem, or how the app corrects its subtitles.
             convertsVideo = true
+            usesServerSubtitlePlaylists = usesServerSubtitlePlaylists || playbackPlan?.needsSubtitleCorrection == true
         }
         searchesForServer = problem == nil
         reconnect(after: reconnections == 1 ? .zero : second * 2)
@@ -1365,6 +1368,8 @@ final class PlaybackController {
         subtitleObserver = nil
         subtitleText = nil
         subtitleCues = nil
+        // Throwing away a video that still waits for an answer freezes the app until the answer comes.
+        (player?.currentItem?.asset as? AVURLAsset)?.cancelLoading()
         guard let playbackPlan else {
             player = nil
             return

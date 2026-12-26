@@ -49,8 +49,25 @@ final class StubServer: @unchecked Sendable {
         return server?.reply(request)
     }
 
-    static func session(user: String) -> JellyfinSession {
-        guard let url = URL(string: "https://library.test") else {
+    /// An address that takes every connection and never answers, so a video there neither starts nor fails.
+    static let silentAddress: String = {
+        let listener = socket(AF_INET, SOCK_STREAM, 0)
+        var address = sockaddr_in()
+        address.sin_family = sa_family_t(AF_INET)
+        address.sin_addr.s_addr = inet_addr("127.0.0.1")
+        var length = socklen_t(MemoryLayout<sockaddr_in>.size)
+        withUnsafeMutablePointer(to: &address) { pointer in
+            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                bind(listener, $0, length)
+                listen(listener, SOMAXCONN)
+                getsockname(listener, $0, &length)
+            }
+        }
+        return "http://127.0.0.1:\(UInt16(bigEndian: address.sin_port))"
+    }()
+
+    static func session(user: String, address: String = "https://library.test") -> JellyfinSession {
+        guard let url = URL(string: address) else {
             fatalError("The test address must be valid.")
         }
         return JellyfinSession(serverURL: url, accessToken: "token-\(user)", userID: user, username: user)

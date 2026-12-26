@@ -128,7 +128,9 @@ private struct WaitingScreen: View {
     var body: some View {
         ZStack {
             ProgressView()
+#if os(iOS)
                 .controlSize(.large)
+#endif
                 .tint(.white)
                 .accessibilityLabel(controller.isMusic ? "Getting your music ready" : "Getting your video ready")
             PlaybackWaitView(controller: controller)

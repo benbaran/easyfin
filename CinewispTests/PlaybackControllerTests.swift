@@ -111,7 +111,7 @@ struct PlaybackControllerTests {
             }]}
             """)
         }
-        let controller = makeController(server: server, queue: [Self.episode(1)])
+        let controller = makeController(server: server, queue: [Self.episode(1)], second: .milliseconds(50))
         await controller.prepare()
         #expect((controller.player?.currentItem?.asset as? AVURLAsset)?.url.scheme == "cinewisp-http")
         #expect(await eventually { controller.errorMessage != nil })
@@ -147,7 +147,7 @@ struct PlaybackControllerTests {
             }
             return .init(json: """
             {"MediaSources":[{"Id":"source","Container":"mkv","SupportsDirectPlay":false,"SupportsTranscoding":true,
-            "TranscodingUrl":"http://127.0.0.1:9/master.m3u8","DefaultAudioStreamIndex":2,"MediaStreams":[\(streams)]}],
+            "TranscodingUrl":"\(StubServer.silentAddress)/master.m3u8","DefaultAudioStreamIndex":2,"MediaStreams":[\(streams)]}],
             "Items":[],"TotalRecordCount":0}
             """)
         }
@@ -476,7 +476,7 @@ struct PlaybackControllerTests {
         findClient: @escaping @MainActor () async -> JellyfinClient? = { nil }
     ) -> PlaybackController {
         PlaybackController(
-            client: server.client(for: StubServer.session(user: "ana")),
+            client: server.client(for: StubServer.session(user: "ana", address: StubServer.silentAddress)),
             item: queue[0],
             queue: queue,
             fromBeginning: fromBeginning,
