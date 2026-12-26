@@ -70,12 +70,15 @@ jobs:
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     timeout-minutes: 30
+    outputs:
+      coverage: ${{ steps.core.outputs.coverage }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install development tools
         run: brew bundle
       - name: Run core validation
+        id: core
         run: ./Scripts/validate.sh core
 
   ios_1:
@@ -406,3 +409,30 @@ jobs:
           RESULT: ${{ needs.validate.result }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: bash ./Scripts/report-nightly.sh "$RESULT" "$RUN_URL"
+
+  publish_badges:
+    name: Update README badges
+    if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: [core, ios_1, ios_2, ios_rest, ipad, tvos, release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      # Writes the badges branch.
+      contents: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Publish build, test, and coverage results
+        env:
+          COVERAGE: ${{ needs.core.outputs.coverage }}
+          BUILD_RESULT: ${{ needs.release.result }}
+          CORE_RESULT: ${{ needs.core.result }}
+          IOS_1_RESULT: ${{ needs.ios_1.result }}
+          IOS_2_RESULT: ${{ needs.ios_2.result }}
+          IOS_REST_RESULT: ${{ needs.ios_rest.result }}
+          IPAD_RESULT: ${{ needs.ipad.result }}
+          TVOS_RESULT: ${{ needs.tvos.result }}
+        run: >-
+          bash ./Scripts/publish-badges.sh "$COVERAGE" "$BUILD_RESULT"
+          "$CORE_RESULT" "$IOS_1_RESULT" "$IOS_2_RESULT" "$IOS_REST_RESULT"
+          "$IPAD_RESULT" "$TVOS_RESULT"

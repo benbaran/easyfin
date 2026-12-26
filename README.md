@@ -1,5 +1,9 @@
 # Cinewisp
 
+[![Build](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fbenbaran%2Feasyfin%2Fbadges%2Fbuild.json)](https://github.com/benbaran/easyfin/actions/workflows/validation.yml?query=branch%3Amain)
+[![Tests](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fbenbaran%2Feasyfin%2Fbadges%2Ftests.json)](https://github.com/benbaran/easyfin/actions/workflows/validation.yml?query=branch%3Amain)
+[![Test coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fbenbaran%2Feasyfin%2Fbadges%2Fcoverage.json)](https://github.com/benbaran/easyfin/actions/workflows/validation.yml?query=branch%3Amain)
+
 A native SwiftUI Jellyfin client for iPhone, iPad, and Apple TV.
 
 The app, Xcode project, targets, schemes, and `CinewispCore` module use Cinewisp names. The GitHub repository address, Apple bundle identifiers, App Group, saved-session keys, and playback links remain unchanged for compatibility.
@@ -119,6 +123,8 @@ Failures that the app handles quietly, such as a request that didn't finish, are
 - [`docs/recommended-features.md`](docs/recommended-features.md) — Prioritized recommended feature summary
 
 When nightly validation of `main` fails, GitHub Actions opens one issue linking to the run, and closes it after a nightly run passes.
+
+Nightly runs, and manual runs on `main`, also update the badges at the top of this page. The build badge covers the release archives, the tests badge covers the core and UI tests, and the coverage badge covers `CinewispCore`. Their values are kept on the `badges` branch, which each run replaces.
 
 Dependency automation and security reporting are documented in [.github/dependabot.yml](.github/dependabot.yml) and [.github/SECURITY.md](.github/SECURITY.md).
 Open Dependabot pull requests are automatically configured for squash auto-merge after each merge to `main` and every four hours on weekdays. Stale Dependabot branches are asked to rebase so a fresh required validation run is performed before merge.
