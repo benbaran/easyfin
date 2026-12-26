@@ -57,7 +57,6 @@ final class PlaybackUITests: UITestCase {
         let playing = app.staticTexts["music-now-playing"]
         XCTAssertTrue(playing.appears(within: 5))
         XCTAssertEqual(playing.label, "First Light")
-        XCTAssertTrue(app.buttons["music-queue-1"].exists)
         let toggle = app.buttons["music-play-pause"]
         for _ in 0..<5 {
             if toggle.isHittable { break }
@@ -77,10 +76,7 @@ final class PlaybackUITests: UITestCase {
         app.buttons["music-previous"].tap()
         XCTAssertEqual(playing.label, "First Light")
         let nextInQueue = app.buttons["music-queue-1"]
-        for _ in 0..<5 {
-            if nextInQueue.frame.maxY < app.frame.maxY - 50 { break }
-            app.swipeUp()
-        }
+        scrollTo(nextInQueue, in: app)
         nextInQueue.tap()
         XCTAssertEqual(playing.label, "Open Sky")
         for _ in 0..<5 {
@@ -406,7 +402,7 @@ final class PlaybackUITests: UITestCase {
     private func setAutoplay(_ isOn: Bool, in app: XCUIApplication) {
         openProfile(in: app)
         let toggle = app.switches["autoplay-toggle"]
-        XCTAssertTrue(toggle.appears(within: 5))
+        scrollTo(toggle, in: app)
         if (toggle.value as? String == "1") != isOn {
             toggle.switches.firstMatch.tap()
         }
@@ -452,6 +448,7 @@ final class PlaybackUITests: UITestCase {
             XCUIDevice.shared.orientation = orientation
             XCTAssertTrue(explanation.appears(within: 10))
             XCTAssertTrue(explanation.label.contains("Converting this video…"), explanation.label)
+            waitUntilStill(app.buttons["Close player"])
             let controls = [
                 app.buttons["Close player"],
                 app.buttons["10 seconds back"],
