@@ -8,7 +8,6 @@ import UIKit
 /// Plays real videos over a real connection that goes wrong in every way we know of. Whatever happens, the viewer
 /// must see the video go on, or read why it doesn't. A Play button without an explanation is always a mistake.
 @MainActor
-@Suite(.whereVideoPlays)
 struct PlaybackTroubleTests {
     typealias Trouble = VideoServer.Trouble
 
@@ -72,9 +71,9 @@ struct PlaybackTroubleTests {
     @Test
     func continuesWhenTheLibraryRestarts() async throws {
         let theater = try await Theater(Situation("restart", .parts) { Self.isLate($0) ? .delay(0.4) : .none }, canConvert: false)
-        #expect(await eventually { theater.controller.hasPlayed })
+        #expect(await theater.eventuallyWithinAMinute { theater.controller.hasPlayed })
         theater.media.stop()
-        #expect(await eventually { theater.controller.waiting.wait != nil })
+        #expect(await theater.eventuallyWithinAMinute { theater.controller.waiting.wait != nil })
         try await theater.media.start()
         #expect(await theater.playsToTheEnd())
         theater.close()
@@ -83,11 +82,11 @@ struct PlaybackTroubleTests {
     @Test
     func continuesAfterAPhoneCall() async throws {
         let theater = try await Theater(Situation("call", .file) { _ in .none })
-        #expect(await eventually { theater.controller.hasPlayed })
+        #expect(await theater.eventuallyWithinAMinute { theater.controller.hasPlayed })
         // The system pauses the player itself.
         theater.controller.player?.pause()
         theater.announceCall(.began)
-        #expect(await eventually { !theater.controller.isPlaying })
+        #expect(await theater.eventuallyWithinAMinute { !theater.controller.isPlaying })
         theater.announceCall(.ended)
         #expect(await theater.playsToTheEnd())
         theater.close()
@@ -96,7 +95,7 @@ struct PlaybackTroubleTests {
     @Test
     func staysPausedAfterAPhoneCallIfItWasPausedBefore() async throws {
         let theater = try await Theater(Situation("call", .file) { _ in .none })
-        #expect(await eventually { theater.controller.hasPlayed })
+        #expect(await theater.eventuallyWithinAMinute { theater.controller.hasPlayed })
         theater.controller.togglePlayback()
         try await Task.sleep(for: .seconds(1.2))
         theater.announceCall(.began)
@@ -109,10 +108,10 @@ struct PlaybackTroubleTests {
     @Test
     func opensAgainWhenTheSystemsPlayerRestarts() async throws {
         let theater = try await Theater(Situation("reset", .file) { _ in .none })
-        #expect(await eventually { theater.controller.hasPlayed })
+        #expect(await theater.eventuallyWithinAMinute { theater.controller.hasPlayed })
         let first = theater.controller.player
         theater.audioEvents.post(name: AVAudioSession.mediaServicesWereResetNotification, object: nil)
-        #expect(await eventually { theater.controller.player != nil && theater.controller.player !== first })
+        #expect(await theater.eventuallyWithinAMinute { theater.controller.player != nil && theater.controller.player !== first })
         #expect(await theater.playsToTheEnd())
         theater.close()
     }
@@ -121,7 +120,7 @@ struct PlaybackTroubleTests {
     func aPictureThatNeverShowsIsConverted() async throws {
         let theater = try await Theater(Situation("black picture", .file) { _ in .none })
         theater.controller.hasPicture = { false }
-        #expect(await eventually { theater.controller.playbackPlan?.isConverted == true })
+        #expect(await theater.eventuallyWithinAMinute { theater.controller.playbackPlan?.isConverted == true })
         #expect(await theater.playsToTheEnd())
         theater.close()
     }
@@ -178,8 +177,8 @@ struct PlaybackTroubleTests {
     func explainsALongConversionAndOffersLowerQuality() async throws {
         let theater = try await Theater(Situation("slow conversion", .converted) { $0.hasPrefix("/part") ? .silence : .none })
         let controller = theater.controller
-        #expect(await eventually { controller.waiting.wait == .converting })
-        #expect(await eventually { controller.offersLowerQuality })
+        #expect(await theater.eventuallyWithinAMinute { controller.waiting.wait == .converting })
+        #expect(await theater.eventuallyWithinAMinute { controller.offersLowerQuality })
         theater.media.change { _ in .none }
         await controller.lowerQuality()
         #expect(controller.videoQuality == .saveData)
@@ -195,14 +194,14 @@ struct PlaybackTroubleTests {
         let theater = try await Theater(
             Situation("no answer", .converted) { $0.hasPrefix("/part") ? .silence : .none }, answersOtherQuestions: false
         )
-        #expect(await eventually { theater.controller.waiting.wait == .unreachable })
+        #expect(await theater.eventuallyWithinAMinute { theater.controller.waiting.wait == .unreachable })
         theater.close()
     }
 
     @Test
     func waitsForAsLongAsTheDeviceIsOffline() async throws {
         let theater = try await Theater(Situation("offline", .parts) { $0.hasPrefix("/part") ? .silence : .none }, isOffline: true)
-        #expect(await eventually { theater.controller.waiting.wait == .offline })
+        #expect(await theater.eventuallyWithinAMinute { theater.controller.waiting.wait == .offline })
         try await Task.sleep(for: Theater.second * 60)
         #expect(theater.controller.errorMessage == nil)
         theater.close()
@@ -225,7 +224,7 @@ struct PlaybackTroubleTests {
     @Test
     func closingStopsEveryAttempt() async throws {
         let theater = try await Theater(Situation("close", .file) { _ in .nonsense }, canConvert: false)
-        #expect(await eventually { theater.controller.isReconnecting })
+        #expect(await theater.eventuallyWithinAMinute { theater.controller.isReconnecting })
         theater.controller.stop()
         // What was already on its way still arrives.
         try await Task.sleep(for: .milliseconds(500))
@@ -240,12 +239,6 @@ struct PlaybackTroubleTests {
     /// The parts after the video has played for a few seconds.
     private nonisolated static func isLate(_ path: String) -> Bool {
         path.hasPrefix("/part") && (Int(path.dropFirst(5).prefix { $0.isNumber }) ?? 0) >= 3
-    }
-}
-
-private extension Trait where Self == ConditionTrait {
-    static var whereVideoPlays: Self {
-        .enabled("This simulator can't play any video, as on some virtual machines.") { await Theater.canPlay.value }
     }
 }
 
@@ -276,18 +269,11 @@ struct PlaybackWaitMonitorTests {
 /// A library, a player, and someone who watches what the screen says.
 @MainActor
 private final class Theater {
-    /// Waits pass ten times as fast as for people.
-    static let second = Duration.milliseconds(100)
-
-    /// Whether a healthy video plays here at all. Without that, no trouble can be told from any other.
-    static let canPlay = Task { @MainActor in
-        guard let theater = try? await Theater(.init("a healthy file", .file) { _ in .none }) else { return false }
-        defer { theater.close() }
-        return await eventually { theater.controller.hasPlayed }
-    }
-
-    /// More videos at once than the computer can handle would all stand still.
-    private static var freeSeats = ProcessInfo.processInfo.activeProcessorCount
+    /// GitHub's computers have so few processors that several videos at once all stand still.
+    private static let isSmallComputer = ProcessInfo.processInfo.activeProcessorCount < 8
+    /// Waits pass faster than for people, but never so fast that a healthy video counts as stuck.
+    static let second = Duration.milliseconds(isSmallComputer ? 250 : 100)
+    private static var freeSeats = isSmallComputer ? 1 : 6
 
     let controller: PlaybackController
     let media: VideoServer
