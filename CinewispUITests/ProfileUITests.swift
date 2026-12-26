@@ -64,7 +64,8 @@ final class ProfileUITests: UITestCase {
         continueAfterFailure = false
         let app = launchApp(signedIn: true)
         XCTAssertTrue(app.buttons["profileButton"].appears(within: 10))
-        app.open(try XCTUnwrap(URL(string: "easyfin://approve?code=123456")))
+        // Opened the way the Camera app does it: on iOS 18, app.open starts the app without passing on the link.
+        XCUIDevice.shared.system.open(try XCTUnwrap(URL(string: "easyfin://approve?code=123456")))
         let approve = app.buttons["approveDeviceButton"]
         XCTAssertTrue(approve.appears(within: 10))
         XCTAssertFalse(app.staticTexts["Signed In"].exists)
