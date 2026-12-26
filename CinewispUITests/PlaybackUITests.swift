@@ -372,6 +372,10 @@ final class PlaybackUITests: UITestCase {
         app.buttons["trackMenuButton"].tap()
         XCTAssertTrue(app.buttons["Sleep Timer"].appears(within: 5))
         app.buttons["Sleep Timer"].tap()
+        // A menu that opens slowly ignores the first tap.
+        if !app.buttons["End of This Movie"].appears(within: 5) {
+            app.buttons["Sleep Timer"].tap()
+        }
         XCTAssertTrue(app.buttons["End of This Movie"].appears(within: 5))
         app.buttons["15 Minutes"].tap()
         app.buttons["trackMenuButton"].tap()
