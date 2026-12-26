@@ -112,6 +112,7 @@ use standard controls and symbols, one prominent primary action, consistent acti
 - [x] Ask Siri to continue watching or play a title, and open titles from Spotlight
 - [x] Tap twice beside the picture to skip on iPhone and iPad
 - [ ] Home Screen widget with Continue Watching
+- [x] Trailers and extras from the library on the title page
 
 ## Offline and resilience
 

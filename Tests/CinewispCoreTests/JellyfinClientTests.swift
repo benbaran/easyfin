@@ -845,6 +845,40 @@ struct JellyfinClientTests {
     }
 
     @Test
+    func listsTrailersAndExtrasThatAreWorthWatching() async {
+        URLProtocolStub.handler = { request in
+            switch request.url?.path {
+            case "/Items/film/LocalTrailers":
+                response(to: request, json: #"[{"Id":"t","Name":"Trailer","Type":"Trailer","ExtraType":"Trailer"}]"#)
+            case "/Items/film/SpecialFeatures":
+                response(to: request, json: #"""
+                    [{"Id":"d","Name":"The Lost Field","Type":"Video","ExtraType":"DeletedScene","RunTimeTicks":400000000,
+                    "ImageTags":{"Primary":"p"},"BackdropImageTags":["b"]},
+                    {"Id":"s","Name":"Sample","Type":"Video","ExtraType":"Sample"},
+                    {"Id":"m","Name":"Theme","Type":"Audio","ExtraType":"ThemeSong"}]
+                    """#)
+            case "/Items/show/LocalTrailers":
+                response(to: request, json: #"[{"Id":"t","Name":"First Look","Type":"Trailer","ExtraType":"Trailer"}]"#)
+            default:
+                response(to: request, status: 500)
+            }
+        }
+        defer { URLProtocolStub.handler = nil }
+
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+        let extras = await client.extras(for: "film")
+        #expect(extras.map(\.id) == ["t", "d"])
+        // "Trailer · Trailer" would say the same thing twice.
+        #expect(extras.map(\.extraLabel) == [nil, "Deleted Scene"])
+        #expect(extras.last?.wideArtwork.type == "Primary")
+        #expect(extras.last?.duration == "1m")
+
+        // A problem with one part keeps the other.
+        #expect(await client.extras(for: "show").map(\.extraLabel) == ["Trailer"])
+        #expect(await client.extras(for: "other").isEmpty)
+    }
+
+    @Test
     func appliesLibraryFiltersAndLoadsFilterOptions() async throws {
         URLProtocolStub.handler = { request in
             if request.url?.path == "/Items" {
@@ -1252,13 +1286,13 @@ struct JellyfinClientTests {
     }
 
     @Test(arguments: [
-        SubtitleChoice(requested: nil, serverDefault: nil, codecs: ["hevc,h264"]),
-        SubtitleChoice(requested: -1, serverDefault: 3, codecs: ["hevc,h264"]),
-        SubtitleChoice(requested: 3, serverDefault: nil, codecs: ["hevc,h264"], isCorrected: true),
-        SubtitleChoice(requested: nil, serverDefault: 3, codecs: ["hevc,h264"], isCorrected: true),
-        SubtitleChoice(usesServerPlaylists: true, requested: nil, serverDefault: nil, codecs: ["hevc,h264"]),
+        SubtitleChoice(requested: nil, serverDefault: nil, codecs: [DeviceScreen.current.streamedCodecs]),
+        SubtitleChoice(requested: -1, serverDefault: 3, codecs: [DeviceScreen.current.streamedCodecs]),
+        SubtitleChoice(requested: 3, serverDefault: nil, codecs: [DeviceScreen.current.streamedCodecs], isCorrected: true),
+        SubtitleChoice(requested: nil, serverDefault: 3, codecs: [DeviceScreen.current.streamedCodecs], isCorrected: true),
+        SubtitleChoice(usesServerPlaylists: true, requested: nil, serverDefault: nil, codecs: [DeviceScreen.current.streamedCodecs]),
         SubtitleChoice(usesServerPlaylists: true, requested: 3, serverDefault: nil, codecs: ["h264"]),
-        SubtitleChoice(usesServerPlaylists: true, requested: nil, serverDefault: 3, codecs: ["hevc,h264", "h264"])
+        SubtitleChoice(usesServerPlaylists: true, requested: nil, serverDefault: 3, codecs: [DeviceScreen.current.streamedCodecs, "h264"])
     ])
     fileprivate func subtitlesOnlyChangeTheVideoWhenTheServerMustTimeThem(_ choice: SubtitleChoice) async throws {
         let requestedCodecs = LockedValue<[String]>([])

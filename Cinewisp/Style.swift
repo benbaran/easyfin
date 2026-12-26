@@ -460,7 +460,7 @@ struct MediaCard: View {
         if shape == .episode { return [showsProgress ? item.remainingDuration : item.duration].compactMap { $0 } }
         if shape == .recent, item.type == "Episode" { return [item.numberedName].compactMap { $0 } }
         let duration = showsProgress ? item.remainingDuration : item.duration
-        let first = shape == .wide ? item.episodeLabel : item.productionYear.map(String.init)
+        let first = shape == .wide ? item.episodeLabel ?? item.extraLabel : item.productionYear.map(String.init)
         return [first, duration].compactMap { $0 }
     }
 

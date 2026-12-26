@@ -168,7 +168,10 @@ Apple TV's remote-friendly controls rather than copying iPhone toolbar layouts.
 - [ ] Show the subtitles of downloaded videos in the small window and over AirPlay. The app draws them itself, so they only appear on the device.
 - [x] Show subtitles earlier or later, up to 5 seconds, from the Subtitles menu. The server counts their times from another moment, so this works for text subtitles without converting the video; not over AirPlay.
 - [ ] Add an audio timing offset if the playback engine supports one.
-- [ ] Add explicit HDR, Dolby Vision, HEVC, AV1, and tone-mapping capability handling.
+- [x] Tell the server which H.264 and HEVC videos Apple devices can show, so 10-bit H.264, 4:2:2 color, and interlaced videos are converted instead of playing as sound over a black screen. HEVC files labeled `hev1` are only repackaged.
+- [x] Play AV1 without conversion on devices that decode it in hardware.
+- [x] Ask for a converted Dolby Vision video without a fallback picture on devices that can't show HDR.
+- [ ] Verify AV1, HDR, and Dolby Vision on physical devices, including one without an AV1 decoder and one without HDR.
 - [ ] Evaluate server HDR-to-SDR fallback behavior and user preferences.
 
 **Exit criteria:** the player offers reliable seeking and skip controls while correctly communicating Apple-device codec and HDR limitations to Jellyfin.
@@ -189,6 +192,7 @@ Apple TV's remote-friendly controls rather than copying iPhone toolbar layouts.
 - [x] Offer "Continue watching in Cinewisp" and "Play a title in Cinewisp" to Siri and Shortcuts, and the titles on Home to Spotlight on iPhone and iPad (iOS 18 and later). They're forgotten when someone signs out or switches profiles. Demo Mode offers nothing to the system, because its titles aren't real.
 - [ ] Ask Siri for a title, and open one from Spotlight, on a physical iPhone and Apple TV.
 - [ ] Add a Home Screen widget with Continue Watching.
+- [x] Show the trailers and extras a library has on the title page, named in plain words, playing with one tap. Trailers that only exist on a website are left out, because they would open a browser.
 - [ ] Add multi-server content search.
 
 **Exit criteria:** at least one differentiating workflow—music, playlists, SyncPlay, or Live TV—is complete and usable on iOS and tvOS.

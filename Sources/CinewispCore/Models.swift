@@ -104,6 +104,8 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
     public let playlistItemID: String?
     /// The files a library has for this title. Lists leave them out.
     public let copies: [VideoCopy]?
+    /// What a video that belongs to another title is, such as "Trailer" or "DeletedScene".
+    public let extraType: String?
     public let userData: UserData?
 
     public init(
@@ -138,7 +140,8 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
         parentBackdropTags: [String]? = nil,
         parentLogoID: String? = nil,
         parentLogoTag: String? = nil,
-        copies: [VideoCopy]? = nil
+        copies: [VideoCopy]? = nil,
+        extraType: String? = nil
     ) {
         self.id = id
         self.name = name
@@ -171,6 +174,7 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
         self.parentLogoID = parentLogoID
         self.parentLogoTag = parentLogoTag
         self.copies = copies
+        self.extraType = extraType
         self.userData = userData
     }
 
@@ -206,6 +210,7 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
         case parentLogoID = "ParentLogoItemId"
         case parentLogoTag = "ParentLogoImageTag"
         case copies = "MediaSources"
+        case extraType = "ExtraType"
         case userData = "UserData"
     }
 
@@ -253,9 +258,25 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
     }
 
     public var duration: String? {
-        guard let runTimeTicks else { return nil }
-        let minutes = Int(runTimeTicks / 600_000_000)
+        guard let runTimeTicks, runTimeTicks > 0 else { return nil }
+        // "0m" would look like nothing to watch.
+        let minutes = max(1, Int(runTimeTicks / 600_000_000))
         return minutes >= 60 ? "\(minutes / 60)h \(minutes % 60)m" : "\(minutes)m"
+    }
+
+    /// What kind of extra this is, in plain words. `nil` when its name already says so.
+    public var extraLabel: String? {
+        let label: String? = switch extraType {
+        case "Trailer": "Trailer"
+        case "BehindTheScenes": "Behind the Scenes"
+        case "DeletedScene": "Deleted Scene"
+        case "Interview": "Interview"
+        case "Featurette": "Featurette"
+        case "Short": "Short Film"
+        case "Clip", "Scene": "Clip"
+        default: nil
+        }
+        return label == name ? nil : label
     }
 
     public var remainingDuration: String? {
@@ -263,7 +284,7 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
               let playbackPositionTicks = userData?.playbackPositionTicks else {
             return nil
         }
-        let remainingMinutes = max(0, Int((runTimeTicks - playbackPositionTicks) / 600_000_000))
+        let remainingMinutes = max(1, Int((runTimeTicks - playbackPositionTicks) / 600_000_000))
         return remainingMinutes >= 60
             ? "\(remainingMinutes / 60)h \(remainingMinutes % 60)m left"
             : "\(remainingMinutes)m left"
@@ -315,7 +336,8 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
             parentBackdropTags: parentBackdropTags,
             parentLogoID: parentLogoID,
             parentLogoTag: parentLogoTag,
-            copies: copies
+            copies: copies,
+            extraType: extraType
         )
     }
 
@@ -336,6 +358,10 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
 
     /// The best wide picture: one that includes the title, then a scene, then the main picture.
     var wideArtwork: (item: JellyfinItem, type: String) {
+        // An extra can have its title's scene, which would make all of them look the same.
+        if extraType != nil, imageTags?["Primary"] != nil {
+            return (self, "Primary")
+        }
         if imageTags?["Thumb"] != nil {
             return (self, "Thumb")
         }

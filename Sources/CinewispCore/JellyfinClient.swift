@@ -681,6 +681,25 @@ public final class JellyfinClient: @unchecked Sendable {
         return result.items
     }
 
+    /// Videos that come with a title, trailers first. Few titles have any, and a page is complete without them,
+    /// so a problem here only leaves them out.
+    public func extras(for itemID: String) async -> [JellyfinItem] {
+        async let trailers = videos(at: "Items/\(itemID)/LocalTrailers")
+        async let features = videos(at: "Items/\(itemID)/SpecialFeatures")
+        let found = await trailers + features
+        // Music for menus and test clips aren't for watching.
+        return found.filter { $0.isPlayable && !["ThemeSong", "ThemeVideo", "Sample"].contains($0.extraType) }
+    }
+
+    private func videos(at path: String) async -> [JellyfinItem] {
+        do {
+            return try await request(path: path, query: ["userId": session.userID])
+        } catch {
+            Diagnostics.record("Loading extras", in: .network, error: error)
+            return []
+        }
+    }
+
     public func seasons(for seriesID: String) async throws -> [JellyfinItem] {
         let result: ItemsResponse = try await request(
             path: "Shows/\(seriesID)/Seasons",

@@ -233,6 +233,10 @@ final class SampleLibrary: SampleContent {
         libraryItems(parentID: nil).filter { $0.id != item.id }
     }
 
+    func extras(for item: JellyfinItem) -> [JellyfinItem] {
+        item.id == Self.movie.id ? Self.extras : []
+    }
+
     func seasons(of series: JellyfinItem) -> [JellyfinItem] {
         series.id == Self.series.id ? [marked(Self.season)] : []
     }
@@ -636,6 +640,15 @@ final class SampleLibrary: SampleContent {
         backdropImageTags: nil,
         userData: nil
     )
+
+    private static let extras = [
+        ("trailer", "Trailer", "Trailer"), ("making", "Finding the Way Home", "BehindTheScenes"), ("scene", "The Old Lighthouse", "DeletedScene")
+    ].map { id, name, kind in
+        JellyfinItem(
+            id: "demo-extra-\(id)", name: name, type: kind == "Trailer" ? "Trailer" : "Video", overview: nil, productionYear: nil,
+            runTimeTicks: 1_800_000_000, imageTags: nil, backdropImageTags: nil, userData: nil, extraType: kind
+        )
+    }
 
     private static let movie = JellyfinItem(
         id: "demo-movie",
