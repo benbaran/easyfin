@@ -30,6 +30,9 @@ struct ItemDetailView: View {
     /// The episode a show's Play button starts.
     @State private var episodeToPlay: JellyfinItem?
     @State private var actionError: String?
+    /// The copy of this title that plays, or `nil` to choose automatically.
+    @State private var copyID: String?
+    private let copyStore = VideoCopyStore()
 
     var body: some View {
         ScrollView {
@@ -225,7 +228,8 @@ struct ItemDetailView: View {
     @ViewBuilder
     private var primaryActions: some View {
 #if os(tvOS)
-        HStack(spacing: Style.cardSpacing) {
+        // Close enough for six buttons to fit without wrapping their names.
+        HStack(spacing: Style.groupSpacing) {
             playButton
             otherActions
         }
@@ -312,6 +316,41 @@ struct ItemDetailView: View {
             }
         }
         .disabled(isUpdatingState)
+        versionMenu
+    }
+
+    /// Only for a title with several copies, so most people never see it.
+    @ViewBuilder
+    private var versionMenu: some View {
+        let choices = VideoCopy.choices(for: displayedItem)
+        if !choices.isEmpty, let userID = appState.client?.session.userID {
+            let selection = Binding {
+                choices.contains { $0.id == copyID } ? copyID : nil
+            } set: {
+                copyID = $0
+                copyStore.choose($0, for: displayedItem.id, userID: userID)
+            }
+            Menu {
+                Picker("Version", selection: selection) {
+                    Text("Automatic").tag(String?.none)
+                    ForEach(choices) { choice in
+                        Text(choice.title).tag(Optional(choice.id))
+                    }
+                }
+                .pickerStyle(.inline)
+            } label: {
+                TitleActionLabel(
+                    "Version",
+                    details: "Version, \(choices.first { $0.id == copyID }?.title ?? "Automatic")",
+                    systemImage: "square.stack"
+                )
+            }
+            .titleAction()
+            .accessibilityIdentifier("versionButton")
+            .task(id: displayedItem.id) {
+                copyID = copyStore.copyID(for: displayedItem.id, userID: userID)
+            }
+        }
     }
 
     @ViewBuilder
@@ -448,6 +487,7 @@ private struct TitleActionLabel: View {
 #if os(tvOS)
         Label(name, systemImage: systemImage)
             .font(.headline)
+            .lineLimit(1)
             .frame(minHeight: Style.buttonHeight)
 #else
         if dynamicTypeSize.isAccessibilitySize {

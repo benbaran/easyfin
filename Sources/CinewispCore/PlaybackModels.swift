@@ -201,7 +201,7 @@ public struct TrickplayTilePosition: Equatable, Sendable {
 }
 
 struct PlaybackInfoResponse: Decodable {
-    let mediaSources: [MediaSourceInfo]
+    var mediaSources: [MediaSourceInfo]
     let playSessionId: String?
     let errorCode: String?
 
@@ -281,6 +281,7 @@ struct MediaSourceInfo: Decodable {
     let transcodingUrl: String?
     let defaultAudioStreamIndex: Int?
     let defaultSubtitleStreamIndex: Int?
+    let runTimeTicks: Int64?
     let mediaStreams: [MediaStream]?
 
     /// Whether the server will add subtitles to a prepared stream.
@@ -344,6 +345,7 @@ struct MediaSourceInfo: Decodable {
         case transcodingUrl = "TranscodingUrl"
         case defaultAudioStreamIndex = "DefaultAudioStreamIndex"
         case defaultSubtitleStreamIndex = "DefaultSubtitleStreamIndex"
+        case runTimeTicks = "RunTimeTicks"
         case mediaStreams = "MediaStreams"
     }
 }
@@ -358,6 +360,8 @@ struct MediaStream: Decodable {
     let isDefault: Bool?
     let isForced: Bool?
     let isText: Bool?
+    let width: Int?
+    let height: Int?
 
     enum CodingKeys: String, CodingKey {
         case type = "Type"
@@ -369,6 +373,8 @@ struct MediaStream: Decodable {
         case isDefault = "IsDefault"
         case isForced = "IsForced"
         case isText = "IsTextSubtitleStream"
+        case width = "Width"
+        case height = "Height"
     }
 }
 

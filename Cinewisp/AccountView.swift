@@ -6,6 +6,9 @@ struct AccountView: View {
     @State private var isConfirmingSignOut = false
     @State private var isConfirmingProfileRemoval = false
     @State private var isAddingProfile = false
+#if os(iOS)
+    @State private var isApprovingDevice = false
+#endif
     @State private var showsProfileDetails = false
     @State private var autoplaysNextEpisode = true
     @State private var videoQuality: VideoQuality = .automatic
@@ -45,6 +48,16 @@ struct AccountView: View {
                             Label("Add Another Profile", systemImage: "person.badge.plus")
                         }
                         .accessibilityIdentifier("add-profile")
+#if os(iOS)
+                        if appState.account.session != nil {
+                            Button {
+                                isApprovingDevice = true
+                            } label: {
+                                Label("Sign In Another Device", systemImage: "appletv")
+                            }
+                            .accessibilityIdentifier("approve-device")
+                        }
+#endif
                     }
                 }
 
@@ -167,6 +180,9 @@ struct AccountView: View {
             } message: {
                 Text("You can add this profile again later.")
             }
+#if os(iOS)
+            .popup(isPresented: $isApprovingDevice) { ApproveDeviceView() }
+#endif
             .fullScreenCover(isPresented: $isAddingProfile) {
                 SignInView {
                     isAddingProfile = false

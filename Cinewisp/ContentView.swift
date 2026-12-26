@@ -4,6 +4,9 @@ struct ContentView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.scenePhase) private var scenePhase
     @State private var selectedTab = MainTab.home
+#if os(iOS)
+    @State private var deviceToApprove: AppState.ScannedCode?
+#endif
 
     private enum MainTab {
         case home, browse, lists, search, profile
@@ -47,6 +50,12 @@ struct ContentView: View {
 #endif
     }
 
+#if os(iOS)
+    private var scannedCodeToShow: String? {
+        scenePhase == .active ? appState.deviceToApprove?.id : nil
+    }
+#endif
+
     private var appTabs: some View {
         TabView(selection: $selectedTab) {
                 HomeView()
@@ -83,6 +92,15 @@ struct ContentView: View {
         }
         .systemMiniPlayer(for: appState)
         .itemActionPrompts(for: appState.actions)
+#if os(iOS)
+        .popup(item: $deviceToApprove) { ApproveDeviceView(code: $0.id) }
+        // Scanning often starts the app, and some systems drop a question that comes before the screen is ready.
+        .task(id: scannedCodeToShow) {
+            guard let code = scannedCodeToShow else { return }
+            deviceToApprove = AppState.ScannedCode(id: code)
+            appState.deviceToApprove = nil
+        }
+#endif
         .fullScreenCover(isPresented: Binding(
             get: { appState.isPlayerPresented },
             set: { if !$0 { appState.closePlayer() } }

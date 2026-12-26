@@ -1048,6 +1048,22 @@ struct JellyfinClientTests {
     }
 
     @Test
+    func signsInAnotherDeviceWithItsCode() async throws {
+        URLProtocolStub.handler = { request in
+            #expect(request.httpMethod == "POST")
+            #expect(request.url?.path == "/QuickConnect/Authorize")
+            let isKnown = request.url?.query() == "code=123456"
+            return response(to: request, status: isKnown ? 200 : 404, json: "true")
+        }
+        defer { URLProtocolStub.handler = nil }
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+        try await client.approveDevice(code: "123456")
+        await #expect(throws: DeviceApprovalError.unknownCode) {
+            try await client.approveDevice(code: "000000")
+        }
+    }
+
+    @Test
     func negotiatesAudioPlaybackUsingAudioStream() async throws {
         URLProtocolStub.handler = { request in
             #expect(request.url?.path == "/Items/song/PlaybackInfo")

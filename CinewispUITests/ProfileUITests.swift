@@ -34,6 +34,55 @@ final class ProfileUITests: UITestCase {
     }
 
     @MainActor
+    func testSigningInAnotherDeviceWithItsCode() {
+        continueAfterFailure = false
+        let app = launchApp(signedIn: true)
+        openProfile(in: app)
+        app.buttons["approve-device"].tap()
+        let code = app.textFields["deviceCodeField"]
+        XCTAssertTrue(code.appears(within: 5))
+        let approve = app.buttons["approveDeviceButton"]
+        XCTAssertFalse(approve.isEnabled)
+        code.typeText("000000")
+        attachScreenshot(named: "typed")
+        approve.tap()
+        let problem = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'code didn'")).firstMatch
+        XCTAssertTrue(problem.appears(within: 5))
+        code.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6) + "123456")
+        let signedIn = app.staticTexts["Signed In"]
+        // The keyboard can slide in just then and move the button away from the tap.
+        for _ in 0..<3 where !signedIn.exists {
+            approve.tap()
+            _ = signedIn.appears(within: 3)
+        }
+        XCTAssertTrue(signedIn.exists)
+        attachScreenshot(named: "done")
+    }
+
+    @MainActor
+    func testScanningAnotherDeviceAsksBeforeSigningItIn() throws {
+        continueAfterFailure = false
+        let app = launchApp(signedIn: true)
+        XCTAssertTrue(app.buttons["profileButton"].appears(within: 10))
+        // Opened the way the Camera app does it: on iOS 18, app.open starts the app without passing on the link.
+        XCUIDevice.shared.system.open(try XCTUnwrap(URL(string: "easyfin://approve?code=123456")))
+        let approve = app.buttons["approveDeviceButton"]
+        XCTAssertTrue(approve.appears(within: 10))
+        XCTAssertFalse(app.staticTexts["Signed In"].exists)
+        attachScreenshot(named: "scanned")
+        approve.tap()
+        XCTAssertTrue(app.staticTexts["Signed In"].appears(within: 5))
+    }
+
+    @MainActor
+    private func attachScreenshot(named name: String) {
+        let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        screenshot.name = name
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+    }
+
+    @MainActor
     func testHelpDoesNotInterruptPendingSignIn() {
         let app = launchApp(signedIn: true, extraArguments: ["-ui-testing-slow-profile-authentication"])
         openProfile(in: app)

@@ -39,6 +39,7 @@ enum Style {
     static let heroTopSpace: CGFloat = 260
     static let overviewWidth: CGFloat = 1_100
     static let heroActionWidth: CGFloat = 240
+    static let scannableSize: CGFloat = 220
 #else
     static let margin: CGFloat = 16
     static let topSpacing: CGFloat = 16

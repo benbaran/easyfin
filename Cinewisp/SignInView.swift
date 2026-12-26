@@ -1,3 +1,6 @@
+#if os(tvOS)
+import CoreImage.CIFilterBuiltins
+#endif
 import SwiftUI
 
 struct SignInView: View {
@@ -487,22 +490,44 @@ struct SignInView: View {
 
     private func quickConnectView(code: String) -> some View {
         VStack(spacing: Style.spacing) {
+#if os(tvOS)
+            HStack(spacing: Style.cardSpacing) {
+                if let link = DeviceApproval.link(code: code) {
+                    ScannablePicture(link: link)
+                }
+                VStack(alignment: .leading, spacing: Style.spacing) {
+                    Text("Scan with your iPhone or iPad")
+                        .font(.headline)
+                    Text(code)
+                        .font(.largeTitle.bold())
+                        .monospaced()
+                    Text("Or type the code in \(ClientIdentity.applicationName) there: Profile, then Sign In Another Device.")
+                        .foregroundStyle(Style.detail)
+                }
+            }
+            Text("No iPhone or iPad? Sign in to your library in a web browser and open Quick Connect.")
+                .font(.footnote)
+                .foregroundStyle(Style.detail)
+                .multilineTextAlignment(.center)
+#else
             Text("Enter this code on another device")
                 .font(.headline)
                 .multilineTextAlignment(.center)
             Text(code)
                 .font(.largeTitle.bold())
                 .monospaced()
-#if os(iOS)
                 .textSelection(.enabled)
-#endif
-            Text("On your phone or computer, sign in to your library, open Quick Connect, and enter this code.")
+            Text("In \(ClientIdentity.applicationName) on a device that's signed in, go to Profile and choose "
+                + "Sign In Another Device. In a web browser, sign in to your library and open Quick Connect.")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(Style.detail)
-            ProgressView {
+#endif
+            HStack(spacing: Style.spacing) {
+                ProgressView()
                 Text("Waiting for approval…")
                     .foregroundStyle(Style.detail)
             }
+            .accessibilityElement(children: .combine)
             Button(onCancel == nil ? "Cancel" : "Back to sign-in", role: .cancel) {
                 cancelQuickConnect()
             }
@@ -640,3 +665,29 @@ struct SignInView: View {
         quickConnectCode = nil
     }
 }
+
+#if os(tvOS)
+/// A link that a phone's camera can open.
+private struct ScannablePicture: View {
+    let link: URL
+
+    var body: some View {
+        if let picture {
+            Image(decorative: picture, scale: 1)
+                .interpolation(.none)
+                .resizable()
+                .scaledToFit()
+                .frame(width: Style.scannableSize, height: Style.scannableSize)
+                .padding(Style.spacing)
+                // Cameras need a light border around it.
+                .background(.white, in: RoundedRectangle(cornerRadius: Style.cornerRadius))
+        }
+    }
+
+    private var picture: CGImage? {
+        let filter = CIFilter.qrCodeGenerator()
+        filter.message = Data(link.absoluteString.utf8)
+        return filter.outputImage.flatMap { CIContext().createCGImage($0, from: $0.extent) }
+    }
+}
+#endif

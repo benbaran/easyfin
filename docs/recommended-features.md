@@ -53,7 +53,8 @@ This document is the short, prioritized product roadmap for Cinewisp. For detail
 
 ## Apple TV polish
 
-- [ ] Quick Connect as the complete default login flow
+- [x] Sign in by scanning a code with an iPhone or iPad that's already signed in
+- [ ] Each Apple TV user opens their own profile
 - [x] tvOS Top Shelf Continue Watching and Next Up, or recently added videos when there is nothing to continue
 - [x] Siri Remote playback, seeking, timeline, and focus feedback
 - [x] The remote's Play button starts the highlighted title
@@ -106,6 +107,7 @@ use standard controls and symbols, one prominent primary action, consistent acti
 - [ ] Music lyrics and Instant Mix
 - [ ] Live TV, guide, DVR, and recordings
 - [ ] SyncPlay
+- [x] Play the best copy of a title that has several, and let people pick a smaller one or another cut
 - [x] Find missing subtitles, and show late or early ones on time, without leaving the video
 - [x] Ask Siri to continue watching or play a title, and open titles from Spotlight
 - [x] Tap twice beside the picture to skip on iPhone and iPad
