@@ -56,6 +56,12 @@ class UITestCase: XCTestCase {
             app.swipeUp()
         }
         XCTAssertTrue(element.appears(within: 5))
+        // While the screen is still gliding, a tap would only stop it.
+        var frame = CGRect.null
+        for _ in 0..<10 where element.frame != frame {
+            frame = element.frame
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.3))
+        }
     }
 
     @MainActor
