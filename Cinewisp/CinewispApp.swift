@@ -17,7 +17,10 @@ struct CinewispApp: App {
             } else {
                 ContentView()
                     .environment(appState)
-                    .appTint()
+#if os(iOS)
+                    // Apple TV needs its own colors: with this, highlighted buttons in popups are white on white.
+                    .tint(Style.accent)
+#endif
             }
         }
     }

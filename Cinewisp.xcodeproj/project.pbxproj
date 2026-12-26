@@ -18,6 +18,9 @@
 		100000000000000000000059 /* Cinewisp/SleepTimer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000005A /* Cinewisp/SleepTimer.swift */; };
 		100000000000000000001059 /* Cinewisp/AwayAddressView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000105A /* Cinewisp/AwayAddressView.swift */; };
 		100000000000000000000058 /* Cinewisp/PersonView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000059 /* Cinewisp/PersonView.swift */; };
+		100000000000000000003058 /* Cinewisp/ProfileChooserView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000003059 /* Cinewisp/ProfileChooserView.swift */; };
+		100000000000000000002058 /* Cinewisp/HomeHeroView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000002059 /* Cinewisp/HomeHeroView.swift */; };
+		100000000000000000001058 /* Cinewisp/TitleArtwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000001059 /* Cinewisp/TitleArtwork.swift */; };
 		100000000000000000000057 /* Cinewisp/ItemActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000058 /* Cinewisp/ItemActions.swift */; };
 		10000000000000000000004B /* Cinewisp/PlaybackOptionsMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000004B /* Cinewisp/PlaybackOptionsMenu.swift */; };
 		10000000000000000000004A /* Cinewisp/TelevisionPlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000004A /* Cinewisp/TelevisionPlayerView.swift */; };
@@ -60,6 +63,7 @@
 		100000000000000000000016 /* Sources/CinewispCore/TopShelfStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000001C /* Sources/CinewispCore/TopShelfStore.swift */; };
 		100000000000000000000053 /* Sources/CinewispCore/Diagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000054 /* Sources/CinewispCore/Diagnostics.swift */; };
 		100000000000000000000017 /* Cinewisp/PlaylistViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000022 /* Cinewisp/PlaylistViews.swift */; };
+		100000000000000000001017 /* Cinewisp/PlaylistAddView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000001022 /* Cinewisp/PlaylistAddView.swift */; };
 		100000000000000000000018 /* Cinewisp/BrowseViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000023 /* Cinewisp/BrowseViews.swift */; };
 		100000000000000000000019 /* Sources/CinewispCore/UserFacingError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000024 /* Sources/CinewispCore/UserFacingError.swift */; };
 		100000000000000000000054 /* Sources/CinewispCore/RequestDiagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000055 /* Sources/CinewispCore/RequestDiagnostics.swift */; };
@@ -76,6 +80,9 @@
 		110000000000000000000059 /* Cinewisp/SleepTimer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000005A /* Cinewisp/SleepTimer.swift */; };
 		110000000000000000001059 /* Cinewisp/AwayAddressView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000105A /* Cinewisp/AwayAddressView.swift */; };
 		110000000000000000000058 /* Cinewisp/PersonView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000059 /* Cinewisp/PersonView.swift */; };
+		110000000000000000003058 /* Cinewisp/ProfileChooserView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000003059 /* Cinewisp/ProfileChooserView.swift */; };
+		110000000000000000002058 /* Cinewisp/HomeHeroView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000002059 /* Cinewisp/HomeHeroView.swift */; };
+		110000000000000000001058 /* Cinewisp/TitleArtwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000001059 /* Cinewisp/TitleArtwork.swift */; };
 		110000000000000000000057 /* Cinewisp/ItemActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000058 /* Cinewisp/ItemActions.swift */; };
 		11000000000000000000004B /* Cinewisp/PlaybackOptionsMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000004B /* Cinewisp/PlaybackOptionsMenu.swift */; };
 		11000000000000000000004A /* Cinewisp/TelevisionPlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000004A /* Cinewisp/TelevisionPlayerView.swift */; };
@@ -118,6 +125,7 @@
 		110000000000000000000016 /* Sources/CinewispCore/TopShelfStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000001C /* Sources/CinewispCore/TopShelfStore.swift */; };
 		110000000000000000000053 /* Sources/CinewispCore/Diagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000054 /* Sources/CinewispCore/Diagnostics.swift */; };
 		110000000000000000000017 /* Cinewisp/PlaylistViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000022 /* Cinewisp/PlaylistViews.swift */; };
+		110000000000000000001017 /* Cinewisp/PlaylistAddView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000001022 /* Cinewisp/PlaylistAddView.swift */; };
 		110000000000000000000018 /* Cinewisp/BrowseViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000023 /* Cinewisp/BrowseViews.swift */; };
 		110000000000000000000019 /* Sources/CinewispCore/UserFacingError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000024 /* Sources/CinewispCore/UserFacingError.swift */; };
 		110000000000000000000054 /* Sources/CinewispCore/RequestDiagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000055 /* Sources/CinewispCore/RequestDiagnostics.swift */; };
@@ -192,6 +200,9 @@
 		20000000000000000000005A /* Cinewisp/SleepTimer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/SleepTimer.swift; sourceTree = SOURCE_ROOT; };
 		20000000000000000000105A /* Cinewisp/AwayAddressView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/AwayAddressView.swift; sourceTree = SOURCE_ROOT; };
 		200000000000000000000059 /* Cinewisp/PersonView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/PersonView.swift; sourceTree = SOURCE_ROOT; };
+		200000000000000000003059 /* Cinewisp/ProfileChooserView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/ProfileChooserView.swift; sourceTree = SOURCE_ROOT; };
+		200000000000000000002059 /* Cinewisp/HomeHeroView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/HomeHeroView.swift; sourceTree = SOURCE_ROOT; };
+		200000000000000000001059 /* Cinewisp/TitleArtwork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/TitleArtwork.swift; sourceTree = SOURCE_ROOT; };
 		200000000000000000000058 /* Cinewisp/ItemActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/ItemActions.swift; sourceTree = SOURCE_ROOT; };
 		20000000000000000000004B /* Cinewisp/PlaybackOptionsMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/PlaybackOptionsMenu.swift; sourceTree = SOURCE_ROOT; };
 		20000000000000000000004A /* Cinewisp/TelevisionPlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/TelevisionPlayerView.swift; sourceTree = SOURCE_ROOT; };
@@ -251,6 +262,7 @@
 		200000000000000000000020 /* CinewispTopShelf.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CinewispTopShelf.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		200000000000000000000021 /* TVServices.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = TVServices.framework; path = System/Library/Frameworks/TVServices.framework; sourceTree = SDKROOT; };
 		200000000000000000000022 /* Cinewisp/PlaylistViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/PlaylistViews.swift; sourceTree = SOURCE_ROOT; };
+		200000000000000000001022 /* Cinewisp/PlaylistAddView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/PlaylistAddView.swift; sourceTree = SOURCE_ROOT; };
 		200000000000000000000023 /* Cinewisp/BrowseViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/BrowseViews.swift; sourceTree = SOURCE_ROOT; };
 		200000000000000000000024 /* Sources/CinewispCore/UserFacingError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CinewispCore/UserFacingError.swift; sourceTree = SOURCE_ROOT; };
 		200000000000000000000055 /* Sources/CinewispCore/RequestDiagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CinewispCore/RequestDiagnostics.swift; sourceTree = SOURCE_ROOT; };
@@ -344,6 +356,9 @@
 				20000000000000000000005A /* Cinewisp/SleepTimer.swift */,
 				20000000000000000000105A /* Cinewisp/AwayAddressView.swift */,
 				200000000000000000000059 /* Cinewisp/PersonView.swift */,
+				200000000000000000003059 /* Cinewisp/ProfileChooserView.swift */,
+				200000000000000000002059 /* Cinewisp/HomeHeroView.swift */,
+				200000000000000000001059 /* Cinewisp/TitleArtwork.swift */,
 				200000000000000000000058 /* Cinewisp/ItemActions.swift */,
 				20000000000000000000004B /* Cinewisp/PlaybackOptionsMenu.swift */,
 				20000000000000000000004A /* Cinewisp/TelevisionPlayerView.swift */,
@@ -367,6 +382,7 @@
 				20000000000000000000002A /* Cinewisp/HelpAndPrivacyView.swift */,
 				200000000000000000000019 /* Cinewisp/Assets.xcassets */,
 				200000000000000000000022 /* Cinewisp/PlaylistViews.swift */,
+				200000000000000000001022 /* Cinewisp/PlaylistAddView.swift */,
 				200000000000000000000023 /* Cinewisp/BrowseViews.swift */,
 				200000000000000000000028 /* Cinewisp/PrivacyInfo.xcprivacy */,
 			);
@@ -658,6 +674,9 @@
 				100000000000000000000059 /* Cinewisp/SleepTimer.swift in Sources */,
 				100000000000000000001059 /* Cinewisp/AwayAddressView.swift in Sources */,
 				100000000000000000000058 /* Cinewisp/PersonView.swift in Sources */,
+				100000000000000000003058 /* Cinewisp/ProfileChooserView.swift in Sources */,
+				100000000000000000002058 /* Cinewisp/HomeHeroView.swift in Sources */,
+				100000000000000000001058 /* Cinewisp/TitleArtwork.swift in Sources */,
 				100000000000000000000057 /* Cinewisp/ItemActions.swift in Sources */,
 				10000000000000000000004B /* Cinewisp/PlaybackOptionsMenu.swift in Sources */,
 				10000000000000000000004A /* Cinewisp/TelevisionPlayerView.swift in Sources */,
@@ -701,6 +720,7 @@
 				100000000000000000000016 /* Sources/CinewispCore/TopShelfStore.swift in Sources */,
 				100000000000000000000053 /* Sources/CinewispCore/Diagnostics.swift in Sources */,
 				100000000000000000000017 /* Cinewisp/PlaylistViews.swift in Sources */,
+				100000000000000000001017 /* Cinewisp/PlaylistAddView.swift in Sources */,
 				100000000000000000000018 /* Cinewisp/BrowseViews.swift in Sources */,
 				100000000000000000000019 /* Sources/CinewispCore/UserFacingError.swift in Sources */,
 				100000000000000000000054 /* Sources/CinewispCore/RequestDiagnostics.swift in Sources */,
@@ -723,6 +743,9 @@
 				110000000000000000000059 /* Cinewisp/SleepTimer.swift in Sources */,
 				110000000000000000001059 /* Cinewisp/AwayAddressView.swift in Sources */,
 				110000000000000000000058 /* Cinewisp/PersonView.swift in Sources */,
+				110000000000000000003058 /* Cinewisp/ProfileChooserView.swift in Sources */,
+				110000000000000000002058 /* Cinewisp/HomeHeroView.swift in Sources */,
+				110000000000000000001058 /* Cinewisp/TitleArtwork.swift in Sources */,
 				110000000000000000000057 /* Cinewisp/ItemActions.swift in Sources */,
 				11000000000000000000004B /* Cinewisp/PlaybackOptionsMenu.swift in Sources */,
 				11000000000000000000004A /* Cinewisp/TelevisionPlayerView.swift in Sources */,
@@ -766,6 +789,7 @@
 				110000000000000000000016 /* Sources/CinewispCore/TopShelfStore.swift in Sources */,
 				110000000000000000000053 /* Sources/CinewispCore/Diagnostics.swift in Sources */,
 				110000000000000000000017 /* Cinewisp/PlaylistViews.swift in Sources */,
+				110000000000000000001017 /* Cinewisp/PlaylistAddView.swift in Sources */,
 				110000000000000000000018 /* Cinewisp/BrowseViews.swift in Sources */,
 				110000000000000000000019 /* Sources/CinewispCore/UserFacingError.swift in Sources */,
 				110000000000000000000054 /* Sources/CinewispCore/RequestDiagnostics.swift in Sources */,

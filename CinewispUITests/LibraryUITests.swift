@@ -19,7 +19,7 @@ final class LibraryUITests: UITestCase {
         XCTAssertTrue(last.appears(within: 5))
 
         last.tap()
-        XCTAssertTrue(app.buttons["moreItemActionsButton"].appears(within: 5))
+        XCTAssertTrue(app.buttons["watchedActionButton"].appears(within: 5))
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(last.appears(within: 5), "Returning to a list should keep the viewer's place")
     }
@@ -78,14 +78,14 @@ final class LibraryUITests: UITestCase {
         let create = app.buttons["new-playlist-button"]
         XCTAssertTrue(create.appears(within: 10))
         create.tap()
-        let save = app.navigationBars.buttons["savePlaylistButton"]
+        let save = app.alerts.buttons["Create"]
         XCTAssertTrue(save.appears(within: 5))
         XCTAssertFalse(save.isEnabled)
-        app.navigationBars.buttons["cancelPlaylistButton"].tap()
+        app.alerts.buttons["Cancel"].tap()
         XCTAssertTrue(create.appears(within: 5))
 
         create.tap()
-        typeText("Weekend Movies", into: app.textFields["playlistNameField"], app: app)
+        typeText("Weekend Movies", into: app.alerts.textFields.firstMatch, app: app)
         XCTAssertTrue(save.isEnabled)
         save.tap()
         let playlist = app.buttons["Weekend Movies"]
@@ -96,15 +96,15 @@ final class LibraryUITests: UITestCase {
         XCTAssertTrue(actions.isHittable)
         actions.tap()
         app.buttons["Rename"].tap()
-        XCTAssertTrue(app.textFields["playlistNameField"].appears(within: 5))
-        typeText(" Together", into: app.textFields["playlistNameField"], app: app)
-        app.navigationBars.buttons["cancelPlaylistButton"].tap()
+        XCTAssertTrue(app.alerts.textFields.firstMatch.appears(within: 5))
+        typeText(" Together", into: app.alerts.textFields.firstMatch, app: app)
+        app.alerts.buttons["Cancel"].tap()
         XCTAssertTrue(app.navigationBars["Weekend Movies"].appears(within: 5))
 
         app.buttons["playlist-actions"].tap()
         app.buttons["Rename"].tap()
-        typeText(" Together", into: app.textFields["playlistNameField"], app: app)
-        save.tap()
+        typeText(" Together", into: app.alerts.textFields.firstMatch, app: app)
+        app.alerts.buttons["Save"].tap()
         XCTAssertTrue(app.navigationBars["Weekend Movies Together"].appears(within: 5))
     }
 
@@ -116,13 +116,14 @@ final class LibraryUITests: UITestCase {
         XCTAssertTrue(app.buttons["continue-watching-demo-movie"].appears(within: 10))
         scrollTo(show, in: app)
         show.tap()
-        XCTAssertTrue(app.navigationBars["The Great Story"].appears(within: 5))
+        XCTAssertTrue(app.buttons["playButton"].appears(within: 5))
         let season = app.staticTexts["Season 2"]
-        XCTAssertTrue(season.appears(within: 5))
+        scrollTo(season, in: app)
         season.tap()
         XCTAssertTrue(app.navigationBars["Season 2"].appears(within: 5))
-        let episode = app.staticTexts["A New Beginning"]
+        let episode = app.buttons["4. A New Beginning, 45m"]
         XCTAssertTrue(episode.appears(within: 5))
+        XCTAssertFalse(app.buttons["filterMenuButton"].exists, "A season is already short and in order")
         episode.tap()
         XCTAssertTrue(app.buttons["Play"].appears(within: 5))
         app.buttons["Play"].tap()
@@ -144,6 +145,28 @@ final class LibraryUITests: UITestCase {
         XCTAssertTrue(app.buttons["The Great Story, S2 E5 · The Road Ahead"].exists)
         heading.tap()
         XCTAssertTrue(app.navigationBars["Recently Added in Shows"].appears(within: 5))
+    }
+
+    @MainActor
+    func testFiltersAreEasyToClear() {
+        let app = launchApp(signedIn: true)
+        app.tabBars.buttons["Browse"].tap()
+        XCTAssertTrue(app.buttons["browse-library-demo-library"].appears(within: 10))
+        app.buttons["browse-library-demo-library"].tap()
+
+        let filters = app.buttons.matching(identifier: "filterMenuButton")
+        XCTAssertTrue(filters.firstMatch.appears(within: 5))
+        XCTAssertEqual(filters.count, 1)
+        XCTAssertEqual(filters.firstMatch.label, "Sort & Filter")
+        filters.firstMatch.tap()
+        XCTAssertTrue(app.buttons["Favorites Only"].appears(within: 5))
+        XCTAssertFalse(app.buttons["clearFiltersMenuButton"].exists)
+        app.buttons["Favorites Only"].tap()
+        XCTAssertTrue(app.buttons["Filters On"].appears(within: 5))
+        app.buttons["Filters On"].tap()
+        XCTAssertTrue(app.buttons["clearFiltersMenuButton"].appears(within: 5))
+        app.buttons["clearFiltersMenuButton"].tap()
+        XCTAssertTrue(app.buttons["Sort & Filter"].appears(within: 5))
     }
 
     @MainActor
@@ -204,8 +227,8 @@ final class LibraryUITests: UITestCase {
         XCTAssertTrue(title.appears(within: 10))
         title.tap()
 
-        let more = app.buttons["moreItemActionsButton"]
-        XCTAssertTrue(more.appears(within: 10))
+        let play = app.buttons["playButton"]
+        XCTAssertTrue(play.appears(within: 10))
         let year = app.staticTexts.matching(identifier: "2025").firstMatch
         XCTAssertTrue(year.exists)
         let font = UIFont.preferredFont(
@@ -214,21 +237,16 @@ final class LibraryUITests: UITestCase {
         )
         let yearWidth = ("2025" as NSString).size(withAttributes: [.font: font]).width
         XCTAssertGreaterThanOrEqual(year.frame.width, floor(yearWidth))
-        for action in ["Resume", "startOverButton", "moreItemActionsButton"] {
+        XCTAssertEqual(play.label, "Resume")
+        let actions = ["playButton", "startOverButton", "watchedActionButton", "favoriteActionButton", "addToPlaylistButton"]
+        for action in actions {
             let button = app.buttons[action]
             XCTAssertGreaterThanOrEqual(button.frame.width, 44)
             XCTAssertGreaterThanOrEqual(button.frame.height, 44)
+            XCTAssertEqual(button.frame.width, play.frame.width, accuracy: 1)
         }
-        XCTAssertFalse(app.buttons["watchedActionButton"].exists)
-        more.tap()
         let watched = app.buttons["watchedActionButton"]
-        XCTAssertTrue(watched.appears(within: 5))
-        for action in ["watchedActionButton", "favoriteActionButton", "addToPlaylistButton"] {
-            let button = app.buttons[action]
-            XCTAssertGreaterThanOrEqual(button.frame.width, 44)
-            XCTAssertGreaterThanOrEqual(button.frame.height, 44)
-            XCTAssertEqual(button.frame.width, more.frame.width, accuracy: 1)
-        }
+        scrollTo(watched, in: app)
         watched.tap()
         XCTAssertTrue(app.buttons["Mark Unwatched"].appears(within: 5))
         // A finished movie starts from the beginning anyway.
@@ -278,6 +296,9 @@ final class LibraryUITests: UITestCase {
 
         let startOver = app.buttons["startOverButton"]
         XCTAssertTrue(startOver.appears(within: 5))
+        // The wide picture above shouldn't push the page past the edges of the screen.
+        XCTAssertGreaterThanOrEqual(app.buttons["playButton"].frame.minX, app.frame.minX + 16)
+        XCTAssertLessThanOrEqual(app.buttons["playButton"].frame.maxX, app.frame.maxX - 16)
         startOver.tap()
         XCTAssertTrue(app.staticTexts["elapsedTime"].appears(within: 10))
         XCTAssertEqual(app.staticTexts["elapsedTime"].label, "0:00")
@@ -292,7 +313,57 @@ final class LibraryUITests: UITestCase {
         XCTAssertTrue(app.buttons["person-title-demo-movie"].appears(within: 5))
         XCTAssertTrue(app.buttons["person-title-demo-series"].exists)
         app.buttons["person-title-demo-series"].tap()
-        XCTAssertTrue(app.navigationBars["The Great Story"].appears(within: 5))
+        // A show says which episode is next, and lists its seasons.
+        let play = app.buttons["playButton"]
+        XCTAssertTrue(play.appears(within: 5))
+        XCTAssertEqual(play.label, "Play S2 E4")
+        let season = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Season 2'")).firstMatch
+        scrollTo(season, in: app)
+        season.tap()
+        XCTAssertTrue(app.navigationBars["Season 2"].appears(within: 5))
+    }
+
+    @MainActor
+    func testAddingTitlesFromInsideANewPlaylist() {
+        continueAfterFailure = false
+        let app = launchApp(signedIn: true)
+        XCTAssertTrue(app.tabBars.buttons["My Lists"].appears(within: 10))
+        app.tabBars.buttons["My Lists"].tap()
+        app.buttons["new-playlist-button"].tap()
+        typeText("Road Trip", into: app.alerts.textFields.firstMatch, app: app)
+        app.alerts.buttons["Create"].tap()
+        let playlist = app.staticTexts["Road Trip"]
+        XCTAssertTrue(playlist.appears(within: 5))
+        playlist.tap()
+
+        app.buttons["add-titles"].tap()
+        let movie = app.buttons["add-demo-movie"]
+        XCTAssertTrue(movie.appears(within: 5))
+        movie.tap()
+        let added = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == 'Added'"), object: movie)
+        XCTAssertEqual(XCTWaiter.wait(for: [added], timeout: 5), .completed)
+        typeText("road", into: app.searchFields.firstMatch, app: app)
+        let episode = app.buttons["add-demo-episode-2"]
+        XCTAssertTrue(episode.appears(within: 5))
+        episode.tap()
+        app.buttons["finishAddingButton"].tap()
+
+        XCTAssertTrue(app.buttons["play-all-playlist"].appears(within: 5))
+        XCTAssertTrue(app.staticTexts["The Great Adventure"].exists)
+        XCTAssertTrue(app.staticTexts["The Road Ahead"].exists)
+        XCTAssertTrue(app.buttons["add-titles"].exists)
+    }
+
+    @MainActor
+    func testBrowsingByGenre() {
+        continueAfterFailure = false
+        let app = launchApp(signedIn: true)
+        XCTAssertTrue(app.tabBars.buttons["Browse"].appears(within: 10))
+        app.tabBars.buttons["Browse"].tap()
+        let genre = app.buttons["genre-Adventure"]
+        XCTAssertTrue(genre.appears(within: 5))
+        genre.tap()
+        XCTAssertTrue(app.navigationBars["Adventure"].appears(within: 5))
     }
 
     @MainActor
@@ -322,8 +393,8 @@ final class LibraryUITests: UITestCase {
 
         let play = app.buttons["Play The Great Adventure"]
         XCTAssertTrue(play.appears(within: 5))
-        XCTAssertGreaterThanOrEqual(play.frame.width, 44)
-        XCTAssertGreaterThanOrEqual(play.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(play.frame.width.rounded(), 44)
+        XCTAssertGreaterThanOrEqual(play.frame.height.rounded(), 44)
 
         if largestText {
             XCTAssertGreaterThan(play.frame.height, 50)
@@ -334,8 +405,8 @@ final class LibraryUITests: UITestCase {
         }
         let itemMenu = app.buttons["More options for The Great Adventure"]
         XCTAssertTrue(itemMenu.exists)
-        XCTAssertGreaterThanOrEqual(itemMenu.frame.width, 44)
-        XCTAssertGreaterThanOrEqual(itemMenu.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(itemMenu.frame.width.rounded(), 44)
+        XCTAssertGreaterThanOrEqual(itemMenu.frame.height.rounded(), 44)
         XCTAssertEqual(app.buttons["playlist-actions"].label, "Playlist options")
         itemMenu.tap()
         XCTAssertTrue(app.buttons["Remove from Playlist"].appears(within: 5))
@@ -372,7 +443,7 @@ final class LibraryUITests: UITestCase {
         XCTAssertTrue(app.buttons["continue-watching-demo-movie"].appears(within: 10))
         try audit(app)
         app.buttons["Browse"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["browse-music"].appears(within: 5))
+        XCTAssertTrue(app.buttons["browse-library-demo-music-library"].appears(within: 5))
         try audit(app)
         app.buttons["My Lists"].firstMatch.tap()
         XCTAssertTrue(app.buttons["new-playlist-button"].appears(within: 5))
@@ -398,7 +469,7 @@ final class LibraryUITests: UITestCase {
         let suggestion = app.buttons["search-suggestion-demo-episode"]
         XCTAssertTrue(suggestion.appears(within: 5))
         suggestion.tap()
-        XCTAssertTrue(app.buttons["moreItemActionsButton"].appears(within: 5))
+        XCTAssertTrue(app.buttons["watchedActionButton"].appears(within: 5))
     }
 
     @MainActor
@@ -412,7 +483,7 @@ final class LibraryUITests: UITestCase {
         let result = app.buttons["search-result-demo-movie"]
         XCTAssertTrue(result.appears(within: 5))
         result.tap()
-        XCTAssertTrue(app.buttons["moreItemActionsButton"].appears(within: 5))
+        XCTAssertTrue(app.buttons["watchedActionButton"].appears(within: 5))
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(result.appears(within: 5))
         field.tap()

@@ -175,7 +175,7 @@ final class NavigationUITests: XCTestCase {
         XCUIRemote.shared.press(.select)
 
         XCTAssertTrue(app.buttons["startOverButton"].appears(within: 10))
-        assertFocused(app.buttons["Resume"])
+        assertFocused(app.buttons["playButton"])
         let actor = app.buttons["person-demo-person-1"]
         // The highlight moves to whichever card is closest, which can be the second one.
         let director = app.buttons["person-demo-person-2"]
@@ -206,9 +206,11 @@ final class NavigationUITests: XCTestCase {
         moveDownUntilFocused(show)
         XCUIRemote.shared.press(.select)
 
+        // A show starts with its next episode, and its seasons follow.
+        XCTAssertTrue(app.buttons["Play S2 E4"].appears(within: 10))
+        assertFocused(app.buttons["Play S2 E4"])
         let season = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Season 2'")).firstMatch
-        XCTAssertTrue(season.appears(within: 10))
-        assertFocused(season)
+        moveDownUntilFocused(season)
         XCUIRemote.shared.press(.select)
         let episode = app.buttons.matching(NSPredicate(format: "label CONTAINS 'A New Beginning'")).firstMatch
         XCTAssertTrue(episode.appears(within: 10))
@@ -216,28 +218,14 @@ final class NavigationUITests: XCTestCase {
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(app.buttons["Play"].appears(within: 10))
         assertFocused(app.buttons["Play"])
-        XCTAssertFalse(app.buttons["watchedActionButton"].exists)
-        XCTAssertFalse(app.buttons["favoriteActionButton"].exists)
-        XCTAssertFalse(app.buttons["addToPlaylistButton"].exists)
-        let more = app.buttons["moreItemActionsButton"]
-        XCUIRemote.shared.press(.right)
-        assertFocused(more)
-        XCUIRemote.shared.press(.select)
         let watched = app.buttons["watchedActionButton"]
-        XCTAssertTrue(watched.appears(within: 5))
-        XCTAssertTrue(app.buttons["favoriteActionButton"].exists)
         XCTAssertTrue(app.buttons["addToPlaylistButton"].exists)
-        moveDownUntilFocused(app.buttons["favoriteActionButton"])
-        XCUIRemote.shared.press(.left)
+        XCUIRemote.shared.press(.right)
         assertFocused(watched)
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(app.buttons["Mark Unwatched"].appears(within: 5))
-        moveUpUntilFocused(app.buttons["Play"])
         XCUIRemote.shared.press(.right)
-        assertFocused(more)
-        XCUIRemote.shared.press(.select)
-        XCTAssertFalse(watched.exists)
-        XCTAssertTrue(app.buttons["Play"].exists)
+        assertFocused(app.buttons["favoriteActionButton"])
         XCUIRemote.shared.press(.menu)
         XCTAssertTrue(episode.appears(within: 5))
         assertFocused(episode)
@@ -258,8 +246,6 @@ final class NavigationUITests: XCTestCase {
         let library = app.buttons["browse-library-demo-library"]
         XCTAssertTrue(library.appears(within: 10))
         XCUIRemote.shared.press(.down)
-        assertFocused(app.buttons["browse-music"])
-        XCUIRemote.shared.press(.down)
         let focused = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "hasFocus == true"),
             object: library
@@ -274,6 +260,25 @@ final class NavigationUITests: XCTestCase {
             object: library
         )
         XCTAssertEqual(XCTWaiter.wait(for: [restored], timeout: 5), .completed)
+    }
+
+    @MainActor
+    func testFilterButtonMakesRoomForCoversWhileScrolling() {
+        let app = launchSignedInApp(extraArguments: ["-ui-testing-large-library"])
+        XCTAssertTrue(app.buttons["continue-watching-demo-movie"].appears(within: 10))
+        focusHomeTab(in: app)
+        XCUIRemote.shared.press(.right)
+        let library = app.buttons["browse-library-demo-library"]
+        XCTAssertTrue(library.appears(within: 10))
+        moveDownUntilFocused(library)
+        XCUIRemote.shared.press(.select)
+
+        let filters = app.buttons["Sort & Filter"].firstMatch
+        XCTAssertTrue(filters.appears(within: 10))
+        for _ in 0..<3 { XCUIRemote.shared.press(.down) }
+        XCTAssertTrue(filters.waitForNonExistence(timeout: 5))
+        for _ in 0..<3 { XCUIRemote.shared.press(.up) }
+        XCTAssertTrue(filters.appears(within: 5))
     }
 
     @MainActor
@@ -337,7 +342,10 @@ final class NavigationUITests: XCTestCase {
         let library = app.buttons["browse-library-demo-library"]
         XCTAssertTrue(library.appears(within: 10))
         XCUIRemote.shared.press(.down)
-        let music = app.buttons["browse-music"]
+        assertFocused(library)
+        XCUIRemote.shared.press(.right)
+        XCUIRemote.shared.press(.right)
+        let music = app.buttons["browse-library-demo-music-library"]
         assertFocused(music)
         XCUIRemote.shared.press(.select)
         let artists = app.buttons["music-artists"]
@@ -346,11 +354,11 @@ final class NavigationUITests: XCTestCase {
         XCUIRemote.shared.press(.select)
         let artist = app.buttons["music-artist-demo-artist"]
         XCTAssertTrue(artist.appears(within: 5))
-        assertFocused(app.cells.containing(.button, identifier: "music-artist-demo-artist").firstMatch)
+        assertFocused(artist)
         XCUIRemote.shared.press(.select)
         let album = app.buttons["music-album-demo-album"]
         XCTAssertTrue(album.appears(within: 5))
-        assertFocused(app.cells.containing(.button, identifier: "music-album-demo-album").firstMatch)
+        assertFocused(album)
         XCUIRemote.shared.press(.select)
         let playAll = app.buttons["music-play-all"]
         XCTAssertTrue(playAll.appears(within: 5))
@@ -452,7 +460,10 @@ final class NavigationUITests: XCTestCase {
         XCTAssertTrue(app.buttons["continue-watching-demo-movie"].appears(within: 10))
         focusHomeTab(in: app)
         XCUIRemote.shared.press(.right)
-        moveDownUntilFocused(app.buttons["browse-music"])
+        moveDownUntilFocused(app.buttons["browse-library-demo-library"])
+        XCUIRemote.shared.press(.right)
+        XCUIRemote.shared.press(.right)
+        assertFocused(app.buttons["browse-library-demo-music-library"])
         XCUIRemote.shared.press(.select)
         let artists = app.cells.containing(.button, identifier: "music-artists").firstMatch
         XCTAssertTrue(artists.appears(within: 5))

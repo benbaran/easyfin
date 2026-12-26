@@ -19,23 +19,26 @@ struct ItemDetailView: View {
 #endif
 #if os(tvOS)
     @FocusState private var isPlayActionFocused: Bool
+    /// Whether someone moved past the title to the rows of cards.
+    @State private var isBelowTitle = false
 #endif
     let item: JellyfinItem
     @State private var detailedItem: JellyfinItem?
     @State private var similarItems: [JellyfinItem] = []
     @State private var seasons: [JellyfinItem] = []
     @State private var isUpdatingState = false
-    @State private var showsMoreActions = false
+    /// The episode a show's Play button starts.
+    @State private var episodeToPlay: JellyfinItem?
     @State private var actionError: String?
-    @State private var actionNotice: String?
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Style.sectionSpacing) {
+#if os(iOS)
                 hero
-                VStack(alignment: .leading, spacing: Style.spacing) {
-                    if dynamicTypeSize.isAccessibilitySize {
-                        // Over the picture, a very large title would run into the Back button.
+#endif
+                VStack(alignment: .leading, spacing: Style.groupSpacing) {
+                    if !showsTitleOnPicture {
                         title
                     }
                     metadata
@@ -43,17 +46,45 @@ struct ItemDetailView: View {
                     messages
                     if let overview = displayedItem.overview, !overview.isEmpty {
                         Text(overview)
+                            .frame(maxWidth: Style.overviewWidth, alignment: .leading)
                     }
                     metadataSections
                 }
-                .padding(.horizontal)
-                peopleSection
+                .padding(.horizontal, Style.margin)
                 cardRow("Seasons", seasons)
-                cardRow("You might also like", similarItems)
+                peopleSection
+                if !similarItems.isEmpty {
+                    CardGrid(title: "You Might Also Like") {
+                        ForEach(similarItems) { item in
+                            NavigationLink(value: item) {
+                                MediaCard(item: item, client: appState.client, fillsWidth: true)
+                            }
+                            .cardButton()
+                            .itemMenu(item)
+                        }
+                    }
+                }
             }
             .padding(.bottom)
+#if os(tvOS)
+            .padding(.top, Style.heroTopSpace)
+            .background {
+                GeometryReader { page in
+                    Color.clear.onChange(of: page.frame(in: .global).minY < -Style.heroTopSpace / 2) { _, isPast in
+                        isBelowTitle = isPast
+                    }
+                }
+            }
+#endif
         }
+#if os(iOS)
         .ignoresSafeArea(edges: .top)
+#endif
+        .overScene {
+#if os(tvOS)
+            SceneBackground(item: displayedItem, client: appState.client, isDimmed: isBelowTitle)
+#endif
+        }
         .task {
             await loadDetails()
         }
@@ -64,6 +95,10 @@ struct ItemDetailView: View {
             }
             similarItems = similarItems.applying(change)
             seasons = seasons.applying(change)
+            if displayedItem.type == "Series" {
+                // Watching an episode changes which one is next.
+                Task { await loadDetails() }
+            }
         }
         .navigationDestination(for: DetailLibraryFilter.self) { filter in
             switch filter {
@@ -89,18 +124,16 @@ struct ItemDetailView: View {
                 Button("Try Again") {
                     Task { await loadDetails() }
                 }
-                .buttonStyle(.bordered)
+                .quietButton()
             }
-        }
-        if let actionNotice {
-            MessageLabel(message: actionNotice, isError: false)
         }
     }
 
+#if os(iOS)
     private var hero: some View {
-        ZStack(alignment: .bottomLeading) {
-            ZStack {
-                Style.artworkBackground
+        Color.clear
+            .frame(height: horizontalSizeClass == .regular ? Style.heroHeight * 1.6 : Style.heroHeight * 1.2)
+            .overlay {
                 AuthenticatedArtworkImage(
                     client: appState.client,
                     item: displayedItem,
@@ -108,29 +141,36 @@ struct ItemDetailView: View {
                     maxWidth: 1600
                 )
             }
-            .frame(maxWidth: .infinity)
-            .frame(height: artworkHeight)
+            .background(Style.artworkBackground)
             .clipped()
-
-            LinearGradient(
-                colors: [.clear, .black.opacity(0.9)],
-                startPoint: .center,
-                endPoint: .bottom
-            )
-            .frame(height: artworkHeight)
-
-            if !dynamicTypeSize.isAccessibilitySize {
-                title
-                    .foregroundStyle(.white)
-                    .padding()
+            .overlay { PictureShade() }
+            .overlay(alignment: .bottomLeading) {
+                if showsTitleOnPicture {
+                    title
+                        .foregroundStyle(.white)
+                        .padding()
+                }
             }
-        }
+    }
+#endif
+
+    /// Over the picture, a very large title would run into the Back button.
+    private var showsTitleOnPicture: Bool {
+#if os(tvOS)
+        false
+#else
+        !dynamicTypeSize.isAccessibilitySize
+#endif
     }
 
     private var title: some View {
-        Text(displayedItem.name)
-            .font(.title.bold())
-            .accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: Style.tightSpacing) {
+            TitleLogo(item: displayedItem, client: appState.client)
+            if displayedItem.type == "Episode", let name = displayedItem.numberedName {
+                Text(name)
+                    .font(.headline)
+            }
+        }
     }
 
     private var metadata: some View {
@@ -158,121 +198,108 @@ struct ItemDetailView: View {
         .foregroundStyle(Style.detail)
     }
 
+    /// The title that Play starts: a show's next episode, or this title.
+    private var playableItem: JellyfinItem? {
+        displayedItem.type == "Series" ? episodeToPlay : displayedItem
+    }
+
+    private var playTitle: String {
+        guard let playableItem else { return "Play" }
+        let action = playableItem.hasProgress ? "Resume" : "Play"
+        guard displayedItem.type == "Series", let number = playableItem.episodeNumber else { return action }
+        return "\(action) \(number)"
+    }
+
     @ViewBuilder
     private var primaryActions: some View {
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Style.spacing))
-            : AnyLayout(HStackLayout(spacing: Style.spacing))
-        layout {
-            if displayedItem.isPlayable, appState.client != nil {
-                Button {
-                    appState.play(displayedItem)
-                } label: {
-                    Label(displayedItem.hasProgress ? "Resume" : "Play", systemImage: "play.fill")
-                        .actionLabel()
-                }
-                .prominentButton()
 #if os(tvOS)
-                .focused($isPlayActionFocused)
-                .defaultFocus($isPlayActionFocused, true)
+        HStack(spacing: Style.cardSpacing) {
+            playButton
+            otherActions
+        }
+        .focusSection()
+#else
+        playButton
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: Style.spacing))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: Style.tightSpacing))
+        layout {
+            otherActions
+        }
+        .frame(maxWidth: Style.actionWidth)
 #endif
-                if hasRoomForActionRow {
-                    startOverButton
-                }
-            }
+    }
 
+    @ViewBuilder
+    private var playButton: some View {
+        if appState.client != nil, let playableItem {
             Button {
-                showsMoreActions.toggle()
+                appState.play(playableItem)
             } label: {
-                Label(
-                    showsMoreActions ? "Show Less" : "More",
-                    systemImage: showsMoreActions ? "chevron.up" : "ellipsis"
-                )
-                .actionLabel()
+                Label(playTitle, systemImage: "play.fill")
+#if os(tvOS)
+                    .font(.headline)
+                    .frame(minWidth: Style.heroActionWidth, minHeight: Style.buttonHeight)
+#else
+                    .actionLabel()
+#endif
             }
-            .buttonStyle(.bordered)
-            .accessibilityIdentifier("moreItemActionsButton")
-            .accessibilityValue(showsMoreActions ? "Expanded" : "Collapsed")
-        }
-        if !hasRoomForActionRow {
-            startOverButton
-        }
-        if showsMoreActions {
-            secondaryActions
-                .disabled(isUpdatingState)
+            .prominentButton()
+            .accessibilityIdentifier("playButton")
+#if os(tvOS)
+            .focused($isPlayActionFocused)
+            .defaultFocus($isPlayActionFocused, true)
+#endif
         }
     }
 
     @ViewBuilder
-    private var startOverButton: some View {
+    private var otherActions: some View {
         if displayedItem.isPlayable, displayedItem.hasProgress, appState.client != nil {
             Button {
                 appState.play(displayedItem, fromBeginning: true)
             } label: {
-                Label("Start from Beginning", systemImage: "arrow.counterclockwise")
-                    .actionLabel()
+                TitleActionLabel("Start Over", details: "Start from Beginning", systemImage: "arrow.counterclockwise")
             }
-            .buttonStyle(.bordered)
+            .titleAction()
             .accessibilityIdentifier("startOverButton")
         }
-    }
-
-    private var secondaryActions: some View {
-        let layout = hasRoomForActionRow
-            ? AnyLayout(HStackLayout(spacing: Style.spacing))
-            : AnyLayout(VStackLayout(spacing: Style.spacing))
-        return layout {
-            secondaryActionButtons
-        }
-    }
-
-    private var hasRoomForActionRow: Bool {
-#if os(tvOS)
-        true
-#else
-        horizontalSizeClass == .regular && !dynamicTypeSize.isAccessibilitySize
-#endif
-    }
-
-    @ViewBuilder
-    private var secondaryActionButtons: some View {
-        Button {
-            update { try await $0.setPlayed(!isPlayed, for: displayedItem) }
-        } label: {
-            Label(
-                isPlayed ? "Mark Unwatched" : "Mark Watched",
-                systemImage: isPlayed ? "eye.slash" : "checkmark.circle"
-            )
-            .actionLabel()
-        }
-        .buttonStyle(.bordered)
-        .accessibilityIdentifier("watchedActionButton")
-
-        Button {
-            update { try await $0.setFavorite(!isFavorite, for: displayedItem) }
-        } label: {
-            Label(
-                isFavorite ? "Remove Favorite" : "Add to Favorites",
-                systemImage: isFavorite ? "heart.fill" : "heart"
-            )
-            .actionLabel()
-        }
-        .buttonStyle(.bordered)
-        .accessibilityIdentifier("favoriteActionButton")
-
-        if displayedItem.isPlayable {
-            NavigationLink {
-                PlaylistPickerView(item: displayedItem) {
-                    actionNotice = "Added to \($0)"
-                    actionError = nil
-                }
+        Group {
+            Button {
+                update { try await $0.setPlayed(!isPlayed, for: displayedItem) }
             } label: {
-                Label("Add to Playlist", systemImage: "music.note.list")
-                    .actionLabel()
+                TitleActionLabel(
+                    "Watched",
+                    details: isPlayed ? "Mark Unwatched" : "Mark Watched",
+                    systemImage: isPlayed ? "checkmark.circle.fill" : "checkmark.circle"
+                )
             }
-            .buttonStyle(.bordered)
-            .accessibilityIdentifier("addToPlaylistButton")
+            .titleAction()
+            .accessibilityIdentifier("watchedActionButton")
+
+            Button {
+                update { try await $0.setFavorite(!isFavorite, for: displayedItem) }
+            } label: {
+                TitleActionLabel(
+                    "Favorite",
+                    details: isFavorite ? "Remove Favorite" : "Add to Favorites",
+                    systemImage: isFavorite ? "heart.fill" : "heart"
+                )
+            }
+            .titleAction()
+            .accessibilityIdentifier("favoriteActionButton")
+
+            if displayedItem.canBeInPlaylist {
+                Button {
+                    appState.actions.playlistItem = displayedItem
+                } label: {
+                    TitleActionLabel("Playlist", details: "Add to Playlist", systemImage: "text.badge.plus")
+                }
+                .titleAction()
+                .accessibilityIdentifier("addToPlaylistButton")
+            }
         }
+        .disabled(isUpdatingState)
     }
 
     @ViewBuilder
@@ -288,7 +315,7 @@ struct ItemDetailView: View {
                                 .font(.subheadline)
                                 .frame(minHeight: Style.buttonHeight)
                         }
-                        .buttonStyle(.bordered)
+                        .quietButton()
                     }
                 }
             }
@@ -302,9 +329,9 @@ struct ItemDetailView: View {
             CardRow(title: "People") {
                 ForEach(people.credits.prefix(20)) { person in
                     NavigationLink(value: person) {
-                        MediaCard(item: person.item, client: appState.client, note: person.credit)
+                        PersonCard(person: person)
                     }
-                    .cardButton()
+                    .cardButton(isRound: true)
                     .accessibilityIdentifier("person-\(person.id)")
                 }
             }
@@ -339,6 +366,10 @@ struct ItemDetailView: View {
             if let samples = AppState.samples {
                 detailedItem = samples.details(for: item)
                 similarItems = samples.similarItems(to: item)
+                if item.type == "Series" {
+                    seasons = samples.seasons(of: item)
+                    episodeToPlay = samples.episodeToPlay(in: item)
+                }
             } else {
                 async let detail = client.item(id: item.id)
                 async let similar = client.similarItems(to: item.id)
@@ -346,7 +377,9 @@ struct ItemDetailView: View {
                 detailedItem = resolvedItem
                 similarItems = try await similar
                 if resolvedItem.type == "Series" {
-                    seasons = try await client.seasons(for: resolvedItem.id)
+                    let found = try await client.seasons(for: resolvedItem.id)
+                    seasons = found
+                    episodeToPlay = try await client.episodeToPlay(in: resolvedItem, seasons: found)
                 } else if let seriesID = resolvedItem.seriesID,
                           resolvedItem.type == "Episode" {
                     seasons = try await client.seasons(for: seriesID)
@@ -376,11 +409,73 @@ struct ItemDetailView: View {
         }
     }
 
-    private var artworkHeight: CGFloat {
+}
+
+/// A small action under a title's Play button: a symbol with its name below, or side by side where there's room.
+private struct TitleActionLabel: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    private let name: String
+    private let details: String
+    private let systemImage: String
+
+    /// - Parameter details: What the button does now, for people who hear it instead of seeing its symbol.
+    init(_ name: String, details: String, systemImage: String) {
+        self.name = name
+        self.details = details
+        self.systemImage = systemImage
+    }
+
+    var body: some View {
+        content
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(details)
+    }
+
+    @ViewBuilder
+    private var content: some View {
 #if os(tvOS)
-        480
+        Label(name, systemImage: systemImage)
+            .font(.headline)
+            .frame(minHeight: Style.buttonHeight)
 #else
-        240
+        if dynamicTypeSize.isAccessibilitySize {
+            Label(details, systemImage: systemImage)
+                .actionLabel()
+        } else {
+            VStack(spacing: Style.tightSpacing) {
+                Image(systemName: systemImage)
+                    .font(.title3)
+                    .frame(height: 24)
+                Text(name)
+                    .font(.caption.weight(.medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .frame(maxWidth: .infinity, minHeight: Style.iconButtonSize + Style.spacing)
+            .contentShape(Rectangle())
+        }
 #endif
+    }
+}
+
+private struct TitleActionStyle: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    func body(content: Content) -> some View {
+#if os(tvOS)
+        content.quietButton()
+#else
+        if dynamicTypeSize.isAccessibilitySize {
+            content.quietButton()
+        } else {
+            content.buttonStyle(.plain)
+        }
+#endif
+    }
+}
+
+private extension View {
+    func titleAction() -> some View {
+        modifier(TitleActionStyle())
     }
 }

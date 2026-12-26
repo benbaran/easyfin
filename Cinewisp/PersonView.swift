@@ -30,22 +30,21 @@ struct PersonView: View {
 
     private var titles: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: Style.sectionSpacing) {
+            VStack(alignment: .leading, spacing: Style.sectionSpacing) {
                 ForEach(groupsWithTitles) { group in
                     if let pager = pagers[group] {
-                        CardRow(title: group.title) {
-                            ForEach(pager.items) { item in
-                                NavigationLink(value: item) {
-                                    MediaCard(item: item, client: appState.client)
-                                }
-                                .cardButton()
-                                .itemMenu(item)
-                                .accessibilityIdentifier("person-title-\(item.id)")
-                                .loadsMore(from: pager, after: item, appState: appState)
+                        PagedCardGrid(
+                            title: group.title,
+                            pager: pager,
+                            showsEverything: group == groupsWithTitles.last
+                        ) { item in
+                            NavigationLink(value: item) {
+                                MediaCard(item: item, client: appState.client, fillsWidth: true)
                             }
-                            PageFooter(pager: pager)
+                            .cardButton()
+                            .itemMenu(item)
+                            .accessibilityIdentifier("person-title-\(item.id)")
                         }
-                        .updates(pager, from: appState.actions)
                     }
                 }
             }
@@ -81,5 +80,38 @@ struct PersonView: View {
                 }
             }
         }
+    }
+}
+
+/// Someone's portrait and what they did.
+struct PersonCard: View {
+    @Environment(AppState.self) private var appState
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    let person: JellyfinPerson
+
+    var body: some View {
+        VStack(spacing: Style.captionSpacing) {
+            AuthenticatedArtworkImage(client: appState.client, item: person.item, maxWidth: Int(Style.portraitSize * 3))
+                .frame(width: Style.portraitSize, height: Style.portraitSize)
+                .background(Style.artworkBackground)
+                .clipShape(Circle())
+#if os(tvOS)
+                .hoverEffect(.highlight)
+#endif
+            VStack(spacing: Style.tightSpacing / 2) {
+                Text(person.item.name)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.primary)
+                Text(person.credit)
+                    .font(.caption)
+                    .foregroundStyle(Style.detail)
+            }
+        }
+        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
+        .multilineTextAlignment(.center)
+        .frame(width: Style.cardWidth(Style.portraitSize, isLargeText: dynamicTypeSize.isAccessibilitySize))
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel([person.item.name, person.credit].filter { !$0.isEmpty }.joined(separator: ", "))
     }
 }

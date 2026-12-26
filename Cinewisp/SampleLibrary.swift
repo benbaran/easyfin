@@ -1,6 +1,7 @@
 #if DEBUG
 import AVFoundation
 import Foundation
+import UIKit
 
 /// A small made-up library, with switches that let UI tests recreate problems.
 @MainActor
@@ -78,6 +79,8 @@ final class SampleLibrary: SampleContent {
     var initialSession: JellyfinSession? {
         Self.isTesting("signed-in") ? session(username: "Quick Connect User", at: server.address) : nil
     }
+
+    var asksWhoIsWatching: Bool { Self.isTesting("choose-profile") }
 
     func reachableServers(from savedServers: [SavedServer]) -> [DiscoveredServer] {
         guard !Self.isTesting("server-unavailable") else { return [] }
@@ -167,15 +170,44 @@ final class SampleLibrary: SampleContent {
             libraryFailuresRemaining -= 1
             throw JellyfinClientError.transport("Sample library failure")
         }
-        return Self.isTesting("no-libraries") ? [] : [Self.movieLibrary, Self.showLibrary]
+        return Self.isTesting("no-libraries") ? [] : [Self.movieLibrary, Self.showLibrary, Self.musicLibrary]
     }
 
     func latestItems(in library: JellyfinItem) -> [JellyfinItem] {
-        (library.id == Self.showLibrary.id ? [Self.series, Self.followingEpisode] : [Self.movie]).map(marked)
+        switch library.id {
+        case Self.showLibrary.id: [Self.series, Self.followingEpisode].map(marked)
+        case Self.musicLibrary.id: []
+        default: [marked(Self.movie)]
+        }
     }
 
     func item(id: String) -> JellyfinItem {
         marked([Self.resumeMovie, Self.episode].first { $0.id == id } ?? Self.movie)
+    }
+
+    /// Wide scenes only, so the symbols for missing pictures stay visible too. They're as wide as real ones,
+    /// which shows whether a screen can hold them.
+    func picture(for item: JellyfinItem, type: String) -> UIImage? {
+        guard type == "Backdrop" else { return nil }
+        let size = CGSize(width: 1_600, height: 900)
+        return UIGraphicsImageRenderer(size: size).image { context in
+            let colors = [UIColor.systemIndigo.cgColor, UIColor.systemOrange.cgColor]
+            guard let sky = CGGradient(colorsSpace: nil, colors: colors as CFArray, locations: [0, 0.75]) else { return }
+            context.cgContext.drawLinearGradient(sky, start: .zero, end: CGPoint(x: 0, y: size.height), options: [])
+            UIColor.systemYellow.setFill()
+            context.cgContext.fillEllipse(in: CGRect(x: 1_080, y: 330, width: 200, height: 200))
+            for (shade, height) in [(0.18, 420.0), (0.09, 280.0)] {
+                UIColor(white: shade, alpha: 1).setFill()
+                let hills = UIBezierPath()
+                hills.move(to: CGPoint(x: 0, y: size.height))
+                for step in 0...16 {
+                    let across = Double(step) * 100
+                    hills.addLine(to: CGPoint(x: across, y: size.height - height - sin(across / 190 + height) * 90))
+                }
+                hills.addLine(to: CGPoint(x: size.width, y: size.height))
+                hills.fill()
+            }
+        }
     }
 
     func details(for item: JellyfinItem) -> JellyfinItem {
@@ -198,6 +230,14 @@ final class SampleLibrary: SampleContent {
 
     func similarItems(to item: JellyfinItem) -> [JellyfinItem] {
         libraryItems(parentID: nil).filter { $0.id != item.id }
+    }
+
+    func seasons(of series: JellyfinItem) -> [JellyfinItem] {
+        series.id == Self.series.id ? [marked(Self.season)] : []
+    }
+
+    func episodeToPlay(in series: JellyfinItem) -> JellyfinItem? {
+        series.id == Self.series.id ? marked(Self.episode) : nil
     }
 
     func itemPage(parentID: String?, filters: LibraryFilters, startIndex: Int, limit: Int) -> ItemsResponse {
@@ -320,8 +360,11 @@ final class SampleLibrary: SampleContent {
     }
 
     func add(_ item: JellyfinItem, to playlist: JellyfinItem) {
-        let entry = item.copy(playlistItemID: "demo-playlist-entry-\(UUID().uuidString)")
-        playlistEntries[playlist.id] = playlistItems(playlist) + [entry]
+        // Like a server, a show adds its episodes.
+        let items = item.type == "Series" ? [Self.episode, Self.followingEpisode] : [item]
+        playlistEntries[playlist.id] = playlistItems(playlist) + items.map {
+            $0.copy(playlistItemID: "demo-playlist-entry-\(UUID().uuidString)")
+        }
     }
 
     func remove(_ entry: JellyfinItem, from playlist: JellyfinItem) {
@@ -436,6 +479,19 @@ final class SampleLibrary: SampleContent {
         backdropImageTags: nil,
         userData: nil,
         collectionType: "tvshows"
+    )
+
+    private static let musicLibrary = JellyfinItem(
+        id: "demo-music-library",
+        name: "Music",
+        type: "CollectionFolder",
+        overview: nil,
+        productionYear: nil,
+        runTimeTicks: nil,
+        imageTags: nil,
+        backdropImageTags: nil,
+        userData: nil,
+        collectionType: "music"
     )
 
     private static let artist = JellyfinItem(

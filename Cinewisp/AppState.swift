@@ -85,6 +85,15 @@ final class AppState {
         await home.load()
     }
 
+    /// Answers who's watching. The profile that was used last is already signed in.
+    func chooseProfile(_ profile: SavedProfile) async throws {
+        if profile.id == account.session.map({ SavedProfile.identifier(for: $0) }) {
+            account.finishChoosingProfile()
+        } else {
+            try await switchProfile(profile)
+        }
+    }
+
     func removeProfile(_ profile: SavedProfile) throws {
         try account.removeProfile(profile)
 #if os(tvOS)
@@ -108,6 +117,8 @@ final class AppState {
                 return
             }
         }
+        // Opening a video already says who's watching.
+        account.finishChoosingProfile()
         guard let activeClient = self.client else { return }
         do {
             let item = if let samples = Self.samples {

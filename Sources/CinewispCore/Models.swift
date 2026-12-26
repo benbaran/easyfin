@@ -96,6 +96,11 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
     public let seriesPictureTag: String?
     public let parentThumbID: String?
     public let parentThumbTag: String?
+    /// An episode borrows its show's scene and logo.
+    public let parentBackdropID: String?
+    public let parentBackdropTags: [String]?
+    public let parentLogoID: String?
+    public let parentLogoTag: String?
     public let playlistItemID: String?
     public let userData: UserData?
 
@@ -126,7 +131,11 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
         collectionType: String? = nil,
         seriesPictureTag: String? = nil,
         parentThumbID: String? = nil,
-        parentThumbTag: String? = nil
+        parentThumbTag: String? = nil,
+        parentBackdropID: String? = nil,
+        parentBackdropTags: [String]? = nil,
+        parentLogoID: String? = nil,
+        parentLogoTag: String? = nil
     ) {
         self.id = id
         self.name = name
@@ -154,6 +163,10 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
         self.seriesPictureTag = seriesPictureTag
         self.parentThumbID = parentThumbID
         self.parentThumbTag = parentThumbTag
+        self.parentBackdropID = parentBackdropID
+        self.parentBackdropTags = parentBackdropTags
+        self.parentLogoID = parentLogoID
+        self.parentLogoTag = parentLogoTag
         self.userData = userData
     }
 
@@ -184,6 +197,10 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
         case seriesPictureTag = "SeriesPrimaryImageTag"
         case parentThumbID = "ParentThumbItemId"
         case parentThumbTag = "ParentThumbImageTag"
+        case parentBackdropID = "ParentBackdropItemId"
+        case parentBackdropTags = "ParentBackdropImageTags"
+        case parentLogoID = "ParentLogoItemId"
+        case parentLogoTag = "ParentLogoImageTag"
         case userData = "UserData"
     }
 
@@ -201,6 +218,11 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
         ["Movie", "Episode", "Video", "MusicVideo", "Series", "Season"].contains(type ?? "")
     }
 
+    /// Whether a playlist can hold this. Adding a show or an album adds everything in it.
+    public var canBeInPlaylist: Bool {
+        isPlayable || ["Series", "Season", "MusicAlbum"].contains(type ?? "")
+    }
+
     /// Libraries, playlists, and people can't be favorites here.
     public var canBeFavorite: Bool {
         !["CollectionFolder", "UserView", "Folder", "Playlist", "Person"].contains(type ?? "Folder")
@@ -209,6 +231,11 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
     /// Whether playback stopped partway through.
     public var hasProgress: Bool {
         (userData?.playbackPositionTicks ?? 0) > 0
+    }
+
+    /// Whether this opens a page of its own, rather than a list of what's inside.
+    public var hasDetails: Bool {
+        type == "Series" || isPlayable
     }
 
     public var isPlaylist: Bool {
@@ -273,7 +300,11 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
             collectionType: collectionType,
             seriesPictureTag: seriesPictureTag,
             parentThumbID: parentThumbID,
-            parentThumbTag: parentThumbTag
+            parentThumbTag: parentThumbTag,
+            parentBackdropID: parentBackdropID,
+            parentBackdropTags: parentBackdropTags,
+            parentLogoID: parentLogoID,
+            parentLogoTag: parentLogoTag
         )
     }
 
@@ -304,10 +335,36 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
         return (self, hasOnlyMainPicture ? "Primary" : "Backdrop")
     }
 
-    private static func picture(id: String, name: String, type: String?, tags: [String: String]) -> JellyfinItem {
+    /// A scene without a title, for the back of a screen. An episode uses its show's.
+    var sceneArtwork: (item: JellyfinItem, type: String) {
+        if backdropImageTags?.isEmpty == false {
+            return (self, "Backdrop")
+        }
+        if let parentBackdropID, let tags = parentBackdropTags, !tags.isEmpty {
+            return (Self.picture(id: parentBackdropID, name: name, type: type, tags: [:], scenes: tags), "Backdrop")
+        }
+        return wideArtwork
+    }
+
+    /// The item whose own drawn name represents this one, if it has any.
+    public var logoSource: JellyfinItem? {
+        if imageTags?["Logo"] != nil {
+            return self
+        }
+        guard let parentLogoID, let parentLogoTag else { return nil }
+        return Self.picture(id: parentLogoID, name: seriesName ?? name, type: "Series", tags: ["Logo": parentLogoTag])
+    }
+
+    private static func picture(
+        id: String,
+        name: String,
+        type: String?,
+        tags: [String: String],
+        scenes: [String]? = nil
+    ) -> JellyfinItem {
         JellyfinItem(
             id: id, name: name, type: type, overview: nil, productionYear: nil,
-            runTimeTicks: nil, imageTags: tags, backdropImageTags: nil, userData: nil
+            runTimeTicks: nil, imageTags: tags, backdropImageTags: scenes, userData: nil
         )
     }
 
@@ -336,6 +393,17 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
     public var numberedName: String? {
         guard let parentIndexNumber, let indexNumber else { return name }
         return "S\(parentIndexNumber) E\(indexNumber) · \(name)"
+    }
+
+    /// "S2 E4", for a button that says which episode it plays.
+    public var episodeNumber: String? {
+        guard let parentIndexNumber, let indexNumber else { return nil }
+        return "S\(parentIndexNumber) E\(indexNumber)"
+    }
+
+    /// "4. A New Beginning", for a list of one season's episodes.
+    public var nameInSeason: String {
+        indexNumber.map { "\($0). \(name)" } ?? name
     }
 
     public var episodeLabel: String? {

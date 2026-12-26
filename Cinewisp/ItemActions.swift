@@ -151,7 +151,7 @@ private struct ItemMenu: ViewModifier {
                     )
                 }
             }
-            if item.isPlayable {
+            if item.canBeInPlaylist {
                 Button {
                     appState.actions.playlistItem = item
                 } label: {
@@ -175,17 +175,7 @@ private struct ItemActionPrompts: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .sheet(item: $actions.playlistItem) { item in
-                NavigationStack {
-                    PlaylistPickerView(item: item) { _ in }
-                        .toolbar {
-                            ToolbarItem(placement: .cancellationAction) {
-                                Button("Cancel") { actions.playlistItem = nil }
-                                    .accessibilityIdentifier("cancelPlaylistPicker")
-                            }
-                        }
-                }
-            }
+            .popup(item: $actions.playlistItem) { PlaylistPickerView(item: $0) }
             .alert(
                 "Remove from Continue Watching?",
                 isPresented: isPresent($actions.removalItem),
@@ -203,10 +193,6 @@ private struct ItemActionPrompts: ViewModifier {
             } message: { message in
                 Text(message)
             }
-    }
-
-    private func isPresent<Value>(_ value: Binding<Value?>) -> Binding<Bool> {
-        Binding(get: { value.wrappedValue != nil }, set: { if !$0 { value.wrappedValue = nil } })
     }
 }
 

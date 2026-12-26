@@ -29,16 +29,9 @@ struct AuthenticatedArtworkImage: View {
     var body: some View {
         Group {
             if let image {
-                switch contentMode {
-                case .fill:
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFill()
-                case .fit:
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFit()
-                }
+                Image(uiImage: image)
+                    .resizable()
+                    .aspectRatio(contentMode: contentMode.fills(with: image.size) ? .fill : .fit)
             } else if isUnavailable {
                 Image(systemName: item.placeholderSymbol)
                     .font(.title)
@@ -55,8 +48,12 @@ struct AuthenticatedArtworkImage: View {
             image = nil
             isUnavailable = false
             do {
-                let data = try await client?.artworkData(for: item, type: type, maxWidth: maxWidth)
-                image = data.flatMap(UIImage.init(data:))
+                if let samples = AppState.samples {
+                    image = samples.picture(for: item, type: type)
+                } else {
+                    let data = try await client?.artworkData(for: item, type: type, maxWidth: maxWidth)
+                    image = data.flatMap(UIImage.init(data:))
+                }
                 isUnavailable = image == nil
                 loadedArtworkID = image == nil ? nil : artworkID
             } catch {
@@ -73,14 +70,22 @@ private extension AuthenticatedArtworkImage {
 
 enum ArtworkContentMode {
     case fill
-    case fit
+    /// Shows the whole picture in a space of this shape, unless it's so close that only thin bars would be left.
+    case fit(CGFloat)
+
+    func fills(with size: CGSize) -> Bool {
+        guard case .fit(let shape) = self, size.height > 0 else { return true }
+        return abs(size.width / size.height / shape - 1) < 0.15
+    }
 }
 
 struct HomeView: View {
     @Environment(AppState.self) private var appState
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var path = NavigationPath()
 #if os(tvOS)
     @FocusState private var focusedCardID: String?
+    @State private var lastHighlightedItem: JellyfinItem?
 #endif
 
     var body: some View {
@@ -102,18 +107,18 @@ struct HomeView: View {
                 } else {
                     ScrollView {
                         VStack(alignment: .leading, spacing: Style.sectionSpacing) {
+                            if let hero {
+                                heroView(hero)
+                            }
                             if let notice = appState.home.noticeMessage {
                                 HomeNoticeView(message: notice) {
                                     Task { await appState.home.load() }
                                 }
-                                .padding(.horizontal)
+                                .padding(.horizontal, Style.margin)
                             }
-#if os(iOS)
-                            librariesRow
-#endif
-                            if !appState.home.resumeItems.isEmpty {
+                            if !remainingResumeItems.isEmpty {
                                 CardRow(title: "Continue Watching") {
-                                    ForEach(appState.home.resumeItems) { item in
+                                    ForEach(remainingResumeItems) { item in
                                         playCard(
                                             item,
                                             identifier: "continue-watching-\(item.id)",
@@ -122,17 +127,14 @@ struct HomeView: View {
                                     }
                                 }
                             }
-                            if !appState.home.nextUpItems.isEmpty {
+                            if !remainingNextUpItems.isEmpty {
                                 CardRow(title: "Next Up") {
-                                    ForEach(appState.home.nextUpItems) { item in
+                                    ForEach(remainingNextUpItems) { item in
                                         playCard(item, identifier: "next-up-\(item.id)")
                                     }
                                 }
                             }
-#if os(tvOS)
-                            // Continuing comes first with a remote, where every row above it is another press.
                             librariesRow
-#endif
                             ForEach(appState.home.recentlyAdded) { row in
                                 recentlyAddedRow(row)
                             }
@@ -151,15 +153,35 @@ struct HomeView: View {
                                 )
                             }
                         }
-                        .padding(.vertical)
+                        .padding(.vertical, hero == nil ? Style.panelPadding : 0)
+                        .padding(.bottom)
                     }
+#if os(iOS)
+                    // The picture reaches the top of the screen, behind the time and the Profile button.
+                    .ignoresSafeArea(edges: hero == nil ? [] : .top)
+#endif
                 }
             }
             .mainTitle("Home")
-            .cinewispNavigationDestination()
 #if os(tvOS)
-            .defaultFocus($focusedCardID, appState.home.resumeItems.first.map { "continue-watching-\($0.id)" })
+            .overScene {
+                // A message about a problem needs a calm background.
+                if !appState.home.libraries.isEmpty {
+                    SceneBackground(
+                        item: highlightedItem,
+                        client: appState.client,
+                        isDimmed: focusedCardID != nil && focusedCardID != hero?.identifier && focusedCardID != "hero-details"
+                    )
+                }
+            }
+            .onChange(of: focusedCardID) { _, identifier in
+                if let item = identifier.flatMap(item(identifier:)) {
+                    lastHighlightedItem = item
+                }
+            }
+            .defaultFocus($focusedCardID, hero?.identifier)
 #endif
+            .cinewispNavigationDestination()
             .refreshable {
                 await appState.home.load()
             }
@@ -174,6 +196,63 @@ struct HomeView: View {
         }
     }
 
+    private struct Hero {
+        let item: JellyfinItem
+        let reason: String
+        let identifier: String
+    }
+
+    /// What someone was watching last, or else what comes next. Very large text doesn't fit over a picture.
+    private var hero: Hero? {
+        guard !dynamicTypeSize.isAccessibilitySize else { return nil }
+        if let item = appState.home.resumeItems.first {
+            return Hero(item: item, reason: "Continue Watching", identifier: "continue-watching-\(item.id)")
+        }
+        return appState.home.nextUpItems.first.map {
+            Hero(item: $0, reason: "Next Up", identifier: "next-up-\($0.id)")
+        }
+    }
+
+    private var remainingResumeItems: [JellyfinItem] {
+        appState.home.resumeItems.filter { $0.id != hero?.item.id }
+    }
+
+    private var remainingNextUpItems: [JellyfinItem] {
+        appState.home.nextUpItems.filter { $0.id != hero?.item.id }
+    }
+
+    private func heroView(_ hero: Hero) -> some View {
+#if os(tvOS)
+        HomeHeroView(item: hero.item, reason: hero.reason, identifier: hero.identifier, showDetails: {
+            path.append(hero.item)
+        }, focus: $focusedCardID)
+#else
+        HomeHeroView(item: hero.item, reason: hero.reason, identifier: hero.identifier) {
+            path.append(hero.item)
+        }
+#endif
+    }
+
+#if os(tvOS)
+    private var highlightedItem: JellyfinItem? {
+        lastHighlightedItem ?? hero?.item ?? appState.home.latestItems.first
+    }
+
+    /// The title behind a highlighted card. Libraries keep the picture that's already there.
+    private func item(identifier: String) -> JellyfinItem? {
+        let home = appState.home
+        if identifier == "hero-details" { return hero?.item }
+        let rows = [
+            ("continue-watching-", home.resumeItems), ("next-up-", home.nextUpItems),
+            ("recently-added-", home.latestItems), ("recommended-", home.recommendedItems)
+        ]
+        for (prefix, items) in rows where identifier.hasPrefix(prefix) {
+            return items.first { prefix + $0.id == identifier }
+        }
+        return nil
+    }
+#endif
+
     private var librariesRow: some View {
         CardRow(title: "Libraries") {
             ForEach(appState.home.libraries) { library in
@@ -182,6 +261,9 @@ struct HomeView: View {
                 }
                 .cardButton()
                 .accessibilityIdentifier("home-library-\(library.id)")
+#if os(tvOS)
+                .focused($focusedCardID, equals: "home-library-\(library.id)")
+#endif
             }
         }
     }
@@ -196,6 +278,9 @@ struct HomeView: View {
                 )
             }
             .accessibilityIdentifier("see-all-recent-\(row.id)")
+#if os(tvOS)
+            .focused($focusedCardID, equals: "see-all-recent-\(row.id)")
+#endif
         } cards: {
             ForEach(row.items) { item in
                 let identifier = "recently-added-\(item.id)"
@@ -245,10 +330,10 @@ struct HomeView: View {
 
 struct ItemListView: View {
     @Environment(AppState.self) private var appState
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let title: String
     let parentID: String?
     let initialFilters: LibraryFilters
+    let isSeason: Bool
     @State private var pager = ItemPager(startsLoading: true)
     @State private var filters: LibraryFilters
     @State private var filterOptions = LibraryFilterOptions.empty
@@ -257,8 +342,10 @@ struct ItemListView: View {
     init(
         title: String,
         parentID: String? = nil,
-        initialFilters: LibraryFilters = .defaults
+        initialFilters: LibraryFilters = .defaults,
+        isSeason: Bool = false
     ) {
+        self.isSeason = isSeason
         self.title = title
         self.parentID = parentID
         self.initialFilters = initialFilters
@@ -277,37 +364,50 @@ struct ItemListView: View {
                     Task { await load() }
                 }
             } else if pager.items.isEmpty {
-                ContentUnavailableView("No items", systemImage: "tray")
+                ContentUnavailableView {
+                    Label("No items", systemImage: "tray")
+                } description: {
+                    if hasChosenFilters {
+                        Text("Nothing here matches your filters.")
+                    }
+                } actions: {
+                    if hasChosenFilters {
+                        Button("Clear Filters") {
+                            applyFilters(initialFilters)
+                        }
+                        .quietButton()
+                        .accessibilityIdentifier("clearFiltersButton")
+                    }
+                }
             } else {
+                // One view only: the toolbar and loading below would otherwise be added once for each.
                 ScrollView {
-                    LazyVGrid(columns: Style.posterGrid(isLargeText: dynamicTypeSize.isAccessibilitySize), spacing: Style.sectionSpacing) {
+                    CardColumns(width: isSeason ? Style.wideCardWidth : Style.posterWidth) {
                         ForEach(pager.items) { item in
                             NavigationLink(value: item) {
-                                MediaCard(item: item, client: appState.client, fillsWidth: true)
+                                MediaCard(
+                                    item: item,
+                                    client: appState.client,
+                                    shape: isSeason ? .episode : .poster,
+                                    showsProgress: isSeason && item.hasProgress,
+                                    fillsWidth: true
+                                )
                             }
                             .cardButton()
                             .itemMenu(item)
                             .loadsMore(from: pager, after: item, appState: appState)
                         }
                     }
-                    .padding()
-                    PageFooter(pager: pager)
-                }
-                if filters.isActive {
-                    Button("Clear Filters") {
-                        applyFilters(.defaults)
-                    }
-                    .buttonStyle(.bordered)
-                    .accessibilityIdentifier("clearFiltersButton")
+                    .padding(.horizontal, Style.margin)
+                    .padding(.top, Style.topSpacing)
                     .padding(.bottom)
+                    PageFooter(pager: pager)
                 }
             }
         }
-        .screenTitle(title)
-        .toolbar {
-            ToolbarItem(placement: .automatic) {
-                filterMenu
-            }
+        // A season is short and already in order, so it needs no filters.
+        .screenTitle(title, showsButton: !isSeason) {
+            filterMenu
         }
         .task {
             if initialFilters == .defaults {
@@ -426,20 +526,20 @@ struct ItemListView: View {
                     next.year = value.flatMap(Int.init)
                     applyFilters(next)
                 }
-                if filters.isActive {
+                if hasChosenFilters {
                     Divider()
                     Button("Clear Filters") {
-                        applyFilters(.defaults)
+                        applyFilters(initialFilters)
                     }
                     .accessibilityIdentifier("clearFiltersMenuButton")
                 }
             } label: {
-                let title = filters.isActive ? "Filters On" : "Sort & Filter"
+                let title = hasChosenFilters ? "Filters On" : "Sort & Filter"
 #if os(tvOS)
                 // The toolbar shows only the icon of a label, too small to recognize from the sofa.
                 Text(title)
 #else
-                Label(title, systemImage: "line.3.horizontal.decrease")
+                Label(title, systemImage: hasChosenFilters ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease")
 #endif
             }
             .accessibilityIdentifier("filterMenuButton")
@@ -471,9 +571,14 @@ struct ItemListView: View {
 
         private func applyFilters(_ filters: LibraryFilters) {
             self.filters = filters
-            filterStore.save(filters, for: filterStorageID)
+            if initialFilters == .defaults {
+                filterStore.save(filters, for: filterStorageID)
+            }
             Task { await load(reset: true) }
         }
+
+    /// A genre's own page is already limited to that genre, which isn't something to clear.
+    private var hasChosenFilters: Bool { filters != initialFilters }
 
     private var filterStorageID: String {
         parentID ?? "all-items"

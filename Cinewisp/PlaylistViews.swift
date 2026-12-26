@@ -4,12 +4,14 @@ struct PlaylistView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric private var textScale: CGFloat = 1
     @State private var playlist: JellyfinItem
     @State private var items: [JellyfinItem] = []
     @State private var isLoading = true
     @State private var isWorking = false
     @State private var errorMessage: String?
     @State private var isRenaming = false
+    @State private var isAddingTitles = false
     @State private var isConfirmingDelete = false
 
     init(playlist: JellyfinItem) {
@@ -28,11 +30,21 @@ struct PlaylistView: View {
                     Task { await load() }
                 }
             } else if items.isEmpty {
-                ContentUnavailableView(
-                    "This playlist is empty",
-                    systemImage: "music.note.list",
-                    description: Text("Add a title from its More menu.")
-                )
+                ContentUnavailableView {
+                    Label("This playlist is empty", systemImage: "rectangle.stack.badge.plus")
+                } description: {
+                    Text("Add movies, shows, or music to watch or listen to in order.")
+                } actions: {
+                    Button {
+                        isAddingTitles = true
+                    } label: {
+                        Label("Add Titles", systemImage: "plus")
+                            .actionLabel()
+                    }
+                    .prominentButton()
+                    .accessibilityIdentifier("add-titles")
+                }
+                .centeredMessage()
             } else {
                 List {
                     Section {
@@ -51,21 +63,27 @@ struct PlaylistView: View {
                             }
                             .accessibilityIdentifier("shuffle-playlist")
                         }
+                        Button {
+                            isAddingTitles = true
+                        } label: {
+                            Label("Add Titles", systemImage: "plus")
+                        }
+                        .accessibilityIdentifier("add-titles")
                     }
 
-                    Section(titled: "Items") {
+                    Section {
                         ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                             Group {
                                 if dynamicTypeSize.isAccessibilitySize {
                                     VStack(alignment: .leading, spacing: Style.tightSpacing) {
                                         itemLink(item)
-                                        HStack(spacing: Style.spacing) {
+                                        HStack(spacing: Style.rowSpacing) {
                                             playButton(item)
                                             itemMenu(item, index: index)
                                         }
                                     }
                                 } else {
-                                    HStack(spacing: Style.spacing) {
+                                    HStack(spacing: Style.rowSpacing) {
                                         playButton(item)
                                         itemLink(item)
                                         itemMenu(item, index: index)
@@ -77,69 +95,53 @@ struct PlaylistView: View {
                     }
                 }
                 .alignedRows()
-            }
-
-            if let errorMessage, !items.isEmpty {
-                MessageLabel(message: errorMessage)
-                    .padding()
+                // Part of the list, because everything below would otherwise be added once for each.
+                .safeAreaInset(edge: .bottom) {
+                    if let errorMessage {
+                        MessageLabel(message: errorMessage)
+                            .padding()
+                            .frame(maxWidth: .infinity)
+                            .background(.regularMaterial)
+                    }
+                }
             }
         }
-        .screenTitle(playlist.name)
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Menu {
-                    Button {
-                        isRenaming = true
-                    } label: {
-                        Label("Rename", systemImage: "pencil")
-                    }
-                    Button("Delete Playlist", role: .destructive) {
-                        isConfirmingDelete = true
-                    }
+        .screenTitle(playlist.name) {
+            Menu {
+                Button {
+                    isRenaming = true
                 } label: {
-                    Label("Playlist options", systemImage: "ellipsis")
+                    Label("Rename", systemImage: "pencil")
                 }
-                .accessibilityIdentifier("playlist-actions")
+                Button("Delete Playlist", systemImage: "trash", role: .destructive) {
+                    isConfirmingDelete = true
+                }
+            } label: {
+#if os(tvOS)
+                // The toolbar shows only the icon of a label, too small to recognize from the sofa.
+                Text("Options")
+#else
+                Label("Playlist options", systemImage: "ellipsis")
+#endif
             }
+            .accessibilityIdentifier("playlist-actions")
         }
         .task { await load() }
-        .sheet(isPresented: $isRenaming) {
-            PlaylistNameView(
-                title: "Rename Playlist",
-                buttonTitle: "Save",
-                initialName: playlist.name
-            ) { name in
-                try await appState.playlists.rename(playlist, named: name)
-                playlist = JellyfinItem(
-                    id: playlist.id,
-                    name: name,
-                    type: playlist.type,
-                    overview: playlist.overview,
-                    productionYear: playlist.productionYear,
-                    seriesName: playlist.seriesName,
-                    parentIndexNumber: playlist.parentIndexNumber,
-                    indexNumber: playlist.indexNumber,
-                    seriesID: playlist.seriesID,
-                    artists: playlist.artists,
-                    album: playlist.album,
-                    officialRating: playlist.officialRating,
-                    communityRating: playlist.communityRating,
-                    genres: playlist.genres,
-                    studios: playlist.studios,
-                    people: playlist.people,
-                    runTimeTicks: playlist.runTimeTicks,
-                    imageTags: playlist.imageTags,
-                    backdropImageTags: playlist.backdropImageTags,
-                    userData: playlist.userData,
-                    playlistItemID: playlist.playlistItemID
-                )
-            }
+        .popup(isPresented: $isAddingTitles) {
+            Task { await load() }
+        } content: {
+            PlaylistAddView(playlist: playlist, items: items)
         }
-        .confirmationDialog(
-            "Delete \(playlist.name)?",
+        .renamePlaylistPrompt(isPresented: $isRenaming, currentName: playlist.name) { name in
+            try await appState.playlists.rename(playlist, named: name)
+            playlist = playlist.copy(name: name)
+        }
+        .alert(
+            "Delete “\(playlist.name)”?",
             isPresented: $isConfirmingDelete
         ) {
-            Button("Delete Playlist", role: .destructive) {
+            Button("Cancel", role: .cancel) {}
+            Button("Delete", role: .destructive) {
                 Task {
                     do {
                         try await appState.playlists.delete(playlist)
@@ -152,7 +154,7 @@ struct PlaylistView: View {
                 }
             }
         } message: {
-            Text("This removes the playlist, not the media inside it.")
+            Text("The movies, shows, and music in it stay in your library.")
         }
     }
 
@@ -160,9 +162,21 @@ struct PlaylistView: View {
         Button {
             appState.play(item, queue: items)
         } label: {
-            Image(systemName: "play.circle.fill")
-                .foregroundStyle(Style.accent)
-                .frame(minWidth: Style.iconButtonSize, minHeight: Style.iconButtonSize)
+            // Grows a little with large text, so it stays easy to see and touch.
+            let height = Style.thumbnailSize * min(textScale, 1.5)
+            AuthenticatedArtworkImage(client: appState.client, item: item, type: item.type == "Audio" ? "Primary" : "Wide", maxWidth: 400)
+                .frame(
+                    width: item.type == "Audio" ? height : height * 16 / 9,
+                    height: height
+                )
+                .background(Style.artworkBackground)
+                .overlay {
+                    Image(systemName: "play.circle.fill")
+                        .font(.title3)
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(.white, .black.opacity(0.5))
+                }
+                .clipShape(RoundedRectangle(cornerRadius: Style.cornerRadius / 2))
                 .contentShape([.interaction, .accessibility], Rectangle())
         }
         .buttonStyle(.plain)
@@ -214,7 +228,8 @@ struct PlaylistView: View {
     }
 
     private func load() async {
-        isLoading = true
+        // Coming back to a list that's already there shouldn't replace it with a loading screen.
+        isLoading = items.isEmpty
         defer { isLoading = false }
         do {
             items = try await appState.playlists.items(in: playlist)
@@ -258,23 +273,25 @@ struct PlaylistView: View {
     }
 }
 
-struct PlaylistNameView: View {
+/// Asks for a playlist's name in a small popup, like Apple's own apps do.
+private struct PlaylistNamePrompt: ViewModifier {
     @Environment(AppState.self) private var appState
-    @Environment(\.dismiss) private var dismiss
+    @Binding var isPresented: Bool
     let title: String
     let buttonTitle: String
     let initialName: String
     let onSave: (String) async throws -> Void
     @State private var name: String
     @State private var errorMessage: String?
-    @State private var isSaving = false
 
     init(
+        isPresented: Binding<Bool>,
         title: String,
         buttonTitle: String,
-        initialName: String = "",
+        initialName: String,
         onSave: @escaping (String) async throws -> Void
     ) {
+        _isPresented = isPresented
         self.title = title
         self.buttonTitle = buttonTitle
         self.initialName = initialName
@@ -282,107 +299,114 @@ struct PlaylistNameView: View {
         _name = State(initialValue: initialName)
     }
 
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section(titled: "Playlist Name") {
-                    TextField("e.g. Family Night", text: $name)
-                        .disabled(isSaving)
-                        .accessibilityIdentifier("playlistNameField")
+    func body(content: Content) -> some View {
+        content
+            .alert(title, isPresented: $isPresented) {
+                TextField("Name", text: $name)
+                Button("Cancel", role: .cancel) { name = initialName }
+                Button(buttonTitle) {
+                    Task { await save() }
                 }
-                if let errorMessage {
-                    MessageLabel(message: errorMessage)
-                }
+                .disabled(trimmedName.isEmpty)
             }
-            .screenTitle(title)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                        .disabled(isSaving)
-                        .accessibilityIdentifier("cancelPlaylistButton")
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button {
-                        Task { await save() }
-                    } label: {
-                        HStack {
-                            if isSaving {
-                                ProgressView()
-                            }
-                            Text(isSaving ? "Saving…" : buttonTitle)
-                        }
-                    }
-                    .bold()
-                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSaving)
-                    .accessibilityIdentifier("savePlaylistButton")
-                }
+            .alert("That didn't work", isPresented: isPresent($errorMessage), presenting: errorMessage) { _ in
+                Button("OK", role: .cancel) {}
+            } message: { message in
+                Text(message)
             }
-            .interactiveDismissDisabled(isSaving)
-        }
+            .onChange(of: initialName) { _, newName in name = newName }
+    }
+
+    private var trimmedName: String {
+        name.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private func save() async {
-        isSaving = true
-        defer { isSaving = false }
+        guard !trimmedName.isEmpty else { return }
         do {
-            try await onSave(name.trimmingCharacters(in: .whitespacesAndNewlines))
-            dismiss()
+            try await onSave(trimmedName)
+            name = initialName
         } catch {
-            if let message = appState.presentableMessage(for: error) {
-                errorMessage = message
-            }
+            // The name stays, so trying again doesn't mean typing it again.
+            errorMessage = appState.presentableMessage(for: error)
         }
     }
 }
 
+extension View {
+    func newPlaylistPrompt(isPresented: Binding<Bool>, playlists: PlaylistsModel) -> some View {
+        modifier(PlaylistNamePrompt(isPresented: isPresented, title: "New Playlist", buttonTitle: "Create", initialName: "") {
+            try await playlists.create(named: $0)
+        })
+    }
+
+    func renamePlaylistPrompt(
+        isPresented: Binding<Bool>,
+        currentName: String,
+        onSave: @escaping (String) async throws -> Void
+    ) -> some View {
+        modifier(PlaylistNamePrompt(
+            isPresented: isPresented, title: "Rename Playlist", buttonTitle: "Save", initialName: currentName, onSave: onSave
+        ))
+    }
+}
+
+/// Chooses a playlist for a title. A checkmark shows that it worked, then this closes by itself.
 struct PlaylistPickerView: View {
+    /// Long enough to notice the checkmark.
+    private static let confirmationPause = Duration.milliseconds(600)
+
     @Environment(AppState.self) private var appState
     @Environment(\.dismiss) private var dismiss
     let item: JellyfinItem
-    let onAdded: (String) -> Void
     @State private var addingPlaylistID: String?
+    @State private var addedPlaylistID: String?
     @State private var errorMessage: String?
     @State private var isCreatingPlaylist = false
 
     var body: some View {
-        List {
-            Section {
-                Button {
-                    isCreatingPlaylist = true
-                } label: {
-                    Label("New Playlist", systemImage: "plus")
+        NavigationStack {
+            List {
+                if let errorMessage {
+                    MessageLabel(message: errorMessage)
                 }
-                .accessibilityIdentifier("new-playlist-from-picker")
-            }
-
-            Section(titled: "Choose a Playlist") {
-                if appState.playlists.all.isEmpty {
-                    Text("Create your first playlist above.")
-                        .foregroundStyle(Style.detail)
-                } else {
+                Section {
+                    Button {
+                        isCreatingPlaylist = true
+                    } label: {
+                        Label("New Playlist", systemImage: "plus")
+                    }
+                    .accessibilityIdentifier("new-playlist-from-picker")
                     ForEach(appState.playlists.all) { playlist in
                         Button {
                             Task { await add(to: playlist) }
                         } label: {
-                            Label(playlist.name, systemImage: "music.note.list")
+                            HStack {
+                                Label(playlist.name, systemImage: "music.note.list")
+                                Spacer(minLength: 0)
+                                if addedPlaylistID == playlist.id {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .foregroundStyle(.green)
+                                        .accessibilityLabel("Added")
+                                }
+                            }
                         }
                         .disabled(addingPlaylistID != nil)
                         .accessibilityIdentifier("pick-playlist-\(playlist.id)")
                     }
                 }
             }
-
-            if let errorMessage {
-                MessageLabel(message: errorMessage)
+            .alignedRows()
+            .screenTitle("Add to Playlist")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                        .accessibilityIdentifier("cancelPlaylistPicker")
+                }
             }
+            .newPlaylistPrompt(isPresented: $isCreatingPlaylist, playlists: appState.playlists)
         }
-        .alignedRows()
-        .screenTitle("Add to Playlist")
-        .sheet(isPresented: $isCreatingPlaylist) {
-            PlaylistNameView(title: "New Playlist", buttonTitle: "Create") { name in
-                try await appState.playlists.create(named: name)
-            }
-        }
+        .shortSheet()
     }
 
     private func add(to playlist: JellyfinItem) async {
@@ -390,7 +414,9 @@ struct PlaylistPickerView: View {
         defer { addingPlaylistID = nil }
         do {
             try await appState.playlists.add(item, to: playlist)
-            onAdded(playlist.name)
+            addedPlaylistID = playlist.id
+            errorMessage = nil
+            try? await Task.sleep(for: Self.confirmationPause)
             dismiss()
         } catch {
             if let message = appState.presentableMessage(for: error) {

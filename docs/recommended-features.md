@@ -71,12 +71,17 @@ This document is the short, prioritized product roadmap for Cinewisp. For detail
 - [x] VoiceOver card summaries
 - [x] Accessible playlist action labels and touch targets, with a large-text layout tested on iPhone and iPad
 - [x] Readable item-detail metadata at accessibility text sizes, with primary action touch targets tested on iPhone and iPad
-- [x] Simplify item details with Play or Resume and a labeled More action for watched, favorite, and playlist controls
+- [x] Simplify title pages: edge-to-edge picture, the title's logo, one Play button, and small labeled actions
+- [x] Large Resume picture on Home, and a full-screen scene behind Apple TV's Home and title pages
+- [x] Genres in Browse, round cast portraits, and Who's Watching for shared devices
+- [x] Several columns wherever a screen has room, and no large titles that repeat the tab bar
+- [x] Add titles from inside a playlist
+- [x] Popups with one consistent layout on every device, and seasons, albums, and artists shown as pictures
 - [x] Label the playback timeline seek control
 - [x] Verify Dynamic Type and 44-point touch targets for primary navigation and item actions
 - [ ] Complete a VoiceOver and Apple TV focus-visibility review across core workflows
 - [x] Verify iPad profile switching with test fixtures
-- [x] Apply a shared accent color, accessible iOS Help toolbar dismissal, matching item-action widths, and native playlist editor actions with saving feedback; verify large-text Help, item actions, and create/rename/cancel journeys on iPhone and iPad
+- [x] Apply a neutral black-and-white accent, accessible iOS Help toolbar dismissal, matching item-action widths, and native playlist editor actions with saving feedback; verify large-text Help, item actions, and create/rename/cancel journeys on iPhone and iPad
 - [x] Use one non-overlapping player control row with accessible icon labels and 44-point targets; verify compact iPhone and iPad video controls in portrait/landscape and compact iPhone music controls at normal and largest text sizes
 - [x] One minimal, compact style shared by every iPhone, iPad, and Apple TV screen (`Cinewisp/Style.swift`), with readable secondary text and plain setup wording
 - [x] Review every screen against Apple's design and accessibility guidance: full-size tap areas, readable accent contrast, names on player buttons, whole titles on cards, and layouts that hold together at the largest text size

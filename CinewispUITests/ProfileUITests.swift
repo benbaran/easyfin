@@ -161,8 +161,22 @@ final class ProfileUITests: UITestCase {
         XCTAssertTrue(app.buttons["add-profile"].appears(within: 10))
         scrollTo(app.buttons["Sign Out of All Profiles"], in: app)
         app.buttons["Sign Out of All Profiles"].tap()
-        app.buttons["Sign Out of All"].firstMatch.tap()
+        app.alerts.buttons["Sign Out"].tap()
         signInWithQuickConnect(app)
         XCTAssertTrue(app.staticTexts["Continue Watching"].appears(within: 10))
+    }
+
+    @MainActor
+    func testASharedDeviceAsksWhoIsWatching() {
+        continueAfterFailure = false
+        let app = launchApp(signedIn: true, extraArguments: ["-ui-testing-choose-profile"])
+        XCTAssertTrue(app.staticTexts["Who's watching?"].appears(within: 10))
+        let kids = app.buttons["choose-profile-ui-test-kids-user"]
+        XCTAssertTrue(app.buttons["choose-profile-ui-test-user"].exists)
+        kids.tap()
+        XCTAssertTrue(app.buttons["continue-watching-demo-movie"].appears(within: 10))
+        openProfile(in: app)
+        XCTAssertTrue(app.buttons["profile-ui-test-kids-user"].appears(within: 5))
+        XCTAssertFalse(app.buttons["profile-ui-test-kids-user"].isEnabled)
     }
 }

@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import UIKit
 
 /// Stands in for a media library in Demo Mode and UI tests. Only debug builds contain an implementation.
 @MainActor
@@ -8,6 +9,8 @@ protocol SampleContent: AnyObject {
     var server: DiscoveredServer { get }
     var savedServerDefaults: UserDefaults { get }
     var initialSession: JellyfinSession? { get }
+    /// Whether the app opens as if several people share the device.
+    var asksWhoIsWatching: Bool { get }
     var quickConnectRequest: QuickConnectRequest { get }
     func reachableServers(from savedServers: [SavedServer]) -> [DiscoveredServer]
     func discoverServers() async throws -> [DiscoveredServer]
@@ -26,8 +29,12 @@ protocol SampleContent: AnyObject {
     func libraries() throws -> [JellyfinItem]
     func latestItems(in library: JellyfinItem) -> [JellyfinItem]
     func item(id: String) -> JellyfinItem
+    /// `nil` when the title has no picture of this kind.
+    func picture(for item: JellyfinItem, type: String) -> UIImage?
     func details(for item: JellyfinItem) -> JellyfinItem
     func similarItems(to item: JellyfinItem) -> [JellyfinItem]
+    func seasons(of series: JellyfinItem) -> [JellyfinItem]
+    func episodeToPlay(in series: JellyfinItem) -> JellyfinItem?
     func itemPage(parentID: String?, filters: LibraryFilters, startIndex: Int, limit: Int) -> ItemsResponse
     func musicPage(_ category: MusicCategory, startIndex: Int, limit: Int) -> ItemsResponse
     func titles(with person: JellyfinPerson, group: SearchGroup, startIndex: Int, limit: Int) -> ItemsResponse

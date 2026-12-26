@@ -21,6 +21,27 @@ struct AppStateTests {
     }
 
     @Test
+    func asksWhoIsWatchingOnlyWhenSeveralPeopleShareTheDevice() async throws {
+        try store.save(StubServer.session(user: "ana"))
+        #expect(try !makeAppState(server: homeServer()).account.isChoosingProfile)
+
+        try store.save(StubServer.session(user: "ben"))
+        let appState = try makeAppState(server: homeServer())
+        #expect(appState.account.isChoosingProfile)
+        let ana = try #require(appState.account.savedProfiles.first { $0.session.userID == "ana" })
+        try await appState.chooseProfile(ana)
+        #expect(!appState.account.isChoosingProfile)
+        #expect(appState.account.session?.userID == "ana")
+
+        // Choosing the profile that was used last keeps it signed in.
+        let reopened = try makeAppState(server: homeServer())
+        let last = try #require(reopened.account.savedProfiles.first { $0.session.userID == "ana" })
+        try await reopened.chooseProfile(last)
+        #expect(!reopened.account.isChoosingProfile)
+        #expect(reopened.account.session?.userID == "ana")
+    }
+
+    @Test
     func homeShowsWhatIsNewInEachLibrary() async throws {
         try store.save(StubServer.session(user: "ana"))
         let appState = try makeAppState(server: StubServer { request in

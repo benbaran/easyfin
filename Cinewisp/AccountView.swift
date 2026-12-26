@@ -39,36 +39,67 @@ struct AccountView: View {
                             .accessibilityIdentifier("profile-\(profile.session.userID)")
                             .disabled(isCurrent(profile))
                         }
+                        Button {
+                            isAddingProfile = true
+                        } label: {
+                            Label("Add Another Profile", systemImage: "person.badge.plus")
+                        }
+                        .accessibilityIdentifier("add-profile")
                     }
                 }
 
                 Section {
-                    Button {
-                        isAddingProfile = true
-                    } label: {
-                        Label("Add Another Profile", systemImage: "person.badge.plus")
+                    Toggle(isOn: $autoplaysNextEpisode) {
+                        Label("Play Next Episode Automatically", systemImage: "play.square.stack")
                     }
-                    .accessibilityIdentifier("add-profile")
-
-                    if appState.account.session != nil {
-                        Button("Remove This Profile", role: .destructive) {
-                            isConfirmingProfileRemoval = true
+                    .tint(.green)
+                    .accessibilityIdentifier("autoplay-toggle")
+                    .onChange(of: autoplaysNextEpisode) { _, isOn in
+                        preferencesStore.update { $0.autoplaysNextEpisode = isOn }
+                    }
+                    Picker(selection: $videoQuality) {
+                        ForEach(VideoQuality.allCases) { quality in
+                            Text(quality.title).tag(quality)
                         }
+                    } label: {
+                        Label("Video Quality", systemImage: "slider.horizontal.3")
                     }
+#if os(tvOS)
+                    // Apple TV would otherwise show the choices without saying what they're for.
+                    .pickerStyle(.navigationLink)
+#endif
+                    .accessibilityIdentifier("video-quality-picker")
+                    .onChange(of: videoQuality) { _, quality in
+                        preferencesStore.update { $0.videoQuality = quality }
+                    }
+                    if appState.account.server != nil {
+                        NavigationLink {
+                            AwayAddressView()
+                        } label: {
+                            Label("Watch Away From Home", systemImage: "house.and.flag")
+                        }
+                        .accessibilityIdentifier("away-address")
+                    }
+                } header: {
+                    ListHeading(title: "Watching")
+                } footer: {
+                    Text("Video Quality: \(videoQuality.explanation)").foregroundStyle(Style.detail)
+                }
+
+                Section(titled: "Help") {
+#if os(iOS)
+                    HelpAndPrivacyLinks()
+#else
+                    HelpAndPrivacyButton()
+#endif
                 }
 
                 if let session = appState.account.session {
-                    Section(titled: "Current Profile") {
-                        if appState.account.server != nil {
-                            NavigationLink {
-                                AwayAddressView()
-                            } label: {
-                                Label("Watch Away From Home", systemImage: "house.and.flag")
-                            }
-                            .accessibilityIdentifier("away-address")
-                        }
-                        Button("Details") {
+                    Section(titled: "Account") {
+                        Button {
                             showsProfileDetails.toggle()
+                        } label: {
+                            Label("Details", systemImage: "info.circle")
                         }
                         if showsProfileDetails {
                             LabeledContent("Name", value: session.username)
@@ -79,38 +110,17 @@ struct AccountView: View {
 #endif
                             }
                         }
-                    }
-                }
-
-                Section {
-                    Toggle("Play Next Episode Automatically", isOn: $autoplaysNextEpisode)
-                        .accessibilityIdentifier("autoplay-toggle")
-                        .onChange(of: autoplaysNextEpisode) { _, isOn in
-                            preferencesStore.update { $0.autoplaysNextEpisode = isOn }
+                        Button(role: .removalRow) {
+                            isConfirmingProfileRemoval = true
+                        } label: {
+                            Label("Remove This Profile", systemImage: "person.badge.minus")
                         }
-                    Picker("Video Quality", selection: $videoQuality) {
-                        ForEach(VideoQuality.allCases) { quality in
-                            Text(quality.title).tag(quality)
+                        Button(role: .removalRow) {
+                            isConfirmingSignOut = true
+                        } label: {
+                            Label("Sign Out of All Profiles", systemImage: "rectangle.portrait.and.arrow.right")
                         }
                     }
-                    .accessibilityIdentifier("video-quality-picker")
-                    .onChange(of: videoQuality) { _, quality in
-                        preferencesStore.update { $0.videoQuality = quality }
-                    }
-                } header: {
-                    Text("Watching").foregroundStyle(Style.detail)
-                } footer: {
-                    Text("Video Quality: \(videoQuality.explanation)").foregroundStyle(Style.detail)
-                }
-
-                Section {
-                    Button("Sign Out of All Profiles", role: .destructive) {
-                        isConfirmingSignOut = true
-                    }
-                }
-
-                Section {
-                    HelpAndPrivacyButton()
                 }
             }
             .alignedRows()
@@ -130,19 +140,23 @@ struct AccountView: View {
                 autoplaysNextEpisode = preferences.autoplaysNextEpisode
                 videoQuality = preferences.videoQuality
             }
-            .confirmationDialog(
+            .alert(
                 "Sign out of all profiles?",
                 isPresented: $isConfirmingSignOut
             ) {
-                Button("Sign Out of All", role: .destructive) {
+                Button("Cancel", role: .cancel) {}
+                Button("Sign Out", role: .destructive) {
                     appState.account.signOut()
                 }
+            } message: {
+                Text("Everyone will need to sign in again on this device.")
             }
-            .confirmationDialog(
+            .alert(
                 "Remove \(appState.account.session?.username ?? "this profile")?",
                 isPresented: $isConfirmingProfileRemoval
             ) {
-                Button("Remove Profile", role: .destructive) {
+                Button("Cancel", role: .cancel) {}
+                Button("Remove", role: .destructive) {
                     guard let profile = currentProfile else { return }
                     do {
                         try appState.removeProfile(profile)
@@ -150,11 +164,14 @@ struct AccountView: View {
                         appState.account.errorMessage = UserFacingError.message(for: error)
                     }
                 }
+            } message: {
+                Text("You can add this profile again later.")
             }
             .fullScreenCover(isPresented: $isAddingProfile) {
                 SignInView {
                     isAddingProfile = false
                 }
+                .opaqueScreen()
             }
             .onChange(of: appState.account.revision) { _, _ in
                 isAddingProfile = false

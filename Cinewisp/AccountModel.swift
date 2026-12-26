@@ -12,6 +12,8 @@ final class AccountModel {
     /// Changes whenever someone signs in or out, or switches profiles.
     private(set) var revision = 0
     var errorMessage: String?
+    /// Whether several people share this device and nobody said who's watching since the app opened.
+    private(set) var isChoosingProfile = false
 
     private let credentialStore: CredentialStore
     private let servers: ServerFinder
@@ -40,6 +42,7 @@ final class AccountModel {
         if let samples = AppState.samples {
             if let session = samples.initialSession {
                 completeSampleSignIn(session)
+                isChoosingProfile = samples.asksWhoIsWatching
             }
             return
         }
@@ -60,6 +63,7 @@ final class AccountModel {
             session = try credentialStore.load()
             savedProfiles = try credentialStore.loadProfiles()
             isWaitingForSavedSignIns = false
+            isChoosingProfile = session != nil && savedProfiles.count > 1
         } catch {
             isWaitingForSavedSignIns = true
             errorMessage = UserFacingError.message(for: error)
@@ -247,6 +251,11 @@ final class AccountModel {
         return UserFacingError.message(for: error)
     }
 
+    /// Keeps the profile that was used last.
+    func finishChoosingProfile() {
+        isChoosingProfile = false
+    }
+
     /// Returns false when the profile is no longer saved.
     @discardableResult
     func switchProfile(_ profile: SavedProfile) throws -> Bool {
@@ -352,6 +361,7 @@ final class AccountModel {
 
     private func didChange() {
         errorMessage = nil
+        isChoosingProfile = false
         revision += 1
         onChange()
     }

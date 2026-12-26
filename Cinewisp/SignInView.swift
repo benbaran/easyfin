@@ -43,6 +43,9 @@ struct SignInView: View {
             ScrollView {
                 VStack(spacing: Style.sectionSpacing) {
                     branding
+                    if let message = localError ?? appState.account.errorMessage {
+                        connectionError(message, title: "We couldn't connect")
+                    }
                     if appState.servers.isSearching, !isShowingServerOptions {
                         initialDiscoveryProgress
                     } else if let discoveredServer = appState.servers.suggestion,
@@ -52,15 +55,12 @@ struct SignInView: View {
                         discoveryOptions
                         manualServerEntry
                     }
-
-                    if let message = localError ?? appState.account.errorMessage {
-                        connectionError(message, title: "We couldn't connect")
-                    }
                     HelpAndPrivacyButton()
                 }
                 .padding()
             }
             .screenTitle("Connect")
+            .hidesTitle()
             .toolbar {
                 if onCancel != nil {
                     ToolbarItem(placement: .cancellationAction) {
@@ -90,15 +90,16 @@ struct SignInView: View {
         ScrollView {
             VStack(spacing: Style.sectionSpacing) {
                 signInStepHeading(server)
-                authenticationOptions
                 if let message = localError ?? appState.account.errorMessage {
                     connectionError(message, title: "We couldn't sign you in")
                 }
+                authenticationOptions
                 HelpAndPrivacyButton()
             }
             .padding()
         }
         .screenTitle("Sign In")
+        .hidesTitle()
         .toolbar {
             if onCancel != nil {
                 ToolbarItem(placement: .cancellationAction) {
@@ -117,6 +118,9 @@ struct SignInView: View {
         ScrollView {
             VStack(spacing: Style.sectionSpacing) {
                 branding
+                if let message = localError ?? appState.account.errorMessage {
+                    connectionError(message, title: "We couldn't connect")
+                }
                 if let resolvedServer {
                     selectedServer(resolvedServer)
                     authenticationOptions
@@ -128,10 +132,6 @@ struct SignInView: View {
                 } else {
                     discoveryOptions
                     manualServerEntry
-                }
-
-                if let message = localError ?? appState.account.errorMessage {
-                    connectionError(message, title: "We couldn't connect")
                 }
                 if onCancel != nil {
                     cancelProfileSetupButton
@@ -162,7 +162,7 @@ struct SignInView: View {
                 Text("Enter Details Instead")
                     .actionLabel()
             }
-            .buttonStyle(.bordered)
+            .quietButton()
             .accessibilityIdentifier("manualDuringDiscoveryButton")
         }
     }
@@ -191,7 +191,7 @@ struct SignInView: View {
                 Text("Choose Another")
                     .actionLabel()
             }
-            .buttonStyle(.bordered)
+            .quietButton()
             .accessibilityIdentifier("rejectDiscoveredServerButton")
             Button {
                 isShowingServerDetails = true
@@ -228,8 +228,10 @@ struct SignInView: View {
         VStack(spacing: Style.tightSpacing) {
             Text("Sign in to \(server.name)")
                 .font(.title2.bold())
-            Text("Use the name and password you were given for this library.")
-                .foregroundStyle(Style.detail)
+            if quickConnectCode == nil {
+                Text("Use the name and password you were given for this library.")
+                    .foregroundStyle(Style.detail)
+            }
         }
         .multilineTextAlignment(.center)
     }
@@ -280,22 +282,31 @@ struct SignInView: View {
                         }
                         .frame(minHeight: Style.buttonHeight)
                     }
-                    .buttonStyle(.bordered)
+                    .quietButton()
                     .accessibilityIdentifier("server-\(candidate.id)")
                 }
             }
 
-            Button {
-                Task { await appState.searchForServers() }
-            } label: {
-                Label("Find My Library", systemImage: "dot.radiowaves.left.and.right")
-                    .actionLabel()
+            if serverChoices.isEmpty {
+                findLibraryButton
+                    .prominentButton()
+            } else {
+                findLibraryButton
+                    .quietButton()
             }
-            .prominentButton()
-            .disabled(appState.servers.isSearching)
-            .accessibilityIdentifier("findServerButton")
         }
         .panel()
+    }
+
+    private var findLibraryButton: some View {
+        Button {
+            Task { await appState.searchForServers() }
+        } label: {
+            Label("Find My Library", systemImage: "dot.radiowaves.left.and.right")
+                .actionLabel()
+        }
+        .disabled(appState.servers.isSearching)
+        .accessibilityIdentifier("findServerButton")
     }
 
     private var manualServerEntry: some View {
@@ -326,7 +337,7 @@ struct SignInView: View {
                         .actionLabel()
                 }
             }
-            .buttonStyle(.bordered)
+            .quietButton()
             .disabled(isWorking)
             .accessibilityIdentifier("continueButton")
 
@@ -441,7 +452,7 @@ struct SignInView: View {
                     Label("Use a Code Instead", systemImage: "qrcode")
                         .actionLabel()
                 }
-                .buttonStyle(.bordered)
+                .quietButton()
                 .disabled(isWorking)
                 .accessibilityIdentifier("quickConnectButton")
             }
@@ -477,6 +488,7 @@ struct SignInView: View {
         VStack(spacing: Style.spacing) {
             Text("Enter this code on another device")
                 .font(.headline)
+                .multilineTextAlignment(.center)
             Text(code)
                 .font(.largeTitle.bold())
                 .monospaced()
@@ -493,7 +505,7 @@ struct SignInView: View {
             Button(onCancel == nil ? "Cancel" : "Back to sign-in", role: .cancel) {
                 cancelQuickConnect()
             }
-            .buttonStyle(.bordered)
+            .quietButton()
         }
         .panel()
     }
