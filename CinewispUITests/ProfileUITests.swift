@@ -75,6 +75,71 @@ final class ProfileUITests: UITestCase {
     }
 
     @MainActor
+    func testInvitingSomeone() {
+        continueAfterFailure = false
+        let app = launchApp(signedIn: true)
+        openProfile(in: app)
+        let invite = app.buttons["invite-someone"]
+        XCTAssertTrue(invite.appears(within: 5))
+        invite.tap()
+        let name = app.textFields["inviteNameField"]
+        XCTAssertTrue(name.appears(within: 5))
+        let create = app.buttons["createInvitationButton"]
+        XCTAssertFalse(create.isEnabled)
+        typeText("Sam/Lee", into: name, app: app)
+        create.tap()
+        let problem = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'name can'")).firstMatch
+        XCTAssertTrue(problem.appears(within: 5))
+        typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4), into: name, app: app, expecting: "Sam")
+        attachScreenshot(named: "invite-name")
+        create.tap()
+
+        let send = app.buttons["sendInvitationButton"]
+        XCTAssertTrue(send.appears(within: 5))
+        XCTAssertTrue(app.staticTexts["Sam's invitation is ready"].exists)
+        attachScreenshot(named: "invite-ready")
+        let waiting = app.buttons["waiting-Sam"]
+        XCTAssertTrue(waiting.exists)
+        waiting.tap()
+        let cancel = app.buttons["Cancel Invitation"]
+        XCTAssertTrue(cancel.appears(within: 5))
+        cancel.tap()
+        XCTAssertTrue(app.alerts.buttons["Cancel Invitation"].appears(within: 5))
+        app.alerts.buttons["Cancel Invitation"].tap()
+        XCTAssertTrue(name.appears(within: 5))
+        XCTAssertTrue(waiting.waitForNonExistence(timeout: 5))
+    }
+
+    /// What the invitation page's button opens, for Sam and the library in Demo Mode.
+    private static let invitationLink = "easyfin://invite?code="
+        + Data(#"{"a":["http://jellyfin.test:8096"],"i":"demo-server","l":"Home Theater","p":"temporary","u":"Sam"}"#.utf8)
+        .base64EncodedString().replacingOccurrences(of: "=", with: "")
+
+    @MainActor
+    func testJoiningWithAnInvitation() throws {
+        continueAfterFailure = false
+        let app = launchApp()
+        XCTAssertTrue(app.buttons["confirmDiscoveredServerButton"].appears(within: 10))
+        XCUIDevice.shared.system.open(try XCTUnwrap(URL(string: Self.invitationLink)))
+        let password = app.secureTextFields["newPasswordField"]
+        XCTAssertTrue(password.appears(within: 10))
+        let join = app.buttons["joinButton"]
+        XCTAssertFalse(join.isEnabled)
+        typeText("popcorn", into: password, app: app)
+        typeText("popcorn", into: app.secureTextFields["repeatPasswordField"], app: app)
+        join.tap()
+        XCTAssertTrue(app.staticTexts["That password is too short."].appears(within: 5))
+        attachScreenshot(named: "join")
+        // Tapping into a password field and typing starts it over.
+        typeText("popcorn time", into: password, app: app)
+        typeText("popcorn time", into: app.secureTextFields["repeatPasswordField"], app: app)
+        join.tap()
+        XCTAssertTrue(app.buttons["profileButton"].appears(within: 10))
+        openProfile(in: app)
+        XCTAssertTrue(app.staticTexts["Sam"].exists)
+    }
+
+    @MainActor
     private func attachScreenshot(named name: String) {
         let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         screenshot.name = name

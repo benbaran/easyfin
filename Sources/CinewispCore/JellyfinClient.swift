@@ -80,6 +80,23 @@ public enum JellyfinURL {
         return components.url
     }
 
+    /// Whether an address only leads somewhere inside one network, such as the Wi-Fi at home.
+    public static func isHomeOnly(_ url: URL) -> Bool {
+        guard let host = url.host?.lowercased() else { return false }
+        if host.contains(":") {
+            return host == "::1" || ["fc", "fd", "fe8", "fe9", "fea", "feb"].contains { host.hasPrefix($0) }
+        }
+        let parts = host.split(separator: ".")
+        let numbers = parts.compactMap { UInt8($0) }
+        if parts.count == 4, numbers.count == 4 {
+            switch (numbers[0], numbers[1]) {
+            case (10, _), (127, _), (169, 254), (172, 16...31), (192, 168), (100, 64...127): return true
+            default: return false
+            }
+        }
+        return parts.count == 1 || ["local", "lan", "home", "internal", "arpa"].contains(parts.last)
+    }
+
     public static func serverCandidates(from value: String) -> [URL] {
         guard let normalized = normalizedServerURL(from: value) else { return [] }
         guard normalized.port == nil, normalized.path.isEmpty else { return [normalized] }
@@ -452,7 +469,11 @@ public final class JellyfinClient: @unchecked Sendable {
     }
 
     public func deletePlaylist(_ playlistID: String) async throws {
-        var request = authenticatedRequest(path: "Items/\(playlistID)", query: [:])
+        try await delete(path: "Items/\(playlistID)")
+    }
+
+    func delete(path: String) async throws {
+        var request = authenticatedRequest(path: path, query: [:])
         request.httpMethod = "DELETE"
         try await Self.performRequest(request, with: urlSession)
     }
@@ -1143,8 +1164,8 @@ public final class JellyfinClient: @unchecked Sendable {
         return try await Self.perform(request, with: urlSession)
     }
 
-    private func performMutation<Body: Encodable>(path: String, body: Body) async throws {
-        var request = authenticatedRequest(path: path, query: [:])
+    func performMutation<Body: Encodable>(path: String, query: [String: String] = [:], body: Body) async throws {
+        var request = authenticatedRequest(path: path, query: query)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONEncoder().encode(body)

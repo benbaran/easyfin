@@ -8,6 +8,7 @@ struct AccountView: View {
     @State private var isAddingProfile = false
 #if os(iOS)
     @State private var isApprovingDevice = false
+    @State private var canInvite = false
 #endif
     @State private var showsProfileDetails = false
     @State private var autoplaysNextEpisode = true
@@ -56,6 +57,14 @@ struct AccountView: View {
                                 Label("Sign In Another Device", systemImage: "appletv")
                             }
                             .accessibilityIdentifier("approve-device")
+                        }
+                        if canInvite {
+                            NavigationLink {
+                                InviteView()
+                            } label: {
+                                Label("Invite Someone", systemImage: "envelope")
+                            }
+                            .accessibilityIdentifier("invite-someone")
                         }
 #endif
                     }
@@ -182,6 +191,9 @@ struct AccountView: View {
             }
 #if os(iOS)
             .popup(isPresented: $isApprovingDevice) { ApproveDeviceView() }
+            .task(id: appState.account.revision) {
+                canInvite = await appState.invitations.isAllowed()
+            }
 #endif
             .fullScreenCover(isPresented: $isAddingProfile) {
                 SignInView {

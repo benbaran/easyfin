@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="description" content="Someone invited you to watch their movies and shows with Cinewisp.">
+  <meta property="og:title" content="You're invited to watch with Cinewisp">
+  <title>You're invited - Cinewisp</title>
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <header>
+    <span class="brand">Cinewisp</span>
+  </header>
+  <main>
+    <h1 id="welcome">You're invited</h1>
+
+    <section id="problem" class="notice" aria-live="polite">
+      <p>Part of your invitation is missing. Go back to the message you got and
+        open its link again, or ask for a new one.</p>
+      <noscript><p>This page also needs JavaScript, which is turned off in your browser.</p></noscript>
+    </section>
+
+    <div id="steps" hidden>
+      <p id="intro"></p>
+      <p id="wrong-device" class="notice" hidden>Open this page on your iPhone or iPad to continue.</p>
+      <p id="home-only" class="notice" hidden>You need to be on the same Wi-Fi as the library to join and watch.</p>
+
+      <section aria-labelledby="get-title">
+        <h2 id="get-title">1. Get the app</h2>
+        <!-- The public TestFlight or App Store link goes in href. Until then, visitors read the line below it. -->
+        <p id="get"><a id="install" class="button primary" href="">Get Cinewisp</a></p>
+        <p id="get-note">It's free, and installs with Apple's TestFlight app. Come back to this page afterward.</p>
+        <p id="get-later" hidden>Cinewisp isn't open to everyone yet. Ask the person who invited you to add you,
+          then come back to this page.</p>
+      </section>
+
+      <section aria-labelledby="join-title">
+        <h2 id="join-title">2. Join</h2>
+        <p><a id="open" class="button primary">Open My Invitation</a></p>
+        <p id="not-opened" class="notice" aria-live="polite" hidden>Didn't open? Cinewisp needs to be on this device
+          first. Follow step 1, then try again.</p>
+        <p>You choose your own password, and you're ready to watch.</p>
+      </section>
+
+      <section aria-labelledby="tv-title">
+        <h2 id="tv-title">Have an Apple TV?</h2>
+        <p>Join on your iPhone or iPad first. Then get Cinewisp on the Apple TV, choose
+          <strong>Show a Code</strong> there, and scan it.</p>
+      </section>
+
+      <details>
+        <summary>Connection details</summary>
+        <p>For another Jellyfin app or a web browser. Change the password after you sign in,
+          because this link works until you do.</p>
+        <dl>
+          <dt>Address</dt>
+          <dd id="addresses"></dd>
+          <dt>Name</dt>
+          <dd id="username"></dd>
+          <dt>Temporary password</dt>
+          <dd id="password"></dd>
+        </dl>
+      </details>
+    </div>
+  </main>
+  <footer>
+    <p>Your invitation stays on this device. This website never receives it.</p>
+    <a href="privacy.html">Privacy policy</a>
+  </footer>
+  <script src="invite.js"></script>
+</body>
+</html>

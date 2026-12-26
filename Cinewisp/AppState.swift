@@ -22,6 +22,7 @@ final class AppState {
     let actions: ItemActions
 #if os(iOS)
     let downloads: DownloadsModel
+    let invitations: InvitationsModel
 #endif
     /// What's playing now. Music continues here after its screen closes.
     private(set) var playback: PlaybackController?
@@ -47,6 +48,7 @@ final class AppState {
         actions = ItemActions(account: account, home: home)
 #if os(iOS)
         downloads = DownloadsModel(account: account, defaults: defaults)
+        invitations = InvitationsModel(account: account, defaults: defaults)
         actions.onChange = { [downloads] in downloads.apply($0) }
 #endif
         account.onChange = { [weak self] in
@@ -143,6 +145,8 @@ final class AppState {
 
     /// The code someone scanned on another device. A question asks before signing it in.
     var deviceToApprove: ScannedCode?
+    /// The invitation someone opened. A screen asks before joining.
+    var invitationToAccept: Invitation?
 #endif
 
     func open(_ url: URL) async {
@@ -151,6 +155,14 @@ final class AppState {
             // The question needs the screen that a video would cover.
             closePlayer()
             deviceToApprove = ScannedCode(id: code)
+            return
+        }
+        if Invitation.isInvitation(url) {
+            closePlayer()
+            invitationToAccept = Invitation(opening: url)
+            if invitationToAccept == nil {
+                account.errorMessage = "That invitation didn't open completely. Open it again, or ask for a new one."
+            }
             return
         }
 #endif

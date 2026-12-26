@@ -123,6 +123,12 @@ This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, a
 - [x] Keep each Home load's failure visible instead of letting other rows clear it, and explain an empty library instead of loading forever.
 - [x] Never show stopped requests (leaving a screen, changing a filter) as connection failures.
 - [x] Sign in an Apple TV or another device from a signed-in iPhone or iPad: scan the picture on the TV, or type its code in Profile. The app always asks before signing the device in.
+- [x] Invite someone from Profile on iPhone and iPad, for people who manage the library. The app creates an ordinary account with a temporary password and makes a link to send. The link opens a web page that explains how to get the app, then opens the app, where the guest chooses their own password. That ends the temporary one, so the link stops working.
+  - [x] Keep the details after the link's `#`, which browsers never send to the website, and check in tests that the page and the app read the same link.
+  - [x] List who hasn't joined yet, with a new link or a cancellation for each. Only accounts these invitations created can be changed or removed.
+  - [x] Say when an invitation only works on the home Wi-Fi, and offer to set up watching away from home first.
+  - [ ] Put the public TestFlight or App Store link in `docs/invite.html`. Until then, the page asks guests to have the person who invited them add them as a tester.
+  - [ ] Choose which libraries a guest sees when inviting them. New accounts see everything, and a server's own dashboard can limit that.
 - [ ] Scan the Apple TV's picture with a physical iPhone's camera.
 - [ ] Open each Apple TV user's own profile automatically. Apple doesn't say whether existing sign-ins survive when an app starts keeping users apart, so this needs a physical Apple TV with two users before it ships.
 - [x] Return to sign-in with a plain explanation when the server no longer accepts a saved sign-in.

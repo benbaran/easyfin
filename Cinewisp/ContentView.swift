@@ -6,6 +6,7 @@ struct ContentView: View {
     @State private var selectedTab = MainTab.home
 #if os(iOS)
     @State private var deviceToApprove: AppState.ScannedCode?
+    @State private var invitationToAccept: Invitation?
 #endif
 
     private enum MainTab {
@@ -22,6 +23,16 @@ struct ContentView: View {
                 authenticatedView
             }
         }
+#if os(iOS)
+        // Outside the signed-in screens, because most people who are invited have never signed in.
+        .popup(item: $invitationToAccept) { AcceptInvitationView(invitation: $0) }
+        // Like a scanned code, an invitation often starts the app and waits for the screen.
+        .task(id: invitationToShow) {
+            guard let invitation = invitationToShow else { return }
+            invitationToAccept = invitation
+            appState.invitationToAccept = nil
+        }
+#endif
         .onOpenURL { url in
             Task { await appState.open(url) }
         }
@@ -51,6 +62,10 @@ struct ContentView: View {
     }
 
 #if os(iOS)
+    private var invitationToShow: Invitation? {
+        scenePhase == .active ? appState.invitationToAccept : nil
+    }
+
     private var scannedCodeToShow: String? {
         scenePhase == .active ? appState.deviceToApprove?.id : nil
     }
