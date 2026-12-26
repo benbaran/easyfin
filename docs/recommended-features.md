@@ -26,6 +26,7 @@ This document is the short, prioritized product roadmap for Cinewisp. For detail
 - [x] Audio-track selection
 - [x] Subtitle-track selection
 - [x] Saved subtitle appearance presets
+- [x] Fast starts and accurate skips, keeping the original picture and surround sound with subtitles on
 - [x] Playback speed
 - [x] Chapters and Trickplay thumbnail scrubbing
 - [x] Skip intro and skip credits

@@ -723,6 +723,8 @@ public final class JellyfinClient: @unchecked Sendable {
         return try await Self.perform(request, with: urlSession)
     }
 
+    /// - Parameter usesServerSubtitlePlaylists: Whether subtitles must work without `SubtitlePlaylist`, such as over
+    ///   AirPlay. The server then has to convert more videos.
     public func playbackPlan(
         for item: JellyfinItem,
         startTimeTicks: Int64? = nil,
@@ -730,7 +732,8 @@ public final class JellyfinClient: @unchecked Sendable {
         subtitleStreamIndex: Int? = nil,
         mediaSourceID: String? = nil,
         languages: PlaybackLanguages = PlaybackLanguages(),
-        maxBitrate: Int = VideoQuality.unlimitedBitrate
+        maxBitrate: Int = VideoQuality.unlimitedBitrate,
+        usesServerSubtitlePlaylists: Bool = false
     ) async throws -> PlaybackPlan {
         var requestBody = PlaybackInfoRequest(
             userID: session.userID,
@@ -740,7 +743,9 @@ public final class JellyfinClient: @unchecked Sendable {
             maxAudioChannels: 8,
             audioStreamIndex: audioStreamIndex,
             subtitleStreamIndex: subtitleStreamIndex,
-            deviceProfile: DeviceProfile(includesSubtitles: (subtitleStreamIndex ?? -1) >= 0)
+            deviceProfile: DeviceProfile(
+                usesServerSubtitlePlaylists: usesServerSubtitlePlaylists && (subtitleStreamIndex ?? -1) >= 0
+            )
         )
         var response = try await playbackInfo(for: item.id, body: requestBody)
         if let source = response.mediaSources.first {
@@ -753,7 +758,8 @@ public final class JellyfinClient: @unchecked Sendable {
                     audioStreamIndex: audioStreamIndex ?? audioIndex,
                     subtitleStreamIndex: subtitleStreamIndex ?? subtitleIndex,
                     mediaSourceID: source.id,
-                    maxBitrate: maxBitrate
+                    maxBitrate: maxBitrate,
+                    usesServerSubtitlePlaylists: usesServerSubtitlePlaylists
                 )
             }
         }
@@ -767,10 +773,10 @@ public final class JellyfinClient: @unchecked Sendable {
             requestBody.enableDirectPlay = false
             response = try await playbackInfo(for: item.id, body: requestBody)
         }
-        if subtitleStreamIndex == nil,
+        if usesServerSubtitlePlaylists, subtitleStreamIndex == nil,
            response.mediaSources.first?.streamsSubtitles(requested: nil) == true {
             // The server turned on default subtitles, so ask for a stream that keeps them in time.
-            requestBody.deviceProfile = DeviceProfile(includesSubtitles: true)
+            requestBody.deviceProfile = DeviceProfile(usesServerSubtitlePlaylists: true)
             response = try await playbackInfo(for: item.id, body: requestBody)
         }
 
@@ -821,7 +827,9 @@ public final class JellyfinClient: @unchecked Sendable {
                         playSessionID: response.playSessionId,
                         startTimeTicks: requestBody.startTimeTicks,
                         audioIndex: requestBody.audioStreamIndex,
-                        subtitleIndex: subtitleStreamIndex
+                        subtitleIndex: subtitleStreamIndex,
+                        needsSubtitleCorrection: !usesServerSubtitlePlaylists && preparedURL != nil
+                            && source.streamsSubtitles(requested: subtitleStreamIndex)
                     )
                 )
             }
@@ -1129,7 +1137,8 @@ public final class JellyfinClient: @unchecked Sendable {
             audioTracks: audioTracks,
             subtitleTracks: subtitleTracks,
             selectedAudioIndex: context.audioIndex ?? source.defaultAudioStreamIndex,
-            selectedSubtitleIndex: context.subtitleIndex ?? source.defaultSubtitleStreamIndex
+            selectedSubtitleIndex: context.subtitleIndex ?? source.defaultSubtitleStreamIndex,
+            needsSubtitleCorrection: context.needsSubtitleCorrection
         )
     }
 
@@ -1221,6 +1230,7 @@ public final class JellyfinClient: @unchecked Sendable {
         let startTimeTicks: Int64
         let audioIndex: Int?
         let subtitleIndex: Int?
+        var needsSubtitleCorrection = false
     }
 
     private static func stableDeviceID() -> String {

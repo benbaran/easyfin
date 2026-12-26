@@ -44,6 +44,8 @@ final class PlaybackController {
     private var isPreparing = false
     /// Episodes that started by themselves since the viewer last did something.
     private var unattendedEpisodes = 0
+    /// Finishes once the server knows that playback started. Every later report waits for it.
+    private var startReport: Task<Void, Never>?
     /// Finishes once the server knows where playback stopped.
     private(set) var stopReport: Task<Void, Never>?
     /// Where Try Again should begin, or `nil` to use the item's saved position.
@@ -62,6 +64,10 @@ final class PlaybackController {
     private var endObserver: (any NSObjectProtocol)?
     private var itemStatusObserver: NSKeyValueObservation?
     private var playerStatusObserver: NSKeyValueObservation?
+    private var screenObserver: NSKeyValueObservation?
+    private var subtitlePlaylistLoader: SubtitlePlaylistLoader?
+    /// Whether subtitles must work without `SubtitlePlaylist`, because of AirPlay or an earlier problem.
+    private var usesServerSubtitlePlaylists = false
     private var preparationGeneration = PlaybackPreparationGeneration()
     private let remoteControls = PlaybackRemoteControls()
     private let preferencesStore: PlaybackPreferencesStore
@@ -202,8 +208,7 @@ final class PlaybackController {
                 mediaSourceID: mediaSourceID
             )
             guard preparationGeneration.isCurrent(generation) else { return }
-            let nextPlayer = try await makePlayer(for: plan)
-            guard preparationGeneration.isCurrent(generation) else { return }
+            let nextPlayer = makePlayer(for: plan)
             player = nextPlayer
             playbackPlan = plan
             selectedAudioIndex = plan.selectedAudioIndex
@@ -216,9 +221,9 @@ final class PlaybackController {
             }
             startRemoteControls(for: nextPlayer)
             loadNextEpisode(for: plan.itemID)
-            try? await client.reportPlaybackStarted(plan)
-            // The viewer may have closed the player while the server was answering.
-            guard preparationGeneration.isCurrent(generation) else { return }
+            startReport = Task { [client] in
+                try? await client.reportPlaybackStarted(plan)
+            }
             startPlaying(nextPlayer)
         } catch {
             guard preparationGeneration.isCurrent(generation) else { return }
@@ -242,7 +247,8 @@ final class PlaybackController {
             languages: isMusic ? PlaybackLanguages() : preferences.languages,
             maxBitrate: preferences.videoQuality.maxBitrate(
                 isDataLimited: NetworkConditions.shared.isDataLimited
-            )
+            ),
+            usesServerSubtitlePlaylists: usesServerSubtitlePlaylists
         )
     }
 
@@ -308,13 +314,20 @@ final class PlaybackController {
         }
     }
 
-    private func makePlayer(for plan: PlaybackPlan) async throws -> AVPlayer {
+    /// The player starts loading right away. Nothing here waits, because every wait delays the picture.
+    private func makePlayer(for plan: PlaybackPlan) -> AVPlayer {
+        let appPlaylist = plan.needsSubtitleCorrection ? SubtitlePlaylist.appURL(for: plan.url) : nil
         let asset = AVURLAsset(
-            url: plan.url,
+            url: appPlaylist ?? plan.url,
             options: [
                 "AVURLAssetHTTPHeaderFieldsKey": client.mediaRequestHeaders
             ]
         )
+        if appPlaylist != nil {
+            // The asset doesn't keep its delegate.
+            subtitlePlaylistLoader = SubtitlePlaylistLoader(headers: client.mediaRequestHeaders)
+            asset.resourceLoader.setDelegate(subtitlePlaylistLoader, queue: SubtitlePlaylistLoader.queue)
+        }
         let playerItem = AVPlayerItem(asset: asset)
         playerItem.textStyleRules = subtitleStyleRules
         let player = AVPlayer(playerItem: playerItem)
@@ -322,34 +335,12 @@ final class PlaybackController {
         if !isMusic {
             // The viewer's choices in this app decide the tracks, not the device language.
             player.appliesMediaSelectionCriteriaAutomatically = false
-            let limit = Task { [patience] in
-                try await Task.sleep(for: patience)
-                asset.cancelLoading()
-            }
-            await selectSubtitles(for: plan, in: asset, playerItem: playerItem)
-            limit.cancel()
+            Task { await selectSubtitles(for: plan, in: asset, playerItem: playerItem) }
         }
         if plan.startTimeTicks > 0 {
-            try await move(player, playing: playerItem, to: Double(plan.startTimeTicks) / 10_000_000)
+            move(player, to: Double(plan.startTimeTicks) / 10_000_000)
         }
         return player
-    }
-
-    /// Moves to where someone stopped. The system never finishes moving when a video can't be reached,
-    /// so this also watches for a problem and gives up after a while.
-    private func move(_ player: AVPlayer, playing item: AVPlayerItem, to seconds: Double) async throws {
-        let progress = SeekProgress()
-        player.seek(to: CMTime(seconds: seconds, preferredTimescale: 1_000)) { _ in
-            Task { @MainActor in progress.isFinished = true }
-        }
-        let deadline = ContinuousClock.now + patience
-        while !progress.isFinished {
-            if item.status == .failed {
-                throw item.error ?? PlaybackProblem.tooSlow
-            }
-            guard ContinuousClock.now < deadline else { throw PlaybackProblem.tooSlow }
-            try await Task.sleep(for: .milliseconds(50))
-        }
     }
 
     /// The system can wait forever for a video that stopped arriving, so this ends the wait.
@@ -413,15 +404,25 @@ final class PlaybackController {
         seek(to: min(max(currentPlaybackSeconds + seconds, 0), end))
     }
 
+    private func move(_ player: AVPlayer, to seconds: Double) {
+        pendingSeeks += 1
+        // Left to choose, the player can land 10 seconds away, which undoes a skip.
+        let tolerance = CMTime(seconds: 1, preferredTimescale: 1_000)
+        player.seek(
+            to: CMTime(seconds: seconds, preferredTimescale: 1_000),
+            toleranceBefore: tolerance,
+            toleranceAfter: tolerance
+        ) { [weak self, weak player] _ in
+            Task { @MainActor in
+                guard let self, let player, player === self.player else { return }
+                self.pendingSeeks -= 1
+            }
+        }
+    }
+
     func seek(to seconds: Double) {
         if let player {
-            pendingSeeks += 1
-            player.seek(to: CMTime(seconds: seconds, preferredTimescale: 1_000)) { [weak self, weak player] _ in
-                Task { @MainActor in
-                    guard let self, let player, player === self.player else { return }
-                    self.pendingSeeks -= 1
-                }
-            }
+            move(player, to: seconds)
         }
         currentPlaybackSeconds = seconds
         finishedItemID = nil
@@ -444,6 +445,8 @@ final class PlaybackController {
         isBuffering = false
         retryPositionTicks = Int64(currentPlaybackSeconds * 10_000_000)
         retryMediaSourceID = playbackPlan?.mediaSourceID
+        // Trying the same thing again may fail again.
+        usesServerSubtitlePlaylists = usesServerSubtitlePlaylists || playbackPlan?.needsSubtitleCorrection == true
         errorMessage = error.map(Self.message) ?? "Playback was interrupted. Try again."
     }
 
@@ -577,9 +580,9 @@ final class PlaybackController {
     private func switchTracks(audioIndex: Int?, subtitleIndex: Int?) async {
         guard let plan = playbackPlan, let player else { return }
         unattendedEpisodes = 0
-        let currentSeconds = player.currentTime().seconds
-        let currentTicks = Int64((currentSeconds.isFinite ? currentSeconds : 0) * 10_000_000)
+        let currentTicks = Int64(viewerPosition(in: player) * 10_000_000)
         if AppState.samples == nil {
+            await startReport?.value
             try? await client.reportPlaybackStopped(plan, positionTicks: currentTicks)
         }
         selectedAudioIndex = audioIndex
@@ -598,17 +601,11 @@ final class PlaybackController {
         progressObserver = player.addPeriodicTimeObserver(
             forInterval: CMTime(seconds: 10, preferredTimescale: 1),
             queue: .main
-        ) { [weak self, client] time in
-            let positionTicks = Int64(time.seconds * 10_000_000)
+        ) { [weak self] time in
             Task { @MainActor in
-                self?.remoteControls.update(player: player)
-            }
-            Task {
-                try? await client.reportPlaybackProgress(
-                    plan,
-                    positionTicks: positionTicks,
-                    isPaused: player.timeControlStatus == .paused
-                )
+                guard let self, player === self.player else { return }
+                self.remoteControls.update(player: player)
+                self.reportProgress(of: player, at: time.seconds, plan: plan)
             }
         }
         positionObserver = player.addPeriodicTimeObserver(
@@ -618,6 +615,16 @@ final class PlaybackController {
             Task { @MainActor in
                 await self?.updatePosition(seconds: time.seconds, player: player)
             }
+        }
+    }
+
+    private func reportProgress(of player: AVPlayer, at seconds: Double, plan: PlaybackPlan) {
+        // While moving, the player still says where it was.
+        guard pendingSeeks == 0 else { return }
+        let isPaused = player.timeControlStatus == .paused
+        Task { [client, startReport] in
+            await startReport?.value
+            try? await client.reportPlaybackProgress(plan, positionTicks: Int64(seconds * 10_000_000), isPaused: isPaused)
         }
     }
 
@@ -708,6 +715,7 @@ final class PlaybackController {
     private func observePlaybackStatus(_ player: AVPlayer) {
         itemStatusObserver?.invalidate()
         playerStatusObserver?.invalidate()
+        screenObserver?.invalidate()
         endObserver = NotificationCenter.default.addObserver(
             forName: .AVPlayerItemDidPlayToEndTime,
             object: player.currentItem,
@@ -729,7 +737,14 @@ final class PlaybackController {
                 self.isBuffering = observed.timeControlStatus == .waitingToPlayAtSpecifiedRate
             }
         }
-        itemStatusObserver = player.currentItem?.observe(\.status, options: [.new]) { [weak self, weak player] item, _ in
+        screenObserver = player.observe(\.isExternalPlaybackActive, options: [.new]) { [weak self] observed, _ in
+            let isOnAnotherScreen = observed.isExternalPlaybackActive
+            Task { @MainActor in
+                guard let self, observed === self.player else { return }
+                await self.movedToAnotherScreen(isOnAnotherScreen)
+            }
+        }
+        itemStatusObserver = player.currentItem?.observe(\.status, options: [.initial, .new]) { [weak self, weak player] item, _ in
             if item.status == .failed {
                 let error = item.error
                 Task { @MainActor in
@@ -737,6 +752,14 @@ final class PlaybackController {
                     self.handlePlaybackFailure(error)
                 }
             }
+        }
+    }
+
+    /// AirPlay sends the other screen straight to the server, so it can't use playlists that this app corrected.
+    private func movedToAnotherScreen(_ isOnAnotherScreen: Bool) async {
+        usesServerSubtitlePlaylists = isOnAnotherScreen
+        if isOnAnotherScreen, playbackPlan?.needsSubtitleCorrection == true {
+            await switchTracks(audioIndex: selectedAudioIndex, subtitleIndex: selectedSubtitleIndex)
         }
     }
 
@@ -817,17 +840,28 @@ final class PlaybackController {
         return currentPlaybackSeconds >= max(0, duration - 60)
     }
 
+    /// A player that failed, or hasn't reached its starting point yet, can report the beginning, which would erase
+    /// the viewer's place.
+    private func viewerPosition(in player: AVPlayer) -> Double {
+        let isLost = pendingSeeks > 0 || player.currentItem?.status == .failed
+        let seconds = isLost ? currentPlaybackSeconds : player.currentTime().seconds
+        return seconds.isFinite ? seconds : 0
+    }
+
     private func stopPlayer() {
         remoteControls.stop()
         itemStatusObserver?.invalidate()
         itemStatusObserver = nil
         playerStatusObserver?.invalidate()
         playerStatusObserver = nil
+        screenObserver?.invalidate()
+        screenObserver = nil
         if let endObserver {
             NotificationCenter.default.removeObserver(endObserver)
         }
         endObserver = nil
         isBuffering = false
+        let positionTicks = Int64((player.map(viewerPosition) ?? 0) * 10_000_000)
         pendingSeeks = 0
         player?.pause()
         if let progressObserver, let player {
@@ -842,12 +876,10 @@ final class PlaybackController {
             player = nil
             return
         }
-        // A failed player can report the beginning, which would erase the viewer's place on the server.
         let hasFailed = player?.currentItem?.status == .failed
-        let positionSeconds = hasFailed ? currentPlaybackSeconds : player?.currentTime().seconds ?? 0
-        let positionTicks = Int64((positionSeconds.isFinite ? positionSeconds : 0) * 10_000_000)
         if AppState.samples == nil {
-            stopReport = Task {
+            stopReport = Task { [client, startReport] in
+                await startReport?.value
                 try? await client.reportPlaybackStopped(
                     playbackPlan,
                     positionTicks: positionTicks,
@@ -868,11 +900,6 @@ final class PlaybackController {
         )
         try session.setActive(true)
     }
-}
-
-@MainActor
-private final class SeekProgress {
-    var isFinished = false
 }
 
 enum PlaybackProblem: LocalizedError {

@@ -265,7 +265,7 @@ before changing behavior. Work already planned in other phases is not repeated h
 
 - [x] Load library, music, and search results in pages instead of all at once; keep the viewer's place when returning to a list.
 - [x] Cache artwork in memory and on disk, separated by profile and cleared at sign-out.
-- [x] Allow HEVC in the streaming profile to avoid unnecessary H.264 conversion when subtitles are off. Jellyfin 12.4.0 text subtitles are out of time with the MP4 segments HEVC needs, so streams with subtitles still use H.264. HDR behavior remains part of Phase 4.
+- [x] Allow HEVC in the streaming profile to avoid unnecessary H.264 conversion, with or without subtitles. Jellyfin 12.4.0 times its text subtitles for TS streams, so Cinewisp corrects the subtitle playlists of MP4 streams itself; verified against that server. Over AirPlay, and after a playback problem, it asks for H.264 TS streams instead. HDR behavior remains part of Phase 4.
 
 ### Feature additions
 
@@ -284,6 +284,10 @@ before changing behavior. Work already planned in other phases is not repeated h
 - [x] Keep the names of highlighted music buttons readable on Apple TV; they were white on white.
 - [ ] Verify the sleep timer on physical devices with the screen locked and while using AirPlay.
 - [x] Explain the problem when a resumed video can't be reached after the server prepared it, and when a playing video stops arriving. Both could wait forever; both now offer Try Again, which also looks for the server again.
+- [x] Start videos sooner: the picture no longer waits for the start report or the subtitle list, and HEVC videos with subtitles start without conversion (0.4 instead of 1.6 seconds with a small test video on a one-core server).
+- [x] Land within a second when skipping or resuming. The player could land at the nearest keyframe, 8 seconds away in the test video.
+- [x] Keep Dolby Digital surround sound when a video is only repackaged.
+- [ ] On physical devices, check that a video with subtitles keeps playing in time when it moves to AirPlay and back, and that surround sound reaches a receiver.
 - [x] Add a mini player for browsing while listening on iPhone and iPad, attached to the tab bar on iOS 26.1 and later. On Apple TV, closing the player still stops music.
 
 ## MVP App Store submission checklist
