@@ -156,7 +156,9 @@ final class LibraryUITests: UITestCase {
 
         let filters = app.buttons.matching(identifier: "filterMenuButton")
         XCTAssertTrue(filters.firstMatch.appears(within: 5))
-        XCTAssertEqual(filters.count, 1)
+        // The bar's buttons come and go for a moment while the page slides in.
+        let single = expectation(for: NSPredicate(format: "count == 1"), evaluatedWith: filters)
+        wait(for: [single], timeout: 5)
         XCTAssertEqual(filters.firstMatch.label, "Sort & Filter")
         filters.firstMatch.tap()
         XCTAssertTrue(app.buttons["Favorites Only"].appears(within: 5))
