@@ -3,7 +3,8 @@ import Foundation
 public enum SubtitleAppearance: String, Codable, CaseIterable, Identifiable, Sendable {
     case standard
     case large
-    case highContrast
+    /// Named after what it first promised. The system decides how dark the box behind the words is.
+    case largest = "highContrast"
 
     public var id: String { rawValue }
 
@@ -13,8 +14,17 @@ public enum SubtitleAppearance: String, Codable, CaseIterable, Identifiable, Sen
             return "Standard"
         case .large:
             return "Larger"
-        case .highContrast:
-            return "High Contrast"
+        case .largest:
+            return "Largest"
+        }
+    }
+
+    /// How tall the letters are, compared with the picture. `nil` follows the choice in the device's own settings.
+    public var percentOfPicture: Double? {
+        switch self {
+        case .standard: nil
+        case .large: 6
+        case .largest: 8
         }
     }
 }
@@ -32,6 +42,12 @@ public struct PlaybackLanguages: Codable, Equatable, Sendable {
     public init(audio: String? = nil, subtitles: Subtitles? = nil) {
         self.audio = audio
         self.subtitles = subtitles
+    }
+
+    /// The subtitles to show for a downloaded video, or -1 for none.
+    public func subtitleIndex(in tracks: [PlaybackTrack]) -> Int {
+        guard case .language(let language) = subtitles else { return -1 }
+        return tracks.first { $0.language == language }?.index ?? -1
     }
 }
 

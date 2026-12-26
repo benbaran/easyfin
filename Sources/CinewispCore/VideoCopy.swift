@@ -155,7 +155,9 @@ private extension MediaSourceInfo {
         if pixels != other.pixels { return pixels > other.pixels }
         return supportsDirectPlay == true && other.supportsDirectPlay != true
     }
+}
 
+extension MediaSourceInfo {
     /// Whether the server must make a new picture, which is slow, instead of only repackaging the file.
     var needsVideoConversion: Bool {
         if supportsDirectPlay == true || supportsDirectStream == true { return false }

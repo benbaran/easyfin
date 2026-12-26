@@ -87,7 +87,7 @@ public final class JellyfinClient: @unchecked Sendable {
     private static let authorizationHeaderName = "Authorization"
 
     public let session: JellyfinSession
-    private let urlSession: URLSession
+    let urlSession: URLSession
     private let artworkCache: ArtworkCache?
     static let apiURLSession = URLSession(configuration: apiURLSessionConfiguration())
 
@@ -846,7 +846,7 @@ public final class JellyfinClient: @unchecked Sendable {
         throw JellyfinClientError.noCompatiblePlayback
     }
 
-    private func playbackInfo(
+    func playbackInfo(
         for itemID: String,
         body: PlaybackInfoRequest
     ) async throws -> PlaybackInfoResponse {
@@ -868,8 +868,8 @@ public final class JellyfinClient: @unchecked Sendable {
 
     /// Whether this person may add subtitles to the library.
     public func canAddSubtitles() async throws -> Bool {
-        let user: SubtitlePermission = try await request(path: "Users/Me", query: [:])
-        return user.isGranted
+        let user: UserPermissions = try await request(path: "Users/Me", query: [:])
+        return user.canAddSubtitles
     }
 
     /// - Parameter language: A three-letter code.
@@ -1077,11 +1077,11 @@ public final class JellyfinClient: @unchecked Sendable {
         )
     }
 
-    private func request<T: Decodable>(path: String, query: [String: String]) async throws -> T {
+    func request<T: Decodable>(path: String, query: [String: String]) async throws -> T {
         try await Self.perform(authenticatedRequest(path: path, query: query), with: urlSession)
     }
 
-    private func mutation<T: Decodable, Body: Encodable>(
+    func mutation<T: Decodable, Body: Encodable>(
         path: String,
         query: [String: String] = [:],
         body: Body
@@ -1101,7 +1101,7 @@ public final class JellyfinClient: @unchecked Sendable {
         try await Self.performRequest(request, with: urlSession)
     }
 
-    private func authenticatedRequest(path: String, query: [String: String]) -> URLRequest {
+    func authenticatedRequest(path: String, query: [String: String]) -> URLRequest {
         var components = URLComponents(
             url: session.address.appendingPathComponent(path),
             resolvingAgainstBaseURL: false
@@ -1140,7 +1140,7 @@ public final class JellyfinClient: @unchecked Sendable {
         try await Self.performRequest(request, with: urlSession)
     }
 
-    private func directPlayURL(
+    func directPlayURL(
         itemID: String,
         isAudio: Bool,
         source: MediaSourceInfo,
@@ -1192,7 +1192,7 @@ public final class JellyfinClient: @unchecked Sendable {
         )
     }
 
-    private func playbackTrack(_ stream: MediaStream) -> PlaybackTrack {
+    func playbackTrack(_ stream: MediaStream) -> PlaybackTrack {
         let language = stream.localizedLanguage ?? stream.language
         let name = stream.title
             ?? language
@@ -1207,7 +1207,7 @@ public final class JellyfinClient: @unchecked Sendable {
         )
     }
 
-    private func resolvedMediaURL(_ value: String) -> URL? {
+    func resolvedMediaURL(_ value: String) -> URL? {
         if let absoluteURL = URL(string: value), absoluteURL.scheme != nil {
             return absoluteURL
         }
@@ -1238,7 +1238,7 @@ public final class JellyfinClient: @unchecked Sendable {
 
     /// Sends a request and checks its HTTP status. Cancellation is rethrown as
     /// `CancellationError` so callers can tell a stopped request from a network failure.
-    private static func validatedData(
+    static func validatedData(
         for request: URLRequest,
         with urlSession: URLSession
     ) async throws -> Data {

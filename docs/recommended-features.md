@@ -25,7 +25,7 @@ This document is the short, prioritized product roadmap for Cinewisp. For detail
 
 - [x] Audio-track selection
 - [x] Subtitle-track selection
-- [x] Saved subtitle appearance presets
+- [x] Saved subtitle sizes
 - [x] Fast starts and accurate skips, keeping the original picture and surround sound with subtitles on
 - [x] Playback speed
 - [x] Chapters and Trickplay thumbnail scrubbing
@@ -115,10 +115,12 @@ use standard controls and symbols, one prominent primary action, consistent acti
 
 ## Offline and resilience
 
-- [ ] Downloads with storage controls
-- [ ] Background transfer progress and retry
-- [ ] Offline playback and resume synchronization
-- [ ] Offline caching and metered-network preferences
+- [x] Downloads with storage controls (iPhone and iPad)
+- [x] Background transfer progress and retry
+- [x] Offline playback and resume synchronization
+- [x] Wait for Wi-Fi before downloading, unless someone chooses otherwise
+- [ ] Browse the library itself without a connection
+- [ ] Choose among several spoken languages in a download
 
 ## Recommended next milestone
 
@@ -135,7 +137,7 @@ the items that need confirmation first.
 - [x] Fix audio and subtitle switching, verified with real media
 - [x] Guard direct streams against formats Apple devices can't play
 - [x] Show a placeholder for missing artwork
-- [x] Give the subtitle style menu its own name
+- [x] Give the subtitle size menu its own name
 - [x] Label recap and preview skip buttons accurately
 - [x] Show song details and next/previous controls on the lock screen
 - [x] Repair Dependabot automation

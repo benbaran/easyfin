@@ -331,6 +331,14 @@ struct MyListsView: View {
                         Label("Collections", systemImage: "rectangle.stack.fill")
                     }
                     .accessibilityIdentifier("collections-list")
+#if os(iOS)
+                    NavigationLink {
+                        DownloadsView()
+                    } label: {
+                        Label("Downloads", systemImage: "arrow.down.circle.fill")
+                    }
+                    .accessibilityIdentifier("downloads-list")
+#endif
                 }
 
                 Section(titled: "Playlists") {
@@ -447,6 +455,10 @@ struct HomeNoticeView: View {
 }
 
 struct PrimaryErrorView: View {
+#if os(iOS)
+    @Environment(AppState.self) private var appState
+    @State private var isShowingDownloads = false
+#endif
     let title: String
     let message: String
     let retry: () -> Void
@@ -459,7 +471,18 @@ struct PrimaryErrorView: View {
         } actions: {
             Button("Try Again", action: retry)
                 .prominentButton()
+#if os(iOS)
+            // The library can't be reached, but these are here.
+            if !appState.downloads.finished.isEmpty {
+                Button("Watch Downloads") { isShowingDownloads = true }
+                    .quietButton()
+                    .accessibilityIdentifier("watch-downloads")
+            }
+#endif
         }
         .centeredMessage()
+#if os(iOS)
+        .navigationDestination(isPresented: $isShowingDownloads) { DownloadsView() }
+#endif
     }
 }

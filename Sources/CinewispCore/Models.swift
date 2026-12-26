@@ -218,6 +218,11 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
         }
     }
 
+    /// Whether this is a single video that can be saved on a device.
+    public var isDownloadable: Bool {
+        isPlayable && type != "Audio"
+    }
+
     /// Whether someone can mark this as watched. Marking a show or season marks all its episodes.
     public var canBeWatched: Bool {
         ["Movie", "Episode", "Video", "MusicVideo", "Series", "Season"].contains(type ?? "")

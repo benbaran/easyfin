@@ -13,6 +13,9 @@ final class ItemActions {
     /// The title someone asked to take out of Continue Watching.
     var removalItem: JellyfinItem?
 
+    /// Tells the parts of the app that keep their own copy of a title.
+    @ObservationIgnored var onChange: (ItemChange) -> Void = { _ in }
+
     private let account: AccountModel
     private let home: HomeModel
 
@@ -97,6 +100,7 @@ final class ItemActions {
 
     private func publish(_ change: ItemChange) {
         latestChange = change
+        onChange(change)
         home.apply(change)
     }
 }
@@ -174,6 +178,9 @@ private struct ItemMenu: ViewModifier {
                 Label("Add to Playlist", systemImage: "music.note.list")
             }
         }
+#if os(iOS)
+        DownloadMenuItem(item: item)
+#endif
         if isInContinueWatching {
             Button(role: .destructive) {
                 appState.actions.removalItem = item

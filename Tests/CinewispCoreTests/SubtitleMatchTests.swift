@@ -51,8 +51,8 @@ struct SubtitleMatchTests {
         ("{}", false)
     ])
     func onlySomePeopleMayAddSubtitles(json: String, isGranted: Bool) throws {
-        let permission = try JSONDecoder().decode(SubtitlePermission.self, from: Data(json.utf8))
-        #expect(permission.isGranted == isGranted)
+        let permission = try JSONDecoder().decode(UserPermissions.self, from: Data(json.utf8))
+        #expect(permission.canAddSubtitles == isGranted)
     }
 
     private func track(_ index: Int, _ name: String) -> PlaybackTrack {

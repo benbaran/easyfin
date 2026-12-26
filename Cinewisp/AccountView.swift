@@ -159,10 +159,10 @@ struct AccountView: View {
             ) {
                 Button("Cancel", role: .cancel) {}
                 Button("Sign Out", role: .destructive) {
-                    appState.account.signOut()
+                    appState.signOut()
                 }
             } message: {
-                Text("Everyone will need to sign in again on this device.")
+                Text(Self.signOutWarning)
             }
             .alert(
                 "Remove \(appState.account.session?.username ?? "this profile")?",
@@ -178,7 +178,7 @@ struct AccountView: View {
                     }
                 }
             } message: {
-                Text("You can add this profile again later.")
+                Text(Self.removalWarning)
             }
 #if os(iOS)
             .popup(isPresented: $isApprovingDevice) { ApproveDeviceView() }
@@ -194,6 +194,14 @@ struct AccountView: View {
             }
         }
     }
+
+#if os(iOS)
+    private static let signOutWarning = "Everyone will need to sign in again on this device, and all downloads are removed from it."
+    private static let removalWarning = "You can add this profile again later. Its downloads are removed from this device."
+#else
+    private static let signOutWarning = "Everyone will need to sign in again on this device."
+    private static let removalWarning = "You can add this profile again later."
+#endif
 
     private var currentProfile: SavedProfile? {
         guard let session = appState.account.session else { return nil }

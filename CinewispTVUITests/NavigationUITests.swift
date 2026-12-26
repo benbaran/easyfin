@@ -131,7 +131,7 @@ final class NavigationUITests: XCTestCase {
         add(screenshot)
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(control("Off").appears(within: 5))
-        XCTAssertTrue(control("High Contrast").exists)
+        XCTAssertTrue(control("Largest").exists)
         for _ in 0..<5 where !resume.exists || !resume.isHittable {
             XCUIRemote.shared.press(.menu)
             sleep(1)

@@ -156,7 +156,9 @@ final class LibraryUITests: UITestCase {
 
         let filters = app.buttons.matching(identifier: "filterMenuButton")
         XCTAssertTrue(filters.firstMatch.appears(within: 5))
-        XCTAssertEqual(filters.count, 1)
+        // The bar's buttons come and go for a moment while the page slides in.
+        let single = expectation(for: NSPredicate(format: "count == 1"), evaluatedWith: filters)
+        wait(for: [single], timeout: 5)
         XCTAssertEqual(filters.firstMatch.label, "Sort & Filter")
         filters.firstMatch.tap()
         XCTAssertTrue(app.buttons["Favorites Only"].appears(within: 5))
@@ -384,6 +386,70 @@ final class LibraryUITests: UITestCase {
         version.tap()
         app.buttons["Automatic"].tap()
         XCTAssertTrue(version.waitForLabel(containing: "Automatic"))
+    }
+
+    @MainActor
+    func testDownloadingAMovieAndRemovingIt() {
+        continueAfterFailure = false
+        let app = launchApp(signedIn: true)
+        openMoviePage(in: app)
+        let download = app.buttons["downloadButton"]
+        XCTAssertTrue(download.appears(within: 5))
+        scrollTo(download, in: app)
+        download.tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == 'Downloaded'")).firstMatch.appears(within: 15))
+
+        openDownloads(in: app)
+        let row = app.buttons["download-demo-movie"]
+        XCTAssertTrue(row.appears(within: 5))
+        XCTAssertTrue(app.staticTexts["Space Used"].exists || app.otherElements["downloads-space"].exists)
+        row.tap()
+        XCTAssertTrue(app.buttons["playPauseButton"].appears(within: 10))
+        app.buttons["Close player"].tap()
+
+        XCTAssertTrue(row.appears(within: 5))
+        row.swipeLeft()
+        app.buttons["Remove"].firstMatch.tap()
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.appears(within: 5))
+        alert.buttons["Remove"].tap()
+        XCTAssertTrue(app.staticTexts["No downloads yet"].appears(within: 5))
+    }
+
+    @MainActor
+    func testDownloadingASeasonThatCanBePaused() {
+        continueAfterFailure = false
+        let app = launchApp(signedIn: true)
+        let show = app.buttons["recently-added-demo-series"]
+        XCTAssertTrue(app.buttons["continue-watching-demo-movie"].appears(within: 10))
+        scrollTo(show, in: app)
+        show.tap()
+        let seasonPage = app.staticTexts["Season 2"]
+        XCTAssertTrue(app.buttons["playButton"].appears(within: 5))
+        scrollTo(seasonPage, in: app)
+        seasonPage.tap()
+        let season = app.buttons["download-season"]
+        XCTAssertTrue(season.appears(within: 5))
+        season.tap()
+        XCTAssertTrue(season.waitForNonExistence(timeout: 5), "Everything in the season is on its way")
+
+        openDownloads(in: app)
+        let control = app.buttons["download-control-demo-episode"]
+        XCTAssertTrue(control.appears(within: 5))
+        if control.label == "Pause" {
+            control.tap()
+            XCTAssertTrue(app.staticTexts["Paused"].appears(within: 5) || control.label == "Resume Download")
+            control.tap()
+        }
+        XCTAssertTrue(control.waitForNonExistence(timeout: 20))
+    }
+
+    @MainActor
+    private func openDownloads(in app: XCUIApplication) {
+        app.tabBars.buttons["My Lists"].tap()
+        let downloads = app.buttons["downloads-list"]
+        XCTAssertTrue(downloads.appears(within: 5))
+        downloads.tap()
     }
 
     @MainActor

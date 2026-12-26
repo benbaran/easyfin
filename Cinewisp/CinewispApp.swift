@@ -27,6 +27,11 @@ struct CinewispApp: App {
 #endif
             }
         }
+#if os(iOS)
+        .backgroundTask(.urlSession(DownloadsModel.sessionIdentifier)) {
+            await appState.downloads.finishBackgroundEvents()
+        }
+#endif
     }
 
     private static var isRunningUnitTests: Bool {

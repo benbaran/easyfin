@@ -1,0 +1,183 @@
+@testable import Cinewisp
+import Foundation
+import Testing
+
+@MainActor
+struct DownloadsModelTests {
+    private let defaults = UserDefaults(suiteName: "CinewispTests.\(UUID().uuidString)") ?? .standard
+    private let store = DownloadStore(root: .temporaryDirectory.appending(path: UUID().uuidString))
+    private let credentials = MemoryCredentials()
+
+    @Test
+    func aSeasonArrivesInOrderAndPlaysWithoutTheServer() async throws {
+        let server = library()
+        let downloads = try makeDownloads(server)
+        await downloads.addSeason(JellyfinItem(
+            id: "season", name: "Season 1", type: "Season", overview: nil, productionYear: nil,
+            runTimeTicks: nil, imageTags: nil, backdropImageTags: nil, userData: nil
+        ))
+        #expect(downloads.visible.map(\.item.id) == ["one", "two"])
+        #expect(await eventually { downloads.finished.count == 2 })
+        #expect(downloads.errorMessage == nil)
+        #expect(downloads.size(of: downloads.visible) == 10)
+
+        let video = try #require(downloads.video(for: Self.episode("one", 1)))
+        #expect(try Data(contentsOf: video.url) == Data("video".utf8))
+        #expect(video.subtitles.map(\.index) == [2])
+        #expect(await downloads.subtitles(for: Self.episode("one", 1), index: 2)?.text(at: 1.5) == "Hello")
+        #expect(downloads.nextEpisode(after: Self.episode("one", 1))?.id == "two")
+        #expect(downloads.nextEpisode(after: Self.episode("two", 2)) == nil)
+
+        // Choosing it again changes nothing, and it's still here after the app closes.
+        await downloads.add([Self.episode("one", 1)])
+        #expect(downloads.visible.count == 2)
+        #expect(try makeDownloads(server).finished.map(\.item.id) == ["one", "two"])
+    }
+
+    @Test
+    func removingWatchedDownloadsMakesRoomAndKeepsTheRest() async throws {
+        let downloads = try makeDownloads(library())
+        await downloads.add([Self.episode("one", 1), Self.episode("two", 2)])
+        #expect(await eventually { downloads.finished.count == 2 })
+        let file = try #require(downloads.video(for: Self.episode("one", 1))).url
+
+        downloads.apply(ItemChange(itemID: "one", userData: UserData(playbackPositionTicks: 0, played: true)))
+        #expect(downloads.watched.map(\.item.id) == ["one"])
+        downloads.remove(downloads.watched)
+        #expect(downloads.visible.map(\.item.id) == ["two"])
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+
+        downloads.removeAll(exceptFor: ["someone else"])
+        #expect(downloads.visible.isEmpty)
+    }
+
+    @Test
+    func aFailedDownloadCanBeTriedAgain() async throws {
+        let attempts = Counter()
+        let working = library()
+        let downloads = try makeDownloads(StubServer { request in
+            request.url?.path.contains("/stream") == true && attempts.next() == 1 ? .init(status: 500) : working.reply(request)
+        })
+        await downloads.add([Self.episode("one", 1)])
+        #expect(await eventually { downloads.record(for: "one")?.state == .failed })
+        #expect(downloads.video(for: Self.episode("one", 1)) == nil)
+
+        await downloads.resume(try #require(downloads.record(for: "one")))
+        #expect(await eventually { downloads.record(for: "one")?.state == .finished })
+    }
+
+    @Test
+    func aLibraryThatForbidsDownloadsSaysSo() async throws {
+        let downloads = try makeDownloads(StubServer { _ in
+            .init(json: #"{"Policy":{"EnableContentDownloading":false}}"#)
+        })
+        await downloads.add([Self.episode("one", 1)])
+        #expect(downloads.visible.isEmpty)
+        #expect(downloads.errorMessage?.contains("doesn't allow downloads") == true)
+    }
+
+    @Test
+    func thePlaceReachesTheServerOnceItAnswersAgain() async throws {
+        let isAway = Switch()
+        let working = library()
+        let server = StubServer { request in
+            isAway.isOn ? .init(status: 503) : working.reply(request)
+        }
+        let account = try makeAccount(server)
+        let downloads = makeDownloads(server, account: account)
+        await downloads.add([Self.episode("one", 1)])
+        #expect(await eventually { downloads.finished.count == 1 })
+
+        isAway.isOn = true
+        let controller = PlaybackController(
+            client: try #require(account.client),
+            item: Self.episode("one", 1),
+            preferencesStore: PlaybackPreferencesStore(defaults: defaults),
+            localVideos: downloads,
+            presentableMessage: { UserFacingError.message(for: $0) }
+        )
+        await controller.prepare()
+        #expect(controller.isLocal)
+        #expect(controller.errorMessage == nil)
+        #expect(!controller.canFindSubtitles)
+        controller.stop()
+        #expect(downloads.stopped(itemID: "one", at: 60) != nil)
+        #expect(downloads.record(for: "one")?.item.userData?.playbackPositionTicks == 600_000_000)
+
+        await downloads.sync()
+        let pending = OfflineProgressStore(defaults: defaults)
+        #expect(pending.pending(for: "ben").map(\.positionTicks) == [600_000_000])
+
+        isAway.isOn = false
+        await downloads.sync()
+        #expect(pending.pending(for: "ben").isEmpty)
+        #expect(server.requestedPaths.contains("/UserItems/one/UserData"))
+    }
+
+    private func makeAccount(_ server: StubServer) throws -> AccountModel {
+        let credentialStore = CredentialStore(dataStore: credentials)
+        try credentialStore.save(StubServer.session(user: "ben"))
+        return AppState(credentialStore: credentialStore, defaults: defaults) { server.client(for: $0) }.account
+    }
+
+    private func makeDownloads(_ server: StubServer, account: AccountModel? = nil) throws -> DownloadsModel {
+        makeDownloads(server, account: try account ?? makeAccount(server))
+    }
+
+    private func makeDownloads(_ server: StubServer, account: AccountModel) -> DownloadsModel {
+        DownloadsModel(account: account, defaults: defaults, store: store, configuration: server.configuration)
+    }
+
+    nonisolated private static func episode(_ id: String, _ number: Int) -> JellyfinItem {
+        JellyfinItem(
+            id: id, name: "Episode \(number)", type: "Episode", overview: nil, productionYear: nil,
+            parentIndexNumber: 1, indexNumber: number, seriesID: "show",
+            runTimeTicks: 36_000_000_000, imageTags: nil, backdropImageTags: nil, userData: nil
+        )
+    }
+
+    private func library() -> StubServer {
+        StubServer { request in
+            let path = request.url?.path ?? ""
+            if path.contains("/stream") { return .init(data: Data("video".utf8)) }
+            if path.hasSuffix("Stream.vtt") { return .init(data: Data("WEBVTT\n\n00:01.000 --> 00:02.000\nHello\n".utf8)) }
+            if path.hasSuffix("PlaybackInfo") {
+                return .init(json: """
+                {"MediaSources":[{"Id":"source","Container":"mp4","Size":5,"SupportsDirectPlay":true,
+                  "MediaStreams":[{"Type":"Subtitle","Index":2,"Language":"eng","IsTextSubtitleStream":true}]}]}
+                """)
+            }
+            if path == "/Items" || path.hasSuffix("/ben/Items") {
+                return .init(json: """
+                {"Items":[
+                  {"Id":"one","Name":"Episode 1","Type":"Episode","SeriesId":"show","ParentIndexNumber":1,"IndexNumber":1},
+                  {"Id":"two","Name":"Episode 2","Type":"Episode","SeriesId":"show","ParentIndexNumber":1,"IndexNumber":2}
+                ],"TotalRecordCount":2}
+                """)
+            }
+            return .init(json: #"{"Id":"one","Name":"Episode 1","Type":"Episode"}"#)
+        }
+    }
+}
+
+private final class Counter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+
+    func next() -> Int {
+        lock.withLock {
+            count += 1
+            return count
+        }
+    }
+}
+
+private final class Switch: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = false
+
+    var isOn: Bool {
+        get { lock.withLock { value } }
+        set { lock.withLock { value = newValue } }
+    }
+}

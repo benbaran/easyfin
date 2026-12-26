@@ -106,6 +106,8 @@ This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, a
 - [x] Group Profile into Profiles, Watching, Help, and Account.
 - [x] Fade a page's title and button on Apple TV while covers move past them.
 - [x] Photograph every screen on iPhone, iPhone Duo, iPad, and Apple TV and check spacing, alignment, and readability, including highlighted buttons.
+- [x] Check every main screen and the player at the size of iPhone Duo's inner display, upright, sideways, and beside another app. Wide, short screens show a lower title picture, so the buttons below it stay in view.
+- [ ] Check the partly folded position on a real iPhone Duo. The simulator can't fold for automated checks.
 - [x] Confirm successful playlist additions with a plain-language message.
 - [x] Unify loading, empty, error, and retry presentation across primary screens.
 - [x] Map technical errors to plain-language messages and keep raw details out of default UI.
@@ -161,7 +163,9 @@ Apple TV's remote-friendly controls rather than copying iPhone toolbar layouts.
 - [x] Add playback-speed controls.
 - [x] Add automatic tvOS frame-rate matching.
 - [x] Add a next-episode prompt near the end of an episode.
-- [x] Add subtitle appearance controls.
+- [x] Offer three subtitle sizes: Standard, Larger, and Largest. The device's own settings decide the color of the box behind the words, which stays readable over white, black, and busy pictures.
+- [x] Keep subtitles and 10-second skip buttons in the small window, checked on iPad.
+- [ ] Show the subtitles of downloaded videos in the small window and over AirPlay. The app draws them itself, so they only appear on the device.
 - [x] Show subtitles earlier or later, up to 5 seconds, from the Subtitles menu. The server counts their times from another moment, so this works for text subtitles without converting the video; not over AirPlay.
 - [ ] Add an audio timing offset if the playback engine supports one.
 - [ ] Add explicit HDR, Dolby Vision, HEVC, AV1, and tone-mapping capability handling.
@@ -191,10 +195,11 @@ Apple TV's remote-friendly controls rather than copying iPhone toolbar layouts.
 
 ## Phase 6: Offline and large-library support
 
-- [ ] Add explicit offline download controls and storage limits.
-- [ ] Add background transfers, progress, cancellation, retry, and cleanup.
+- [x] Add explicit offline download controls, the space they use, and a stop before the device is full.
+- [x] Add background transfers, progress, pausing, retry, and cleanup.
 - [ ] Define offline-safe image and metadata caching.
-- [ ] Support offline playback authorization and resume synchronization.
+- [x] Support offline playback for the person who downloaded, and resume synchronization.
+- [ ] Check downloads on a physical iPhone: a locked screen, and moving from Wi-Fi to cellular.
 - [ ] Add low-bandwidth and metered-network controls.
 - [ ] Add large-library image and response caching.
 - [ ] Add performance tests for large browsing and search responses.
@@ -237,7 +242,7 @@ before changing behavior. Work already planned in other phases is not repeated h
 - [x] Make audio and subtitle choices take effect. The server ignored them because the request did not name the media source, and external subtitles were never shown; verified with Jellyfin 12.4.0 on an iPhone simulator.
 - [x] Use the server's prepared stream for direct streams instead of the original container, which AVPlayer may not support (for example, MKV). Jellyfin 12.4.0 already avoided this path; the fix protects other server versions.
 - [x] Show a placeholder when artwork is missing or fails to load, instead of an endless spinner; use an item's main picture when it has no wide artwork.
-- [x] Name the subtitle appearance menu "Subtitle Style" so it is distinct from the subtitle language menu.
+- [x] Name the subtitle appearance menu "Subtitle Size" so it is distinct from the subtitle language menu.
 - [x] Label recap and preview skip buttons accurately instead of "Skip Intro".
 - [x] Describe songs as music on the lock screen, with artist, album, and next/previous controls. Physical-device appearance still needs verification.
 

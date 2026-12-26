@@ -247,7 +247,7 @@ final class PlaybackUITests: UITestCase {
         app.buttons["subtitlesButton"].tap()
         let spanish = app.buttons["subtitle-track-4"]
         XCTAssertTrue(spanish.appears(within: 5))
-        XCTAssertTrue(app.buttons["Subtitle Style"].exists)
+        XCTAssertTrue(app.buttons["Subtitle Size"].exists)
         spanish.tap()
         XCTAssertTrue(app.buttons["audioButton"].appears(within: 5))
         app.buttons["audioButton"].tap()

@@ -138,7 +138,7 @@ struct ItemDetailView: View {
 #if os(iOS)
     private var hero: some View {
         Color.clear
-            .frame(height: horizontalSizeClass == .regular ? Style.heroHeight * 1.6 : Style.heroHeight * 1.2)
+            .heroHeight(horizontalSizeClass == .regular ? 1.6 : 1.2)
             .overlay {
                 AuthenticatedArtworkImage(
                     client: appState.client,
@@ -316,8 +316,48 @@ struct ItemDetailView: View {
             }
         }
         .disabled(isUpdatingState)
+#if os(iOS)
+        if displayedItem.isDownloadable {
+            downloadAction
+        }
+#endif
         versionMenu
     }
+
+#if os(iOS)
+    @ViewBuilder
+    private var downloadAction: some View {
+        if let record = appState.downloads.record(for: displayedItem.id) {
+            let progress = (record.progress ?? 0).formatted(.percent.precision(.fractionLength(0)))
+            let name = switch record.state {
+            case .waiting: "Waiting"
+            case .downloading: progress
+            case .paused: "Paused"
+            case .failed: "Try Again"
+            case .finished: "On Device"
+            }
+            Menu {
+                DownloadChoices(record: record) { appState.downloads.remove([record]) }
+            } label: {
+                TitleActionLabel(
+                    name,
+                    details: record.state == .finished ? "Downloaded" : "Download, \(name)",
+                    systemImage: record.state == .finished ? "arrow.down.circle.fill" : "arrow.down.circle.dotted"
+                )
+            }
+            .titleAction()
+            .accessibilityIdentifier("downloadButton")
+        } else {
+            Button {
+                Task { await appState.downloads.add([displayedItem]) }
+            } label: {
+                TitleActionLabel("Download", details: "Download", systemImage: "arrow.down.circle")
+            }
+            .titleAction()
+            .accessibilityIdentifier("downloadButton")
+        }
+    }
+#endif
 
     /// Only for a title with several copies, so most people never see it.
     @ViewBuilder

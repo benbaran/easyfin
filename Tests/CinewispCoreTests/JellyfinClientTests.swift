@@ -1394,6 +1394,82 @@ struct JellyfinClientTests {
     }
 
     @Test
+    func downloadsTheOriginalFileWhenTheDeviceCanPlayIt() async throws {
+        URLProtocolStub.handler = { request in
+            if request.url?.path == "/Users/Me" {
+                return response(to: request, json: #"{"Policy":{"EnableContentDownloading":true}}"#)
+            }
+            if request.url?.path == "/Videos/movie-id/source/Subtitles/2/0/Stream.vtt" {
+                return response(to: request, json: "WEBVTT")
+            }
+            #expect(request.url?.path == "/Items/movie-id/PlaybackInfo")
+            return response(to: request, json: """
+            {"MediaSources":[{"Id":"source","Container":"mp4","Size":9000,"SupportsDirectPlay":true,"MediaStreams":[
+              {"Type":"Subtitle","Index":2,"Language":"eng","IsTextSubtitleStream":true},
+              {"Type":"Subtitle","Index":3,"Language":"eng","IsTextSubtitleStream":false}
+            ]}]}
+            """)
+        }
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+        #expect(try await client.canDownload())
+        let plan = try await client.downloadPlan(for: playbackItem(), maxBitrate: VideoQuality.automatic.downloadBitrate)
+        #expect(plan.request.url?.path == "/Videos/movie-id/stream")
+        #expect(plan.request.url?.query()?.contains("static=true") == true)
+        #expect(plan.expectedBytes == 9_000)
+        // Pictures of words can't be saved as text.
+        #expect(plan.subtitles.map(\.index) == [2])
+        let subtitles = try await client.subtitleData(itemID: "movie-id", mediaSourceID: "source", index: 2)
+        #expect(subtitles == Data("WEBVTT".utf8))
+        #expect(VideoQuality.saveData.downloadBitrate < VideoQuality.automatic.downloadBitrate)
+        #expect(VideoQuality.best.downloadBitrate > VideoQuality.automatic.downloadBitrate)
+    }
+
+    @Test
+    func estimatesTheSizeOfADownloadTheServerConverts() async throws {
+        URLProtocolStub.handler = { request in
+            response(to: request, json: """
+            {"MediaSources":[{"Id":"source","Container":"avi","Size":9000,"RunTimeTicks":80000000,"SupportsDirectPlay":false,
+              "SupportsTranscoding":true,
+              "TranscodingUrl":"/videos/movie-id/stream.mp4?VideoBitrate=900&AudioBitrate=100&TranscodeReasons=VideoCodecNotSupported"}]}
+            """)
+        }
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+        let plan = try await client.downloadPlan(for: playbackItem(), maxBitrate: 1_000)
+        #expect(plan.request.url?.path == "/videos/movie-id/stream.mp4")
+        #expect(plan.expectedBytes == 1_000)
+
+        URLProtocolStub.handler = { request in response(to: request, json: #"{"MediaSources":[]}"#) }
+        await #expect(throws: JellyfinClientError.noCompatiblePlayback) {
+            try await client.downloadPlan(for: playbackItem(), maxBitrate: 1_000)
+        }
+    }
+
+    @Test
+    func aLatePlaceNeverReplacesANewerOne() async throws {
+        let paths = LockedValue<[String]>([])
+        URLProtocolStub.handler = { request in
+            paths.mutate { $0.append("\(request.httpMethod ?? "") \(request.url?.path ?? "")") }
+            return request.httpMethod == "GET"
+                ? response(to: request, json: #"{"UserData":{"LastPlayedDate":"2026-01-02T10:00:00.1234567Z"}}"#)
+                : response(to: request, json: #"{"PlaybackPositionTicks":50,"Played":false}"#)
+        }
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+        func progress(_ day: String, isPlayed: Bool = false) throws -> OfflineProgress {
+            OfflineProgress(
+                itemID: "movie-id", userID: session().userID, positionTicks: 50, isPlayed: isPlayed,
+                date: try Date("\(day)T10:00:00Z", strategy: .iso8601)
+            )
+        }
+        #expect(try await client.send(progress("2026-01-01")) == nil)
+        #expect(paths.value == ["GET /Items/movie-id"])
+
+        #expect(try await client.send(progress("2026-01-03"))?.playbackPositionTicks == 50)
+        #expect(paths.value.last == "POST /UserItems/movie-id/UserData")
+        _ = try await client.send(progress("2026-01-03", isPlayed: true))
+        #expect(paths.value.last?.contains("PlayedItems/movie-id") == true)
+    }
+
+    @Test
     func rejectsPlaybackInfoErrorAsNoCompatiblePlayback() async {
         URLProtocolStub.handler = { request in
             response(

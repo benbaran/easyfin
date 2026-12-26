@@ -71,6 +71,8 @@ enum Style {
     static let titleLogoWidth: CGFloat = 280
     static let titleLogoHeight: CGFloat = 96
     static let heroHeight: CGFloat = 300
+    /// Enough for the words and the button on the picture.
+    static let shortestHero: CGFloat = 260
     static let overviewWidth: CGFloat = 700
     static let playButtonSize: CGFloat = 72
     static let previewWidth: CGFloat = 176
@@ -850,6 +852,15 @@ extension View {
         self
 #endif
     }
+
+#if os(iOS)
+    /// A large picture that still leaves room for what's below it, also when the screen is wide and short.
+    func heroHeight(_ scale: CGFloat) -> some View {
+        containerRelativeFrame(.vertical) { height, _ in
+            min(Style.heroHeight * scale, max(height * 0.6, Style.shortestHero))
+        }
+    }
+#endif
 
     /// Keeps a message in the middle of the screen from becoming one very long line.
     func centeredMessage() -> some View {
