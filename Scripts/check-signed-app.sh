@@ -21,7 +21,7 @@ read_value() {
 }
 
 check_bundle() {
-    local bundle="$1" identifier="$2" needs_app_group="$3"
+    local bundle="$1" identifier="$2"
     local name signed="$work_dir/signed.plist" profile="$work_dir/profile.plist"
     name="$(basename "$bundle")"
     [[ -d "$bundle" ]] || fail "$name is missing."
@@ -38,22 +38,21 @@ check_bundle() {
         fail "$name is signed for development, not the App Store."
     [[ -z "$(read_value "$profile" :ProvisionedDevices)" ]] ||
         fail "$name has a profile limited to certain devices."
-    if [[ "$needs_app_group" == yes ]]; then
-        read_value "$signed" :com.apple.security.application-groups | grep -Eq "^ *$app_group\$" ||
-            fail "$name is not signed for $app_group."
-        read_value "$profile" :Entitlements:com.apple.security.application-groups | grep -Eq "^ *$app_group\$" ||
-            fail "The profile in $name does not allow $app_group."
-    fi
+    read_value "$signed" :com.apple.security.application-groups | grep -Eq "^ *$app_group\$" ||
+        fail "$name is not signed for $app_group."
+    read_value "$profile" :Entitlements:com.apple.security.application-groups | grep -Eq "^ *$app_group\$" ||
+        fail "The profile in $name does not allow $app_group."
     echo "Verified the signature and profile of $name."
 }
 
 case "$(basename "$app")" in
     Cinewisp.app)
-        check_bundle "$app" io.github.benbaran.easyfin no
+        check_bundle "$app" io.github.benbaran.easyfin
+        check_bundle "$app/PlugIns/CinewispWidget.appex" io.github.benbaran.easyfin.widget
         ;;
     CinewispTV.app)
-        check_bundle "$app" io.github.benbaran.easyfin yes
-        check_bundle "$app/PlugIns/CinewispTopShelf.appex" io.github.benbaran.easyfin.topshelf yes
+        check_bundle "$app" io.github.benbaran.easyfin
+        check_bundle "$app/PlugIns/CinewispTopShelf.appex" io.github.benbaran.easyfin.topshelf
         ;;
     *)
         fail "Expected Cinewisp.app or CinewispTV.app."

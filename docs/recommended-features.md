@@ -111,8 +111,8 @@ use standard controls and symbols, one prominent primary action, consistent acti
 - [x] Find missing subtitles, and show late or early ones on time, without leaving the video
 - [x] Ask Siri to continue watching or play a title, and open titles from Spotlight
 - [x] Tap twice beside the picture to skip on iPhone and iPad
-- [ ] Home Screen widget with Continue Watching
 - [x] Trailers and extras from the library on the title page
+- [x] Home Screen widget with Continue Watching (iPhone and iPad)
 
 ## Offline and resilience
 

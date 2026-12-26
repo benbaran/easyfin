@@ -37,7 +37,7 @@ check(
   "The project must set one MARKETING_VERSION and CURRENT_PROJECT_VERSION for every configuration."
 )
 teams = []
-%w[Cinewisp CinewispTV CinewispTopShelf].each do |name|
+%w[Cinewisp CinewispTV CinewispTopShelf CinewispWidget].each do |name|
   target = objects.values.find { |object| object["isa"] == "PBXNativeTarget" && object["name"] == name }
   check(target, "Missing shipping target: #{name}")
   configurations = objects.fetch(target.fetch("buildConfigurationList")).fetch("buildConfigurations")
@@ -50,6 +50,7 @@ teams = []
     check(settings["CODE_SIGN_STYLE"] == "Automatic", "#{label} must use automatic signing.")
     bundle_id = "io.github.benbaran.easyfin"
     bundle_id += ".topshelf" if name == "CinewispTopShelf"
+    bundle_id += ".widget" if name == "CinewispWidget"
     check(
       settings["PRODUCT_BUNDLE_IDENTIFIER"] == bundle_id,
       "#{label} must use #{bundle_id} for the shared App Store listing."
@@ -61,7 +62,7 @@ teams = []
       "#{label} must use #{display_name} as its display name."
     )
     check(
-      name == "CinewispTopShelf" || info["CFBundleName"] == display_name,
+      %w[CinewispTopShelf CinewispWidget].include?(name) || info["CFBundleName"] == display_name,
       "#{label} must use #{display_name} as its bundle name, the same on every platform."
     )
     check(
@@ -71,16 +72,14 @@ teams = []
       "#{label} must use the version and build number shared by the whole project."
     )
     teams << team
-    if name != "Cinewisp"
-      entitlements = plist(File.join(root, settings.fetch("CODE_SIGN_ENTITLEMENTS")))
-      source = File.read(File.join(root, "Sources/CinewispCore/TopShelfStore.swift"))
-      group = source[/static let appGroupIdentifier = "([^"]+)"/, 1]
-      check(group, "Cannot find the shared Top Shelf App Group identifier.")
-      check(
-        entitlements["com.apple.security.application-groups"] == [group],
-        "#{label} App Group must match TopShelfStore."
-      )
-    end
+    entitlements = plist(File.join(root, settings.fetch("CODE_SIGN_ENTITLEMENTS")))
+    source = File.read(File.join(root, "Sources/CinewispCore/TopShelfStore.swift"))
+    group = source[/static let appGroupIdentifier = "([^"]+)"/, 1]
+    check(group, "Cannot find the shared Top Shelf App Group identifier.")
+    check(
+      entitlements["com.apple.security.application-groups"] == [group],
+      "#{label} App Group must match TopShelfStore."
+    )
     icon = { "Cinewisp" => "AppIcon", "CinewispTV" => "TVAppIcon" }[name]
     if icon
       check(settings["ASSETCATALOG_COMPILER_APPICON_NAME"] == icon, "#{label} must use #{icon}.")

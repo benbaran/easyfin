@@ -12,7 +12,7 @@ set -euo pipefail
 platform="${1:?Usage: install-signing.sh ios|tvos KEYCHAIN}"
 keychain="${2:?Usage: install-signing.sh ios|tvos KEYCHAIN}"
 case "$platform" in
-    ios) profiles=("Cinewisp iOS App Store") ;;
+    ios) profiles=("Cinewisp iOS App Store" "Cinewisp Widget App Store") ;;
     tvos) profiles=("Cinewisp EasyFinTV App Store" "Cinewisp EasyFinTopShelf App Store") ;;
     *) echo "Usage: install-signing.sh ios|tvos KEYCHAIN" >&2; exit 1 ;;
 esac
