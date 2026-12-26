@@ -441,6 +441,35 @@ final class PlaybackUITests: UITestCase {
     }
 
     @MainActor
+    func testALongWaitSaysWhatIsHappening() {
+        continueAfterFailure = false
+        let app = launchApp(signedIn: true, extraArguments: ["-ui-testing-slow-video"])
+        let resume = app.buttons["continue-watching-demo-movie"]
+        XCTAssertTrue(resume.appears(within: 10))
+        resume.tap()
+        let explanation = app.staticTexts["playback-wait"].firstMatch
+        for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
+            XCUIDevice.shared.orientation = orientation
+            XCTAssertTrue(explanation.appears(within: 10))
+            XCTAssertTrue(explanation.label.contains("Converting this video…"), explanation.label)
+            let controls = [
+                app.buttons["Close player"],
+                app.buttons["10 seconds back"],
+                app.buttons["10 seconds forward"],
+                app.buttons["lowerQualityButton"],
+                app.buttons["trackMenuButton"]
+            ]
+            assertControlsFit(controls, in: app)
+            for control in controls {
+                XCTAssertFalse(explanation.frame.intersects(control.frame), "The explanation covers \(control)")
+            }
+        }
+        XCUIDevice.shared.orientation = .portrait
+        app.buttons["Close player"].tap()
+        XCTAssertTrue(resume.appears(within: 10))
+    }
+
+    @MainActor
     private func assertPlayerControlsFit(in app: XCUIApplication) {
         assertControlsFit([
             app.buttons["Close player"],

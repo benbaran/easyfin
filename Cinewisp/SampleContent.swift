@@ -60,6 +60,8 @@ protocol SampleContent: AnyObject {
     var playbackContext: PlaybackContext { get }
     /// Whether playback should fail once, so recovery can be tested.
     var failsPlaybackAfterSeeking: Bool { get }
+    /// A wait to explain, because sample videos never need one.
+    var playbackWait: PlaybackWait? { get }
     /// How many episodes start by themselves before asking whether anyone is still watching.
     var unattendedEpisodeLimit: Int { get }
     func nextEpisode(after item: JellyfinItem) -> JellyfinItem?

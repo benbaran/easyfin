@@ -83,20 +83,10 @@ public struct UserFacingError: Equatable, Sendable {
                 title: "Code expired",
                 message: "Get a new code and try again."
             )
-        case .noCompatiblePlayback:
-            return UserFacingError(
-                title: "This video can't play",
-                message: "Try again, or choose a different version of the video."
-            )
         case .invalidResponse, .decodingFailed:
             return UserFacingError(
                 title: "We couldn't read that",
                 message: "Your library sent something \(ClientIdentity.applicationName) couldn't read. Try again in a moment."
-            )
-        case .requestFailed:
-            return UserFacingError(
-                title: "Request didn't finish",
-                message: "Your library couldn't complete that request. Try again in a moment."
             )
         case .notConnected:
             return UserFacingError(
@@ -108,6 +98,38 @@ public struct UserFacingError: Equatable, Sendable {
             return UserFacingError(
                 title: "Library unavailable",
                 message: "We couldn't reach your library. Check the Wi-Fi connection and try again."
+            )
+        default:
+            return playbackPresentation(for: error)
+        }
+    }
+
+    private static func playbackPresentation(for error: JellyfinClientError) -> UserFacingError {
+        switch error {
+        case .noCompatiblePlayback:
+            return UserFacingError(
+                title: "This video can't play",
+                message: "Your library can't change this video into a kind that plays here. Another version of it may work."
+            )
+        case .playbackNotAllowed:
+            return UserFacingError(
+                title: "This video can't play",
+                message: "This account isn't allowed to play this video. Ask the person who manages your library."
+            )
+        case .tooManyVideosPlaying:
+            return UserFacingError(
+                title: "Too many videos are playing",
+                message: "Your library is already playing as many videos as it can. Stop one, then try again."
+            )
+        case .titleMissing:
+            return UserFacingError(
+                title: "This isn't available",
+                message: "Your library doesn't have this anymore."
+            )
+        default:
+            return UserFacingError(
+                title: "Request didn't finish",
+                message: "Your library couldn't complete that request. Try again in a moment."
             )
         }
     }

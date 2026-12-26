@@ -168,8 +168,8 @@ if [[ ! -s "$test_dir/long" ]] || ! cmp -s "$test_dir/long" "$test_dir/skipped" 
     exit 1
 fi
 # A misspelled or renamed test would otherwise be left out of its group without an error.
-while IFS=/ read -r _ class test; do
-    file="$repo_root/CinewispUITests/$class.swift"
+while IFS=/ read -r target class test; do
+    file="$repo_root/$target/$class.swift"
     if [[ ! -f "$file" ]] || { [[ -n "$test" ]] && ! grep -q "func $test()" "$file"; }; then
         echo "The iPhone test groups list $class${test:+/$test}, which doesn't exist." >&2
         exit 1

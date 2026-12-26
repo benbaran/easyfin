@@ -26,6 +26,7 @@ struct TelevisionPlayerView: UIViewControllerRepresentable {
         let sleepTimer: SleepTimer
         let skipSegment: PlaybackSegment?
         let nextEpisode: JellyfinItem?
+        let offersLowerQuality: Bool
     }
 
     init(player: AVPlayer, controller: PlaybackController) {
@@ -46,7 +47,8 @@ struct TelevisionPlayerView: UIViewControllerRepresentable {
             quality: controller.videoQuality,
             sleepTimer: controller.sleepTimer,
             skipSegment: controller.activeSkipSegment,
-            nextEpisode: offersNextEpisode ? controller.nextEpisode : nil
+            nextEpisode: offersNextEpisode ? controller.nextEpisode : nil,
+            offersLowerQuality: controller.offersLowerQuality
         )
     }
 
@@ -74,6 +76,9 @@ struct TelevisionPlayerView: UIViewControllerRepresentable {
             player.allowsExternalPlayback = true
             player.usesExternalPlaybackWhileExternalScreenIsActive = true
             viewController.player = player
+            controller.hasPicture = { [weak viewController, weak player] in
+                viewController?.isReadyForDisplay != false || player?.isExternalPlaybackActive == true
+            }
         }
         if isNewPlayer || previous.content?.item != content.item || previous.content?.chapters != content.chapters {
             player.currentItem?.externalMetadata = titleMetadata
@@ -233,6 +238,11 @@ struct TelevisionPlayerView: UIViewControllerRepresentable {
         if let segment = content.skipSegment, let title = segment.actionTitle {
             prompts.append(UIAction(title: title) { _ in
                 controller.seek(to: Double(segment.endTicks) / 10_000_000)
+            })
+        }
+        if content.offersLowerQuality {
+            prompts.append(UIAction(title: "Lower Quality") { _ in
+                Task { await controller.lowerQuality() }
             })
         }
         if content.nextEpisode != nil {

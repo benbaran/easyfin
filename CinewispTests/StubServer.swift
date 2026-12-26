@@ -8,6 +8,8 @@ final class StubServer: @unchecked Sendable {
         var json = "{}"
         /// Sent instead of the text, for pictures.
         var data: Data?
+        /// Nothing answers at all.
+        var failure: URLError?
     }
 
     private static let identifierHeader = "X-Stub-Server"
@@ -47,8 +49,25 @@ final class StubServer: @unchecked Sendable {
         return server?.reply(request)
     }
 
-    static func session(user: String) -> JellyfinSession {
-        guard let url = URL(string: "https://library.test") else {
+    /// An address that takes every connection and never answers, so a video there neither starts nor fails.
+    static let silentAddress: String = {
+        let listener = socket(AF_INET, SOCK_STREAM, 0)
+        var address = sockaddr_in()
+        address.sin_family = sa_family_t(AF_INET)
+        address.sin_addr.s_addr = inet_addr("127.0.0.1")
+        var length = socklen_t(MemoryLayout<sockaddr_in>.size)
+        withUnsafeMutablePointer(to: &address) { pointer in
+            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                bind(listener, $0, length)
+                listen(listener, SOMAXCONN)
+                getsockname(listener, $0, &length)
+            }
+        }
+        return "http://127.0.0.1:\(UInt16(bigEndian: address.sin_port))"
+    }()
+
+    static func session(user: String, address: String = "https://library.test") -> JellyfinSession {
+        guard let url = URL(string: address) else {
             fatalError("The test address must be valid.")
         }
         return JellyfinSession(serverURL: url, accessToken: "token-\(user)", userID: user, username: user)
@@ -67,6 +86,7 @@ private final class StubProtocol: URLProtocol, @unchecked Sendable {
     override func startLoading() {
         guard let reply = StubServer.reply(to: request),
               let url = request.url,
+              reply.failure == nil,
               let response = HTTPURLResponse(url: url, statusCode: reply.status, httpVersion: nil, headerFields: nil) else {
             client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
             return
@@ -107,4 +127,19 @@ func eventually(_ condition: () -> Bool) async -> Bool {
         try? await Task.sleep(for: .milliseconds(10))
     }
     return condition()
+}
+
+extension URLRequest {
+    /// Requests that reach a test server carry their contents as a stream.
+    var jsonBody: [String: Any]? {
+        guard let stream = httpBodyStream else { return nil }
+        stream.open()
+        defer { stream.close() }
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 4_096)
+        while case let count = stream.read(&buffer, maxLength: buffer.count), count > 0 {
+            data.append(contentsOf: buffer.prefix(count))
+        }
+        return try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+    }
 }

@@ -1508,7 +1508,7 @@ struct JellyfinClientTests {
         URLProtocolStub.handler = { request in
             response(
                 to: request,
-                json: #"{"ErrorCode":"NotAllowed","MediaSources":[]}"#
+                json: #"{"ErrorCode":"NoCompatibleStream","MediaSources":[]}"#
             )
         }
         defer { URLProtocolStub.handler = nil }
@@ -1518,6 +1518,45 @@ struct JellyfinClientTests {
         await #expect(throws: JellyfinClientError.noCompatiblePlayback) {
             try await client.playbackPlan(for: playbackItem())
         }
+    }
+
+    @Test(arguments: [
+        (200, "NotAllowed", JellyfinClientError.playbackNotAllowed),
+        (200, "RateLimitExceeded", .tooManyVideosPlaying),
+        (404, "", .titleMissing)
+    ])
+    func saysWhyTheLibraryRefusesToPlay(status: Int, code: String, expected: JellyfinClientError) async {
+        URLProtocolStub.handler = { request in
+            response(to: request, status: status, json: #"{"ErrorCode":"\#(code)","MediaSources":[]}"#)
+        }
+        defer { URLProtocolStub.handler = nil }
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+        await #expect(throws: expected) {
+            try await client.playbackPlan(for: playbackItem())
+        }
+        #expect(UserFacingError.message(for: expected) != UserFacingError.message(for: JellyfinClientError.requestFailed(500)))
+    }
+
+    @Test
+    func convertsAVideoThatDidNotPlay() async throws {
+        let requested = RequestBodies()
+        URLProtocolStub.handler = { request in
+            requested.record(request)
+            return response(to: request, json: """
+            {"MediaSources":[{"Id":"source","Container":"mp4","RunTimeTicks":600000000,"SupportsTranscoding":true,
+            "TranscodingUrl":"/master.m3u8?TranscodeReasons=ContainerNotSupported"}]}
+            """)
+        }
+        defer { URLProtocolStub.handler = nil }
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+        let repackaged = try await client.playbackPlan(for: playbackItem())
+        #expect(!repackaged.isConverted)
+        #expect(repackaged.duration == 60)
+        let converted = try await client.playbackPlan(for: playbackItem(), convertsVideo: true)
+        #expect(converted.isConverted)
+        let flags = ["EnableDirectPlay", "EnableDirectStream", "AllowVideoStreamCopy", "AllowAudioStreamCopy"]
+        #expect(flags.allSatisfy { requested.all.first?[$0] as? Bool == true })
+        #expect(flags.allSatisfy { requested.all.last?[$0] as? Bool == false })
     }
 
     struct LanguageCase {
@@ -1918,6 +1957,20 @@ final class URLProtocolStub: URLProtocol, @unchecked Sendable {
     }
 
     override func stopLoading() {}
+}
+
+/// What the server was asked, in order.
+private final class RequestBodies: @unchecked Sendable {
+    private let lock = NSLock()
+    private var bodies: [[String: Any]] = []
+
+    var all: [[String: Any]] { lock.withLock { bodies } }
+
+    func record(_ request: URLRequest) {
+        guard let data = request.bodyData(),
+              let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
+        lock.withLock { bodies.append(body) }
+    }
 }
 
 private struct SubtitleChoice: Sendable {
