@@ -36,6 +36,7 @@ cat >"$work_dir/signing.xcconfig" <<'EOF'
 CODE_SIGN_STYLE = Manual
 CODE_SIGN_IDENTITY = Apple Distribution
 CINEWISP_PROFILE_Cinewisp = Cinewisp iOS App Store
+CINEWISP_PROFILE_CinewispWidget = Cinewisp Widget App Store
 CINEWISP_PROFILE_CinewispTV = Cinewisp EasyFinTV App Store
 CINEWISP_PROFILE_CinewispTopShelf = Cinewisp EasyFinTopShelf App Store
 PROVISIONING_PROFILE_SPECIFIER = $(CINEWISP_PROFILE_$(TARGET_NAME))
@@ -51,6 +52,8 @@ plutil -insert manageAppVersionAndBuildNumber -bool false "$options"
 plutil -insert provisioningProfiles -dictionary "$options"
 if [[ "$platform" == ios ]]; then
     plutil -insert 'provisioningProfiles.io\.github\.benbaran\.easyfin' -string "Cinewisp iOS App Store" "$options"
+    plutil -insert 'provisioningProfiles.io\.github\.benbaran\.easyfin\.widget' \
+        -string "Cinewisp Widget App Store" "$options"
 else
     plutil -insert 'provisioningProfiles.io\.github\.benbaran\.easyfin' \
         -string "Cinewisp EasyFinTV App Store" "$options"

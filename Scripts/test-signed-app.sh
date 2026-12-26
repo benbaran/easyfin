@@ -63,8 +63,13 @@ expect_failure() {
 prepare
 check "$tv" || { cat "$test_dir/output" >&2; exit 1; }
 make_bundle "$test_dir/apps/Cinewisp.app" io.github.benbaran.easyfin
-plutil -remove 'com\.apple\.security\.application-groups' "$test_dir/apps/Cinewisp.app/signed.plist"
+make_bundle "$test_dir/apps/Cinewisp.app/PlugIns/CinewispWidget.appex" io.github.benbaran.easyfin.widget
 check "$test_dir/apps/Cinewisp.app" || { cat "$test_dir/output" >&2; exit 1; }
+rm -rf "$test_dir/apps/Cinewisp.app/PlugIns"
+if check "$test_dir/apps/Cinewisp.app" || ! grep -Fq "CinewispWidget.appex is missing." "$test_dir/output"; then
+    echo "A missing widget must be reported." >&2
+    exit 1
+fi
 
 prepare
 touch "$shelf/broken-signature"

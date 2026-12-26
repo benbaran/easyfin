@@ -8,14 +8,15 @@ trap 'rm -rf "$test_dir"' EXIT
 
 prepare_case() {
     fixture="$test_dir/$1"
-    mkdir -p "$fixture/Cinewisp/Assets.xcassets" "$fixture/CinewispTopShelf" \
+    mkdir -p "$fixture/Cinewisp/Assets.xcassets" "$fixture/CinewispTopShelf" "$fixture/CinewispWidget" \
         "$fixture/Cinewisp.xcodeproj" "$fixture/Sources/CinewispCore"
     cp "$repo_root/Cinewisp.xcodeproj/project.pbxproj" "$fixture/Cinewisp.xcodeproj/"
     plutil -convert xml1 "$fixture/Cinewisp.xcodeproj/project.pbxproj"
-    cp "$repo_root/Cinewisp/CinewispTV.entitlements" "$fixture/Cinewisp/"
+    cp "$repo_root/Cinewisp/Cinewisp.entitlements" "$repo_root/Cinewisp/CinewispTV.entitlements" "$fixture/Cinewisp/"
     cp "$repo_root/CinewispTopShelf/CinewispTopShelf.entitlements" "$fixture/CinewispTopShelf/"
     cp "$repo_root/Cinewisp/Info-iOS.plist" "$repo_root/Cinewisp/Info-tvOS.plist" "$fixture/Cinewisp/"
     cp "$repo_root/CinewispTopShelf/Info.plist" "$fixture/CinewispTopShelf/"
+    cp "$repo_root/CinewispWidget/Info.plist" "$repo_root/CinewispWidget/CinewispWidget.entitlements" "$fixture/CinewispWidget/"
     cp "$repo_root/Sources/CinewispCore/TopShelfStore.swift" "$fixture/Sources/CinewispCore/"
     cp -R "$repo_root/Cinewisp/Assets.xcassets/AppIcon.appiconset" \
         "$repo_root/Cinewisp/Assets.xcassets/TVAppIcon.brandassets" "$fixture/Cinewisp/Assets.xcassets/"
@@ -66,6 +67,10 @@ prepare_case mismatched-group
 /usr/libexec/PlistBuddy -c 'Set :com.apple.security.application-groups:0 group.invalid' \
     "$fixture/CinewispTopShelf/CinewispTopShelf.entitlements"
 expect_failure "CinewispTopShelf Debug App Group must match TopShelfStore."
+
+prepare_case widget-without-group
+plutil -remove 'com\.apple\.security\.application-groups' "$fixture/CinewispWidget/CinewispWidget.entitlements"
+expect_failure "CinewispWidget Debug App Group must match TopShelfStore."
 
 prepare_case missing-store-icon
 ruby -rjson -e '

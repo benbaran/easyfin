@@ -30,9 +30,7 @@ final class HomeModel {
     private let account: AccountModel
     private let playlists: PlaylistsModel
     private var loadGeneration = RequestGeneration()
-#if os(tvOS)
-    private let topShelfStore = TopShelfStore()
-#endif
+    private let topShelfStore: TopShelfStore
 
     /// New movies and shows from every library.
     var latestItems: [JellyfinItem] {
@@ -47,9 +45,10 @@ final class HomeModel {
         }
     }
 
-    init(account: AccountModel, playlists: PlaylistsModel) {
+    init(account: AccountModel, playlists: PlaylistsModel, topShelfStore: TopShelfStore = TopShelfStore()) {
         self.account = account
         self.playlists = playlists
+        self.topShelfStore = topShelfStore
     }
 
     func load() async {
@@ -65,9 +64,7 @@ final class HomeModel {
         if loadGeneration.isCurrent(generation), AppState.samples == nil {
             SystemSearch.offer(titles)
         }
-#if os(tvOS)
         await updateTopShelf(generation)
-#endif
     }
 
     private func loadRows(_ generation: UInt64) async {
@@ -124,11 +121,9 @@ final class HomeModel {
         if AppState.samples == nil {
             SystemSearch.offer([])
         }
-#if os(tvOS)
         if account.session == nil {
             topShelfStore.clear()
         }
-#endif
     }
 
     private func loadLibrariesAndLatestItems(_ generation: UInt64) async {
@@ -247,6 +242,15 @@ final class HomeModel {
     }
 
 #if os(tvOS)
+    private static let sharedCount = 8
+    private static let sharedPictureWidth = 1_920
+#else
+    // The widget is small, and keeps little in memory.
+    private static let sharedCount = 2
+    private static let sharedPictureWidth = 800
+#endif
+
+    /// Shares what to watch with the top of the Apple TV Home Screen, and with the widget on iPhone and iPad.
     private func updateTopShelf(_ generation: UInt64) async {
         guard let session = account.session else {
             guard loadGeneration.isCurrent(generation) else { return }
@@ -257,12 +261,12 @@ final class HomeModel {
         let profileID = SavedProfile.identifier(for: session)
         // Without anything to continue, new videos are more useful than a fixed picture.
         let newVideos = resumeItems.isEmpty && nextUpItems.isEmpty
-            ? latestItems.filter { $0.isPlayable && $0.type != "Audio" }.prefix(8)
+            ? latestItems.filter { $0.isPlayable && $0.type != "Audio" }.prefix(Self.sharedCount)
             : []
         let snapshot = TopShelfSnapshot(
             profileID: profileID,
-            continueWatching: await topShelfEntries(from: resumeItems.prefix(8)),
-            nextUp: await topShelfEntries(from: nextUpItems.prefix(8)),
+            continueWatching: await topShelfEntries(from: resumeItems.prefix(Self.sharedCount)),
+            nextUp: await topShelfEntries(from: nextUpItems.prefix(Self.sharedCount)),
             recentlyAdded: await topShelfEntries(from: newVideos)
         )
         guard loadGeneration.isCurrent(generation) else { return }
@@ -277,17 +281,17 @@ final class HomeModel {
             var imageFileName: String?
             if AppState.samples == nil,
                let client = account.client,
-               let data = try? await client.imageData(for: item, type: "Backdrop", maxWidth: 1_920) {
+               let data = try? await client.artworkData(for: item, type: "Backdrop", maxWidth: Self.sharedPictureWidth) {
                 imageFileName = topShelfStore.cacheImage(data, for: item.id)
             }
             entries.append(TopShelfEntry(
                 id: item.id,
                 title: item.name,
                 subtitle: item.episodeLabel ?? item.remainingDuration,
-                imageFileName: imageFileName
+                imageFileName: imageFileName,
+                progress: item.hasProgress ? item.userData?.playedPercentage.map { min(max($0 / 100, 0), 1) } : nil
             ))
         }
         return entries
     }
-#endif
 }

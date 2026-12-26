@@ -17,7 +17,7 @@ The app, Xcode project, targets, schemes, and `CinewispCore` module use Cinewisp
 - Item artwork, metadata, negotiated direct/remux/transcode playback with AVKit, and synchronized resume position
 - A clean iPhone and iPad player with large play and skip buttons, a timeline with chapter marks and preview pictures, and one-tap subtitles and audio
 - Audio/subtitle selection, chapters, Trickplay, AirPlay, Picture-in-Picture, and Siri Remote playback controls
-- tvOS Top Shelf recommendations for Continue Watching and Next Up
+- tvOS Top Shelf recommendations for Continue Watching and Next Up, and a Home Screen widget on iPhone and iPad
 - Playlists with simple creation, adding titles from inside the playlist, ordering, and automatic sequential playback
 - Clear Home, Browse, My Lists, and Search destinations with visible item actions, and Profile one tap away
 - Home starts with what you were watching, then what's next, your libraries, and what's new in each one
@@ -110,6 +110,7 @@ Failures that the app handles quietly, such as a request that didn't finish, are
 
 - `Cinewisp/` — Shared SwiftUI application screens and AVKit playback
 - `CinewispTopShelf/` — tvOS Top Shelf extension and deep-link provider
+- `CinewispWidget/` — Continue Watching widget for iPhone and iPad
 - `Sources/CinewispCore/` — Jellyfin API models, client, and Keychain storage
 - `Tests/CinewispCoreTests/` — URL, model, and decoding tests
 - `Cinewisp.xcodeproj/` — iOS and tvOS application targets
@@ -123,13 +124,13 @@ Open Dependabot pull requests are automatically configured for squash auto-merge
 
 ## App Store preparation
 
-The iOS app, Apple TV app, and Top Shelf extension include privacy manifests for their required-reason API use. `CA92.1` covers app-only UserDefaults settings, saved servers, filters, and device identification. The Apple TV app and extension also declare `1C8F.1` for their shared App Group Top Shelf snapshot. `make validate` verifies that the built bundles contain the expected manifests.
+The iOS app, Apple TV app, widget, and Top Shelf extension include privacy manifests for their required-reason API use. `CA92.1` covers app-only UserDefaults settings, saved servers, filters, and device identification. They also declare `1C8F.1`, because each app shares what to watch next with its extension through an App Group. `make validate` verifies that the built bundles contain the expected manifests.
 
 These API declarations do not complete App Store privacy disclosures. Before submission, review data sent to the user's media server and complete App Store Connect's privacy questions. Distribution signing, physical-device testing, store assets, and working App Review access are still required. See [Apple's privacy manifest guidance](https://developer.apple.com/documentation/bundleresources/privacy-manifest-files).
 
 ### Versions and release notes
 
-The version is set once, as `MARKETING_VERSION` in the project's build settings, and shared by both apps and the Top Shelf extension. Local builds use build number 1. Builds for TestFlight use `Scripts/build-number.sh`, which counts the changes on `main`, so numbers only grow and can be traced to a commit.
+The version is set once, as `MARKETING_VERSION` in the project's build settings, and shared by both apps and their extensions. Local builds use build number 1. Builds for TestFlight use `Scripts/build-number.sh`, which counts the changes on `main`, so numbers only grow and can be traced to a commit.
 
 After a build is uploaded, `Scripts/publish-release.sh VERSION BUILD` tags its commit (for example, `v1.0-120`) and publishes a GitHub prerelease listing the pull requests since the previous one. Dependency updates are left out of the notes.
 
@@ -137,7 +138,7 @@ After a build is uploaded, `Scripts/publish-release.sh VERSION BUILD` tags its c
 
 The **TestFlight** workflow, started by hand from the Actions tab, builds `main` for iPhone, iPad, and Apple TV, confirms that the exported apps are signed for the App Store with the right profiles and App Groups, uploads them, and publishes release notes. It needs this one-time setup:
 
-1. In the Apple Developer account, create an App Store Connect profile named `Cinewisp iOS App Store` for `io.github.benbaran.easyfin`, using the Apple Distribution certificate. The two Apple TV profiles named below already exist.
+1. In the Apple Developer account, create an App Store Connect profile named `Cinewisp iOS App Store` for `io.github.benbaran.easyfin`, using the Apple Distribution certificate. The two Apple TV profiles named below already exist. For the widget, register the App ID `io.github.benbaran.easyfin.widget`, turn on App Groups for it with `group.io.github.benbaran.easyfin`, and create an App Store Connect profile named `Cinewisp Widget App Store`. The iPhone and iPad profile must be made, or renewed, after its App ID has the same App Group.
 2. In App Store Connect, under **Users and Access → Integrations**, create a team API key with the App Manager role and download it.
 3. In Keychain Access, export the Apple Distribution certificate with its private key as a `.p12` file with a password.
 4. Add the secrets to the repository's `testflight` environment. Each command without a file asks for the value:
@@ -154,9 +155,9 @@ Then delete the exported `.p12` file. Never put these files in the repository. T
 
 ### Signing and icons
 
-The Cinewisp App Store Connect record includes iOS and tvOS under `io.github.benbaran.easyfin`. Both app targets use that identifier for one listing; the embedded Top Shelf extension uses `io.github.benbaran.easyfin.topshelf`. Apple requires the extension identifier to add exactly one component to its parent; the former `.tv.topshelf` suffix cannot install under the shared app identifier. The corrected extension is registered and its existing App Group association has been verified. A usable Apple Distribution identity and local App Store exports for both platforms have been verified, including the signed Apple TV app and Top Shelf App Group entitlements and their provisioning profiles. Upload, App Store Connect validation, and physical-device testing remain unverified.
+The Cinewisp App Store Connect record includes iOS and tvOS under `io.github.benbaran.easyfin`. Both app targets use that identifier for one listing; the embedded Top Shelf extension uses `io.github.benbaran.easyfin.topshelf`, and the widget `io.github.benbaran.easyfin.widget`. Apple requires the extension identifier to add exactly one component to its parent; the former `.tv.topshelf` suffix cannot install under the shared app identifier. The corrected extension is registered and its existing App Group association has been verified. A usable Apple Distribution identity and local App Store exports for both platforms have been verified, including the signed Apple TV app and Top Shelf App Group entitlements and their provisioning profiles. Upload, App Store Connect validation, and physical-device testing remain unverified.
 
-All three shipping targets use automatic signing with the same configured team. The Apple TV app and Top Shelf extension share `group.io.github.benbaran.easyfin`, matching the shared snapshot storage. The asset catalog includes an opaque 1024×1024 iPhone/iPad store icon, the existing 400×240 Apple TV home icon with 1x/2x layers, a 1280×768 Apple TV store icon, and 1920×720 and 2320×720 Top Shelf pictures using the same artwork. Apple TV shows a Top Shelf picture when there is nothing to continue watching. App Store Connect rejects the Apple TV app without the wide picture, or if the Top Shelf extension doesn't require `arm64`, so the release check covers both.
+All four shipping targets use automatic signing with the same configured team. The apps, the widget, and the Top Shelf extension share `group.io.github.benbaran.easyfin`, matching the shared snapshot storage. The asset catalog includes an opaque 1024×1024 iPhone/iPad store icon, the existing 400×240 Apple TV home icon with 1x/2x layers, a 1280×768 Apple TV store icon, and 1920×720 and 2320×720 Top Shelf pictures using the same artwork. Apple TV shows a Top Shelf picture when there is nothing to continue watching. App Store Connect rejects the Apple TV app without the wide picture, or if the Top Shelf extension doesn't require `arm64`, so the release check covers both.
 
 `make validate-release` checks these repository settings and image dimensions/opacity before building unsigned iOS and tvOS Release archives, then checks the compiled app identifiers and Cinewisp display names. For a quick configuration-only check, run `ruby Scripts/validate-release-configuration.rb "$PWD"`. Neither command verifies distribution certificates, provisioning profiles, registered App Groups, or a signed export.
 

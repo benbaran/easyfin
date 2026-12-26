@@ -57,6 +57,22 @@ struct TopShelfStoreTests {
         let snapshot = try #require(TopShelfStore(defaults: defaults, imageDirectory: nil).load())
         #expect(snapshot.profileID == "ana")
         #expect(snapshot.recentlyAdded == nil)
+        #expect(snapshot.mostUseful.isEmpty)
+    }
+
+    @Test
+    func smallSpacesShowWhatWasStartedFirst() {
+        func entry(_ id: String) -> TopShelfEntry {
+            TopShelfEntry(id: id, title: id, subtitle: nil, imageFileName: nil, progress: 0.5)
+        }
+        func shown(started: [String], next: [String], new: [String]) -> [String] {
+            TopShelfSnapshot(
+                profileID: "ana", continueWatching: started.map(entry), nextUp: next.map(entry), recentlyAdded: new.map(entry)
+            ).mostUseful.map(\.id)
+        }
+        #expect(shown(started: ["movie"], next: ["episode"], new: ["new"]) == ["movie", "episode"])
+        #expect(shown(started: [], next: ["episode"], new: ["new"]) == ["episode"])
+        #expect(shown(started: [], next: [], new: ["new"]) == ["new"])
     }
 
     @Test

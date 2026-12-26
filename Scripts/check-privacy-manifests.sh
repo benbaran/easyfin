@@ -31,6 +31,8 @@ check_manifest() {
 if [[ "$mode" == all || "$mode" == ios ]]; then
     check_manifest "$repo_root/Cinewisp/PrivacyInfo.xcprivacy" \
         "$derived_data/ios/Build/Products/Debug-iphonesimulator/Cinewisp.app/PrivacyInfo.xcprivacy"
+    check_manifest "$repo_root/CinewispWidget/PrivacyInfo.xcprivacy" \
+        "$derived_data/ios/Build/Products/Debug-iphonesimulator/Cinewisp.app/PlugIns/CinewispWidget.appex/PrivacyInfo.xcprivacy"
 fi
 if [[ "$mode" == all || "$mode" == tvos ]]; then
     check_manifest "$repo_root/CinewispTopShelf/PrivacyInfo.xcprivacy" \

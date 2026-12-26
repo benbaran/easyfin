@@ -2,18 +2,24 @@ import Foundation
 #if canImport(TVServices)
 import TVServices
 #endif
+#if os(iOS)
+import WidgetKit
+#endif
 
 public struct TopShelfEntry: Codable, Equatable, Identifiable, Sendable {
     public let id: String
     public let title: String
     public let subtitle: String?
     public let imageFileName: String?
+    /// How much of it was watched, from 0 to 1. Older versions didn't save it.
+    public let progress: Double?
 
-    public init(id: String, title: String, subtitle: String?, imageFileName: String?) {
+    public init(id: String, title: String, subtitle: String?, imageFileName: String?, progress: Double? = nil) {
         self.id = id
         self.title = title
         self.subtitle = subtitle
         self.imageFileName = imageFileName
+        self.progress = progress
     }
 }
 
@@ -34,6 +40,12 @@ public struct TopShelfSnapshot: Codable, Equatable, Sendable {
         self.continueWatching = continueWatching
         self.nextUp = nextUp
         self.recentlyAdded = recentlyAdded
+    }
+
+    /// For a small space: what someone started, then the next episodes, or else what's new.
+    public var mostUseful: [TopShelfEntry] {
+        let started = continueWatching + nextUp
+        return started.isEmpty ? recentlyAdded ?? [] : started
     }
 }
 
@@ -63,6 +75,7 @@ public enum TopShelfDeepLink {
     }
 }
 
+/// What the app shares with the top of the Apple TV Home Screen, and with the widget on iPhone and iPad.
 public final class TopShelfStore: @unchecked Sendable {
     public static let appGroupIdentifier = "group.io.github.benbaran.easyfin"
 
@@ -86,9 +99,7 @@ public final class TopShelfStore: @unchecked Sendable {
         guard let data = try? JSONEncoder().encode(snapshot) else { return }
         defaults.set(data, forKey: snapshotKey)
         removeUnusedImages(keeping: snapshot.continueWatching + snapshot.nextUp + (snapshot.recentlyAdded ?? []))
-#if canImport(TVServices)
-        TVTopShelfContentProvider.topShelfContentDidChange()
-#endif
+        showChanges()
     }
 
     public func load() -> TopShelfSnapshot? {
@@ -103,9 +114,7 @@ public final class TopShelfStore: @unchecked Sendable {
                 try FileManager.default.removeItem(at: imageDirectory)
             }
         }
-#if canImport(TVServices)
-        TVTopShelfContentProvider.topShelfContentDidChange()
-#endif
+        showChanges()
     }
 
     public func cacheImage(_ data: Data, for itemID: String) -> String? {
@@ -122,6 +131,14 @@ public final class TopShelfStore: @unchecked Sendable {
     public func imageURL(for entry: TopShelfEntry) -> URL? {
         guard let imageFileName = entry.imageFileName else { return nil }
         return imageDirectory?.appendingPathComponent(imageFileName)
+    }
+
+    private func showChanges() {
+#if canImport(TVServices)
+        TVTopShelfContentProvider.topShelfContentDidChange()
+#elseif os(iOS)
+        WidgetCenter.shared.reloadAllTimelines()
+#endif
     }
 
     private func removeUnusedImages(keeping entries: [TopShelfEntry]) {

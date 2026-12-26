@@ -7,17 +7,19 @@ test_dir="$(mktemp -d "${TMPDIR:-/tmp}/cinewisp-privacy-test.XXXXXX")"
 trap 'rm -rf "$test_dir"' EXIT
 
 ios_manifest="$test_dir/ios/Build/Products/Debug-iphonesimulator/Cinewisp.app/PrivacyInfo.xcprivacy"
+widget_manifest="$(dirname "$ios_manifest")/PlugIns/CinewispWidget.appex/PrivacyInfo.xcprivacy"
 tv_manifest="$test_dir/tvos/Build/Products/Debug-appletvsimulator/CinewispTV.app/PrivacyInfo.xcprivacy"
 extension_manifest="$test_dir/tvos/Build/Products/Debug-appletvsimulator/CinewispTV.app/PlugIns/CinewispTopShelf.appex/PrivacyInfo.xcprivacy"
-for manifest in "$ios_manifest" "$tv_manifest" "$extension_manifest"; do
+for manifest in "$ios_manifest" "$widget_manifest" "$tv_manifest" "$extension_manifest"; do
     mkdir -p "$(dirname "$manifest")"
 done
 cp "$repo_root/Cinewisp/PrivacyInfo.xcprivacy" "$ios_manifest"
+cp "$repo_root/CinewispWidget/PrivacyInfo.xcprivacy" "$widget_manifest"
 cp "$repo_root/CinewispTopShelf/PrivacyInfo.xcprivacy" "$tv_manifest"
 cp "$repo_root/CinewispTopShelf/PrivacyInfo.xcprivacy" "$extension_manifest"
 
 bash "$repo_root/Scripts/check-privacy-manifests.sh" "$test_dir" >"$test_dir/output" 2>&1
-for manifest in "$ios_manifest" "$tv_manifest" "$extension_manifest"; do
+for manifest in "$ios_manifest" "$widget_manifest" "$tv_manifest" "$extension_manifest"; do
     mv "$manifest" "$manifest.saved"
     if bash "$repo_root/Scripts/check-privacy-manifests.sh" "$test_dir" >"$test_dir/output" 2>&1; then
         echo "Expected validation to reject missing manifest: $manifest" >&2
@@ -53,7 +55,7 @@ fi
 grep -Fq "Required privacy manifest is missing: $ios_manifest" "$test_dir/output"
 mv "$ios_manifest.saved" "$ios_manifest"
 
-cp "$repo_root/Cinewisp/PrivacyInfo.xcprivacy" "$extension_manifest"
+plutil -remove NSPrivacyAccessedAPITypes "$extension_manifest"
 if bash "$repo_root/Scripts/check-privacy-manifests.sh" "$test_dir" >"$test_dir/output" 2>&1; then
     echo "Expected validation to reject incorrect extension declarations." >&2
     exit 1

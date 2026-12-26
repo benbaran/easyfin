@@ -375,6 +375,32 @@ struct AppStateTests {
     }
 
     @Test
+    func homeSharesWhatToContinueWithTheWidget() async throws {
+        try store.save(StubServer.session(user: "ana"))
+        let appState = try makeAppState(server: StubServer { request in
+            guard request.url?.path == "/UserItems/Resume" else { return .init(json: StubServer.items([])) }
+            return .init(json: #"""
+                {"Items":[{"Id":"film","Name":"Film","Type":"Movie","RunTimeTicks":36000000000,
+                "UserData":{"PlaybackPositionTicks":9000000000,"PlayedPercentage":25,"Played":false}}],"TotalRecordCount":1}
+                """#)
+        })
+        let suite = "AppStateTests.\(UUID().uuidString)"
+        let shared = TopShelfStore(defaults: try #require(UserDefaults(suiteName: suite)), imageDirectory: nil)
+        defer { UserDefaults().removePersistentDomain(forName: suite) }
+        let home = HomeModel(account: appState.account, playlists: appState.playlists, topShelfStore: shared)
+        await home.load()
+
+        let title = try #require(shared.load()?.mostUseful.first)
+        #expect(title.id == "film")
+        #expect(title.subtitle == "45m left")
+        #expect(title.progress == 0.25)
+
+        appState.account.signOut()
+        home.clear()
+        #expect(shared.load() == nil)
+    }
+
+    @Test
     func aProblemWithAMenuActionIsExplainedAndChangesNothing() async throws {
         try store.save(StubServer.session(user: "ana"))
         let appState = try makeAppState(server: StubServer { _ in .init(status: 500) })
