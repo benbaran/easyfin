@@ -324,6 +324,29 @@ public final class JellyfinClient: @unchecked Sendable {
         return result.items
     }
 
+    /// The episode of a show that someone should watch next: where they stopped, or else the first one.
+    public func episodeToPlay(in series: JellyfinItem, seasons: [JellyfinItem]) async throws -> JellyfinItem? {
+        let next: ItemsResponse = try await request(
+            path: "Shows/NextUp",
+            query: [
+                "userId": session.userID,
+                "seriesId": series.id,
+                "limit": "1",
+                "fields": "Overview",
+                "enableUserData": "true",
+                "enableResumable": "true"
+            ]
+        )
+        if let episode = next.items.first { return episode }
+        // Specials aren't where a show begins.
+        guard let season = seasons.first(where: { $0.indexNumber != 0 }) ?? seasons.first else { return nil }
+        let first: ItemsResponse = try await request(
+            path: "Shows/\(series.id)/Episodes",
+            query: ["userId": session.userID, "seasonId": season.id, "limit": "1", "enableUserData": "true"]
+        )
+        return first.items.first
+    }
+
     /// What's new in one library. Several new episodes of a show appear as the show.
     public func latestItems(in libraryID: String, limit: Int = 18) async throws -> [JellyfinItem] {
         try await request(
@@ -490,6 +513,12 @@ public final class JellyfinClient: @unchecked Sendable {
             query["personIds"] = personID
             query["recursive"] = "true"
         }
+        var itemTypes = itemTypes
+        if parentID == nil, filters.genre != nil || filters.studio != nil {
+            // Without a library to look in, the server would otherwise only look at the libraries themselves.
+            query["recursive"] = "true"
+            itemTypes = itemTypes.isEmpty ? Self.titleTypes : itemTypes
+        }
         if !itemTypes.isEmpty {
             query["includeItemTypes"] = itemTypes.joined(separator: ",")
         }
@@ -578,6 +607,20 @@ public final class JellyfinClient: @unchecked Sendable {
             query["parentId"] = albumID
         }
         return try await request(path: "Items", query: query)
+    }
+
+    private static let titleTypes = ["Movie", "Series"]
+
+    /// The kinds of movies and shows in every library.
+    public func genres() async throws -> [String] {
+        let response: ItemsResponse = try await request(path: "Genres", query: [
+            "userId": session.userID,
+            "includeItemTypes": Self.titleTypes.joined(separator: ","),
+            "sortBy": "SortName",
+            "sortOrder": "Ascending",
+            "enableImages": "false"
+        ])
+        return response.items.map(\.name)
     }
 
     public func filterOptions(parentID: String?) async throws -> LibraryFilterOptions {
@@ -943,18 +986,37 @@ public final class JellyfinClient: @unchecked Sendable {
     }
 
     /// Loads an item's artwork: the album cover for songs, and the main picture for items without wide artwork.
-    /// "Wide" chooses the best wide picture available.
+    /// "Wide" chooses the best wide picture available, and "Backdrop" the best scene without a title.
     public func artworkData(
         for item: JellyfinItem,
         type: String = "Primary",
         maxWidth: Int = 600
     ) async throws -> Data {
-        let (item, type) = type == "Wide" ? item.wideArtwork : (item.artworkSource, type)
+        let (item, type) = switch type {
+        case "Wide": item.wideArtwork
+        case "Backdrop": item.sceneArtwork
+        default: (item.artworkSource, type)
+        }
         do {
             return try await imageData(for: item, type: type, maxWidth: maxWidth)
         } catch JellyfinClientError.requestFailed(404) where type != "Primary" {
             return try await imageData(for: item, maxWidth: maxWidth)
         }
+    }
+
+    /// The name of a movie or show, drawn the way it is on its poster.
+    /// - Returns: `nil` when there isn't one.
+    public func logoData(for item: JellyfinItem, maxWidth: Int = 800) async throws -> Data? {
+        guard let source = item.logoSource else { return nil }
+        return try await imageData(for: source, type: "Logo", maxWidth: maxWidth)
+    }
+
+    /// The picture someone chose for their profile.
+    public func profilePictureData() async throws -> Data {
+        try await Self.validatedData(
+            for: authenticatedRequest(path: "UserImage", query: ["userId": session.userID]),
+            with: urlSession
+        )
     }
 
     private func request<T: Decodable>(path: String, query: [String: String]) async throws -> T {

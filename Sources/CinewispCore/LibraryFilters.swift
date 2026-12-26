@@ -78,10 +78,6 @@ public struct LibraryFilters: Codable, Equatable, Sendable {
     }
 
     public static let defaults = LibraryFilters()
-
-    public var isActive: Bool {
-        self != .defaults
-    }
 }
 
 public struct LibraryFilterOptions: Equatable, Sendable {

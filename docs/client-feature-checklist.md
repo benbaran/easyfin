@@ -64,7 +64,7 @@ This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, a
 - [x] Add favorite controls.
 - [x] Add seasons and episodes as first-class navigation.
 - [x] Add collections and collection contents.
-- [ ] Add genre, studio, person, year, and filter browsing.
+- [x] Add genre, studio, person, year, and filter browsing. Browse lists genres directly.
 - [x] Add similar-item discovery.
 - [x] Add library sort, watched/favorite, genre, studio, year, and collection filters.
 - [x] Remember filters for each library.
@@ -83,11 +83,25 @@ This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, a
 
 - [x] Use persistent Home, Browse, My Lists, and Search destinations. Profile is a tab on Apple TV and a button at the top of each main screen on iPhone and iPad.
 - [x] Adapt iPhone tabs into an iPad sidebar and verify Browse and Back navigation on iPad and Apple TV with fixtures.
-- [x] Keep Home focused on Libraries, Continue Watching, Next Up, Recently Added in each library, and Recommended. Apple TV lists Libraries after Next Up, so continuing needs fewer presses.
+- [x] Start Home with one large picture of the most recent unfinished title and a Resume button, then the rest of Continue Watching, Next Up, Libraries, Recently Added in each library, and Recommended. Very large text shows a normal row instead.
+- [x] Fill the Apple TV background with the highlighted title, and dim it behind rows of cards.
+- [x] Follow Apple's Apple TV layout guide: 80-point sides, 40 points between cards, card widths that fill a row, and room for a highlighted card to grow without covering words.
+- [x] Leave out large titles where the tab bar already names the screen.
+- [x] Show search suggestions, search results, a person's titles, and similar titles in as many columns as fit, with Show All for long groups.
+- [x] Use black and white for the app's own color, so color comes from the artwork.
+- [x] Ask who's watching when the app opens on a device with several profiles. A Top Shelf link skips the question.
 - [x] Give Libraries a dedicated Browse destination.
 - [x] Give Favorites, Collections, and Playlists a dedicated My Lists destination.
 - [x] Show Play, Favorite, Watched, and Add to List as visible labelled item actions.
 - [x] Keep playlist creation available from My Lists and the Add to List picker.
+- [x] Add titles from inside a playlist with a searchable picker, including whole shows and albums.
+- [x] Give every popup one of three forms: a small box to type a name, a centered question with Cancel for anything that can't be undone, and a sheet for choosing or reading. Sheets on iPhone and iPad start at half height; Apple TV uses the whole screen.
+- [x] Close the playlist picker by itself after showing a checkmark next to the chosen playlist.
+- [x] Show a season as wide pictures with numbered episode names, and albums and artists as covers.
+- [x] Use both halves of the screen in the music player on Apple TV and iPad: the song on one side, Up Next on the other.
+- [x] Group Profile into Profiles, Watching, Help, and Account.
+- [x] Fade a page's title and button on Apple TV while covers move past them.
+- [x] Photograph every screen on iPhone, iPhone Duo, iPad, and Apple TV and check spacing, alignment, and readability, including highlighted buttons.
 - [x] Confirm successful playlist additions with a plain-language message.
 - [x] Unify loading, empty, error, and retry presentation across primary screens.
 - [x] Map technical errors to plain-language messages and keep raw details out of default UI.
@@ -104,13 +118,15 @@ This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, a
 - [x] Respect Reduce Motion for Apple TV focus effects.
 - [x] Provide descriptive playlist action labels and 44-point item controls; verify the large-text playlist layout on iPhone and iPad and playlist navigation on Apple TV.
 - [x] Keep item-detail metadata readable at accessibility text sizes and verify primary action touch targets on iPhone and iPad.
-- [x] Keep Play or Resume prominent on item details, with secondary actions revealed by More; verify touch and Apple TV remote interactions.
+- [x] Give title pages an edge-to-edge picture, the title's own logo, one Play button, and small labeled actions for Start Over, Watched, Favorite, and Playlist.
+- [x] Give shows a title page of their own, with a Play button that names the next episode.
+- [x] Keep title pages inside the screen's margins: a wide picture used to stretch the page past both edges. Demo Mode now has a wide scene so a UI test can catch this.
 - [x] Label the playback timeline seek control, isolate the open panel from other player controls, and test timeline navigation with the Apple TV remote.
 - [x] Verify Dynamic Type and 44-point touch targets for primary navigation and item actions.
 - [ ] Review VoiceOver reading order and Apple TV focus visibility across core workflows, including dialogs and player panels.
 - [x] Keep Demo Mode and automated UI coverage current for the first navigation change.
 - [x] Verify profile switching on iPad with test fixtures, including tapping the center of a profile row.
-- [x] Apply a shared accent color, a fixed accessible iOS Help toolbar dismissal, matching item-action widths, and native playlist editor actions with visible saving feedback; verify large-text Help and item actions plus playlist create/rename/cancel journeys on iPhone and iPad.
+- [x] Apply a fixed accessible iOS Help toolbar dismissal, matching item-action widths, and native playlist editor actions with visible saving feedback; verify large-text Help and item actions plus playlist create/rename/cancel journeys on iPhone and iPad.
 - [x] Use one non-overlapping iPhone/iPad player control row with accessible icon labels and 44-point targets; verify video controls in portrait/landscape and compact iPhone music controls at normal and largest text sizes.
 - [x] Use one minimal, compact style on every iPhone, iPad, and Apple TV screen: shared spacing, corners, colors, cards, rows, panels, and buttons in `Cinewisp/Style.swift`, with readable secondary text in light and dark. New screens use these values instead of choosing their own.
 - [x] Review every screen against Apple's design and accessibility guidance: 44-point tap areas for small text buttons and the mini player, stronger accent contrast, visible names on player buttons, two-line card titles, and stacked layouts at the largest text sizes.

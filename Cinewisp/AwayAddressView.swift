@@ -14,7 +14,7 @@ struct AwayAddressView: View {
                 Section {
                     Label("Ready to use away from home", systemImage: "checkmark.circle.fill")
                     LabeledContent("Address", value: savedAddress.absoluteString)
-                    Button("Remove This Address", role: .destructive) {
+                    Button("Remove This Address", role: .removalRow) {
                         appState.account.removeAwayAddress()
                         self.savedAddress = nil
                     }

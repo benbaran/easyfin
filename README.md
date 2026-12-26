@@ -18,11 +18,11 @@ The app, Xcode project, targets, schemes, and `CinewispCore` module use Cinewisp
 - A clean iPhone and iPad player with large play and skip buttons, a timeline with chapter marks and preview pictures, and one-tap subtitles and audio
 - Audio/subtitle selection, chapters, Trickplay, AirPlay, Picture-in-Picture, and Siri Remote playback controls
 - tvOS Top Shelf recommendations for Continue Watching and Next Up
-- Playlists with simple creation, ordering, management, and automatic sequential playback
+- Playlists with simple creation, adding titles from inside the playlist, ordering, and automatic sequential playback
 - Clear Home, Browse, My Lists, and Search destinations with visible item actions, and Profile one tap away
-- Home shows your libraries, what to continue, and what's new in each library
+- Home starts with what you were watching, then what's next, your libraries, and what's new in each one
 - Recently Added opens shows to their seasons and episodes while playable titles start directly
-- Item details keep Play or Resume prominent, with watched, favorite, and playlist actions under More
+- Title pages have one clear Play or Resume button, with watched, favorite, and playlist actions below it
 - Press and hold any title's picture to start over, mark it watched, favorite it, add it to a playlist, or remove it from Continue Watching
 - Open an actor or director to see everything else they're in
 - A sleep timer, an "Are you still watching?" question after several episodes, and shuffle and repeat for music

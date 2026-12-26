@@ -14,7 +14,7 @@ final class ConnectionUITests: UITestCase {
 
         let close = app.navigationBars.buttons["helpDoneButton"]
         XCTAssertTrue(close.appears(within: 5))
-        XCTAssertEqual(close.label, "Close Help & Privacy")
+        XCTAssertEqual(close.label, "Done")
         XCTAssertTrue(close.isHittable)
         for identifier in ["helpLink-support", "helpLink-privacy"] {
             let link = app.buttons[identifier]
@@ -44,11 +44,8 @@ final class ConnectionUITests: UITestCase {
         app.buttons["quickConnectButton"].tap()
         openProfile(in: app)
         XCTAssertTrue(app.buttons["add-profile"].appears(within: 10))
-        scrollTo(help, in: app)
-        help.tap()
-        XCTAssertTrue(app.buttons["helpLink-support"].appears(within: 5))
+        scrollTo(app.buttons["helpLink-support"], in: app)
         XCTAssertTrue(app.buttons["helpLink-privacy"].exists)
-        app.buttons["helpDoneButton"].tap()
     }
 
     @MainActor
@@ -152,9 +149,8 @@ final class ConnectionUITests: UITestCase {
         XCTAssertTrue(app.tabBars.buttons["My Lists"].exists)
         XCTAssertTrue(app.tabBars.buttons["Search"].exists)
         XCTAssertTrue(app.buttons["profileButton"].exists)
-        XCTAssertTrue(app.staticTexts["Continue Watching"].appears(within: 5))
-        XCTAssertTrue(app.buttons["continue-watching-demo-movie"].exists)
-        XCTAssertTrue(app.staticTexts["12m left"].exists)
+        XCTAssertTrue(app.buttons["continue-watching-demo-movie"].appears(within: 5))
+        XCTAssertTrue(app.buttons["continue-watching-demo-movie"].label.contains("12m left"))
         XCTAssertTrue(app.staticTexts["Next Up"].appears(within: 5))
         XCTAssertTrue(app.buttons["next-up-demo-episode"].exists)
         XCTAssertTrue(app.staticTexts["The Great Story · S2 E4 · 45m"].exists)
@@ -175,10 +171,10 @@ final class ConnectionUITests: UITestCase {
         app.navigationBars.buttons["My Lists"].tap()
 
         app.buttons["new-playlist-button"].tap()
-        let playlistName = app.textFields["playlistNameField"]
+        let playlistName = app.alerts.textFields.firstMatch
         XCTAssertTrue(playlistName.appears(within: 5))
         typeText("Road Trip", into: playlistName, app: app)
-        app.buttons["savePlaylistButton"].tap()
+        app.alerts.buttons["Create"].tap()
         XCTAssertTrue(app.staticTexts["Road Trip"].appears(within: 5))
         app.tabBars.buttons["Home"].tap()
 
@@ -203,26 +199,21 @@ final class ConnectionUITests: UITestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.8)).tap()
         XCTAssertTrue(app.staticTexts["The Great Adventure"].appears(within: 5))
         app.staticTexts["The Great Adventure"].tap()
-        let more = app.buttons["moreItemActionsButton"]
-        XCTAssertTrue(more.appears(within: 5))
-        XCTAssertTrue(app.buttons["Resume"].exists)
-        XCTAssertFalse(app.buttons["watchedActionButton"].exists)
-        XCTAssertFalse(app.buttons["favoriteActionButton"].exists)
-        XCTAssertFalse(app.buttons["addToPlaylistButton"].exists)
-        more.tap()
         XCTAssertTrue(app.buttons["watchedActionButton"].appears(within: 5))
+        XCTAssertTrue(app.buttons["Resume"].exists)
+        XCTAssertTrue(app.buttons["startOverButton"].exists)
         XCTAssertTrue(app.staticTexts["People"].exists)
-        XCTAssertTrue(app.staticTexts["You might also like"].exists)
+        XCTAssertTrue(app.staticTexts["You Might Also Like"].exists)
         XCTAssertTrue(app.buttons["favoriteActionButton"].exists)
         XCTAssertTrue(app.buttons["addToPlaylistButton"].exists)
         app.buttons["addToPlaylistButton"].tap()
         XCTAssertTrue(app.buttons["pick-playlist-demo-playlist"].appears(within: 5))
         app.buttons["pick-playlist-demo-playlist"].tap()
+        // The list closes by itself after showing that it worked.
+        XCTAssertTrue(app.buttons["pick-playlist-demo-playlist"].waitForNonExistence(timeout: 5))
         app.buttons["watchedActionButton"].tap()
         XCTAssertTrue(app.buttons["Mark Unwatched"].appears(within: 5))
         XCTAssertTrue(app.buttons["Remove Favorite"].exists)
-        more.tap()
-        XCTAssertFalse(app.buttons["watchedActionButton"].exists)
         // A watched movie has nothing left to resume.
         XCTAssertTrue(app.buttons["Play"].exists)
 
@@ -260,7 +251,7 @@ final class ConnectionUITests: UITestCase {
             NSPredicate(format: "label CONTAINS 'Check your username'")
         ).firstMatch.exists)
         XCTAssertTrue(app.staticTexts.matching(
-            NSPredicate(format: "label CONTAINS 'Quick Connect'")
+            NSPredicate(format: "label CONTAINS 'sign in with a code'")
         ).firstMatch.exists)
     }
 

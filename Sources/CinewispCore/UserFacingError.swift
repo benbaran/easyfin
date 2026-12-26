@@ -71,17 +71,17 @@ public struct UserFacingError: Equatable, Sendable {
         case .unauthorized:
             return UserFacingError(
                 title: "We couldn't sign you in",
-                message: "Check your username and password, or use Quick Connect instead."
+                message: "Check your username and password, or sign in with a code instead."
             )
         case .quickConnectDisabled:
             return UserFacingError(
-                title: "Quick Connect isn't available",
-                message: "Use your username and password, or turn on Quick Connect in your library."
+                title: "Codes aren't available",
+                message: "Your library doesn't allow signing in with a code. Use your username and password instead."
             )
         case .quickConnectExpired:
             return UserFacingError(
                 title: "Code expired",
-                message: "Generate a new Quick Connect code and try again."
+                message: "Get a new code and try again."
             )
         case .noCompatiblePlayback:
             return UserFacingError(

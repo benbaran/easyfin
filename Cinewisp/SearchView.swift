@@ -5,12 +5,18 @@ import SwiftUI
 @MainActor
 @Observable
 final class SearchModel {
-    private let pagers = Dictionary(uniqueKeysWithValues: SearchGroup.allCases.map { ($0, ItemPager()) })
+    private let groups: [SearchGroup]
+    private let pagers: [SearchGroup: ItemPager]
     private(set) var searchedTerm = ""
 
-    var groupsWithResults: [SearchGroup] { SearchGroup.allCases.filter { !pager(for: $0).items.isEmpty } }
+    init(groups: [SearchGroup] = SearchGroup.allCases) {
+        self.groups = groups
+        pagers = Dictionary(uniqueKeysWithValues: groups.map { ($0, ItemPager()) })
+    }
+
+    var groupsWithResults: [SearchGroup] { groups.filter { !pager(for: $0).items.isEmpty } }
     var isSearching: Bool { pagers.values.contains { $0.isLoading } }
-    var errorMessage: String? { SearchGroup.allCases.lazy.compactMap { self.pager(for: $0).errorMessage }.first }
+    var errorMessage: String? { groups.lazy.compactMap { self.pager(for: $0).errorMessage }.first }
 
     func pager(for group: SearchGroup) -> ItemPager {
         guard let pager = pagers[group] else {
@@ -31,7 +37,7 @@ final class SearchModel {
         }
         searchedTerm = term
         await withTaskGroup(of: Void.self) { tasks in
-            for group in SearchGroup.allCases {
+            for group in groups {
                 let pager = pager(for: group)
                 tasks.addTask {
                     await pager.load(appState: appState, reset: true) { startIndex, limit in
@@ -95,7 +101,16 @@ struct SearchView: View {
                 }
             }
             .mainTitle("Search")
+#if os(iOS)
+            // Always in view. An iPad would otherwise shrink it to a small icon.
+            .searchable(
+                text: $query,
+                placement: .navigationBarDrawer(displayMode: .always),
+                prompt: "Movies, shows, music"
+            )
+#else
             .searchable(text: $query, prompt: "Movies, shows, music")
+#endif
             .onSubmit(of: .search) {
                 remember(term)
                 Task { await model.search(for: term, appState: appState) }
@@ -139,10 +154,10 @@ struct SearchView: View {
                         recentSearchRow
                     }
                     if !items.isEmpty {
-                        CardRow(title: "Suggestions") {
+                        CardGrid(title: "Suggestions") {
                             ForEach(items) { item in
                                 NavigationLink(value: item) {
-                                    MediaCard(item: item, client: appState.client)
+                                    MediaCard(item: item, client: appState.client, fillsWidth: true)
                                 }
                                 .cardButton()
                                 .itemMenu(item)
@@ -176,7 +191,7 @@ struct SearchView: View {
                         .font(.subheadline)
                         .frame(minHeight: Style.buttonHeight)
                 }
-                .buttonStyle(.bordered)
+                .quietButton()
                 .accessibilityIdentifier("recent-search-\(search)")
 #if os(tvOS)
                 .focused($focusedSearch, equals: search)
@@ -209,7 +224,7 @@ struct SearchView: View {
 
     private var results: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: Style.sectionSpacing) {
+            VStack(alignment: .leading, spacing: Style.sectionSpacing) {
                 if let errorMessage = model.errorMessage {
                     VStack(alignment: .leading, spacing: Style.spacing) {
                         Text("Some results are missing. \(errorMessage)")
@@ -217,44 +232,32 @@ struct SearchView: View {
                         Button("Try Again") {
                             Task { await model.search(for: term, appState: appState) }
                         }
-                        .buttonStyle(.bordered)
+                        .quietButton()
                     }
-                    .padding(.horizontal)
+                    .padding(.horizontal, Style.margin)
                 }
                 ForEach(model.groupsWithResults) { group in
-                    SearchResultsRow(group: group, pager: model.pager(for: group)) { item in
-                        // The name is easier to recognize later than a half-typed word.
-                        remember(item.name)
-                        path.append(item)
+                    PagedCardGrid(
+                        title: group.title,
+                        pager: model.pager(for: group),
+                        showsEverything: model.groupsWithResults.count == 1
+                    ) { item in
+                        Button {
+                            // The name is easier to recognize later than a half-typed word.
+                            remember(item.name)
+                            path.append(item)
+                        } label: {
+                            MediaCard(item: item, client: appState.client, fillsWidth: true)
+                        }
+                        .cardButton()
+                        .itemMenu(item)
+                        .accessibilityIdentifier("search-result-\(item.id)")
                     }
+                    // A new search starts with a few rows again.
+                    .id("\(group.id)-\(model.searchedTerm)")
                 }
             }
             .padding(.vertical)
         }
-    }
-}
-
-private struct SearchResultsRow: View {
-    @Environment(AppState.self) private var appState
-    let group: SearchGroup
-    let pager: ItemPager
-    let onOpen: (JellyfinItem) -> Void
-
-    var body: some View {
-        CardRow(title: group.title) {
-            ForEach(pager.items) { item in
-                Button {
-                    onOpen(item)
-                } label: {
-                    MediaCard(item: item, client: appState.client)
-                }
-                .cardButton()
-                .itemMenu(item)
-                .accessibilityIdentifier("search-result-\(item.id)")
-                .loadsMore(from: pager, after: item, appState: appState)
-            }
-            PageFooter(pager: pager)
-        }
-        .updates(pager, from: appState.actions)
     }
 }

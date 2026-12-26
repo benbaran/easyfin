@@ -8,7 +8,9 @@ struct UserFacingErrorTests {
     func mapsAuthenticationAndNetworkFailuresWithoutTechnicalText() {
         let signIn = UserFacingError.presentation(for: JellyfinClientError.unauthorized)
         #expect(signIn.title == "We couldn't sign you in")
-        #expect(signIn.message.contains("Quick Connect"))
+        #expect(signIn.message.contains("sign in with a code"))
+        let noCodes = UserFacingError.presentation(for: JellyfinClientError.quickConnectDisabled)
+        #expect(!(noCodes.title + noCodes.message).contains("Quick Connect"))
 
         let network = UserFacingError.presentation(
             for: JellyfinClientError.transport("NSURLErrorDomain -1001 timeout")

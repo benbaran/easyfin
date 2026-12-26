@@ -104,7 +104,7 @@ struct PlayerView: View {
             Button("Close") {
                 dismiss()
             }
-            .buttonStyle(.bordered)
+            .quietButton()
         }
     }
 }

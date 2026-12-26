@@ -107,7 +107,7 @@ struct PageFooter: View {
                 Button("Try Again") {
                     Task { await pager.loadMore(appState: appState) }
                 }
-                .buttonStyle(.bordered)
+                .quietButton()
                 .accessibilityIdentifier("load-more-retry")
             }
             .frame(maxWidth: .infinity)

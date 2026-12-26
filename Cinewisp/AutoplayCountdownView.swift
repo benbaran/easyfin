@@ -42,7 +42,7 @@ struct AutoplayCountdownView: View {
                     .focused($isPlayNowFocused)
                     .accessibilityIdentifier("nextEpisodeButton")
                 Button(asksFirst ? "Not Now" : "Cancel", action: onCancel)
-                    .buttonStyle(.bordered)
+                    .quietButton()
                     .accessibilityIdentifier("cancelAutoplayButton")
             }
         }

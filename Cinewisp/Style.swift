@@ -6,22 +6,48 @@ enum Style {
     static let spacing: CGFloat = 12
 
 #if os(tvOS)
-    static let sectionSpacing: CGFloat = 40
-    static let cardSpacing: CGFloat = 32
+    // Apple's guide for Apple TV sets these: 80-point sides, which the system already adds, 40 points between cards,
+    // and widths that fit whole cards in a row. A highlighted card grows, so the space around it is wider too.
+    static let margin: CGFloat = 0
+    /// Above the first row of cards, which grow when they're highlighted.
+    static let topSpacing: CGFloat = 40
+    static let sectionSpacing: CGFloat = 60
+    static let headingSpacing: CGFloat = 28
+    static let captionSpacing: CGFloat = 20
+    /// Between the parts of one group, such as a title's buttons and its description.
+    static let groupSpacing: CGFloat = 32
+    static let cardSpacing: CGFloat = 40
+    /// Between the picture, words, and buttons of a row in a list.
+    static let rowSpacing: CGFloat = 24
     static let cornerRadius: CGFloat = 12
-    static let wideCardWidth: CGFloat = 380
-    static let posterWidth: CGFloat = 220
-    static let libraryWidth: CGFloat = 300
+    static let wideCardWidth: CGFloat = 410
+    static let posterWidth: CGFloat = 260
+    static let libraryWidth: CGFloat = 320
     static let thumbnailSize: CGFloat = 80
-    static let readableWidth: CGFloat = 584
+    static let readableWidth: CGFloat = 760
     static let buttonHeight: CGFloat = 40
     static let iconButtonSize: CGFloat = 66
     static let logoSize: CGFloat = 96
     static let actionWidth: CGFloat = 520
     static let panelPadding: CGFloat = 32
+    static let portraitSize: CGFloat = 217
+    static let listWidth: CGFloat = 1_120
+    static let queueSpacing: CGFloat = 16
+    static let profilePictureSize: CGFloat = 240
+    static let titleLogoWidth: CGFloat = 640
+    static let titleLogoHeight: CGFloat = 200
+    static let heroTopSpace: CGFloat = 260
+    static let overviewWidth: CGFloat = 1_100
+    static let heroActionWidth: CGFloat = 240
 #else
-    static let sectionSpacing: CGFloat = 20
+    static let margin: CGFloat = 16
+    static let topSpacing: CGFloat = 16
+    static let sectionSpacing: CGFloat = 24
+    static let headingSpacing: CGFloat = 12
+    static let captionSpacing: CGFloat = 6
+    static let groupSpacing: CGFloat = 16
     static let cardSpacing: CGFloat = 12
+    static let rowSpacing: CGFloat = 12
     static let cornerRadius: CGFloat = 10
     static let wideCardWidth: CGFloat = 220
     static let posterWidth: CGFloat = 108
@@ -34,42 +60,39 @@ enum Style {
     static let logoSize: CGFloat = 56
     static let actionWidth: CGFloat = 448
     static let panelPadding: CGFloat = 16
+    static let portraitSize: CGFloat = 92
+    /// Rows stretched across an iPad are hard to follow from one side to the other.
+    static let listWidth: CGFloat = 700
+    /// An iPad has room for larger pictures.
+    static let roomyCardScale: CGFloat = 1.25
+    static let queueSpacing: CGFloat = 0
+    static let profilePictureSize: CGFloat = 112
+    static let titleLogoWidth: CGFloat = 280
+    static let titleLogoHeight: CGFloat = 96
+    static let heroHeight: CGFloat = 300
+    static let overviewWidth: CGFloat = 700
     static let playButtonSize: CGFloat = 72
     static let previewWidth: CGFloat = 176
     /// Lifts a message above the play button.
     static let playerCenterClearance: CGFloat = 140
 #endif
 
-    /// The icon's violet, behind white text.
-    static let accentFill = Color(red: 0.47, green: 0.13, blue: 0.80)
+    /// Black, or white in dark mode, so the color on a screen comes from its pictures.
+    static let accent = Color.primary
 
-    /// The same violet for text and icons, lighter in dark mode so it stays readable.
-    static let accent = Color(uiColor: UIColor { traits in
-        traits.userInterfaceStyle == .dark
-            ? UIColor(red: 0.76, green: 0.52, blue: 0.97, alpha: 1)
-            : UIColor(accentFill)
+    /// Words on a button filled with the accent color.
+    static let onAccent = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark ? .black : .white
     })
 
     /// For less important text. The system's secondary color is too faint for small text.
     static let detail = Color.primary.opacity(0.7)
 
     static let artworkBackground = LinearGradient(
-        colors: [accent.opacity(0.45), .black],
+        colors: [Color(white: 0.36), Color(white: 0.12)],
         startPoint: .top,
         endPoint: .bottom
     )
-
-    static func posterGrid(isLargeText: Bool) -> [GridItem] {
-        grid(posterWidth, isLargeText: isLargeText)
-    }
-
-    static func libraryGrid(isLargeText: Bool) -> [GridItem] {
-        grid(libraryWidth, isLargeText: isLargeText)
-    }
-
-    private static func grid(_ width: CGFloat, isLargeText: Bool) -> [GridItem] {
-        [GridItem(.adaptive(minimum: cardWidth(width, isLargeText: isLargeText)), spacing: cardSpacing, alignment: .top)]
-    }
 
     /// Very large text needs a wider card to stay readable.
     static func cardWidth(_ width: CGFloat, isLargeText: Bool) -> CGFloat {
@@ -87,7 +110,11 @@ struct SectionTitle: View {
 
     var body: some View {
         Text(title)
+#if os(tvOS)
+            .font(.headline)
+#else
             .font(.title3.bold())
+#endif
             .accessibilityAddTraits(.isHeader)
     }
 }
@@ -126,14 +153,14 @@ struct CardRow<Heading: View, Cards: View>: View {
     @ViewBuilder let cards: Cards
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Style.spacing) {
+        VStack(alignment: .leading, spacing: Style.headingSpacing) {
             heading
-                .padding(.horizontal)
+                .padding(.horizontal, Style.margin)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: Style.cardSpacing) {
                     cards
                 }
-                .padding(.horizontal)
+                .padding(.horizontal, Style.margin)
             }
             // Lets the highlighted card grow past the edge of its row.
             .scrollClipDisabled()
@@ -150,6 +177,113 @@ extension CardRow where Heading == SectionTitle {
     }
 }
 
+/// Cards in as many columns as fit.
+struct CardColumns<Cards: View>: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+#if os(iOS)
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+#endif
+    var width = Style.posterWidth
+    var spacing = Style.sectionSpacing
+    @ViewBuilder let cards: Cards
+
+    var body: some View {
+        LazyVGrid(
+            columns: [GridItem(.adaptive(minimum: minimumWidth), spacing: Style.cardSpacing, alignment: .top)],
+            alignment: .leading,
+            spacing: spacing
+        ) {
+            cards
+        }
+    }
+
+    private var minimumWidth: CGFloat {
+        let width = Style.cardWidth(width, isLargeText: dynamicTypeSize.isAccessibilitySize)
+#if os(iOS)
+        return horizontalSizeClass == .regular ? width * Style.roomyCardScale : width
+#else
+        return width
+#endif
+    }
+}
+
+/// A heading with cards in as many columns as fit, for screens with room to show several rows at once.
+struct CardGrid<Cards: View>: View {
+    let title: String
+    @ViewBuilder let cards: Cards
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Style.headingSpacing) {
+            SectionTitle(title)
+            CardColumns { cards }
+        }
+        .padding(.horizontal, Style.margin)
+#if os(tvOS)
+        .focusSection()
+#endif
+    }
+}
+
+/// A grid that starts with a few rows when others follow it, so a long one can't hide them.
+struct PagedCardGrid<Card: View>: View {
+    @Environment(AppState.self) private var appState
+#if os(iOS)
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+#endif
+    let title: String
+    let pager: ItemPager
+    /// True when nothing follows this grid.
+    var showsEverything = false
+    @ViewBuilder let card: (JellyfinItem) -> Card
+    @State private var isExpanded = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Style.spacing) {
+            CardGrid(title: title) {
+                ForEach(shownItems) { item in
+                    card(item)
+                        .onAppear {
+                            guard isComplete, pager.pages.shouldLoadMore(whenShowing: item) else { return }
+                            Task { await pager.loadMore(appState: appState) }
+                        }
+                }
+            }
+            if isComplete {
+                PageFooter(pager: pager)
+            } else {
+                Button {
+                    isExpanded = true
+                } label: {
+                    Text("Show All \(title)")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(minHeight: Style.buttonHeight)
+                }
+                .quietButton()
+                .padding(.horizontal, Style.margin)
+                .accessibilityIdentifier("show-all-\(title)")
+            }
+        }
+        .updates(pager, from: appState.actions)
+    }
+
+    private var isComplete: Bool {
+        showsEverything || isExpanded || pager.items.count <= previewCount
+    }
+
+    private var shownItems: [JellyfinItem] {
+        isComplete ? pager.items : Array(pager.items.prefix(previewCount))
+    }
+
+    /// About two rows.
+    private var previewCount: Int {
+#if os(iOS)
+        horizontalSizeClass == .regular ? 14 : 6
+#else
+        12
+#endif
+    }
+}
+
 /// A title's picture, name, and one line of details. Used wherever a title appears as a card.
 struct MediaCard: View {
     enum Shape {
@@ -161,6 +295,8 @@ struct MediaCard: View {
         case recent
         /// A small wide picture with only a name, for libraries.
         case library
+        /// A wide picture with the episode's number, for a season.
+        case episode
     }
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -173,11 +309,11 @@ struct MediaCard: View {
     var showsProgress = false
     /// Grids choose the width themselves.
     var fillsWidth = false
-    /// Replaces the usual line of details, such as with an actor's role.
-    var note: String?
+    /// While choosing titles for a playlist: whether this one is already in it.
+    var addedState: Bool?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Style.tightSpacing) {
+        VStack(alignment: .leading, spacing: Style.captionSpacing) {
             artwork
             ZStack(alignment: .topLeading) {
                 if isInRow {
@@ -222,9 +358,9 @@ struct MediaCard: View {
                 AuthenticatedArtworkImage(
                     client: client,
                     item: shape == .recent ? item.posterSource : item,
-                    type: shape == .wide ? "Wide" : "Primary",
+                    type: shape == .wide || shape == .episode ? "Wide" : "Primary",
                     maxWidth: isWide ? Int(cardWidth * 3) : 600,
-                    contentMode: isWide ? .fill : .fit
+                    contentMode: isWide ? .fill : .fit(pictureShape)
                 )
             }
             .background(Style.artworkBackground)
@@ -237,13 +373,26 @@ struct MediaCard: View {
                         .padding(8)
                 }
             }
-            .overlay(alignment: .topTrailing) { marks }
-            .overlay(alignment: .bottom) {
-                if showsProgress {
-                    progressBar
+            .overlay(alignment: .topTrailing) {
+                if let addedState {
+                    Image(systemName: addedState ? "checkmark.circle.fill" : "plus.circle.fill")
+                        .font(.title2)
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(.white, addedState ? .green : .black.opacity(0.6))
+                        .padding(6)
+                } else {
+                    marks
                 }
             }
-            .clipShape(RoundedRectangle(cornerRadius: Style.cornerRadius))
+            .overlay(alignment: .bottom) {
+                if showsProgress {
+                    WatchedBar(item: item)
+                        .padding(Style.tightSpacing * 2)
+                        // Leaves room for the play symbol.
+                        .padding(.trailing, Style.iconButtonSize * 0.75)
+                }
+            }
+            .clipShape(outline)
 #if os(tvOS)
             .hoverEffect(.highlight)
 #endif
@@ -253,7 +402,7 @@ struct MediaCard: View {
     private var marks: some View {
         let isFavorite = item.userData?.isFavorite == true
         let isWatched = item.userData?.played == true
-        if !isWide, isFavorite || isWatched {
+        if !isWide || shape == .episode, isFavorite || isWatched {
             HStack(spacing: Style.tightSpacing) {
                 if isFavorite {
                     Image(systemName: "heart.fill")
@@ -270,40 +419,27 @@ struct MediaCard: View {
         }
     }
 
-    private var progressBar: some View {
-        GeometryReader { geometry in
-            Rectangle()
-                .fill(.white.opacity(0.3))
-                .overlay(alignment: .leading) {
-                    Rectangle()
-                        .fill(Style.accent)
-                        .frame(width: geometry.size.width * progress)
-                }
-        }
-        .frame(height: 4)
-    }
-
-    private var progress: CGFloat {
-        CGFloat(min(max(item.userData?.playedPercentage ?? 0, 0), 100) / 100)
-    }
-
     private var pictureShape: CGFloat {
         if isWide { return 16 / 9 }
         // Album covers are square.
         return ["MusicAlbum", "MusicArtist", "Audio"].contains(item.type) ? 1 : 2 / 3
     }
 
-    private var isWide: Bool { shape == .wide || shape == .library }
+    /// People are round everywhere, so an artist looks different from an album.
+    private var outline: AnyShape {
+        item.type == "MusicArtist" ? AnyShape(Circle()) : AnyShape(RoundedRectangle(cornerRadius: Style.cornerRadius))
+    }
+
+    private var isWide: Bool { shape == .wide || shape == .library || shape == .episode }
 
     private var cardWidth: CGFloat {
-        let widths: [Shape: CGFloat] = [.wide: Style.wideCardWidth, .library: Style.libraryWidth]
+        let widths: [Shape: CGFloat] = [.wide: Style.wideCardWidth, .episode: Style.wideCardWidth, .library: Style.libraryWidth]
         let width = Style.cardWidth(
             widths[shape] ?? Style.posterWidth,
             isLargeText: dynamicTypeSize.isAccessibilitySize
         )
 #if os(iOS)
-        // An iPad has room for larger pictures.
-        return horizontalSizeClass == .regular ? width * 1.25 : width
+        return horizontalSizeClass == .regular ? width * Style.roomyCardScale : width
 #else
         return width
 #endif
@@ -311,12 +447,14 @@ struct MediaCard: View {
 
     /// A new episode is easier to recognize by its show.
     private var name: String {
-        shape == .recent && item.type == "Episode" ? item.seriesName ?? item.name : item.name
+        if shape == .episode { return item.nameInSeason }
+        return shape == .recent && item.type == "Episode" ? item.seriesName ?? item.name : item.name
     }
 
     private var detailParts: [String] {
         if shape == .library { return [] }
-        if let note { return [note] }
+        if item.type == "MusicAlbum", let artists = item.artists, !artists.isEmpty { return [artists.joined(separator: ", ")] }
+        if shape == .episode { return [showsProgress ? item.remainingDuration : item.duration].compactMap { $0 } }
         if shape == .recent, item.type == "Episode" { return [item.numberedName].compactMap { $0 } }
         let duration = showsProgress ? item.remainingDuration : item.duration
         let first = shape == .wide ? item.episodeLabel : item.productionYear.map(String.init)
@@ -330,27 +468,66 @@ struct MediaCard: View {
     }
 }
 
-extension Section where Parent == Text, Content: View, Footer == EmptyView {
+extension Section where Parent == ListHeading, Content: View, Footer == EmptyView {
     /// A group in a list, with a heading that's easy to read.
     init(titled title: String, @ViewBuilder content: () -> Content) {
         self.init(content: content) {
-            Text(title).foregroundStyle(Style.detail)
+            ListHeading(title: title)
         }
     }
 }
 
-/// A short note about something that went wrong, or worked, without taking over the screen.
+/// The heading above a group in a list.
+struct ListHeading: View {
+    let title: String
+
+    var body: some View {
+        Text(title)
+            .foregroundStyle(Style.detail)
+#if os(tvOS)
+            .font(.callout)
+            .padding(.top, Style.groupSpacing)
+            .padding(.bottom, Style.tightSpacing * 2)
+#endif
+    }
+}
+
+/// How far someone got, along the bottom of a picture.
+struct WatchedBar: View {
+    let item: JellyfinItem
+
+    var body: some View {
+        GeometryReader { geometry in
+            Capsule()
+                .fill(.white.opacity(0.35))
+                .overlay(alignment: .leading) {
+                    Capsule()
+                        .fill(.white)
+                        .frame(width: geometry.size.width * progress)
+                }
+        }
+        .frame(height: Style.tightSpacing)
+        // Keeps it visible over a bright picture.
+        .shadow(color: .black.opacity(0.6), radius: 3)
+        .accessibilityHidden(true)
+    }
+
+    private var progress: CGFloat {
+        CGFloat(min(max(item.userData?.playedPercentage ?? 0, 0), 100) / 100)
+    }
+}
+
+/// A short note about something that went wrong, without taking over the screen.
 struct MessageLabel: View {
     let message: String
-    var isError = true
 
     var body: some View {
         Label {
             Text(message)
                 .fixedSize(horizontal: false, vertical: true)
         } icon: {
-            Image(systemName: isError ? "exclamationmark.circle.fill" : "checkmark.circle.fill")
-                .foregroundStyle(isError ? .red : .green)
+            Image(systemName: "exclamationmark.circle.fill")
+                .foregroundStyle(.red)
         }
         .font(.subheadline)
     }
@@ -379,10 +556,61 @@ private struct ProfileButton: ViewModifier {
 }
 #endif
 
+#if os(iOS)
+private struct ReadableRows: ViewModifier {
+    @State private var width: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            // The system's own margins are right for anything narrower.
+            .contentMargins(.horizontal, width > Style.listWidth ? (width - Style.listWidth) / 2 : nil, for: .scrollContent)
+    }
+}
+#endif
+
 #if os(tvOS)
+/// The system's own title is too faint to read on Apple TV, and stays in place while covers move past it.
+private struct TVScreenTitle<Button: View>: ViewModifier {
+    let title: String
+    let showsButton: Bool
+    let button: Button
+    @State private var isScrolled = false
+
+    func body(content: Content) -> some View {
+        trackingScroll(content)
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    Text(title)
+                        .font(.title3.bold())
+                        .accessibilityAddTraits(.isHeader)
+                        .opacity(isScrolled ? 0 : 1)
+                }
+                // The system ignores how see-through a button up here is, so it goes away instead.
+                if showsButton, !isScrolled {
+                    ToolbarItem(placement: .primaryAction) { button }
+                }
+            }
+            .animation(.default, value: isScrolled)
+    }
+
+    @ViewBuilder
+    private func trackingScroll(_ content: Content) -> some View {
+        if #available(tvOS 18.0, *) {
+            content.onScrollGeometryChange(for: Bool.self) { geometry in
+                geometry.contentOffset.y + geometry.contentInsets.top > Style.sectionSpacing
+            } action: { _, isScrolled in
+                self.isScrolled = isScrolled
+            }
+        } else {
+            content
+        }
+    }
+}
+
 private struct RowLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: Style.spacing) {
+        HStack(spacing: Style.rowSpacing) {
             configuration.icon
                 .foregroundStyle(.primary)
                 .frame(width: Style.thumbnailSize)
@@ -392,71 +620,202 @@ private struct RowLabelStyle: LabelStyle {
 }
 #endif
 
+extension Optional where Wrapped == ButtonRole {
+    /// Removes something from a row in a list. Red is too faint on Apple TV's white highlighted row.
+    static var removalRow: ButtonRole? {
+#if os(tvOS)
+        nil
+#else
+        .destructive
+#endif
+    }
+}
+
+/// Shows a popup while there's a value for it.
+@MainActor
+func isPresent<Value>(_ value: Binding<Value?>) -> Binding<Bool> {
+    Binding(get: { value.wrappedValue != nil }, set: { if !$0 { value.wrappedValue = nil } })
+}
+
 extension View {
-    /// The name at the top of a main screen, with the Profile button. Apple TV shows both in the tab bar.
+    /// Something to choose or read before going back to this screen. Apple TV would squeeze a sheet into a small box,
+    /// so it uses the whole screen there.
+    func popup(
+        isPresented: Binding<Bool>,
+        onDismiss: (() -> Void)? = nil,
+        @ViewBuilder content: @escaping () -> some View
+    ) -> some View {
+#if os(tvOS)
+        fullScreenCover(isPresented: isPresented, onDismiss: onDismiss) {
+            content().opaqueScreen()
+        }
+#else
+        sheet(isPresented: isPresented, onDismiss: onDismiss, content: content)
+#endif
+    }
+
+    /// Apple TV would otherwise show the screen behind through this one.
+    @ViewBuilder
+    func opaqueScreen() -> some View {
+#if os(tvOS)
+        presentationBackground(.ultraThickMaterial)
+#else
+        self
+#endif
+    }
+
+    func popup<Item: Identifiable>(item: Binding<Item?>, @ViewBuilder content: @escaping (Item) -> some View) -> some View {
+#if os(tvOS)
+        fullScreenCover(item: item) {
+            content($0).opaqueScreen()
+        }
+#else
+        sheet(item: item, content: content)
+#endif
+    }
+
+    /// Names a main screen for its Back button and VoiceOver, and adds the Profile button. The tab bar already
+    /// shows the name, so it isn't repeated at the top.
     @ViewBuilder
     func mainTitle(_ title: String) -> some View {
 #if os(tvOS)
         toolbar(.hidden, for: .navigationBar)
 #else
         navigationTitle(title)
-            .toolbarTitleDisplayMode(.inlineLarge)
+            .toolbarTitleDisplayMode(.inline)
+            .hidesTitle()
             .modifier(ProfileButton())
 #endif
     }
 
-    /// The color of buttons and icons. Apple TV turns a highlighted button this color,
-    /// and only white keeps its name easy to read from the sofa.
-    func appTint() -> some View {
-#if os(tvOS)
-        tint(.white)
-#else
-        tint(Style.accent)
-#endif
+#if os(iOS)
+    /// Hides a title that the screen already makes obvious. Back buttons and VoiceOver still use it.
+    @ViewBuilder
+    func hidesTitle() -> some View {
+        if #available(iOS 18.0, *) {
+            toolbar(removing: .title)
+        } else {
+            toolbar {
+                ToolbarItem(placement: .principal) {
+                    Color.clear.accessibilityHidden(true)
+                }
+            }
+        }
     }
+#endif
 
-    /// Lines up the icons and names in a list. Apple TV otherwise lets wide icons touch the name,
-    /// and hides white icons on the highlighted row.
+#if os(iOS)
+    /// Otherwise a sheet's Done button hides while someone searches.
+    @ViewBuilder
+    func keepsToolbarWhileSearching() -> some View {
+        if #available(iOS 17.1, *) {
+            searchPresentationToolbarBehavior(.avoidHidingContent)
+        } else {
+            self
+        }
+    }
+#endif
+
+    /// Lines up the icons and names in a list, and keeps its rows a comfortable width. Apple TV otherwise lets
+    /// wide icons touch the name and hides white icons on the highlighted row.
     @ViewBuilder
     func alignedRows() -> some View {
 #if os(tvOS)
         labelStyle(RowLabelStyle())
+            // Keeps the highlighted first row clear of the screen's title.
+            .contentMargins(.top, Style.groupSpacing, for: .scrollContent)
+            .frame(maxWidth: Style.listWidth)
+            .frame(maxWidth: .infinity)
 #else
-        self
+        contentMargins(.top, Style.spacing, for: .scrollContent)
+            .listSectionSpacing(Style.groupSpacing)
+            .modifier(ReadableRows())
 #endif
     }
 
     /// The name at the top of any other screen.
     func screenTitle(_ title: String) -> some View {
+        screenTitle(title, showsButton: false) { EmptyView() }
+    }
+
+    /// The name at the top of any other screen, with a button beside it.
+    func screenTitle(
+        _ title: String,
+        showsButton: Bool = true,
+        @ViewBuilder button: () -> some View
+    ) -> some View {
 #if os(tvOS)
-        // The system's own title is too faint to read on Apple TV.
-        toolbar {
-            ToolbarItem(placement: .principal) {
-                Text(title)
-                    .font(.title3.bold())
-                    .accessibilityAddTraits(.isHeader)
-            }
-        }
+        modifier(TVScreenTitle(title: title, showsButton: showsButton, button: button()))
 #else
         navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                if showsButton {
+                    ToolbarItem(placement: .primaryAction, content: button)
+                }
+            }
 #endif
     }
 
-    /// A button around a card. Apple TV adds its own highlight to the picture.
+    /// A sheet that starts at half height. The system would let the screen behind show through it.
     @ViewBuilder
-    func cardButton() -> some View {
+    func shortSheet() -> some View {
+#if os(iOS)
+        presentationDetents([.medium, .large])
+            .presentationBackground(Color(.systemGroupedBackground))
+#else
+        self
+#endif
+    }
+
+    /// A button around a card. Apple TV adds its own highlight, in the shape of the picture.
+    @ViewBuilder
+    func cardButton(isRound: Bool = false) -> some View {
 #if os(tvOS)
         buttonStyle(.borderless)
+            .buttonBorderShape(isRound ? .circle : .roundedRectangle(radius: Style.cornerRadius))
 #else
         buttonStyle(.plain)
 #endif
     }
 
-    /// The main action on a screen.
+    /// The main action on a screen. Apple TV highlights it in white, like every other button there.
+    @ViewBuilder
     func prominentButton() -> some View {
+#if os(tvOS)
+        // Pure white when highlighted, instead of the system's gray.
+        buttonStyle(.bordered)
+            .tint(.white)
+#else
         buttonStyle(.borderedProminent)
-            .tint(Style.accentFill)
+            .tint(Style.accent)
+            .foregroundStyle(Style.onAccent)
+#endif
+    }
+
+    /// Any other action. It stays gray, so the main one stands out.
+    @ViewBuilder
+    func quietButton() -> some View {
+#if os(tvOS)
+        // Pure white when highlighted, instead of the system's gray.
+        buttonStyle(.bordered)
+            .tint(.white)
+#else
+        buttonStyle(.bordered)
+            .tint(.gray)
+            .foregroundStyle(.primary)
+#endif
+    }
+
+    /// Screens on Apple TV that sit on a picture are always dark, like the picture.
+    @ViewBuilder
+    func overScene<Scene: View>(@ViewBuilder _ scene: () -> Scene) -> some View {
+#if os(tvOS)
+        background { scene() }
+            .environment(\.colorScheme, .dark)
+#else
+        self
+#endif
     }
 
     /// A box to type in, as tall as the buttons around it.
@@ -475,6 +834,12 @@ extension View {
 #else
         self
 #endif
+    }
+
+    /// Keeps a message in the middle of the screen from becoming one very long line.
+    func centeredMessage() -> some View {
+        frame(maxWidth: Style.readableWidth)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     /// The label of a full-size button.

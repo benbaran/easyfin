@@ -481,6 +481,7 @@ struct JellyfinClientTests {
         #expect(try await client.itemPage(searchTerm: "matrix").items.map(\.name) == ["Movie"])
         let resumeItem = try #require(await client.resumeItems().first)
         #expect(resumeItem.episodeLabel == "Show · S2 E5")
+        #expect(resumeItem.nameInSeason == "5. \(resumeItem.name)")
         #expect(resumeItem.remainingDuration == "5m left")
         let nextUpItem = try #require(await client.nextUpItems().first)
         #expect(nextUpItem.episodeLabel == "Show · S2 E6")
@@ -584,6 +585,91 @@ struct JellyfinClientTests {
         #expect(scene?.hasSuffix("/Items/id/Images/Backdrop") == true)
         let mainPicture = try await path(#""ImageTags":{"Primary":"b"},"BackdropImageTags":[]"#)
         #expect(mainPicture?.hasSuffix("/Items/id/Images/Primary") == true)
+    }
+
+    @Test
+    func episodesBorrowTheirShowsSceneAndLogo() async throws {
+        URLProtocolStub.handler = { response(to: $0, json: $0.url?.path ?? "") }
+        defer { URLProtocolStub.handler = nil }
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+        func item(_ details: String) throws -> JellyfinItem {
+            try JSONDecoder().decode(
+                JellyfinItem.self,
+                from: Data(#"{"Id":"id","Name":"Name","Type":"Episode",\#(details)}"#.utf8)
+            )
+        }
+        func path(_ data: Data?) -> String { data.flatMap { String(bytes: $0, encoding: .utf8) } ?? "" }
+
+        let episode = try item(
+            #""ImageTags":{"Primary":"a"},"ParentBackdropItemId":"show","ParentBackdropImageTags":["b"],"#
+                + #""ParentLogoItemId":"show","ParentLogoImageTag":"c""#
+        )
+        #expect(path(try await client.artworkData(for: episode, type: "Backdrop")).hasSuffix("/Items/show/Images/Backdrop"))
+        #expect(path(try await client.logoData(for: episode)).hasSuffix("/Items/show/Images/Logo"))
+        let movie = try item(#""ImageTags":{"Logo":"a","Thumb":"b"},"BackdropImageTags":["c"]"#)
+        #expect(path(try await client.artworkData(for: movie, type: "Backdrop")).hasSuffix("/Items/id/Images/Backdrop"))
+        #expect(path(try await client.logoData(for: movie)).hasSuffix("/Items/id/Images/Logo"))
+        // The logo of a title without one is its name, so nothing is requested.
+        #expect(try await client.logoData(for: playbackItem()) == nil)
+    }
+
+    @Test
+    func genresFromEveryLibraryOpenMoviesAndShows() async throws {
+        URLProtocolStub.handler = { request in
+            let query = request.url?.query() ?? ""
+            #expect(query.contains("includeItemTypes=Movie,Series"))
+            if request.url?.path == "/Items" {
+                #expect(query.contains("recursive=true"))
+                #expect(query.contains("genres=Adventure"))
+            }
+            return response(to: request, json: #"{"Items":[{"Id":"a","Name":"Adventure"}],"TotalRecordCount":1}"#)
+        }
+        defer { URLProtocolStub.handler = nil }
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+        #expect(try await client.genres() == ["Adventure"])
+        #expect(try await client.itemPage(filters: LibraryFilters(genre: "Adventure")).items.count == 1)
+    }
+
+    @Test
+    func aShowPlaysTheNextEpisodeOrElseItsFirst() async throws {
+        func item(_ id: String, _ type: String, index: Int? = nil) -> JellyfinItem {
+            JellyfinItem(
+                id: id, name: id, type: type, overview: nil, productionYear: nil, indexNumber: index,
+                runTimeTicks: nil, imageTags: nil, backdropImageTags: nil, userData: nil
+            )
+        }
+        let show = item("show", "Series")
+        let seasons = [item("specials", "Season", index: 0), item("one", "Season", index: 1)]
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+        defer { URLProtocolStub.handler = nil }
+
+        URLProtocolStub.handler = { request in
+            #expect(request.url?.query()?.contains("seriesId=show") == true)
+            return response(to: request, json: #"{"Items":[{"Id":"next","Name":"Next"}],"TotalRecordCount":1}"#)
+        }
+        #expect(try await client.episodeToPlay(in: show, seasons: seasons)?.id == "next")
+
+        URLProtocolStub.handler = { request in
+            guard request.url?.path == "/Shows/show/Episodes" else {
+                return response(to: request, json: #"{"Items":[],"TotalRecordCount":0}"#)
+            }
+            #expect(request.url?.query()?.contains("seasonId=one") == true)
+            return response(to: request, json: #"{"Items":[{"Id":"first","Name":"First"}],"TotalRecordCount":1}"#)
+        }
+        #expect(try await client.episodeToPlay(in: show, seasons: seasons)?.id == "first")
+        #expect(try await client.episodeToPlay(in: show, seasons: []) == nil)
+    }
+
+    @Test
+    func loadsAProfilesPicture() async throws {
+        URLProtocolStub.handler = { request in
+            #expect(request.url?.path == "/UserImage")
+            #expect(request.url?.query()?.contains("userId=") == true)
+            return response(to: request, json: "picture")
+        }
+        defer { URLProtocolStub.handler = nil }
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+        #expect(try await client.profilePictureData() == Data("picture".utf8))
     }
 
     @Test

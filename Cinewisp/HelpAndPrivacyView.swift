@@ -34,18 +34,57 @@ struct HelpAndPrivacyButton: View {
                 .tapTarget()
         }
         .accessibilityIdentifier("helpAndPrivacyButton")
-        .sheet(isPresented: $isPresented) {
+        .popup(isPresented: $isPresented) {
             HelpAndPrivacyView()
         }
     }
 }
 
-private struct HelpAndPrivacyView: View {
-    @Environment(\.dismiss) private var dismiss
 #if os(iOS)
+/// The two pages, each opening in the browser. They belong in a list.
+struct HelpAndPrivacyLinks: View {
+    var body: some View {
+        ForEach(HelpResource.allCases, id: \.self) { resource in
+            HelpLink(resource: resource)
+        }
+    }
+}
+
+private struct HelpLink: View {
     @Environment(\.openURL) private var openURL
     @State private var showingOpenError = false
-#else
+    let resource: HelpResource
+
+    var body: some View {
+        Button {
+            guard let url = URL(string: resource.address) else {
+                showingOpenError = true
+                return
+            }
+            openURL(url) { accepted in
+                if !accepted {
+                    showingOpenError = true
+                }
+            }
+        } label: {
+            Label(
+                resource.title,
+                systemImage: resource == .support ? "questionmark.circle" : "hand.raised"
+            )
+        }
+        .accessibilityIdentifier("helpLink-\(resource)")
+        .alert("Couldn't open the page", isPresented: $showingOpenError) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Please check your connection and try again.")
+        }
+    }
+}
+#endif
+
+private struct HelpAndPrivacyView: View {
+    @Environment(\.dismiss) private var dismiss
+#if os(tvOS)
     @State private var showingDetails = false
 #endif
 
@@ -53,34 +92,18 @@ private struct HelpAndPrivacyView: View {
 #if os(iOS)
         NavigationStack {
             List {
-                Section {
-                    ForEach(HelpResource.allCases, id: \.self) { resource in
-                        resourceButton(resource)
-                    }
-                } header: {
-                    Text("Find answers or learn how \(ClientIdentity.applicationName) handles your information.")
-                        .textCase(nil)
-                }
+                HelpAndPrivacyLinks()
             }
             .alignedRows()
             .screenTitle("Help & Privacy")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button {
-                        dismiss()
-                    } label: {
-                        Image(systemName: "xmark")
-                    }
-                    .accessibilityLabel("Close Help & Privacy")
-                    .accessibilityIdentifier("helpDoneButton")
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                        .accessibilityIdentifier("helpDoneButton")
                 }
             }
         }
-        .alert("Couldn't open the page", isPresented: $showingOpenError) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("Please check your connection and try again.")
-        }
+        .shortSheet()
 #else
         ScrollView {
             VStack(spacing: Style.sectionSpacing) {
@@ -119,29 +142,6 @@ private struct HelpAndPrivacyView: View {
         }
 #endif
     }
-
-#if os(iOS)
-    private func resourceButton(_ resource: HelpResource) -> some View {
-        Button {
-            guard let url = URL(string: resource.address) else {
-                showingOpenError = true
-                return
-            }
-            openURL(url) { accepted in
-                if !accepted {
-                    showingOpenError = true
-                }
-            }
-        } label: {
-            Label(
-                resource.title,
-                systemImage: resource == .support ? "questionmark.circle" : "hand.raised"
-            )
-            .frame(minHeight: Style.iconButtonSize)
-        }
-        .accessibilityIdentifier("helpLink-\(resource)")
-    }
-#endif
 
 #if os(tvOS)
     private func code(for resource: HelpResource) -> some View {

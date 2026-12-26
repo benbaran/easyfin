@@ -2,7 +2,7 @@ import SwiftUI
 
 struct BrowseView: View {
     @Environment(AppState.self) private var appState
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @State private var genres: [String] = []
 #if os(tvOS)
     @FocusState private var focusedLibraryID: String?
 #endif
@@ -26,16 +26,7 @@ struct BrowseView: View {
                 } else {
                     ScrollView {
                         VStack(alignment: .leading, spacing: Style.sectionSpacing) {
-                            NavigationLink {
-                                MusicHomeView()
-                            } label: {
-                                Label("Music", systemImage: "music.note")
-                                    .actionLabel()
-                            }
-                            .buttonStyle(.bordered)
-                            .accessibilityIdentifier("browse-music")
-
-                            LazyVGrid(columns: Style.libraryGrid(isLargeText: dynamicTypeSize.isAccessibilitySize), spacing: Style.sectionSpacing) {
+                            CardColumns(width: Style.libraryWidth) {
                                 ForEach(appState.home.libraries) { library in
                                     NavigationLink(value: library) {
                                         MediaCard(item: library, client: appState.client, shape: .library, fillsWidth: true)
@@ -46,12 +37,16 @@ struct BrowseView: View {
                                     .focused($focusedLibraryID, equals: library.id)
 #endif
                                 }
-#if os(tvOS)
-                                .focusSection()
-#endif
                             }
+#if os(tvOS)
+                            .focusSection()
+                            // Otherwise the remote enters at whichever library is closest.
+                            .defaultFocus($focusedLibraryID, appState.home.libraries.first?.id, priority: .userInitiated)
+#endif
+                            genreChoices
                         }
-                        .padding()
+                        .padding(.horizontal, Style.margin)
+                        .padding(.vertical)
                     }
                 }
             }
@@ -64,7 +59,43 @@ struct BrowseView: View {
                 if appState.home.libraries.isEmpty {
                     await appState.home.loadLibraries()
                 }
+                await loadGenres()
             }
+        }
+    }
+
+    @ViewBuilder
+    private var genreChoices: some View {
+        if !genres.isEmpty {
+            VStack(alignment: .leading, spacing: Style.headingSpacing) {
+                SectionTitle("Genres")
+                CardColumns(width: Style.libraryWidth, spacing: Style.cardSpacing) {
+                    ForEach(genres, id: \.self) { genre in
+                        NavigationLink {
+                            ItemListView(title: genre, initialFilters: LibraryFilters(genre: genre))
+                        } label: {
+                            Text(genre)
+                                .font(.headline)
+                                .lineLimit(2)
+                                .frame(maxWidth: .infinity, minHeight: Style.buttonHeight)
+                        }
+                        .quietButton()
+                        .accessibilityIdentifier("genre-\(genre)")
+                    }
+                }
+            }
+#if os(tvOS)
+            .focusSection()
+#endif
+        }
+    }
+
+    /// Genres are a shortcut, so the screen works the same without them.
+    private func loadGenres() async {
+        if let samples = AppState.samples {
+            genres = samples.filterOptions.genres
+        } else if let found = try? await appState.client?.genres() {
+            genres = found
         }
     }
 }
@@ -75,7 +106,7 @@ enum MusicCategory {
     case songs(albumID: String?)
 }
 
-private struct MusicHomeView: View {
+struct MusicHomeView: View {
     var body: some View {
         List {
             NavigationLink {
@@ -123,38 +154,10 @@ struct MusicListView: View {
                     systemImage: "music.note",
                     description: Text("Add music to your library and try again.")
                 )
+            } else if case .songs = category {
+                songs
             } else {
-                List {
-                    if case .songs = category {
-                        Button {
-                            playAll()
-                        } label: {
-                            if isPreparingQueue {
-                                ProgressView("Getting your songs ready…")
-                            } else {
-                                Label("Play All", systemImage: "play.fill")
-                            }
-                        }
-                        .disabled(isPreparingQueue)
-                        .accessibilityIdentifier("music-play-all")
-                        if pager.items.count > 1 {
-                            Button {
-                                playAll(isShuffled: true)
-                            } label: {
-                                Label("Shuffle", systemImage: "shuffle")
-                            }
-                            .disabled(isPreparingQueue)
-                            .accessibilityIdentifier("music-shuffle-all")
-                        }
-                    }
-                    ForEach(pager.items) { item in
-                        musicRow(item)
-                            .itemMenu(item)
-                            .loadsMore(from: pager, after: item, appState: appState)
-                    }
-                    PageFooter(pager: pager)
-                }
-                .alignedRows()
+                covers
             }
         }
         .updates(pager, from: appState.actions)
@@ -162,39 +165,85 @@ struct MusicListView: View {
         .task { await load() }
     }
 
-    @ViewBuilder
-    private func musicRow(_ item: JellyfinItem) -> some View {
-        switch category {
-        case .artists:
-            NavigationLink {
-                MusicListView(title: item.name, category: .albums(artistID: item.id))
-            } label: {
-                musicLabel(item)
+    private var songs: some View {
+        List {
+            Section {
+                Button {
+                    playAll()
+                } label: {
+                    if isPreparingQueue {
+                        ProgressView("Getting your songs ready…")
+                    } else {
+                        Label("Play All", systemImage: "play.fill")
+                    }
+                }
+                .disabled(isPreparingQueue)
+                .accessibilityIdentifier("music-play-all")
+                if pager.items.count > 1 {
+                    Button {
+                        playAll(isShuffled: true)
+                    } label: {
+                        Label("Shuffle", systemImage: "shuffle")
+                    }
+                    .disabled(isPreparingQueue)
+                    .accessibilityIdentifier("music-shuffle-all")
+                }
             }
-            .accessibilityIdentifier("music-artist-\(item.id)")
-        case .albums:
-            NavigationLink {
-                MusicListView(title: item.name, category: .songs(albumID: item.id))
-            } label: {
-                musicLabel(item)
+            Section {
+                ForEach(pager.items) { item in
+                    Button {
+                        play(item)
+                    } label: {
+                        songLabel(item)
+                    }
+                    .accessibilityIdentifier("music-song-\(item.id)")
+                    .itemMenu(item)
+                    .loadsMore(from: pager, after: item, appState: appState)
+                }
+                PageFooter(pager: pager)
             }
-            .accessibilityIdentifier("music-album-\(item.id)")
-        case .songs:
-            Button {
-                play(item)
-            } label: {
-                musicLabel(item)
+        }
+        .alignedRows()
+    }
+
+    /// Artists and albums are easier to recognize by their pictures.
+    private var covers: some View {
+        ScrollView {
+            CardColumns {
+                ForEach(pager.items) { item in
+                    NavigationLink {
+                        if case .artists = category {
+                            MusicListView(title: item.name, category: .albums(artistID: item.id))
+                        } else {
+                            MusicListView(title: item.name, category: .songs(albumID: item.id))
+                        }
+                    } label: {
+                        MediaCard(item: item, client: appState.client, fillsWidth: true)
+                    }
+                    .cardButton(isRound: isArtists)
+                    .accessibilityIdentifier("\(isArtists ? "music-artist" : "music-album")-\(item.id)")
+                    .itemMenu(item)
+                    .loadsMore(from: pager, after: item, appState: appState)
+                }
             }
-            .accessibilityIdentifier("music-song-\(item.id)")
+            .padding(.horizontal, Style.margin)
+            .padding(.top, Style.topSpacing)
+            .padding(.bottom)
+            PageFooter(pager: pager)
         }
     }
 
-    private func musicLabel(_ item: JellyfinItem) -> some View {
-        HStack(spacing: Style.spacing) {
+    private var isArtists: Bool {
+        if case .artists = category { return true }
+        return false
+    }
+
+    private func songLabel(_ item: JellyfinItem) -> some View {
+        HStack(spacing: Style.rowSpacing) {
             AuthenticatedArtworkImage(client: appState.client, item: item, maxWidth: 200)
                 .frame(width: Style.thumbnailSize, height: Style.thumbnailSize)
                 .background(Style.artworkBackground)
-                .clipShape(artworkShape)
+                .clipShape(RoundedRectangle(cornerRadius: Style.cornerRadius))
                 .accessibilityHidden(true)
             VStack(alignment: .leading) {
                 Text(item.name)
@@ -207,13 +256,6 @@ struct MusicListView: View {
             }
         }
         .accessibilityElement(children: .combine)
-    }
-
-    private var artworkShape: AnyShape {
-        if case .artists = category {
-            return AnyShape(Circle())
-        }
-        return AnyShape(RoundedRectangle(cornerRadius: Style.cornerRadius))
     }
 
     private func play(_ item: JellyfinItem) {
@@ -269,7 +311,7 @@ struct MyListsView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section(titled: "Favorites and Collections") {
+                Section {
                     NavigationLink {
                         ItemListView(
                             title: "Favorites",
@@ -321,11 +363,7 @@ struct MyListsView: View {
 #if os(tvOS)
             .defaultFocus($isNewPlaylistFocused, true)
 #endif
-            .sheet(isPresented: $isCreatingPlaylist) {
-                PlaylistNameView(title: "New Playlist", buttonTitle: "Create") { name in
-                    try await appState.playlists.create(named: name)
-                }
-            }
+            .newPlaylistPrompt(isPresented: $isCreatingPlaylist, playlists: appState.playlists)
             .task {
                 if appState.playlists.all.isEmpty {
                     await appState.home.loadPlaylists()
@@ -372,6 +410,7 @@ struct EmptyLibraryView: View {
                 .prominentButton()
                 .accessibilityIdentifier("empty-library-retry")
         }
+        .centeredMessage()
     }
 }
 
@@ -397,7 +436,7 @@ struct HomeNoticeView: View {
             }
             Spacer(minLength: 0)
             Button("Try Again", action: retry)
-                .buttonStyle(.bordered)
+                .quietButton()
                 .accessibilityIdentifier("home-notice-retry")
         }
         .padding()
@@ -421,5 +460,6 @@ struct PrimaryErrorView: View {
             Button("Try Again", action: retry)
                 .prominentButton()
         }
+        .centeredMessage()
     }
 }

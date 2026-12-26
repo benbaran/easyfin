@@ -45,7 +45,7 @@ final class PlaybackUITests: UITestCase {
         let browse = app.tabBars.buttons["Browse"]
         XCTAssertTrue(browse.appears(within: 10))
         browse.tap()
-        app.buttons["browse-music"].tap()
+        app.buttons["browse-library-demo-music-library"].tap()
         app.buttons["music-artists"].tap()
         let artist = app.buttons["music-artist-demo-artist"]
         XCTAssertTrue(artist.appears(within: 5))
@@ -94,7 +94,7 @@ final class PlaybackUITests: UITestCase {
         let movie = app.buttons["continue-watching-demo-movie"]
         XCTAssertTrue(movie.appears(within: 10))
         // The mini player can cover the middle of the card with large text.
-        movie.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
+        movie.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap()
         XCTAssertTrue(app.staticTexts["Demo playback"].appears(within: 10))
         XCTAssertFalse(app.staticTexts["This video couldn't start"].exists)
     }

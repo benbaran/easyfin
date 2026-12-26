@@ -92,7 +92,7 @@ private final class PlayerLayerView: UIView {
 struct AirPlayButton: UIViewRepresentable {
     func makeUIView(context: Context) -> AVRoutePickerView {
         let view = AVRoutePickerView()
-        view.activeTintColor = UIColor(Style.accent)
+        view.activeTintColor = .white
         view.tintColor = .white
         view.prioritizesVideoDevices = true
         return view

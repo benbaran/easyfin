@@ -8,9 +8,14 @@ struct ContentView: View {
         Group {
             if appState.account.session == nil {
                 SignInView()
+            } else if appState.account.isChoosingProfile {
+                ProfileChooserView()
             } else {
                 authenticatedView
             }
+        }
+        .onOpenURL { url in
+            Task { await appState.open(url) }
         }
         .onChange(of: scenePhase) { previous, phase in
             guard phase == .active, previous != .active else { return }
@@ -62,9 +67,6 @@ struct ContentView: View {
 #endif
         }
         .systemMiniPlayer(for: appState)
-        .onOpenURL { url in
-            Task { await appState.open(url) }
-        }
         .itemActionPrompts(for: appState.actions)
         .fullScreenCover(isPresented: Binding(
             get: { appState.isPlayerPresented },
@@ -83,14 +85,16 @@ struct CinewispItemDestination: View {
     var body: some View {
         if item.isPlaylist {
             PlaylistView(playlist: item)
-        } else if item.isPlayable {
+        } else if item.hasDetails {
             ItemDetailView(item: item)
+        } else if item.collectionType == "music" {
+            MusicHomeView()
         } else if item.type == "MusicArtist" {
             MusicListView(title: item.name, category: .albums(artistID: item.id))
         } else if item.type == "MusicAlbum" {
             MusicListView(title: item.name, category: .songs(albumID: item.id))
         } else {
-            ItemListView(title: item.name, parentID: item.id)
+            ItemListView(title: item.name, parentID: item.id, isSeason: item.type == "Season")
         }
     }
 }
