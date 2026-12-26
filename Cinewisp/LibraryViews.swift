@@ -411,8 +411,12 @@ struct ItemListView: View {
             }
         }
         // A season is short and already in order, so it needs no filters.
-        .screenTitle(title, showsButton: !isSeason) {
-            filterMenu
+        .screenTitle(title, showsButton: showsButton) {
+            if isSeason {
+                seasonDownloadButton
+            } else {
+                filterMenu
+            }
         }
         .task {
             if initialFilters == .defaults {
@@ -426,6 +430,29 @@ struct ItemListView: View {
         .updates(pager, from: appState.actions)
         .cinewispNavigationDestination()
     }
+
+#if os(iOS)
+    private var showsButton: Bool { !isSeason || !remainingDownloads.isEmpty }
+
+    private var remainingDownloads: [JellyfinItem] {
+        pager.items.filter { $0.isDownloadable && appState.downloads.record(for: $0.id) == nil }
+    }
+
+    private var seasonDownloadButton: some View {
+        Button {
+            Task {
+                await pager.loadAll(appState: appState)
+                await appState.downloads.add(remainingDownloads)
+            }
+        } label: {
+            Label("Download Season", systemImage: "arrow.down.circle")
+        }
+        .accessibilityIdentifier("download-season")
+    }
+#else
+    private var showsButton: Bool { !isSeason }
+    private var seasonDownloadButton: some View { EmptyView() }
+#endif
 
     private func load(reset: Bool = false) async {
         let filters = filters

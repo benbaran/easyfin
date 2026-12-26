@@ -191,10 +191,11 @@ Apple TV's remote-friendly controls rather than copying iPhone toolbar layouts.
 
 ## Phase 6: Offline and large-library support
 
-- [ ] Add explicit offline download controls and storage limits.
-- [ ] Add background transfers, progress, cancellation, retry, and cleanup.
+- [x] Add explicit offline download controls, the space they use, and a stop before the device is full.
+- [x] Add background transfers, progress, pausing, retry, and cleanup.
 - [ ] Define offline-safe image and metadata caching.
-- [ ] Support offline playback authorization and resume synchronization.
+- [x] Support offline playback for the person who downloaded, and resume synchronization.
+- [ ] Check downloads on a physical iPhone: a locked screen, moving from Wi-Fi to cellular, and AirPlay with subtitles.
 - [ ] Add low-bandwidth and metered-network controls.
 - [ ] Add large-library image and response caching.
 - [ ] Add performance tests for large browsing and search responses.

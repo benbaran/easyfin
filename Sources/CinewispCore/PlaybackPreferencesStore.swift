@@ -33,6 +33,12 @@ public struct PlaybackLanguages: Codable, Equatable, Sendable {
         self.audio = audio
         self.subtitles = subtitles
     }
+
+    /// The subtitles to show for a downloaded video, or -1 for none.
+    public func subtitleIndex(in tracks: [PlaybackTrack]) -> Int {
+        guard case .language(let language) = subtitles else { return -1 }
+        return tracks.first { $0.language == language }?.index ?? -1
+    }
 }
 
 public struct PlaybackPreferences: Codable, Equatable, Sendable {

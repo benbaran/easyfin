@@ -42,12 +42,15 @@ struct PlaybackOptionsMenu: View {
             Menu("Sleep Timer") {
                 SleepTimerChoices(controller: controller)
             }
-            Menu("Video Quality") {
-                ForEach(VideoQuality.allCases) { quality in
-                    ChoiceButton(title: quality.title, isSelected: controller.videoQuality == quality) {
-                        Task { await controller.updateVideoQuality(quality) }
+            // A download is already here as it is.
+            if !controller.isLocal {
+                Menu("Video Quality") {
+                    ForEach(VideoQuality.allCases) { quality in
+                        ChoiceButton(title: quality.title, isSelected: controller.videoQuality == quality) {
+                            Task { await controller.updateVideoQuality(quality) }
+                        }
+                        .accessibilityIdentifier("video-quality-\(quality.rawValue)")
                     }
-                    .accessibilityIdentifier("video-quality-\(quality.rawValue)")
                 }
             }
         } label: {

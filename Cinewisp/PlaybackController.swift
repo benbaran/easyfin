@@ -77,6 +77,13 @@ final class PlaybackController {
     private let remoteControls = PlaybackRemoteControls()
     private let preferencesStore: PlaybackPreferencesStore
     private let copyStore: VideoCopyStore
+    private weak var localVideos: (any LocalVideos)?
+    /// Whether the video plays from this device.
+    private(set) var isLocal = false
+    /// What people say in a downloaded video. The system shows the subtitles of all others.
+    private(set) var subtitleText: String?
+    private var subtitleCues: SubtitleCues?
+    private var subtitleObserver: Any?
     private let presentableMessage: @MainActor (Error) -> String?
     /// Tests use a shorter one.
     private let minute: Duration
@@ -95,6 +102,7 @@ final class PlaybackController {
         isShuffled: Bool = false,
         preferencesStore: PlaybackPreferencesStore = PlaybackPreferencesStore(),
         copyStore: VideoCopyStore = VideoCopyStore(),
+        localVideos: (any LocalVideos)? = nil,
         minute: Duration = .seconds(60),
         patience: Duration = .seconds(45),
         subtitleCheckPause: Duration = .seconds(1),
@@ -104,6 +112,7 @@ final class PlaybackController {
         self.client = client
         self.preferencesStore = preferencesStore
         self.copyStore = copyStore
+        self.localVideos = localVideos
         self.presentableMessage = presentableMessage
         self.minute = minute
         self.patience = patience
@@ -230,6 +239,7 @@ final class PlaybackController {
             if !isMusic {
                 loadPlaybackContext(for: item.id)
                 checkSubtitlePermission()
+                Task { await showLocalSubtitles(for: plan) }
             }
             startRemoteControls(for: nextPlayer)
             loadNextEpisode(for: plan.itemID)
@@ -250,6 +260,20 @@ final class PlaybackController {
         mediaSourceID: String?
     ) async throws -> PlaybackPlan {
         let preferences = preferencesStore.load()
+        let local = localVideos?.video(for: item)
+        isLocal = local != nil
+        if let local {
+            return PlaybackPlan(
+                itemID: item.id,
+                url: local.url,
+                mediaSourceID: local.mediaSourceID,
+                playSessionID: nil,
+                playMethod: "DirectPlay",
+                startTimeTicks: startTimeTicks ?? item.userData?.playbackPositionTicks ?? 0,
+                subtitleTracks: local.subtitles,
+                selectedSubtitleIndex: subtitleStreamIndex ?? preferences.languages.subtitleIndex(in: local.subtitles)
+            )
+        }
         return try await client.playbackPlan(
             for: item,
             startTimeTicks: startTimeTicks,
@@ -354,7 +378,8 @@ final class PlaybackController {
         if !isMusic {
             // The viewer's choices in this app decide the tracks, not the device language.
             player.appliesMediaSelectionCriteriaAutomatically = false
-            Task { await selectSubtitles(for: plan, in: asset, playerItem: playerItem) }
+            let showsOwnSubtitles = isLocal
+            Task { await selectSubtitles(for: plan, in: asset, playerItem: playerItem, areShownByApp: showsOwnSubtitles) }
         }
         if plan.startTimeTicks > 0 {
             move(player, to: Double(plan.startTimeTicks) / 10_000_000)
@@ -377,11 +402,12 @@ final class PlaybackController {
     private func selectSubtitles(
         for plan: PlaybackPlan,
         in asset: AVURLAsset,
-        playerItem: AVPlayerItem
+        playerItem: AVPlayerItem,
+        areShownByApp: Bool
     ) async {
         // Playback should continue without subtitles if the list can't be read.
         guard let group = try? await asset.loadMediaSelectionGroup(for: .legible) else { return }
-        let option = (plan.selectedSubtitleIndex ?? -1) >= 0 ? group.defaultOption : nil
+        let option = !areShownByApp && (plan.selectedSubtitleIndex ?? -1) >= 0 ? group.defaultOption : nil
         playerItem.select(option, in: group)
         guard let option, playerItem === player?.currentItem else { return }
         shownSubtitles = (group, option)
@@ -404,6 +430,10 @@ final class PlaybackController {
         }
         if let samples = AppState.samples {
             playbackContext = samples.playbackContext
+            return
+        }
+        if let local = localVideos?.video(for: item) {
+            playbackContext = local.context
             return
         }
         Task {
@@ -603,6 +633,11 @@ final class PlaybackController {
             preferencesStore.update { $0.languages.subtitles = .language(language) }
         }
         subtitleDelay = 0
+        if isLocal, let playbackPlan {
+            selectedSubtitleIndex = track?.index ?? -1
+            await showLocalSubtitles(for: playbackPlan)
+            return
+        }
         await switchTracks(audioIndex: selectedAudioIndex, subtitleIndex: track?.index ?? -1)
     }
 
@@ -612,6 +647,7 @@ final class PlaybackController {
 
     /// Only text can move. Over AirPlay, the other screen gets its subtitles straight from the server.
     var canMoveSubtitles: Bool {
+        if isLocal { return subtitleCues != nil }
         guard let plan = playbackPlan, plan.needsSubtitleCorrection else { return false }
         return plan.subtitleTracks.contains { $0.index == selectedSubtitleIndex && $0.isText }
     }
@@ -619,14 +655,41 @@ final class PlaybackController {
     func updateSubtitleDelay(_ delay: Double) async {
         guard delay != subtitleDelay else { return }
         subtitleDelay = delay
+        guard !isLocal else { return }
         // Reopens the video at the same moment, because the player can't move subtitles it already has.
         await switchTracks(audioIndex: selectedAudioIndex, subtitleIndex: selectedSubtitleIndex)
+    }
+
+    /// Apple's player can't add a subtitle file to a video on this device, so the app draws the words itself.
+    private func showLocalSubtitles(for plan: PlaybackPlan) async {
+        if let subtitleObserver, let player {
+            player.removeTimeObserver(subtitleObserver)
+        }
+        subtitleObserver = nil
+        subtitleText = nil
+        subtitleCues = nil
+        guard isLocal, let index = selectedSubtitleIndex, index >= 0, let localVideos else { return }
+        let cues = await localVideos.subtitles(for: item, index: index)
+        guard plan == playbackPlan, index == selectedSubtitleIndex, let player, subtitleObserver == nil else { return }
+        subtitleCues = cues
+        subtitleObserver = player.addPeriodicTimeObserver(
+            forInterval: CMTime(seconds: 0.1, preferredTimescale: 600),
+            queue: .main
+        ) { [weak self] time in
+            Task { @MainActor in
+                guard let self else { return }
+                let text = self.subtitleCues?.text(at: time.seconds - self.subtitleDelay)
+                if text != self.subtitleText {
+                    self.subtitleText = text
+                }
+            }
+        }
     }
 
     // MARK: Finding subtitles
 
     private func checkSubtitlePermission() {
-        guard !canFindSubtitles else { return }
+        guard !canFindSubtitles, !isLocal else { return }
         Task {
             canFindSubtitles = (try? await client.canAddSubtitles()) ?? false
         }
@@ -908,7 +971,7 @@ final class PlaybackController {
         Task {
             let episode = try? await client.nextEpisode(after: item)
             guard item.id == itemID else { return }
-            nextEpisode = episode
+            nextEpisode = episode ?? localVideos?.nextEpisode(after: item)
         }
     }
 
@@ -970,19 +1033,33 @@ final class PlaybackController {
         }
         progressObserver = nil
         positionObserver = nil
+        if let subtitleObserver, let player {
+            player.removeTimeObserver(subtitleObserver)
+        }
+        subtitleObserver = nil
+        subtitleText = nil
+        subtitleCues = nil
         guard let playbackPlan else {
             player = nil
             return
         }
         let hasFailed = player?.currentItem?.status == .failed
         if AppState.samples == nil {
-            stopReport = Task { [client, startReport] in
+            let progress = isLocal && !hasFailed ? localVideos?.stopped(itemID: playbackPlan.itemID, at: Double(positionTicks) / 10_000_000) : nil
+            stopReport = Task { [client, startReport, weak localVideos] in
                 await startReport?.value
-                try? await client.reportPlaybackStopped(
-                    playbackPlan,
-                    positionTicks: positionTicks,
-                    failed: hasFailed
-                )
+                do {
+                    try await client.reportPlaybackStopped(
+                        playbackPlan,
+                        positionTicks: positionTicks,
+                        failed: hasFailed
+                    )
+                    if let progress {
+                        localVideos?.serverKnows(progress)
+                    }
+                } catch {
+                    // A download's place is sent later. For other videos, nothing can be done now.
+                }
             }
         }
         self.playbackPlan = nil

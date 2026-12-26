@@ -115,10 +115,12 @@ use standard controls and symbols, one prominent primary action, consistent acti
 
 ## Offline and resilience
 
-- [ ] Downloads with storage controls
-- [ ] Background transfer progress and retry
-- [ ] Offline playback and resume synchronization
-- [ ] Offline caching and metered-network preferences
+- [x] Downloads with storage controls (iPhone and iPad)
+- [x] Background transfer progress and retry
+- [x] Offline playback and resume synchronization
+- [x] Wait for Wi-Fi before downloading, unless someone chooses otherwise
+- [ ] Browse the library itself without a connection
+- [ ] Choose among several spoken languages in a download
 
 ## Recommended next milestone
 

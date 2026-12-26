@@ -22,6 +22,9 @@ struct VideoPlayerView: View {
     var body: some View {
         ZStack {
             video
+            if let text = controller.subtitleText {
+                DownloadedSubtitlesView(text: text, isRaised: showsControls)
+            }
             if showsControls {
                 // Keeps the white controls readable over a bright picture.
                 shade.ignoresSafeArea()
@@ -312,6 +315,30 @@ struct VideoPlayerView: View {
             }
             .accessibilityIdentifier("chapter-\(chapter.id)")
         }
+    }
+}
+
+/// What people say in a downloaded video, looking like the system's own subtitles.
+private struct DownloadedSubtitlesView: View {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    let text: String
+    /// Makes room for the timeline below.
+    let isRaised: Bool
+
+    var body: some View {
+        let isLarge = horizontalSizeClass == .regular && verticalSizeClass == .regular
+        Text(text)
+            .font(isLarge ? .title : .title3)
+            .fontWeight(.medium)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, Style.tightSpacing)
+            .padding(.vertical, Style.tightSpacing / 2)
+            .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: Style.cornerRadius))
+            .padding(.horizontal)
+            .padding(.bottom, isRaised ? Style.playerCenterClearance : Style.tightSpacing)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+            .accessibilityIdentifier("downloaded-subtitles")
     }
 }
 

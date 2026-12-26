@@ -25,11 +25,13 @@ final class StubServer: @unchecked Sendable {
 
     var requestedPaths: [String] { Self.lock.withLock { recordedPaths } }
 
-    var urlSession: URLSession {
+    var urlSession: URLSession { URLSession(configuration: configuration) }
+
+    var configuration: URLSessionConfiguration {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [StubProtocol.self]
         configuration.httpAdditionalHeaders = [Self.identifierHeader: identifier]
-        return URLSession(configuration: configuration)
+        return configuration
     }
 
     func client(for session: JellyfinSession) -> JellyfinClient {

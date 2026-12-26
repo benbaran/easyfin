@@ -109,7 +109,7 @@ public enum PlaybackTime {
     }
 }
 
-public struct PlaybackChapter: Equatable, Identifiable, Sendable {
+public struct PlaybackChapter: Codable, Equatable, Identifiable, Sendable {
         public let id: Int
         public let name: String
         public let startTicks: Int64
@@ -123,7 +123,7 @@ public struct PlaybackChapter: Equatable, Identifiable, Sendable {
         public var seconds: Double { Double(startTicks) / 10_000_000 }
 }
 
-public struct PlaybackSegment: Equatable, Identifiable, Sendable {
+public struct PlaybackSegment: Codable, Equatable, Identifiable, Sendable {
         public let id: String
         public let type: String
         public let startTicks: Int64
@@ -282,6 +282,7 @@ struct MediaSourceInfo: Decodable {
     let defaultAudioStreamIndex: Int?
     let defaultSubtitleStreamIndex: Int?
     let runTimeTicks: Int64?
+    let size: Int64?
     let mediaStreams: [MediaStream]?
 
     /// Whether the server will add subtitles to a prepared stream.
@@ -346,6 +347,7 @@ struct MediaSourceInfo: Decodable {
         case defaultAudioStreamIndex = "DefaultAudioStreamIndex"
         case defaultSubtitleStreamIndex = "DefaultSubtitleStreamIndex"
         case runTimeTicks = "RunTimeTicks"
+        case size = "Size"
         case mediaStreams = "MediaStreams"
     }
 }
@@ -440,6 +442,30 @@ struct DeviceProfile: Encodable {
             ),
             Self.audioTranscodingProfile
         ]
+        // AVPlayer can't load separate subtitle files, so text subtitles must be part of the stream.
+        subtitleProfiles = [SubtitleProfile(format: "vtt", method: "Hls")]
+    }
+
+    /// A single file to keep on the device. The app shows its subtitles from files of their own.
+    static let downloads = DeviceProfile(
+        transcodingProfiles: [
+            TranscodingProfile(
+                type: "Video",
+                context: "Streaming",
+                protocolName: "http",
+                container: "mp4",
+                videoCodec: "hevc,h264",
+                audioCodec: "aac,ac3,eac3",
+                copyTimestamps: false,
+                enableSubtitlesInManifest: false
+            )
+        ],
+        subtitleProfiles: [SubtitleProfile(format: "vtt", method: "External")]
+    )
+
+    private init(transcodingProfiles: [TranscodingProfile], subtitleProfiles: [SubtitleProfile]) {
+        self.transcodingProfiles = transcodingProfiles
+        self.subtitleProfiles = subtitleProfiles
     }
 
     private static let audioTranscodingProfile = TranscodingProfile(
@@ -452,10 +478,7 @@ struct DeviceProfile: Encodable {
         copyTimestamps: false,
         enableSubtitlesInManifest: false
     )
-    /// AVPlayer can't load separate subtitle files, so text subtitles must be part of the stream.
-    let subtitleProfiles = [
-        SubtitleProfile(format: "vtt", method: "Hls")
-    ]
+    let subtitleProfiles: [SubtitleProfile]
 
     enum CodingKeys: String, CodingKey {
         case name = "Name"

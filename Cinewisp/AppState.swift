@@ -20,6 +20,9 @@ final class AppState {
     let playlists: PlaylistsModel
     let home: HomeModel
     let actions: ItemActions
+#if os(iOS)
+    let downloads: DownloadsModel
+#endif
     /// What's playing now. Music continues here after its screen closes.
     private(set) var playback: PlaybackController?
     private(set) var isPlayerPresented = false
@@ -42,6 +45,10 @@ final class AppState {
         playlists = PlaylistsModel(account: account)
         home = HomeModel(account: account, playlists: playlists)
         actions = ItemActions(account: account, home: home)
+#if os(iOS)
+        downloads = DownloadsModel(account: account, defaults: defaults)
+        actions.onChange = { [downloads] in downloads.apply($0) }
+#endif
         account.onChange = { [weak self] in
             self?.stopPlayback()
             self?.home.clear()
@@ -51,6 +58,14 @@ final class AppState {
     }
 
     var client: JellyfinClient? { account.client }
+
+    private var localVideos: (any LocalVideos)? {
+#if os(iOS)
+        downloads
+#else
+        nil
+#endif
+    }
 
     /// Returns text to show for a failed request, or `nil` when nothing should be shown.
     func presentableMessage(for error: Error) -> String? {
@@ -67,6 +82,10 @@ final class AppState {
         if hasMoved || home.librariesErrorMessage != nil {
             await home.load()
         }
+#if os(iOS)
+        await downloads.restore()
+        await downloads.sync()
+#endif
     }
 
     func searchForServers() async {
@@ -94,8 +113,21 @@ final class AppState {
         }
     }
 
+    func signOut() {
+        account.signOut()
+#if os(iOS)
+        // Signing out can fail, and then everyone keeps what they have.
+        if account.session == nil {
+            downloads.removeAll(exceptFor: [])
+        }
+#endif
+    }
+
     func removeProfile(_ profile: SavedProfile) throws {
         try account.removeProfile(profile)
+#if os(iOS)
+        downloads.removeAll(exceptFor: account.savedProfiles.map(\.session.userID))
+#endif
 #if os(tvOS)
         // The Home Screen's Top Shelf shows the remaining profile's videos.
         if account.session != nil {
@@ -215,6 +247,7 @@ final class AppState {
             queue: queue,
             fromBeginning: fromBeginning,
             isShuffled: isShuffled,
+            localVideos: localVideos,
             findClient: { [weak self] in
                 await self?.account.locateServer(searchesNearby: true)
                 return self?.client
