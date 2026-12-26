@@ -59,6 +59,8 @@ final class AppState {
 
     /// The device joined another network, or the app came back. The server may answer somewhere else now.
     func connectionMayHaveChanged() async {
+        // Sample content never moves, and tests decide when to try again.
+        guard Self.samples == nil else { return }
         account.restoreIfNeeded()
         guard account.session != nil else { return }
         let hasMoved = await account.locateServer()
