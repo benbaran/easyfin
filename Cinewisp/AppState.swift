@@ -117,16 +117,63 @@ final class AppState {
                 return
             }
         }
-        // Opening a video already says who's watching.
-        account.finishChoosingProfile()
-        guard let activeClient = self.client else { return }
-        do {
-            let item = if let samples = Self.samples {
-                samples.item(id: deepLink.itemID)
-            } else {
-                try await activeClient.item(id: deepLink.itemID)
+        await playTitle(id: deepLink.itemID)
+    }
+
+    // MARK: Siri, Spotlight, and Top Shelf
+
+    /// The title page to open, asked for outside the app. Home shows it and clears this.
+    var titleToShow: JellyfinItem?
+
+    func item(id: String) async throws -> JellyfinItem? {
+        if let samples = Self.samples {
+            return samples.item(id: id)
+        }
+        return try await client?.item(id: id)
+    }
+
+    /// Movies and shows first, because their names are shorter and what people usually mean.
+    func titles(named name: String) async throws -> [JellyfinItem] {
+        var found: [JellyfinItem] = []
+        for group in [SearchGroup.movies, .shows, .episodes, .videos] {
+            if let samples = Self.samples {
+                found += samples.search(name, group: group, startIndex: 0, limit: 10).items
+            } else if let client {
+                found += try await client.itemPage(searchTerm: name, itemTypes: group.itemTypes, limit: 10).items
             }
+        }
+        return found
+    }
+
+    func playTitle(id: String) async {
+        await useTitle(id: id) { playFromCard($0) }
+    }
+
+    func showTitle(id: String) async {
+        await useTitle(id: id) {
+            closePlayer()
+            titleToShow = $0
+        }
+    }
+
+    func continueWatching() async {
+        account.finishChoosingProfile()
+        if home.resumeItems.isEmpty, home.nextUpItems.isEmpty {
+            await home.load()
+        }
+        if let item = home.resumeItems.first ?? home.nextUpItems.first {
             play(item)
+        }
+    }
+
+    private func useTitle(id: String, _ action: (JellyfinItem) -> Void) async {
+        // Asking for a video already says who's watching.
+        account.finishChoosingProfile()
+        guard client != nil else { return }
+        do {
+            if let item = try await item(id: id) {
+                action(item)
+            }
             account.errorMessage = nil
         } catch {
             account.errorMessage = "That video isn't available right now. Open it from Home instead."
@@ -158,6 +205,25 @@ final class AppState {
             presentableMessage: { [weak self] in self?.account.presentableMessage(for: $0) }
         )
         isPlayerPresented = true
+    }
+
+    /// Starts a title without opening its page. A show starts with the episode someone would watch next.
+    func playFromCard(_ item: JellyfinItem) {
+        guard item.type == "Series" else {
+            play(item)
+            return
+        }
+        actions.perform { [weak self] _ in
+            guard let self, let client else { return }
+            let episode = if let samples = Self.samples {
+                samples.episodeToPlay(in: item)
+            } else {
+                try await client.episodeToPlay(in: item, seasons: try await client.seasons(for: item.id))
+            }
+            if let episode {
+                play(episode)
+            }
+        }
     }
 
     /// Music that's playing while its full screen is closed.

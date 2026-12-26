@@ -14,6 +14,7 @@ struct SignInView: View {
     }
 
     @Environment(AppState.self) private var appState
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
     @FocusState private var focusedField: Field?
     @State private var server = ""
     @State private var username = ""
@@ -436,7 +437,7 @@ struct SignInView: View {
             .accessibilityIdentifier("signInButton")
 
             Button {
-                withAnimation {
+                withAnimation(reducesMotion ? nil : .default) {
                     isShowingMoreSignInOptions.toggle()
                 }
             } label: {

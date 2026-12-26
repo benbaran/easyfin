@@ -56,6 +56,7 @@ This document is the short, prioritized product roadmap for Cinewisp. For detail
 - [ ] Quick Connect as the complete default login flow
 - [x] tvOS Top Shelf Continue Watching and Next Up, or recently added videos when there is nothing to continue
 - [x] Siri Remote playback, seeking, timeline, and focus feedback
+- [x] The remote's Play button starts the highlighted title
 - [x] Frame-rate matching, next-episode prompts, and reconnect status
 - [x] Large profile and server tiles
 - [ ] Poster-wall home screen
@@ -106,6 +107,9 @@ use standard controls and symbols, one prominent primary action, consistent acti
 - [ ] Live TV, guide, DVR, and recordings
 - [ ] SyncPlay
 - [x] Find missing subtitles, and show late or early ones on time, without leaving the video
+- [x] Ask Siri to continue watching or play a title, and open titles from Spotlight
+- [x] Tap twice beside the picture to skip on iPhone and iPad
+- [ ] Home Screen widget with Continue Watching
 
 ## Offline and resilience
 

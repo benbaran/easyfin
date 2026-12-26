@@ -109,61 +109,76 @@ private struct ItemMenu: ViewModifier {
     let showDetails: (() -> Void)?
 
     func body(content: Content) -> some View {
-        content.contextMenu {
-            if item.isPlayable, item.type != "Audio" {
+        content
+#if os(tvOS)
+            .onPlayPauseCommand(perform: playCommand)
+#endif
+            .contextMenu { choices }
+    }
+
+#if os(tvOS)
+    /// The remote's Play button starts the highlighted title. Music that's playing keeps the button for itself.
+    private var playCommand: (() -> Void)? {
+        guard appState.minimizedMusic == nil, item.type != "Audio", item.isPlayable || item.type == "Series" else { return nil }
+        return { appState.playFromCard(item) }
+    }
+#endif
+
+    @ViewBuilder
+    private var choices: some View {
+        if item.isPlayable, item.type != "Audio" {
+            Button {
+                appState.play(item)
+            } label: {
+                Label(item.hasProgress ? "Resume" : "Play", systemImage: "play.fill")
+            }
+            if item.hasProgress {
                 Button {
-                    appState.play(item)
+                    appState.play(item, fromBeginning: true)
                 } label: {
-                    Label(item.hasProgress ? "Resume" : "Play", systemImage: "play.fill")
-                }
-                if item.hasProgress {
-                    Button {
-                        appState.play(item, fromBeginning: true)
-                    } label: {
-                        Label("Start from Beginning", systemImage: "arrow.counterclockwise")
-                    }
+                    Label("Start from Beginning", systemImage: "arrow.counterclockwise")
                 }
             }
-            if let showDetails {
-                Button(action: showDetails) {
-                    Label("Show Details", systemImage: "info.circle")
-                }
+        }
+        if let showDetails {
+            Button(action: showDetails) {
+                Label("Show Details", systemImage: "info.circle")
             }
-            if item.canBeWatched {
-                let isPlayed = item.userData?.played == true
-                Button {
-                    appState.actions.perform { try await $0.setPlayed(!isPlayed, for: item) }
-                } label: {
-                    Label(
-                        isPlayed ? "Mark Unwatched" : "Mark Watched",
-                        systemImage: isPlayed ? "eye.slash" : "checkmark.circle"
-                    )
-                }
+        }
+        if item.canBeWatched {
+            let isPlayed = item.userData?.played == true
+            Button {
+                appState.actions.perform { try await $0.setPlayed(!isPlayed, for: item) }
+            } label: {
+                Label(
+                    isPlayed ? "Mark Unwatched" : "Mark Watched",
+                    systemImage: isPlayed ? "eye.slash" : "checkmark.circle"
+                )
             }
-            if item.canBeFavorite {
-                let isFavorite = item.userData?.isFavorite == true
-                Button {
-                    appState.actions.perform { try await $0.setFavorite(!isFavorite, for: item) }
-                } label: {
-                    Label(
-                        isFavorite ? "Remove Favorite" : "Add to Favorites",
-                        systemImage: isFavorite ? "heart.slash" : "heart"
-                    )
-                }
+        }
+        if item.canBeFavorite {
+            let isFavorite = item.userData?.isFavorite == true
+            Button {
+                appState.actions.perform { try await $0.setFavorite(!isFavorite, for: item) }
+            } label: {
+                Label(
+                    isFavorite ? "Remove Favorite" : "Add to Favorites",
+                    systemImage: isFavorite ? "heart.slash" : "heart"
+                )
             }
-            if item.canBeInPlaylist {
-                Button {
-                    appState.actions.playlistItem = item
-                } label: {
-                    Label("Add to Playlist", systemImage: "music.note.list")
-                }
+        }
+        if item.canBeInPlaylist {
+            Button {
+                appState.actions.playlistItem = item
+            } label: {
+                Label("Add to Playlist", systemImage: "music.note.list")
             }
-            if isInContinueWatching {
-                Button(role: .destructive) {
-                    appState.actions.removalItem = item
-                } label: {
-                    Label("Remove from Continue Watching", systemImage: "minus.circle")
-                }
+        }
+        if isInContinueWatching {
+            Button(role: .destructive) {
+                appState.actions.removalItem = item
+            } label: {
+                Label("Remove from Continue Watching", systemImage: "minus.circle")
             }
         }
     }

@@ -85,6 +85,9 @@ struct ItemDetailView: View {
             SceneBackground(item: displayedItem, client: appState.client, isDimmed: isBelowTitle)
 #endif
         }
+#if os(tvOS)
+        .onPlayPauseCommand(perform: playCommand)
+#endif
         .task {
             await loadDetails()
         }
@@ -142,8 +145,9 @@ struct ItemDetailView: View {
                 )
             }
             .background(Style.artworkBackground)
-            .clipped()
             .overlay { PictureShade() }
+            .clipped()
+            .continuesBehindSideBar()
             .overlay(alignment: .bottomLeading) {
                 if showsTitleOnPicture {
                     title
@@ -202,6 +206,14 @@ struct ItemDetailView: View {
     private var playableItem: JellyfinItem? {
         displayedItem.type == "Series" ? episodeToPlay : displayedItem
     }
+
+#if os(tvOS)
+    /// The remote's Play button does the same as this page's. Music that's playing keeps the button for itself.
+    private var playCommand: (() -> Void)? {
+        guard appState.minimizedMusic == nil, let playableItem, playableItem.isPlayable else { return nil }
+        return { appState.play(playableItem) }
+    }
+#endif
 
     private var playTitle: String {
         guard let playableItem else { return "Play" }

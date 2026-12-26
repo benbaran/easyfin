@@ -56,6 +56,8 @@ struct HomeHeroView: View {
                 }
                 .background(Style.artworkBackground)
                 .overlay { PictureShade() }
+                .clipped()
+                .continuesBehindSideBar()
                 .overlay(alignment: .bottomLeading) {
                     VStack(alignment: .leading, spacing: Style.spacing / 2) {
                         words
@@ -70,7 +72,6 @@ struct HomeHeroView: View {
                     .padding()
                     .padding(.bottom, Style.tightSpacing)
                 }
-                .clipped()
                 .contentShape(Rectangle())
                 .accessibilityElement(children: .combine)
         }
