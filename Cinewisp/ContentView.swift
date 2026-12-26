@@ -83,6 +83,12 @@ struct ContentView: View {
         }
         .systemMiniPlayer(for: appState)
         .itemActionPrompts(for: appState.actions)
+#if os(iOS)
+        .popup(item: Binding(
+            get: { appState.deviceToApprove },
+            set: { appState.deviceToApprove = $0 }
+        )) { ApproveDeviceView(code: $0.id) }
+#endif
         .fullScreenCover(isPresented: Binding(
             get: { appState.isPlayerPresented },
             set: { if !$0 { appState.closePlayer() } }

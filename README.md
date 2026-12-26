@@ -27,6 +27,7 @@ The app, Xcode project, targets, schemes, and `CinewispCore` module use Cinewisp
 - Open an actor or director to see everything else they're in
 - Ask Siri to continue watching, find titles in Spotlight, start the highlighted title with the Apple TV remote's Play button, and tap twice to skip on iPhone and iPad
 - Several copies of a movie: the best one plays by itself, and a Version button offers the others in plain words
+- Set up a new Apple TV by scanning a code with an iPhone or iPad that's already signed in
 - A sleep timer, an "Are you still watching?" question after several episodes, and shuffle and repeat for music
 - Shared implementation with platform-specific iOS and tvOS presentation
 

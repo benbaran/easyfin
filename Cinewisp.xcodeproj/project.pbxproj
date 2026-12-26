@@ -28,6 +28,7 @@
 		1000000000000000000000B3 /* Cinewisp/SubtitlePlaylistLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000B3 /* Cinewisp/SubtitlePlaylistLoader.swift */; };
 		1000000000000000000000B5 /* Cinewisp/FindSubtitlesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000B5 /* Cinewisp/FindSubtitlesView.swift */; };
 		1000000000000000000000B7 /* Cinewisp/SystemShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000B7 /* Cinewisp/SystemShortcuts.swift */; };
+		1000000000000000000000BA /* Cinewisp/ApproveDeviceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000BA /* Cinewisp/ApproveDeviceView.swift */; };
 		1000000000000000000000B1 /* Cinewisp/VideoPlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000B1 /* Cinewisp/VideoPlayerView.swift */; };
 		100000000000000000000049 /* Cinewisp/MusicPlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000049 /* Cinewisp/MusicPlayerView.swift */; };
 		100000000000000000000048 /* Cinewisp/PlaybackRemoteControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000048 /* Cinewisp/PlaybackRemoteControls.swift */; };
@@ -49,6 +50,7 @@
 		10000000000000000000000C /* Sources/CinewispCore/CredentialStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000000C /* Sources/CinewispCore/CredentialStore.swift */; };
 		1000000000000000000000B4 /* Sources/CinewispCore/SubtitlePlaylist.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000B4 /* Sources/CinewispCore/SubtitlePlaylist.swift */; };
 		1000000000000000000000B6 /* Sources/CinewispCore/SubtitleMatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000B6 /* Sources/CinewispCore/SubtitleMatch.swift */; };
+		1000000000000000000000B9 /* Sources/CinewispCore/DeviceApproval.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000B9 /* Sources/CinewispCore/DeviceApproval.swift */; };
 		1000000000000000000000B8 /* Sources/CinewispCore/VideoCopy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000B8 /* Sources/CinewispCore/VideoCopy.swift */; };
 		10000000000000000000000D /* Sources/CinewispCore/KeychainCredentialDataStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000010 /* Sources/CinewispCore/KeychainCredentialDataStore.swift */; };
 		10000000000000000000000E /* Sources/CinewispCore/ConnectionModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000011 /* Sources/CinewispCore/ConnectionModels.swift */; };
@@ -96,6 +98,7 @@
 		1100000000000000000000B3 /* Cinewisp/SubtitlePlaylistLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000B3 /* Cinewisp/SubtitlePlaylistLoader.swift */; };
 		1100000000000000000000B5 /* Cinewisp/FindSubtitlesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000B5 /* Cinewisp/FindSubtitlesView.swift */; };
 		1100000000000000000000B7 /* Cinewisp/SystemShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000B7 /* Cinewisp/SystemShortcuts.swift */; };
+		1100000000000000000000BA /* Cinewisp/ApproveDeviceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000BA /* Cinewisp/ApproveDeviceView.swift */; };
 		1100000000000000000000B1 /* Cinewisp/VideoPlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000B1 /* Cinewisp/VideoPlayerView.swift */; };
 		110000000000000000000049 /* Cinewisp/MusicPlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000049 /* Cinewisp/MusicPlayerView.swift */; };
 		110000000000000000000048 /* Cinewisp/PlaybackRemoteControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000048 /* Cinewisp/PlaybackRemoteControls.swift */; };
@@ -117,6 +120,7 @@
 		11000000000000000000000C /* Sources/CinewispCore/CredentialStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000000C /* Sources/CinewispCore/CredentialStore.swift */; };
 		1100000000000000000000B4 /* Sources/CinewispCore/SubtitlePlaylist.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000B4 /* Sources/CinewispCore/SubtitlePlaylist.swift */; };
 		1100000000000000000000B6 /* Sources/CinewispCore/SubtitleMatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000B6 /* Sources/CinewispCore/SubtitleMatch.swift */; };
+		1100000000000000000000B9 /* Sources/CinewispCore/DeviceApproval.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000B9 /* Sources/CinewispCore/DeviceApproval.swift */; };
 		1100000000000000000000B8 /* Sources/CinewispCore/VideoCopy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000B8 /* Sources/CinewispCore/VideoCopy.swift */; };
 		11000000000000000000000D /* Sources/CinewispCore/KeychainCredentialDataStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000010 /* Sources/CinewispCore/KeychainCredentialDataStore.swift */; };
 		11000000000000000000000E /* Sources/CinewispCore/ConnectionModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000011 /* Sources/CinewispCore/ConnectionModels.swift */; };
@@ -222,6 +226,7 @@
 		2000000000000000000000B3 /* Cinewisp/SubtitlePlaylistLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/SubtitlePlaylistLoader.swift; sourceTree = SOURCE_ROOT; };
 		2000000000000000000000B5 /* Cinewisp/FindSubtitlesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/FindSubtitlesView.swift; sourceTree = SOURCE_ROOT; };
 		2000000000000000000000B7 /* Cinewisp/SystemShortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/SystemShortcuts.swift; sourceTree = SOURCE_ROOT; };
+		2000000000000000000000BA /* Cinewisp/ApproveDeviceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/ApproveDeviceView.swift; sourceTree = SOURCE_ROOT; };
 		2000000000000000000000B1 /* Cinewisp/VideoPlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/VideoPlayerView.swift; sourceTree = SOURCE_ROOT; };
 		200000000000000000000049 /* Cinewisp/MusicPlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/MusicPlayerView.swift; sourceTree = SOURCE_ROOT; };
 		200000000000000000000048 /* Cinewisp/PlaybackRemoteControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/PlaybackRemoteControls.swift; sourceTree = SOURCE_ROOT; };
@@ -244,6 +249,7 @@
 		20000000000000000000000C /* Sources/CinewispCore/CredentialStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CinewispCore/CredentialStore.swift; sourceTree = SOURCE_ROOT; };
 		2000000000000000000000B4 /* Sources/CinewispCore/SubtitlePlaylist.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CinewispCore/SubtitlePlaylist.swift; sourceTree = SOURCE_ROOT; };
 		2000000000000000000000B6 /* Sources/CinewispCore/SubtitleMatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CinewispCore/SubtitleMatch.swift; sourceTree = SOURCE_ROOT; };
+		2000000000000000000000B9 /* Sources/CinewispCore/DeviceApproval.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CinewispCore/DeviceApproval.swift; sourceTree = SOURCE_ROOT; };
 		2000000000000000000000B8 /* Sources/CinewispCore/VideoCopy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CinewispCore/VideoCopy.swift; sourceTree = SOURCE_ROOT; };
 		20000000000000000000000D /* Cinewisp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Cinewisp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		20000000000000000000000E /* CinewispTV.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CinewispTV.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -384,6 +390,7 @@
 				2000000000000000000000B3 /* Cinewisp/SubtitlePlaylistLoader.swift */,
 				2000000000000000000000B5 /* Cinewisp/FindSubtitlesView.swift */,
 				2000000000000000000000B7 /* Cinewisp/SystemShortcuts.swift */,
+				2000000000000000000000BA /* Cinewisp/ApproveDeviceView.swift */,
 				2000000000000000000000B1 /* Cinewisp/VideoPlayerView.swift */,
 				200000000000000000000049 /* Cinewisp/MusicPlayerView.swift */,
 				200000000000000000000048 /* Cinewisp/PlaybackRemoteControls.swift */,
@@ -418,6 +425,7 @@
 				20000000000000000000000C /* Sources/CinewispCore/CredentialStore.swift */,
 				2000000000000000000000B4 /* Sources/CinewispCore/SubtitlePlaylist.swift */,
 				2000000000000000000000B6 /* Sources/CinewispCore/SubtitleMatch.swift */,
+				2000000000000000000000B9 /* Sources/CinewispCore/DeviceApproval.swift */,
 				2000000000000000000000B8 /* Sources/CinewispCore/VideoCopy.swift */,
 				200000000000000000000010 /* Sources/CinewispCore/KeychainCredentialDataStore.swift */,
 				200000000000000000000011 /* Sources/CinewispCore/ConnectionModels.swift */,
@@ -708,6 +716,7 @@
 				1000000000000000000000B3 /* Cinewisp/SubtitlePlaylistLoader.swift in Sources */,
 				1000000000000000000000B5 /* Cinewisp/FindSubtitlesView.swift in Sources */,
 				1000000000000000000000B7 /* Cinewisp/SystemShortcuts.swift in Sources */,
+				1000000000000000000000BA /* Cinewisp/ApproveDeviceView.swift in Sources */,
 				1000000000000000000000B1 /* Cinewisp/VideoPlayerView.swift in Sources */,
 				100000000000000000000049 /* Cinewisp/MusicPlayerView.swift in Sources */,
 				100000000000000000000048 /* Cinewisp/PlaybackRemoteControls.swift in Sources */,
@@ -730,6 +739,7 @@
 				10000000000000000000000C /* Sources/CinewispCore/CredentialStore.swift in Sources */,
 				1000000000000000000000B4 /* Sources/CinewispCore/SubtitlePlaylist.swift in Sources */,
 				1000000000000000000000B6 /* Sources/CinewispCore/SubtitleMatch.swift in Sources */,
+				1000000000000000000000B9 /* Sources/CinewispCore/DeviceApproval.swift in Sources */,
 				1000000000000000000000B8 /* Sources/CinewispCore/VideoCopy.swift in Sources */,
 				10000000000000000000000D /* Sources/CinewispCore/KeychainCredentialDataStore.swift in Sources */,
 				10000000000000000000000E /* Sources/CinewispCore/ConnectionModels.swift in Sources */,
@@ -783,6 +793,7 @@
 				1100000000000000000000B3 /* Cinewisp/SubtitlePlaylistLoader.swift in Sources */,
 				1100000000000000000000B5 /* Cinewisp/FindSubtitlesView.swift in Sources */,
 				1100000000000000000000B7 /* Cinewisp/SystemShortcuts.swift in Sources */,
+				1100000000000000000000BA /* Cinewisp/ApproveDeviceView.swift in Sources */,
 				1100000000000000000000B1 /* Cinewisp/VideoPlayerView.swift in Sources */,
 				110000000000000000000049 /* Cinewisp/MusicPlayerView.swift in Sources */,
 				110000000000000000000048 /* Cinewisp/PlaybackRemoteControls.swift in Sources */,
@@ -805,6 +816,7 @@
 				11000000000000000000000C /* Sources/CinewispCore/CredentialStore.swift in Sources */,
 				1100000000000000000000B4 /* Sources/CinewispCore/SubtitlePlaylist.swift in Sources */,
 				1100000000000000000000B6 /* Sources/CinewispCore/SubtitleMatch.swift in Sources */,
+				1100000000000000000000B9 /* Sources/CinewispCore/DeviceApproval.swift in Sources */,
 				1100000000000000000000B8 /* Sources/CinewispCore/VideoCopy.swift in Sources */,
 				11000000000000000000000D /* Sources/CinewispCore/KeychainCredentialDataStore.swift in Sources */,
 				11000000000000000000000E /* Sources/CinewispCore/ConnectionModels.swift in Sources */,

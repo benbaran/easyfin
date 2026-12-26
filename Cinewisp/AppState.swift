@@ -104,7 +104,24 @@ final class AppState {
 #endif
     }
 
+#if os(iOS)
+    struct ScannedCode: Identifiable {
+        let id: String
+    }
+
+    /// The code someone scanned on another device. A question asks before signing it in.
+    var deviceToApprove: ScannedCode?
+#endif
+
     func open(_ url: URL) async {
+#if os(iOS)
+        if let code = DeviceApproval.code(from: url) {
+            // The question needs the screen that a video would cover.
+            closePlayer()
+            deviceToApprove = ScannedCode(id: code)
+            return
+        }
+#endif
         guard let deepLink = TopShelfDeepLink.parse(url) else {
             return
         }

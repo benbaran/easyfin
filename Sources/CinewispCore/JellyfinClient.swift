@@ -857,6 +857,13 @@ public final class JellyfinClient: @unchecked Sendable {
         return response
     }
 
+    /// Tells the server that the device showing this code belongs to the person who's signed in here.
+    func approval(code: String) async throws -> Bool {
+        var request = authenticatedRequest(path: "QuickConnect/Authorize", query: ["code": code])
+        request.httpMethod = "POST"
+        return try await Self.perform(request, with: urlSession)
+    }
+
     // MARK: Finding subtitles
 
     /// Whether this person may add subtitles to the library.

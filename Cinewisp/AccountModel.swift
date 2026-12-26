@@ -198,6 +198,15 @@ final class AccountModel {
         )
     }
 
+    /// Signs in the device that shows this code, as the person who's signed in here.
+    func approveDevice(code: String) async throws {
+        if let samples = AppState.samples {
+            guard code == samples.quickConnectRequest.code else { throw DeviceApprovalError.unknownCode }
+            return
+        }
+        try await client?.approveDevice(code: code)
+    }
+
     func completeQuickConnect(
         at serverURL: URL,
         secret: String,

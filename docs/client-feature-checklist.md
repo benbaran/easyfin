@@ -111,6 +111,9 @@ This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, a
 - [x] Map technical errors to plain-language messages and keep raw details out of default UI.
 - [x] Keep each Home load's failure visible instead of letting other rows clear it, and explain an empty library instead of loading forever.
 - [x] Never show stopped requests (leaving a screen, changing a filter) as connection failures.
+- [x] Sign in an Apple TV or another device from a signed-in iPhone or iPad: scan the picture on the TV, or type its code in Profile. The app always asks before signing the device in.
+- [ ] Scan the Apple TV's picture with a physical iPhone's camera.
+- [ ] Open each Apple TV user's own profile automatically. Apple doesn't say whether existing sign-ins survive when an app starts keeping users apart, so this needs a physical Apple TV with two users before it ships.
 - [x] Return to sign-in with a plain explanation when the server no longer accepts a saved sign-in.
 - [x] Identify each device to the server as iPhone, iPad, or Apple TV with the installed app version, so Quick Connect approvals and the server's device list are recognizable.
 - [x] Explain in plain language when a server has not finished its first-time setup instead of showing a generic unreadable-response error.

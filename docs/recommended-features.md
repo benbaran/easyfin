@@ -53,7 +53,8 @@ This document is the short, prioritized product roadmap for Cinewisp. For detail
 
 ## Apple TV polish
 
-- [ ] Quick Connect as the complete default login flow
+- [x] Sign in by scanning a code with an iPhone or iPad that's already signed in
+- [ ] Each Apple TV user opens their own profile
 - [x] tvOS Top Shelf Continue Watching and Next Up, or recently added videos when there is nothing to continue
 - [x] Siri Remote playback, seeking, timeline, and focus feedback
 - [x] The remote's Play button starts the highlighted title
