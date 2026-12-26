@@ -12,7 +12,11 @@ final class PlaybackController {
 
     private(set) var player: AVPlayer?
     private(set) var playbackPlan: PlaybackPlan?
-    private(set) var errorMessage: String?
+    private(set) var errorMessage: String? {
+        didSet { watchWaiting() }
+    }
+    /// What went wrong, when it's one of the things that a different choice may solve.
+    private(set) var problem: PlaybackProblem?
     private(set) var selectedAudioIndex: Int?
     private(set) var selectedSubtitleIndex: Int?
     private(set) var playbackSpeed: Float = 1
@@ -26,13 +30,30 @@ final class PlaybackController {
     private(set) var currentPlaybackSeconds: Double = 0
     private(set) var previewImage: UIImage?
     private(set) var isBuffering = false {
-        didSet {
-            if isBuffering != oldValue {
-                watchForStall()
-            }
-        }
+        didSet { watchWaiting() }
     }
-    private var stallCheck: Task<Void, Never>?
+    /// Explains every wait, and notices the ones that won't end by themselves.
+    let waiting: PlaybackWaitMonitor
+    /// Whether the video broke off and is opening again by itself.
+    private(set) var isReconnecting = false {
+        didSet { watchWaiting() }
+    }
+    private var reconnection: Task<Void, Never>?
+    /// How often the video opened again by itself without getting much further.
+    private var reconnections = 0
+    private var brokeOffSeconds = 0.0
+    private var searchesForServer = false
+    /// Whether the library makes a new picture and sound, because the original didn't play.
+    private var convertsVideo = false
+    private var isQualityLowered = false
+    /// Whether any of this video was shown.
+    private(set) var hasPlayed = false
+    private var pausedAt: ContinuousClock.Instant?
+    private var resumesAfterInterruption = false
+    private var audioObservers: [any NSObjectProtocol] = []
+    /// Whether the picture is visible somewhere. Only the screen that shows the video knows.
+    var hasPicture: (@MainActor () -> Bool)?
+    private var secondsWithoutPicture = 0
     private(set) var nextEpisode: JellyfinItem?
     private var queue: PlaybackQueue
     private(set) var isAdvancingPlaylist = false
@@ -45,7 +66,9 @@ final class PlaybackController {
     private var lastItemBeforeSleepID: String?
     /// Whether the sleep timer ran out while the next item was still being prepared.
     private var pausesWhenReady = false
-    private var isPreparing = false
+    private var isPreparing = false {
+        didSet { watchWaiting() }
+    }
     /// Episodes that started by themselves since the viewer last did something.
     private var unattendedEpisodes = 0
     /// Finishes once the server knows that playback started. Every later report waits for it.
@@ -65,7 +88,7 @@ final class PlaybackController {
     private var pendingSeeks = 0
     private var progressObserver: Any?
     private var positionObserver: Any?
-    private var endObserver: (any NSObjectProtocol)?
+    private var endObservers: [any NSObjectProtocol] = []
     private var shownSubtitles: (group: AVMediaSelectionGroup, option: AVMediaSelectionOption)?
     private var itemStatusObserver: NSKeyValueObservation?
     private var playerStatusObserver: NSKeyValueObservation?
@@ -87,9 +110,10 @@ final class PlaybackController {
     private let presentableMessage: @MainActor (Error) -> String?
     /// Tests use a shorter one.
     private let minute: Duration
-    /// How long to wait for a video that isn't arriving before offering Try Again.
-    private let patience: Duration
+    private let second: Duration
     private let subtitleCheckPause: Duration
+    /// Where the system announces phone calls and the like.
+    private let audioEvents: NotificationCenter
     private(set) var client: JellyfinClient
     /// Finds the server again after a problem, because it may answer at another address now.
     private let findClient: @MainActor () async -> JellyfinClient?
@@ -104,8 +128,11 @@ final class PlaybackController {
         copyStore: VideoCopyStore = VideoCopyStore(),
         localVideos: (any LocalVideos)? = nil,
         minute: Duration = .seconds(60),
-        patience: Duration = .seconds(45),
+        second: Duration = .seconds(1),
+        patience: Int = 45,
+        isOffline: @escaping @MainActor () -> Bool = { NetworkConditions.shared.isOffline },
         subtitleCheckPause: Duration = .seconds(1),
+        audioEvents: NotificationCenter = .default,
         findClient: @escaping @MainActor () async -> JellyfinClient? = { nil },
         presentableMessage: @escaping @MainActor (Error) -> String?
     ) {
@@ -115,8 +142,10 @@ final class PlaybackController {
         self.localVideos = localVideos
         self.presentableMessage = presentableMessage
         self.minute = minute
-        self.patience = patience
+        self.second = second
+        waiting = PlaybackWaitMonitor(second: second, patience: patience, isOffline: isOffline)
         self.subtitleCheckPause = subtitleCheckPause
+        self.audioEvents = audioEvents
         self.findClient = findClient
         self.queue = PlaybackQueue(items: queue.isEmpty ? [item] : queue, startingAt: item)
         if isShuffled {
@@ -136,6 +165,8 @@ final class PlaybackController {
     /// Ends playback for good. A video that's still being prepared won't start afterwards.
     func stop() {
         _ = preparationGeneration.begin()
+        endReconnection()
+        isPreparing = false
         setSleepTimer(.off)
         stopPlayer()
     }
@@ -165,7 +196,7 @@ final class PlaybackController {
         sleepTask = nil
         // Stops a countdown to the next episode too.
         finishedItemID = nil
-        pausesWhenReady = isPreparing
+        pausesWhenReady = isPreparing || isReconnecting
         player?.pause()
         isPlaying = false
         if let player {
@@ -179,7 +210,10 @@ final class PlaybackController {
         let preferences = preferencesStore.load()
         playbackSpeed = preferences.playbackSpeed
         subtitleAppearance = preferences.subtitleAppearance
-        videoQuality = preferences.videoQuality
+        videoQuality = isQualityLowered ? .saveData : preferences.videoQuality
+        endReconnection()
+        reconnections = 0
+        convertsVideo = false
         await preparePlayback(
             audioStreamIndex: selectedAudioIndex,
             subtitleStreamIndex: selectedSubtitleIndex,
@@ -204,14 +238,18 @@ final class PlaybackController {
                 isPreparing = false
             }
         }
-        pausesWhenReady = false
+        if !isReconnecting {
+            pausesWhenReady = false
+        }
         finishedItemID = nil
         lastItemBeforeSleepID = nil
         retryPositionTicks = startTimeTicks
         retryMediaSourceID = mediaSourceID
-        let isRetry = errorMessage != nil
+        let searchesForServer = errorMessage != nil || searchesForServer
+        self.searchesForServer = false
         errorMessage = nil
-        if isRetry, let found = await findClient() {
+        problem = nil
+        if searchesForServer, let found = await findClient() {
             guard preparationGeneration.isCurrent(generation) else { return }
             client = found
         }
@@ -249,6 +287,12 @@ final class PlaybackController {
             startPlaying(nextPlayer)
         } catch {
             guard preparationGeneration.isCurrent(generation) else { return }
+            if isReconnecting, Self.isConnectionProblem(error) {
+                // The library may only be restarting. The wait ends when it takes too long.
+                reconnect(after: second * 3)
+                return
+            }
+            endReconnection()
             errorMessage = message(for: error)
         }
     }
@@ -282,11 +326,14 @@ final class PlaybackController {
             mediaSourceID: mediaSourceID,
             preferredCopyID: copyStore.copyID(for: item.id, userID: client.session.userID),
             languages: isMusic ? PlaybackLanguages() : preferences.languages,
-            maxBitrate: preferences.videoQuality.maxBitrate(
-                isDataLimited: NetworkConditions.shared.isDataLimited
-            ),
-            usesServerSubtitlePlaylists: usesServerSubtitlePlaylists
+            maxBitrate: maxBitrate,
+            usesServerSubtitlePlaylists: usesServerSubtitlePlaylists,
+            convertsVideo: convertsVideo
         )
+    }
+
+    private var maxBitrate: Int {
+        videoQuality.maxBitrate(isDataLimited: NetworkConditions.shared.isDataLimited)
     }
 
     /// What to tell the viewer, or `nil` when the app already asks them to sign in again.
@@ -325,11 +372,14 @@ final class PlaybackController {
     private func startPlaying(_ player: AVPlayer) {
         if pausesWhenReady {
             isPlaying = false
+            pausesWhenReady = false
+            isReconnecting = false
             observePlaybackStatus(player)
         } else {
             player.play()
             observePlaybackStatus(player)
             player.rate = playbackSpeed
+            isBuffering = player.timeControlStatus == .waitingToPlayAtSpecifiedRate
         }
     }
 
@@ -387,16 +437,213 @@ final class PlaybackController {
         return player
     }
 
-    /// The system can wait forever for a video that stopped arriving, so this ends the wait.
-    private func watchForStall() {
-        stallCheck?.cancel()
-        stallCheck = nil
-        guard isBuffering else { return }
-        stallCheck = Task { [weak self, patience] in
-            try? await Task.sleep(for: patience)
-            guard !Task.isCancelled else { return }
-            self?.handlePlaybackFailure(PlaybackProblem.tooSlow)
+    // MARK: Waiting
+
+    /// The system can wait forever for a video that stopped arriving, and never says why.
+    private func watchWaiting() {
+        guard errorMessage == nil, isPreparing || isBuffering || isReconnecting else {
+            waiting.end()
+            return
         }
+        waiting.begin { [weak self] in
+            self?.waitConditions ?? PlaybackWaitMonitor.Conditions()
+        } isLibraryAnswering: { [weak self] in
+            await self?.isLibraryAnswering() ?? true
+        } onTrouble: { [weak self] trouble in
+            self?.handle(trouble)
+        }
+    }
+
+    private var waitConditions: PlaybackWaitMonitor.Conditions {
+        let playerItem = player?.currentItem
+        return PlaybackWaitMonitor.Conditions(
+            hasPlayed: hasPlayed && !isReconnecting,
+            isConverting: isConverted,
+            isReconnecting: isReconnecting && !convertsVideo,
+            // Asking again while the library prepares the beginning would make it start over.
+            canOpenAgain: player != nil && !isLocal && (hasPlayed || playbackPlan?.playMethod == "DirectPlay"),
+            received: playerItem?.loadedTimeRanges.reduce(0) { $0 + $1.timeRangeValue.duration.seconds } ?? 0,
+            ready: secondsReady,
+            refusals: playerItem?.errorLog()?.events.count { Self.isRefusal($0) } ?? 0
+        )
+    }
+
+    private var secondsReady: Double {
+        // A paused video isn't held back by the system.
+        guard let player, isBuffering, let ranges = player.currentItem?.loadedTimeRanges else { return 0 }
+        let now = player.currentTime()
+        return ranges.map(\.timeRangeValue).first { $0.containsTime(now) }.map { ($0.end - now).seconds } ?? 0
+    }
+
+    /// The system also logs every part that isn't ready within a few seconds, which is normal during a conversion.
+    private static func isRefusal(_ event: AVPlayerItemErrorLogEvent) -> Bool {
+        // Not allowed, not found, and a mistake in the library.
+        event.errorDomain == "CoreMediaErrorDomain" && [-12_660, -12_938, -16_847].contains(event.errorStatusCode)
+    }
+
+    /// What to tell the viewer about the current wait.
+    var shownWait: PlaybackWait? { waiting.wait ?? AppState.samples?.playbackWait }
+
+    private var isConverted: Bool { convertsVideo || playbackPlan?.isConverted == true }
+
+    private func isLibraryAnswering() async -> Bool {
+        guard !isLocal, AppState.samples == nil else { return true }
+        let answer = Task { [client] in
+            do {
+                try await client.checkSignIn()
+                return true
+            } catch JellyfinClientError.transport, JellyfinClientError.notConnected {
+                return false
+            } catch {
+                return !(error is CancellationError)
+            }
+        }
+        let limit = Task { [second] in
+            try? await Task.sleep(for: second * 4)
+            answer.cancel()
+        }
+        defer { limit.cancel() }
+        return await answer.value
+    }
+
+    private func handle(_ trouble: PlaybackWaitMonitor.Trouble) {
+        switch trouble {
+        case .heldBack:
+            player?.playImmediately(atRate: playbackSpeed)
+        case .refused:
+            handlePlaybackFailure(isConverted ? PlaybackProblem.conversionFailed : .fileUnavailable)
+        case .stuck:
+            guard reconnections < 2 else { return }
+            reconnections += 1
+            if !isMusic, reconnections == 2, waiting.wait != .unreachable {
+                convertsVideo = true
+            }
+            searchesForServer = true
+            reconnect()
+        case .tooSlow:
+            showFailure(isConverted && waiting.wait != .unreachable ? PlaybackProblem.conversionTooSlow : .tooSlow)
+        }
+    }
+
+    // MARK: Problems
+
+    private static func isConnectionProblem(_ error: Error) -> Bool {
+        switch error as? JellyfinClientError {
+        case .transport, .notConnected: true
+        default: false
+        }
+    }
+
+    /// Opens the video again where it broke off, and only bothers the viewer when that doesn't help.
+    private func handlePlaybackFailure(_ error: Error?) {
+        Diagnostics.record("Playback", in: .playback, error: error)
+        let problem = error as? PlaybackProblem
+            ?? error.flatMap { PlaybackProblem(systemError: $0, isConverted: isConverted) }
+        // Converting the same thing again rarely helps, but a lost connection may take more than one try.
+        let limit = problem != nil && isConverted ? 1 : 2
+        guard AppState.samples == nil, !isLocal, reconnections < limit else {
+            showFailure(problem ?? error)
+            return
+        }
+        reconnections += 1
+        if !isMusic, problem != nil || reconnections == limit {
+            // The file itself may be the problem.
+            convertsVideo = true
+        }
+        searchesForServer = problem == nil
+        reconnect(after: reconnections == 1 ? .zero : second * 2)
+    }
+
+    private func reconnect(after delay: Duration = .zero) {
+        brokeOffSeconds = currentPlaybackSeconds
+        // Someone who paused doesn't expect the sound to start.
+        pausesWhenReady = pausesWhenReady || isPausedByViewer
+        isReconnecting = true
+        isBuffering = false
+        let positionTicks = Int64(currentPlaybackSeconds * 10_000_000)
+        let mediaSourceID = playbackPlan?.mediaSourceID ?? retryMediaSourceID
+        reconnection?.cancel()
+        reconnection = Task { [weak self] in
+            if delay > .zero {
+                try? await Task.sleep(for: delay)
+            }
+            guard !Task.isCancelled, let self else { return }
+            await self.preparePlayback(
+                audioStreamIndex: self.selectedAudioIndex,
+                subtitleStreamIndex: self.selectedSubtitleIndex,
+                startTimeTicks: positionTicks,
+                mediaSourceID: mediaSourceID
+            )
+        }
+    }
+
+    private func endReconnection() {
+        reconnection?.cancel()
+        reconnection = nil
+        isReconnecting = false
+    }
+
+    private func showFailure(_ error: Error?) {
+        // An answer that's still on its way must not start the video behind the explanation.
+        _ = preparationGeneration.begin()
+        endReconnection()
+        isPreparing = false
+        player?.pause()
+        isPlaying = false
+        isBuffering = false
+        retryPositionTicks = Int64(currentPlaybackSeconds * 10_000_000)
+        retryMediaSourceID = playbackPlan?.mediaSourceID ?? retryMediaSourceID
+        // Trying the same thing again may fail again.
+        usesServerSubtitlePlaylists = usesServerSubtitlePlaylists || playbackPlan?.needsSubtitleCorrection == true
+        problem = isLocal ? .brokenDownload : error as? PlaybackProblem
+        errorMessage = (problem ?? error).map(Self.message) ?? "Playback was interrupted. Try again."
+    }
+
+    var errorTitle: String {
+        let subject = isMusic ? "This song" : "This video"
+        return hasPlayed ? "\(subject) stopped" : "\(subject) couldn't start"
+    }
+
+    /// The system pauses a video that breaks off, just before saying so.
+    private var isPausedByViewer: Bool {
+        pausedAt.map { ContinuousClock.now - $0 > .seconds(1) } ?? false
+    }
+
+    private var canLowerQuality: Bool {
+        !isMusic && !isLocal && maxBitrate > VideoQuality.saveData.maxBitrate(isDataLimited: true)
+    }
+
+    /// Whether to suggest a smaller picture, because the wait or the problem may be due to its size.
+    var offersLowerQuality: Bool {
+        guard canLowerQuality else { return false }
+        if AppState.samples?.playbackWait != nil { return true }
+        if errorMessage != nil {
+            return problem?.mayPassWithLowerQuality == true
+        }
+        return waiting.isLong && waiting.wait?.isShorterWithLowerQuality == true
+    }
+
+    /// Continues this video with a smaller picture, without changing the viewer's usual choice.
+    func lowerQuality() async {
+        isQualityLowered = true
+        videoQuality = .saveData
+        await openAgain(at: currentPlaybackSeconds)
+    }
+
+    /// Moves past a part that's damaged.
+    func skipAhead() async {
+        await openAgain(at: min(currentPlaybackSeconds + 30, max((playbackPlan?.duration ?? duration) - 5, currentPlaybackSeconds)))
+    }
+
+    private func openAgain(at seconds: Double) async {
+        endReconnection()
+        reconnections = 0
+        await preparePlayback(
+            audioStreamIndex: selectedAudioIndex,
+            subtitleStreamIndex: selectedSubtitleIndex,
+            startTimeTicks: Int64(seconds * 10_000_000),
+            mediaSourceID: playbackPlan?.mediaSourceID ?? retryMediaSourceID
+        )
     }
 
     private func selectSubtitles(
@@ -497,17 +744,6 @@ final class PlaybackController {
         }
     }
 
-    private func handlePlaybackFailure(_ error: Error?) {
-        Diagnostics.record("Playback", in: .playback, error: error)
-        player?.pause()
-        isBuffering = false
-        retryPositionTicks = Int64(currentPlaybackSeconds * 10_000_000)
-        retryMediaSourceID = playbackPlan?.mediaSourceID
-        // Trying the same thing again may fail again.
-        usesServerSubtitlePlaylists = usesServerSubtitlePlaylists || playbackPlan?.needsSubtitleCorrection == true
-        errorMessage = error.map(Self.message) ?? "Playback was interrupted. Try again."
-    }
-
     func togglePlayback() {
         guard let player else { return }
         unattendedEpisodes = 0
@@ -583,6 +819,7 @@ final class PlaybackController {
 
     func updateVideoQuality(_ quality: VideoQuality) async {
         guard quality != videoQuality else { return }
+        isQualityLowered = false
         videoQuality = quality
         preferencesStore.update { $0.videoQuality = quality }
         // Reopens the video at the same moment with the new choice.
@@ -777,6 +1014,11 @@ final class PlaybackController {
             currentPlaybackSeconds = max(seconds, 0)
         }
         if player.timeControlStatus == .playing {
+            hasPlayed = true
+            if currentPlaybackSeconds > brokeOffSeconds + 10 {
+                reconnections = 0
+            }
+            checkPicture(of: player)
             // The viewer went back with the system's controls.
             finishedItemID = nil
             lastItemBeforeSleepID = nil
@@ -787,6 +1029,20 @@ final class PlaybackController {
            duration.isFinite,
            seconds >= max(0, duration - 0.25) {
             await advancePlaylistIfNeeded()
+        }
+    }
+
+    /// Apple's player can play the sound of a video without its picture, and doesn't call that a problem.
+    private func checkPicture(of player: AVPlayer) {
+        guard let hasPicture, !isMusic, !isLocal, let playbackPlan, !playbackPlan.isConverted, !convertsVideo,
+              !hasPicture(), UIApplication.shared.applicationState == .active else {
+            secondsWithoutPicture = 0
+            return
+        }
+        secondsWithoutPicture += 1
+        if secondsWithoutPicture >= 5 {
+            secondsWithoutPicture = 0
+            handlePlaybackFailure(PlaybackProblem.unreadable)
         }
     }
 
@@ -852,6 +1108,8 @@ final class PlaybackController {
         selectedAudioIndex = nil
         selectedSubtitleIndex = nil
         subtitleDelay = 0
+        hasPlayed = false
+        brokeOffSeconds = 0
         await prepare(startingFromCurrentItem: true)
         isAdvancingPlaylist = false
     }
@@ -860,20 +1118,39 @@ final class PlaybackController {
         itemStatusObserver?.invalidate()
         playerStatusObserver?.invalidate()
         screenObserver?.invalidate()
-        endObserver = NotificationCenter.default.addObserver(
-            forName: .AVPlayerItemDidPlayToEndTime,
-            object: player.currentItem,
-            queue: .main
-        ) { [weak self] _ in
-            Task { @MainActor in
-                guard let self, self.player === player else { return }
-                await self.playbackEnded()
+        endObservers = [
+            NotificationCenter.default.addObserver(
+                forName: .AVPlayerItemDidPlayToEndTime,
+                object: player.currentItem,
+                queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor in
+                    guard let self, self.player === player else { return }
+                    await self.playbackEnded()
+                }
+            },
+            // Without this, a video that breaks off only looks paused.
+            NotificationCenter.default.addObserver(
+                forName: .AVPlayerItemFailedToPlayToEndTime,
+                object: player.currentItem,
+                queue: .main
+            ) { [weak self] notification in
+                let error = notification.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error
+                Task { @MainActor in
+                    guard let self, self.player === player else { return }
+                    self.handlePlaybackFailure(error)
+                }
             }
-        }
+        ]
+        observeAudio()
         playerStatusObserver = player.observe(\.timeControlStatus, options: [.initial, .new]) { [weak self] observed, _ in
             Task { @MainActor in
                 guard let self, observed === self.player else { return }
                 self.isPlaying = observed.timeControlStatus != .paused
+                self.pausedAt = self.isPlaying ? nil : self.pausedAt ?? .now
+                if observed.timeControlStatus == .playing {
+                    self.isReconnecting = false
+                }
                 if observed.timeControlStatus == .paused, observed.currentItem?.status != .failed,
                    self.finishedItemID == nil, !self.isNearEnd {
                     // Someone paused with the system's own controls. A video that fails stops by itself.
@@ -914,6 +1191,10 @@ final class PlaybackController {
     }
 
     private func playbackEnded() async {
+        if endedTooEarly {
+            handlePlaybackFailure(PlaybackProblem.partMissing)
+            return
+        }
         if sleepTimer == .endOfItem {
             sleepTimer = .off
             lastItemBeforeSleepID = item.id
@@ -928,6 +1209,63 @@ final class PlaybackController {
             await playNext()
         } else {
             rewindMusic()
+        }
+    }
+
+    /// The player calls it the end when it can't get the rest of a video, and even shortens its length to match.
+    private var endedTooEarly: Bool {
+        guard !isMusic, !isLocal, AppState.samples == nil, let player, let length = playbackPlan?.duration else { return false }
+        let position = player.currentTime().seconds
+        // The stated length is often a little off.
+        guard length - position > max(1, min(30, length * 0.05)) else { return false }
+        // It ended at the same moment twice, so near the end this is probably really all there is.
+        let isRepeated = reconnections > 0 && abs(position - brokeOffSeconds) < 2
+        return !(isRepeated && position > length * 0.9)
+    }
+
+    // MARK: Interruptions
+
+    /// Continues after a phone call or another app, as people expect from the system's own apps.
+    private func observeAudio() {
+        audioObservers = [
+            audioEvents.addObserver(
+                forName: AVAudioSession.interruptionNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] notification in
+                let type = (notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt)
+                    .flatMap(AVAudioSession.InterruptionType.init)
+                let options = (notification.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt)
+                    .map(AVAudioSession.InterruptionOptions.init)
+                Task { @MainActor in
+                    self?.interrupted(type, shouldResume: options?.contains(.shouldResume) == true)
+                }
+            },
+            // The system's media services restarted, which stops every player for good.
+            audioEvents.addObserver(
+                forName: AVAudioSession.mediaServicesWereResetNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor in
+                    guard let self, self.player != nil, self.errorMessage == nil, AppState.samples == nil else { return }
+                    self.reconnect()
+                }
+            }
+        ]
+    }
+
+    private func interrupted(_ type: AVAudioSession.InterruptionType?, shouldResume: Bool) {
+        switch type {
+        case .began:
+            resumesAfterInterruption = !isPausedByViewer && finishedItemID == nil && errorMessage == nil
+        case .ended:
+            guard resumesAfterInterruption, shouldResume, let player, errorMessage == nil else { return }
+            resumesAfterInterruption = false
+            player.play()
+            remoteControls.update(player: player)
+        default:
+            break
         }
     }
 
@@ -1002,10 +1340,12 @@ final class PlaybackController {
         playerStatusObserver = nil
         screenObserver?.invalidate()
         screenObserver = nil
-        if let endObserver {
-            NotificationCenter.default.removeObserver(endObserver)
-        }
-        endObserver = nil
+        endObservers.forEach(NotificationCenter.default.removeObserver)
+        audioObservers.forEach(audioEvents.removeObserver)
+        endObservers = []
+        audioObservers = []
+        pausedAt = nil
+        secondsWithoutPicture = 0
         shownSubtitles = nil
         isBuffering = false
         let positionTicks = Int64((player.map(viewerPosition) ?? 0) * 10_000_000)
@@ -1060,19 +1400,5 @@ final class PlaybackController {
             options: []
         )
         try session.setActive(true)
-    }
-}
-
-enum PlaybackProblem: LocalizedError {
-    case tooSlow
-    case subtitlesNotReady
-
-    var errorDescription: String? {
-        switch self {
-        case .tooSlow:
-            "This is taking too long. Check that your library is turned on and connected, then try again."
-        case .subtitlesNotReady:
-            "Your library is still getting these subtitles ready. Look for them in the Subtitles menu in a minute."
-        }
     }
 }

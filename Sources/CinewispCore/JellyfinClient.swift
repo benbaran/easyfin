@@ -11,6 +11,10 @@ public enum JellyfinClientError: LocalizedError, Equatable, Sendable {
     case quickConnectDisabled
     case quickConnectExpired
     case noCompatiblePlayback
+    case playbackNotAllowed
+    case tooManyVideosPlaying
+    /// The library no longer has the title.
+    case titleMissing
     case requestFailed(Int)
     case decodingFailed
     /// This device has no connection, or isn't allowed to use the local network.
@@ -33,6 +37,12 @@ public enum JellyfinClientError: LocalizedError, Equatable, Sendable {
             return "The Quick Connect code expired. Generate a new code and try again."
         case .noCompatiblePlayback:
             return "This item could not be prepared for playback. Try again, or choose another version."
+        case .playbackNotAllowed:
+            return "This account isn't allowed to play this item."
+        case .tooManyVideosPlaying:
+            return "The server's limit for simultaneous playback was reached."
+        case .titleMissing:
+            return "The server no longer has this item."
         case .requestFailed(let status):
             return "The server returned an error (HTTP \(status))."
         case .decodingFailed:
@@ -747,6 +757,7 @@ public final class JellyfinClient: @unchecked Sendable {
     ///   - preferredCopyID: The copy someone picked. If the library no longer has it, another one plays.
     ///   - usesServerSubtitlePlaylists: Whether subtitles must work without `SubtitlePlaylist`, such as over
     ///     AirPlay. The server then has to convert more videos.
+    ///   - convertsVideo: Whether to make a new picture and sound even if the original should play, because it didn't.
     public func playbackPlan(
         for item: JellyfinItem,
         startTimeTicks: Int64? = nil,
@@ -756,7 +767,8 @@ public final class JellyfinClient: @unchecked Sendable {
         preferredCopyID: String? = nil,
         languages: PlaybackLanguages = PlaybackLanguages(),
         maxBitrate: Int = VideoQuality.unlimitedBitrate,
-        usesServerSubtitlePlaylists: Bool = false
+        usesServerSubtitlePlaylists: Bool = false,
+        convertsVideo: Bool = false
     ) async throws -> PlaybackPlan {
         var requestBody = PlaybackInfoRequest(
             userID: session.userID,
@@ -770,6 +782,12 @@ public final class JellyfinClient: @unchecked Sendable {
                 usesServerSubtitlePlaylists: usesServerSubtitlePlaylists && (subtitleStreamIndex ?? -1) >= 0
             )
         )
+        if convertsVideo {
+            requestBody.enableDirectPlay = false
+            requestBody.enableDirectStream = false
+            requestBody.allowVideoStreamCopy = false
+            requestBody.allowAudioStreamCopy = false
+        }
         var response = try await playbackInfo(for: item.id, body: requestBody)
         if response.mediaSources.count > 1,
            let source = response.source(for: item.id, preferredID: preferredCopyID) {
@@ -787,7 +805,8 @@ public final class JellyfinClient: @unchecked Sendable {
                     subtitleStreamIndex: subtitleStreamIndex ?? subtitleIndex,
                     mediaSourceID: source.id,
                     maxBitrate: maxBitrate,
-                    usesServerSubtitlePlaylists: usesServerSubtitlePlaylists
+                    usesServerSubtitlePlaylists: usesServerSubtitlePlaylists,
+                    convertsVideo: convertsVideo
                 )
             }
         }
@@ -857,7 +876,8 @@ public final class JellyfinClient: @unchecked Sendable {
                         audioIndex: requestBody.audioStreamIndex,
                         subtitleIndex: subtitleStreamIndex,
                         needsSubtitleCorrection: !usesServerSubtitlePlaylists && preparedURL != nil
-                            && source.streamsSubtitles(requested: subtitleStreamIndex)
+                            && source.streamsSubtitles(requested: subtitleStreamIndex),
+                        isConverted: preparedURL != nil && (convertsVideo || source.needsVideoConversion)
                     )
                 )
             }
@@ -869,11 +889,22 @@ public final class JellyfinClient: @unchecked Sendable {
         for itemID: String,
         body: PlaybackInfoRequest
     ) async throws -> PlaybackInfoResponse {
-        let response: PlaybackInfoResponse = try await mutation(path: "Items/\(itemID)/PlaybackInfo", body: body)
-        guard response.errorCode == nil else {
+        let response: PlaybackInfoResponse
+        do {
+            response = try await mutation(path: "Items/\(itemID)/PlaybackInfo", body: body)
+        } catch JellyfinClientError.requestFailed(404) {
+            throw JellyfinClientError.titleMissing
+        }
+        switch response.errorCode {
+        case nil:
+            return response
+        case "NotAllowed":
+            throw JellyfinClientError.playbackNotAllowed
+        case "RateLimitExceeded":
+            throw JellyfinClientError.tooManyVideosPlaying
+        default:
             throw JellyfinClientError.noCompatiblePlayback
         }
-        return response
     }
 
     /// Tells the server that the device showing this code belongs to the person who's signed in here.
@@ -1207,7 +1238,9 @@ public final class JellyfinClient: @unchecked Sendable {
             subtitleTracks: subtitleTracks,
             selectedAudioIndex: context.audioIndex ?? source.defaultAudioStreamIndex,
             selectedSubtitleIndex: context.subtitleIndex ?? source.defaultSubtitleStreamIndex,
-            needsSubtitleCorrection: context.needsSubtitleCorrection
+            needsSubtitleCorrection: context.needsSubtitleCorrection,
+            isConverted: context.isConverted,
+            duration: source.runTimeTicks.map { Double($0) / 10_000_000 }
         )
     }
 
@@ -1301,6 +1334,7 @@ public final class JellyfinClient: @unchecked Sendable {
         let audioIndex: Int?
         let subtitleIndex: Int?
         var needsSubtitleCorrection = false
+        var isConverted = false
     }
 
     private static func stableDeviceID() -> String {

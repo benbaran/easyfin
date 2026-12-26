@@ -30,6 +30,10 @@ public struct PlaybackPlan: Equatable, Sendable {
     public let selectedSubtitleIndex: Int?
     /// Whether the stream's subtitles are only in time once `SubtitlePlaylist` has corrected them.
     public let needsSubtitleCorrection: Bool
+    /// Whether the server makes a new picture while the video plays, which takes much longer than sending the file.
+    public let isConverted: Bool
+    /// How long the server says this version is, in seconds.
+    public let duration: Double?
 
     public init(
         itemID: String,
@@ -42,7 +46,9 @@ public struct PlaybackPlan: Equatable, Sendable {
         subtitleTracks: [PlaybackTrack] = [],
         selectedAudioIndex: Int? = nil,
         selectedSubtitleIndex: Int? = nil,
-        needsSubtitleCorrection: Bool = false
+        needsSubtitleCorrection: Bool = false,
+        isConverted: Bool = false,
+        duration: Double? = nil
     ) {
         self.itemID = itemID
         self.url = url
@@ -55,6 +61,8 @@ public struct PlaybackPlan: Equatable, Sendable {
         self.selectedAudioIndex = selectedAudioIndex
         self.selectedSubtitleIndex = selectedSubtitleIndex
         self.needsSubtitleCorrection = needsSubtitleCorrection
+        self.isConverted = isConverted
+        self.duration = duration
     }
 }
 
@@ -391,10 +399,10 @@ struct PlaybackInfoRequest: Encodable {
     let subtitleStreamIndex: Int?
     var deviceProfile: DeviceProfile
     var enableDirectPlay = true
-    let enableDirectStream = true
+    var enableDirectStream = true
     let enableTranscoding = true
-    let allowVideoStreamCopy = true
-    let allowAudioStreamCopy = true
+    var allowVideoStreamCopy = true
+    var allowAudioStreamCopy = true
     let alwaysBurnInSubtitleWhenTranscoding = false
 
     enum CodingKeys: String, CodingKey {

@@ -186,7 +186,7 @@ struct PlaybackControllerTests {
     @Test
     func aResumedVideoThatCannotBeReachedIsExplained() async {
         let item = Self.episode(1).copy(userData: UserData(playbackPositionTicks: 100_000_000, played: false))
-        let controller = makeController(server: mediaServer(), queue: [item], patience: .milliseconds(300))
+        let controller = makeController(server: mediaServer(), queue: [item], second: .milliseconds(20))
         await controller.prepare()
         #expect(await eventually { controller.errorMessage != nil })
         #expect(!controller.isBuffering)
@@ -195,7 +195,7 @@ struct PlaybackControllerTests {
 
     @Test
     func aVideoThatNeverArrivesOffersTryAgain() async {
-        let controller = makeController(server: mediaServer(), queue: [Self.episode(1)], patience: .milliseconds(50))
+        let controller = makeController(server: mediaServer(), queue: [Self.episode(1)], second: .milliseconds(5))
         await controller.prepare()
         #expect(await eventually { controller.errorMessage != nil })
         #expect(!controller.isBuffering)
@@ -472,7 +472,7 @@ struct PlaybackControllerTests {
         queue: [JellyfinItem],
         fromBeginning: Bool = false,
         minute: Duration = .seconds(60),
-        patience: Duration = .seconds(45),
+        second: Duration = .seconds(1),
         findClient: @escaping @MainActor () async -> JellyfinClient? = { nil }
     ) -> PlaybackController {
         PlaybackController(
@@ -482,7 +482,7 @@ struct PlaybackControllerTests {
             fromBeginning: fromBeginning,
             preferencesStore: PlaybackPreferencesStore(defaults: defaults),
             minute: minute,
-            patience: patience,
+            second: second,
             subtitleCheckPause: .milliseconds(10),
             findClient: findClient,
             presentableMessage: { UserFacingError.message(for: $0) }
@@ -584,20 +584,5 @@ private final class PlaybackRequests: @unchecked Sendable {
               let streams = profile["TranscodingProfiles"] as? [[String: Any]],
               let container = streams.first?["Container"] as? String else { return }
         lock.withLock { requested.append(container) }
-    }
-}
-
-private extension URLRequest {
-    /// Requests that reach a test server carry their contents as a stream.
-    var jsonBody: [String: Any]? {
-        guard let stream = httpBodyStream else { return nil }
-        stream.open()
-        defer { stream.close() }
-        var data = Data()
-        var buffer = [UInt8](repeating: 0, count: 4_096)
-        while case let count = stream.read(&buffer, maxLength: buffer.count), count > 0 {
-            data.append(contentsOf: buffer.prefix(count))
-        }
-        return try? JSONSerialization.jsonObject(with: data) as? [String: Any]
     }
 }

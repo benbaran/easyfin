@@ -94,6 +94,15 @@ struct VideoCopyTests {
         return try JSONDecoder().decode(JellyfinItem.self, from: data)
     }
 
+    @Test(arguments: [("Hls", false), ("External", false), ("Encode", true)])
+    func onlySubtitlesDrawnOnThePictureNeedANewOne(method: String, needsConversion: Bool) throws {
+        let json = """
+        {"Id":"a","SupportsTranscoding":true,"TranscodingUrl":"/master.m3u8?SubtitleMethod=\(method)&TranscodeReasons=SubtitleCodecNotSupported"}
+        """
+        let source = try JSONDecoder().decode(MediaSourceInfo.self, from: Data(json.utf8))
+        #expect(source.needsVideoConversion == needsConversion)
+    }
+
     private func copy(
         _ id: String,
         _ name: String = "Copy",

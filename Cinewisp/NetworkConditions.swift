@@ -15,6 +15,9 @@ final class NetworkConditions: Sendable {
         monitor.start(queue: DispatchQueue(label: "io.github.benbaran.easyfin.network-conditions"))
     }
 
+    /// Whether the device has no connection at all.
+    var isOffline: Bool { monitor.currentPath.status == .unsatisfied }
+
     var isDataLimited: Bool {
         monitor.currentPath.isExpensive || monitor.currentPath.isConstrained
     }

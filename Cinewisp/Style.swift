@@ -40,6 +40,10 @@ enum Style {
     static let overviewWidth: CGFloat = 1_100
     static let heroActionWidth: CGFloat = 240
     static let scannableSize: CGFloat = 220
+    /// Room for the player's own spinner.
+    static let playButtonSize: CGFloat = 120
+    static let waitWidth: CGFloat = 900
+    static let wideWaitWidth: CGFloat = 900
 #else
     static let margin: CGFloat = 16
     static let topSpacing: CGFloat = 16
@@ -75,6 +79,9 @@ enum Style {
     static let shortestHero: CGFloat = 260
     static let overviewWidth: CGFloat = 700
     static let playButtonSize: CGFloat = 72
+    /// Short lines are easier to read at a glance.
+    static let waitWidth: CGFloat = 400
+    static let wideWaitWidth: CGFloat = 640
     static let previewWidth: CGFloat = 176
     /// Lifts a message above the play button.
     static let playerCenterClearance: CGFloat = 140

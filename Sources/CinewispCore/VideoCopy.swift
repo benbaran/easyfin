@@ -163,10 +163,14 @@ extension MediaSourceInfo {
         if supportsDirectPlay == true || supportsDirectStream == true { return false }
         guard let transcodingUrl, let query = URLComponents(string: transcodingUrl)?.queryItems,
               let reasons = query.first(where: { $0.name.lowercased() == "transcodereasons" })?.value else { return true }
-        let repackaging: Set = ["ContainerNotSupported", "AudioCodecNotSupported", "AudioChannelsNotSupported",
+        var repackaging: Set = ["ContainerNotSupported", "AudioCodecNotSupported", "AudioChannelsNotSupported",
                                 "AudioProfileNotSupported", "AudioSampleRateNotSupported", "AudioBitDepthNotSupported",
                                 "AudioBitrateNotSupported", "AudioIsExternal", "SecondaryAudioNotSupported",
                                 "StreamCountExceedsLimit", "DirectPlayError", "VideoCodecTagNotSupported"]
+        // Subtitles go along beside the picture, unless the server has to draw them on it.
+        if query.first(where: { $0.name.lowercased() == "subtitlemethod" })?.value != "Encode" {
+            repackaging.insert("SubtitleCodecNotSupported")
+        }
         return !reasons.split(separator: ",").allSatisfy { repackaging.contains(String($0)) }
     }
 }

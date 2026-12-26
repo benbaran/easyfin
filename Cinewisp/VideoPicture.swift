@@ -14,6 +14,11 @@ final class VideoPicture {
         didSet { view.playerLayer.videoGravity = fillsScreen ? .resizeAspectFill : .resizeAspect }
     }
 
+    /// Whether the viewer can see something, here or elsewhere.
+    var isVisible: Bool {
+        view.playerLayer.isReadyForDisplay || isOnAnotherScreen || floatingWindow?.isPictureInPictureActive == true
+    }
+
     fileprivate let view = PlayerLayerView()
     private var floatingWindow: AVPictureInPictureController?
     private var floatObserver: NSKeyValueObservation?

@@ -28,6 +28,12 @@ This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, a
 - [x] Resume playback from Jellyfin's saved position.
 - [x] Report playback start, progress, and stop events.
 - [x] Show a clear retry/close screen when playback preparation fails.
+- [x] Say why a video isn't moving, beside the spinner and in plain words: converting, loading, reconnecting, a library that doesn't answer, or a device that's offline. A wait that takes long says what to expect, and offers Lower Quality for this video when that helps. Demo Mode has no slow videos; launch the app with `-ui-testing -ui-testing-signed-in -ui-testing-slow-video` to see one.
+- [x] Open a video that breaks off again at the same moment, and have the server convert it when the file is the problem: unreadable files, damaged or missing parts, sound without a picture, and errors. Only when that doesn't help, say what's wrong, with Try Again, Lower Quality, or Skip Ahead.
+- [x] Continue after a phone call, a restart of the server, and a restart of the system's player.
+- [x] Leave a slow conversion alone instead of starting it over, and play what has arrived after 20 seconds, which the system otherwise holds back.
+- [x] Play a real video over a real connection in the tests, with more than thirty kinds of trouble: refusals, silence, slow or cut-off answers, damaged or missing parts, failed conversions, and restarts.
+- [ ] Check the waiting messages on a physical iPhone and Apple TV with a slow server, a phone call, and Wi-Fi turned off during a video.
 - [x] Add audio track selection.
 - [x] Add subtitle track selection, including external and embedded subtitles.
 - [ ] Offer bitrate and network-quality preferences.
@@ -193,7 +199,7 @@ Apple TV's remote-friendly controls rather than copying iPhone toolbar layouts.
 - [ ] Ask Siri for a title, and open one from Spotlight, on a physical iPhone and Apple TV.
 - [x] Show the trailers and extras a library has on the title page, named in plain words, playing with one tap. Trailers that only exist on a website are left out, because they would open a browser.
 - [x] Add a Home Screen widget for iPhone and iPad that shows up to two titles to continue, or the newest ones, and plays them with one tap.
-- [ ] Verify the widget on a physical iPhone and iPad, after its App ID and profile exist in the Apple Developer account.
+- [ ] Verify the widget on a physical iPhone and iPad.
 - [ ] Add multi-server content search.
 
 **Exit criteria:** at least one differentiating workflow—music, playlists, SyncPlay, or Live TV—is complete and usable on iOS and tvOS.

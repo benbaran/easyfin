@@ -20,6 +20,8 @@ This document is the short, prioritized product roadmap for Cinewisp. For detail
 - [x] One library at home and away: add a second address once, and the app switches by itself
 - [x] Stay signed in when the server is only starting up or briefly unreachable
 - [x] No endless waiting: slow screens say so, and videos that never arrive offer Try Again
+- [x] Say why a video waits (converting, loading, reconnecting, no answer, or offline), with Lower Quality when that helps
+- [x] Recover by itself when a video breaks off, can't be read, or has no picture, and otherwise say what's wrong and what to try
 
 ## Next: Playback controls
 

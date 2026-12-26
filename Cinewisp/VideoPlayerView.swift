@@ -45,6 +45,10 @@ struct VideoPlayerView: View {
             .accessibilityHidden(true)
             if scrubSeconds == nil, controller.autoplayEpisode == nil {
                 mainControls
+                if controller.isBuffering || controller.shownWait != nil {
+                    PlaybackWaitView(controller: controller)
+                        .belowPlayerCenter()
+                }
             }
             VStack(spacing: Style.spacing) {
                 topBar
@@ -70,6 +74,7 @@ struct VideoPlayerView: View {
         .onChange(of: controller.player, initial: true) { _, player in
             if let player {
                 picture.show(player)
+                controller.hasPicture = { [picture] in picture.isVisible }
             }
         }
         .onChange(of: controller.isPlaying) { _, isPlaying in
@@ -183,7 +188,7 @@ struct VideoPlayerView: View {
                 .keyboardShortcut(.leftArrow, modifiers: [])
                 .modifier(SteppingAside(isShown: showsControls))
             ZStack {
-                if controller.isBuffering {
+                if controller.isBuffering || controller.shownWait != nil {
                     ProgressView()
                         .controlSize(.large)
                         .tint(.white)

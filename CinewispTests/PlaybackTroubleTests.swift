@@ -1,0 +1,390 @@
+import AVFoundation
+@testable import Cinewisp
+import Foundation
+import Testing
+import UIKit
+
+/// Plays real videos over a real connection that goes wrong in every way we know of. Whatever happens, the viewer
+/// must see the video go on, or read why it doesn't. A Play button without an explanation is always a mistake.
+@MainActor
+struct PlaybackTroubleTests {
+    typealias Trouble = VideoServer.Trouble
+
+    /// Where the library sends the video from.
+    enum Source: Sendable {
+        case file
+        /// Many small parts, made by repackaging the file.
+        case parts
+        /// The same, with a new picture.
+        case converted
+    }
+
+    struct Situation: CustomTestStringConvertible, Sendable {
+        let testDescription: String
+        let source: Source
+        let trouble: @Sendable (String) -> Trouble
+
+        init(_ name: String, _ source: Source, _ trouble: @escaping @Sendable (String) -> Trouble) {
+            testDescription = name
+            self.source = source
+            self.trouble = trouble
+        }
+    }
+
+    // MARK: Goes on by itself
+
+    @Test(arguments: [
+        Situation("a healthy file", .file) { _ in .none },
+        Situation("healthy parts", .parts) { _ in .none },
+        Situation("a slow connection", .file) { _ in .bytesPerSecond(4_000) },
+        Situation("parts that arrive late", .parts) { _ in .delay(0.6) },
+        Situation("one missing part", .parts) { $0 == "/part4.m4s" ? .status(404) : .none }
+    ])
+    func smallTroubleNeedsNoHelp(situation: Situation) async throws {
+        let theater = try await Theater(situation)
+        #expect(await theater.playsToTheEnd())
+        #expect(theater.conversions == 0)
+        theater.close()
+    }
+
+    @Test(arguments: [
+        Situation("a file the library lost", .file) { _ in .status(404) },
+        Situation("a file the library can't read", .file) { _ in .status(500) },
+        Situation("a file the library won't send", .file) { _ in .status(403) },
+        Situation("a file Apple's player can't read", .file) { _ in .nonsense },
+        Situation("a file that breaks off", .file) { _ in .cutOff(0.5) },
+        Situation("no list of parts", .parts) { $0 == VideoServer.playlistPath ? .status(500) : .none },
+        Situation("no beginning", .parts) { $0.hasPrefix("/part") ? .status(500) : .none },
+        Situation("errors halfway", .parts) { Self.isLate($0) ? .status(500) : .none },
+        Situation("missing parts halfway", .parts) { Self.isLate($0) ? .status(404) : .none },
+        Situation("damaged parts halfway", .parts) { Self.isLate($0) ? .nonsense : .none },
+        Situation("silence halfway", .parts) { Self.isLate($0) ? .silence : .none }
+    ])
+    func convertsWhatCannotPlay(situation: Situation) async throws {
+        let theater = try await Theater(situation)
+        #expect(await theater.playsToTheEnd())
+        #expect(theater.conversions > 0)
+        theater.close()
+    }
+
+    @Test
+    func continuesWhenTheLibraryRestarts() async throws {
+        let theater = try await Theater(Situation("restart", .parts) { Self.isLate($0) ? .delay(0.4) : .none }, canConvert: false)
+        #expect(await eventually { theater.controller.hasPlayed })
+        theater.media.stop()
+        #expect(await eventually { theater.controller.waiting.wait != nil })
+        try await theater.media.start()
+        #expect(await theater.playsToTheEnd())
+        theater.close()
+    }
+
+    @Test
+    func continuesAfterAPhoneCall() async throws {
+        let theater = try await Theater(Situation("call", .file) { _ in .none })
+        #expect(await eventually { theater.controller.hasPlayed })
+        // The system pauses the player itself.
+        theater.controller.player?.pause()
+        theater.announceCall(.began)
+        #expect(await eventually { !theater.controller.isPlaying })
+        theater.announceCall(.ended)
+        #expect(await theater.playsToTheEnd())
+        theater.close()
+    }
+
+    @Test
+    func staysPausedAfterAPhoneCallIfItWasPausedBefore() async throws {
+        let theater = try await Theater(Situation("call", .file) { _ in .none })
+        #expect(await eventually { theater.controller.hasPlayed })
+        theater.controller.togglePlayback()
+        try await Task.sleep(for: .seconds(1.2))
+        theater.announceCall(.began)
+        theater.announceCall(.ended)
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(!theater.controller.isPlaying)
+        theater.close()
+    }
+
+    @Test
+    func opensAgainWhenTheSystemsPlayerRestarts() async throws {
+        let theater = try await Theater(Situation("reset", .file) { _ in .none })
+        #expect(await eventually { theater.controller.hasPlayed })
+        let first = theater.controller.player
+        theater.audioEvents.post(name: AVAudioSession.mediaServicesWereResetNotification, object: nil)
+        #expect(await eventually { theater.controller.player != nil && theater.controller.player !== first })
+        #expect(await theater.playsToTheEnd())
+        theater.close()
+    }
+
+    @Test
+    func aPictureThatNeverShowsIsConverted() async throws {
+        let theater = try await Theater(Situation("black picture", .file) { _ in .none })
+        theater.controller.hasPicture = { false }
+        #expect(await eventually { theater.controller.playbackPlan?.isConverted == true })
+        #expect(await theater.playsToTheEnd())
+        theater.close()
+    }
+
+    /// The system may give up on each request and log an error, but the library only needs longer.
+    @Test
+    func aSlowConversionIsLeftAlone() async throws {
+        let ready = ContinuousClock.now + .seconds(7.5)
+        let theater = try await Theater(Situation("slow conversion", .converted) {
+            let wait = (ready - ContinuousClock.now) / .seconds(1)
+            return $0 != VideoServer.playlistPath && wait > 0 ? .delay(wait) : .none
+        })
+        #expect(await theater.playsToTheEnd())
+        #expect(theater.conversions == 0)
+        #expect(theater.media.requestedPaths.count { $0 == VideoServer.playlistPath } == 1)
+        theater.close()
+    }
+
+    /// The system waits until the rest arrives quickly enough, which a slow library never manages.
+    @Test(arguments: [(ready: 12.0, plays: true), (ready: 4.0, plays: false)])
+    func playsWhatIsReadyAfterAWhile(ready: Double, plays: Bool) async {
+        let monitor = PlaybackWaitMonitor(second: .milliseconds(10), patience: 45) { false }
+        var received = 0.0
+        var troubles: [PlaybackWaitMonitor.Trouble] = []
+        monitor.begin {
+            received += 1
+            return .init(hasPlayed: true, isConverting: true, received: received, ready: ready)
+        } isLibraryAnswering: {
+            true
+        } onTrouble: {
+            troubles.append($0)
+        }
+        #expect(await eventually { received > 15 })
+        #expect(troubles.isEmpty)
+        #expect(await eventually { received > 40 })
+        #expect(troubles.contains(.heldBack) == plays)
+        monitor.end()
+    }
+
+    // MARK: Explains itself
+
+    @Test(arguments: [
+        (Situation("a file that never comes", .file) { _ in .silence }, PlaybackProblem.tooSlow, "couldn't start"),
+        (Situation("nonsense, even converted", .file) { _ in .nonsense }, .conversionFailed, "couldn't start"),
+        (Situation("a conversion that never starts", .converted) { _ in .silence }, .conversionTooSlow, "couldn't start"),
+        (Situation("a conversion that fails", .converted) { $0.hasPrefix("/part") ? .status(500) : .none },
+         .conversionFailed, "couldn't start"),
+        (Situation("a conversion that fails halfway", .converted) { Self.isLate($0) ? .status(500) : .none },
+         .conversionFailed, "stopped"),
+        (Situation("missing parts, even converted", .parts) { Self.isLate($0) ? .status(404) : .none }, .partMissing, "stopped")
+    ])
+    func saysWhatWentWrong(situation: Situation, problem: PlaybackProblem, title: String) async throws {
+        let theater = try await Theater(situation, canConvert: false)
+        #expect(await theater.eventuallyWithinAMinute { theater.controller.errorMessage != nil })
+        #expect(theater.controller.problem == problem)
+        #expect(theater.controller.errorMessage == problem.errorDescription)
+        #expect(theater.controller.errorTitle.hasSuffix(title))
+        #expect(theater.controller.waiting.wait == nil)
+        #expect(!theater.sawUnexplainedPause)
+
+        // The library works again, so the button does what it says, from the same moment.
+        theater.media.change { _ in .none }
+        await theater.controller.prepare()
+        #expect(theater.controller.errorMessage == nil)
+        #expect(await theater.playsToTheEnd())
+        theater.close()
+    }
+
+    @Test
+    func explainsALongConversionAndOffersLowerQuality() async throws {
+        let theater = try await Theater(Situation("slow conversion", .converted) { $0.hasPrefix("/part") ? .silence : .none })
+        let controller = theater.controller
+        #expect(await eventually { controller.waiting.wait == .converting })
+        #expect(await eventually { controller.offersLowerQuality })
+        theater.media.change { _ in .none }
+        await controller.lowerQuality()
+        #expect(controller.videoQuality == .saveData)
+        #expect(!controller.offersLowerQuality)
+        #expect(await theater.playsToTheEnd())
+        // The usual choice stays as it was.
+        #expect(theater.preferences.load().videoQuality == .automatic)
+        theater.close()
+    }
+
+    @Test
+    func aLibraryThatDoesNotAnswerIsNamed() async throws {
+        let theater = try await Theater(
+            Situation("no answer", .converted) { $0.hasPrefix("/part") ? .silence : .none }, answersOtherQuestions: false
+        )
+        #expect(await eventually { theater.controller.waiting.wait == .unreachable })
+        theater.close()
+    }
+
+    @Test
+    func waitsForAsLongAsTheDeviceIsOffline() async throws {
+        let theater = try await Theater(Situation("offline", .parts) { $0.hasPrefix("/part") ? .silence : .none }, isOffline: true)
+        #expect(await eventually { theater.controller.waiting.wait == .offline })
+        try await Task.sleep(for: Theater.second * 60)
+        #expect(theater.controller.errorMessage == nil)
+        theater.close()
+    }
+
+    @Test
+    func skippingAheadLeavesADamagedPartBehind() async throws {
+        let theater = try await Theater(
+            Situation("damage", .parts) { Self.isLate($0) ? .status(404) : .none }, canConvert: false
+        )
+        #expect(await theater.eventuallyWithinAMinute { theater.controller.problem == .partMissing })
+        theater.media.change { _ in .none }
+        await theater.controller.skipAhead()
+        // Never past the end, however short the rest is.
+        #expect(theater.controller.playbackPlan?.startTimeTicks == 30_000_000)
+        #expect(await theater.playsToTheEnd())
+        theater.close()
+    }
+
+    @Test
+    func closingStopsEveryAttempt() async throws {
+        let theater = try await Theater(Situation("close", .file) { _ in .nonsense }, canConvert: false)
+        #expect(await eventually { theater.controller.isReconnecting })
+        theater.controller.stop()
+        // What was already on its way still arrives.
+        try await Task.sleep(for: .milliseconds(500))
+        let requests = theater.media.requestedPaths.count
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(theater.controller.player == nil)
+        #expect(theater.controller.waiting.wait == nil)
+        #expect(theater.media.requestedPaths.count == requests)
+        theater.close()
+    }
+
+    /// The parts after the video has played for a few seconds.
+    private nonisolated static func isLate(_ path: String) -> Bool {
+        path.hasPrefix("/part") && (Int(path.dropFirst(5).prefix { $0.isNumber }) ?? 0) >= 3
+    }
+}
+
+/// A library, a player, and someone who watches what the screen says.
+@MainActor
+private final class Theater {
+    /// Waits pass ten times as fast as for people.
+    static let second = Duration.milliseconds(100)
+
+    let controller: PlaybackController
+    let media: VideoServer
+    let preferences: PlaybackPreferencesStore
+    let audioEvents = NotificationCenter()
+    private(set) var sawUnexplainedPause = false
+    private let converter: VideoServer
+    private let screen = AVPlayerLayer()
+    private var watcher: Task<Void, Never>?
+    private var hasEnded = false
+
+    var conversions: Int { converter.requestedPaths.count }
+
+    /// - Parameter canConvert: Whether converting the video avoids the trouble.
+    init(
+        _ situation: PlaybackTroubleTests.Situation,
+        canConvert: Bool = true,
+        answersOtherQuestions: Bool = true,
+        isOffline: Bool = false
+    ) async throws {
+        let video = try await TestVideo.shared.value
+        let media = try await VideoServer(video: video, trouble: situation.trouble)
+        let converter = try await VideoServer(video: video)
+        self.media = media
+        self.converter = converter
+        let original = media.address(situation.source == .file ? VideoServer.filePath : VideoServer.playlistPath)
+        let sent = media.address(VideoServer.playlistPath)
+        let conversion = canConvert ? converter.address(VideoServer.playlistPath) : original
+        let library = StubServer { request in
+            guard request.url?.path.hasSuffix("PlaybackInfo") == true else {
+                if !answersOtherQuestions, request.url?.path == "/Users/Me" {
+                    return .init(failure: URLError(.cannotConnectToHost))
+                }
+                return .init(json: StubServer.items([]))
+            }
+            let mustConvert = request.jsonBody?["AllowVideoStreamCopy"] as? Bool == false
+            let isConverted = mustConvert || situation.source == .converted
+            let address = mustConvert ? conversion : situation.source == .file ? original : sent
+            return .init(json: """
+            {"PlaySessionId":"play","MediaSources":[{
+              "Id":"source","Container":"mkv","SupportsTranscoding":true,"MediaStreams":[],
+              "RunTimeTicks":\(video.seconds)0000000,
+              "TranscodingUrl":"\(address)?TranscodeReasons=\(isConverted ? "VideoCodecNotSupported" : "ContainerNotSupported")"
+            }]}
+            """)
+        }
+        preferences = PlaybackPreferencesStore(
+            defaults: UserDefaults(suiteName: "CinewispTests.\(UUID().uuidString)") ?? .standard
+        )
+        controller = PlaybackController(
+            client: library.client(for: StubServer.session(user: "ana")),
+            item: JellyfinItem(
+                id: "movie", name: "Movie", type: "Movie", overview: nil, productionYear: nil, seriesID: nil,
+                runTimeTicks: Int64(video.seconds) * 10_000_000, imageTags: nil, backdropImageTags: nil, userData: nil
+            ),
+            preferencesStore: preferences,
+            second: Self.second,
+            isOffline: { isOffline },
+            audioEvents: audioEvents,
+            presentableMessage: { UserFacingError.message(for: $0) }
+        )
+        showPicture()
+        watch()
+        await controller.prepare()
+    }
+
+    /// The system only plays a video in parts when there's somewhere to show it.
+    private func showPicture() {
+        let window = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.windows.first }.first
+        screen.frame = CGRect(x: 0, y: 0, width: 32, height: 32)
+        window?.layer.addSublayer(screen)
+    }
+
+    private func watch() {
+        watcher = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                if self.screen.player !== self.controller.player {
+                    self.screen.player = self.controller.player
+                }
+                self.look()
+                try? await Task.sleep(for: .milliseconds(20))
+            }
+        }
+    }
+
+    private var pausedLooks = 0
+
+    private func look() {
+        let length = Double(controller.item.runTimeTicks ?? 0) / 10_000_000
+        if controller.currentPlaybackSeconds >= length - 1 {
+            hasEnded = hasEnded || !controller.isPlaying
+        }
+        // Going from one state to the next takes the system a moment.
+        let isUnexplained = controller.player != nil && !controller.isPlaying && !controller.isBuffering
+            && !controller.isReconnecting && controller.errorMessage == nil && !hasEnded
+        pausedLooks = isUnexplained ? pausedLooks + 1 : 0
+        if pausedLooks >= 25 {
+            sawUnexplainedPause = true
+        }
+    }
+
+    func eventuallyWithinAMinute(_ condition: () -> Bool) async -> Bool {
+        for _ in 0..<6 where await eventually(condition) { return true }
+        return false
+    }
+
+    func playsToTheEnd() async -> Bool {
+        await eventuallyWithinAMinute { hasEnded }
+    }
+
+    func announceCall(_ type: AVAudioSession.InterruptionType) {
+        audioEvents.post(name: AVAudioSession.interruptionNotification, object: nil, userInfo: [
+            AVAudioSessionInterruptionTypeKey: type.rawValue,
+            AVAudioSessionInterruptionOptionKey: AVAudioSession.InterruptionOptions.shouldResume.rawValue
+        ])
+    }
+
+    func close() {
+        watcher?.cancel()
+        controller.stop()
+        screen.removeFromSuperlayer()
+        media.stop()
+        converter.stop()
+    }
+}

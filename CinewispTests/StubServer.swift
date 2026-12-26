@@ -8,6 +8,8 @@ final class StubServer: @unchecked Sendable {
         var json = "{}"
         /// Sent instead of the text, for pictures.
         var data: Data?
+        /// Nothing answers at all.
+        var failure: URLError?
     }
 
     private static let identifierHeader = "X-Stub-Server"
@@ -67,6 +69,7 @@ private final class StubProtocol: URLProtocol, @unchecked Sendable {
     override func startLoading() {
         guard let reply = StubServer.reply(to: request),
               let url = request.url,
+              reply.failure == nil,
               let response = HTTPURLResponse(url: url, statusCode: reply.status, httpVersion: nil, headerFields: nil) else {
             client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
             return
@@ -107,4 +110,19 @@ func eventually(_ condition: () -> Bool) async -> Bool {
         try? await Task.sleep(for: .milliseconds(10))
     }
     return condition()
+}
+
+extension URLRequest {
+    /// Requests that reach a test server carry their contents as a stream.
+    var jsonBody: [String: Any]? {
+        guard let stream = httpBodyStream else { return nil }
+        stream.open()
+        defer { stream.close() }
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 4_096)
+        while case let count = stream.read(&buffer, maxLength: buffer.count), count > 0 {
+            data.append(contentsOf: buffer.prefix(count))
+        }
+        return try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+    }
 }

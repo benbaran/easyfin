@@ -43,6 +43,7 @@ final class SampleLibrary: SampleContent {
     /// Tests can ask right away instead of waiting for several countdowns.
     let unattendedEpisodeLimit = SampleLibrary.isTesting("still-watching") ? 0 : PlaybackController.unattendedEpisodeLimit
     let failsPlaybackAfterSeeking = SampleLibrary.isTesting("playback-failure")
+    let playbackWait: PlaybackWait? = SampleLibrary.isTesting("slow-video") ? .converting : nil
     let filterOptions = LibraryFilterOptions(
         genres: ["Adventure", "Drama", "Family"],
         studios: ["\(ClientIdentity.applicationName) Studios"],

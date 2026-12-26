@@ -20,12 +20,15 @@ struct PlayerView: View {
                         .ignoresSafeArea()
                         // The full-screen player would otherwise take focus from the countdown's buttons.
                         .disabled(controller.autoplayEpisode != nil)
+                        .overlay {
+                            PlaybackWaitView(controller: controller)
+                                .belowPlayerCenter()
+                                .allowsHitTesting(false)
+                        }
 #endif
                 }
             } else {
-                ProgressView(controller.isMusic ? "Getting your music ready…" : "Getting your video ready…")
-                    .tint(.white)
-                    .foregroundStyle(.white)
+                WaitingScreen(controller: controller)
             }
         }
 #if os(tvOS)
@@ -93,10 +96,7 @@ struct PlayerView: View {
 
     private func playbackError(_ message: String) -> some View {
         ContentUnavailableView {
-            Label(
-                controller.isMusic ? "This song couldn't start" : "This video couldn't start",
-                systemImage: "exclamationmark.triangle"
-            )
+            Label(controller.errorTitle, systemImage: "exclamationmark.triangle")
         } description: {
             Text(message)
         } actions: {
@@ -104,11 +104,45 @@ struct PlayerView: View {
                 Task { await controller.prepare() }
             }
             .prominentButton()
+            if controller.offersLowerQuality {
+                LowerQualityButton(controller: controller)
+            }
+            if controller.problem == .partMissing {
+                Button("Skip Ahead") {
+                    Task { await controller.skipAhead() }
+                }
+                .quietButton()
+            }
             Button("Close") {
                 dismiss()
             }
             .quietButton()
         }
+    }
+}
+
+/// Before there's a player. The words appear after a moment, so a video that starts quickly doesn't flash them.
+private struct WaitingScreen: View {
+    let controller: PlaybackController
+
+    var body: some View {
+        ZStack {
+            ProgressView()
+                .controlSize(.large)
+                .tint(.white)
+                .accessibilityLabel(controller.isMusic ? "Getting your music ready" : "Getting your video ready")
+            PlaybackWaitView(controller: controller)
+                .belowPlayerCenter()
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+extension View {
+    /// Leaves the middle of the screen to the spinner or the play button.
+    func belowPlayerCenter() -> some View {
+        frame(maxWidth: .infinity)
+            .alignmentGuide(VerticalAlignment.center) { $0[.top] - Style.playButtonSize / 2 - Style.tightSpacing }
     }
 }
 
