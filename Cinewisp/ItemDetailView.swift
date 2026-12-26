@@ -148,6 +148,8 @@ struct ItemDetailView: View {
                     type: "Backdrop",
                     maxWidth: 1600
                 )
+                // The name below says the same.
+                .accessibilityHidden(true)
             }
             .background(Style.artworkBackground)
             .overlay { PictureShade() }

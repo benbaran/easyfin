@@ -187,6 +187,7 @@ public extension ServerLocator {
             throw InvitationError.noAnswer(worksAnywhere: invitation.worksAnywhere)
         }
         let server = try await identify(address)
+        guard !server.isTooOld else { throw JellyfinClientError.serverTooOld }
         func signIn(with password: String) async throws -> JellyfinSession {
             try await JellyfinClient.signIn(
                 serverURL: address,

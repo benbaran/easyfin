@@ -53,6 +53,39 @@ public struct ServerLocator: Sendable {
         return nil
     }
 
+    /// Whether a different server answers there, as when someone visits a home that uses the same addresses.
+    public func isAnotherServer(at address: URL, serverID: String) async -> Bool {
+        let server = try? await JellyfinClient.validateServer(at: address, timeout: 3, urlSession: urlSession)
+        return server.map { $0.id != serverID } ?? false
+    }
+
+    /// Asks every address at once, and returns the server at the earliest one in the list that answers.
+    public func identify(anyOf addresses: [URL]) async throws -> DiscoveredServer {
+        let checks = addresses.map { address in
+            Task { try await identify(address) }
+        }
+        defer { checks.forEach { $0.cancel() } }
+        var problems: [JellyfinClientError] = []
+        for check in checks {
+            do {
+                return try await check.value
+            } catch let problem as JellyfinClientError {
+                problems.append(problem)
+            }
+        }
+        try Task.checkCancellation()
+        throw Self.mostHelpful(problems)
+    }
+
+    /// Most guesses fail because nothing is there, which says less than any other problem.
+    private static func mostHelpful(_ problems: [JellyfinClientError]) -> JellyfinClientError {
+        let specific = problems.first {
+            if case .transport = $0 { return false }
+            return $0 != .insecureAddress
+        }
+        return specific ?? problems.first { $0 == .insecureAddress } ?? problems.last ?? .invalidServerURL
+    }
+
     public func identify(_ address: URL) async throws -> DiscoveredServer {
         try await JellyfinClient.validateServer(at: address, timeout: 8, urlSession: urlSession)
     }

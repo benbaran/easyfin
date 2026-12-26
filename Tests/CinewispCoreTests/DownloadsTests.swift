@@ -17,9 +17,9 @@ struct DownloadsTests {
         #expect(record.progress == 0.99)
         record.state = .finished
         #expect(record.progress == 1)
-        #expect(store.load().isEmpty)
+        #expect(try store.load().isEmpty)
         store.save([record])
-        #expect(DownloadStore(root: store.root).load() == [record])
+        #expect(try DownloadStore(root: store.root).load() == [record])
 
         let file = URL.temporaryDirectory.appending(path: UUID().uuidString)
         try Data("video".utf8).write(to: file)
@@ -31,6 +31,29 @@ struct DownloadsTests {
         store.remove(record.id)
         #expect(!store.hasVideo(for: record.id))
         #expect(!FileManager.default.fileExists(atPath: store.subtitlesURL(for: record.id, index: 2).path))
+    }
+
+    @Test
+    func aListThatCannotBeReadIsNotMistakenForAnEmptyOne() throws {
+        let record = DownloadRecord(item: Self.movie, userID: "ana")
+        store.save([record])
+        let list = store.root.appending(path: "downloads.json")
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: list.path)
+        #expect(throws: (any Error).self) { try store.load() }
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: list.path)
+        #expect(try store.load() == [record])
+
+        // One damaged entry doesn't take the others with it.
+        let entry = try #require(String(bytes: try JSONEncoder().encode(record), encoding: .utf8))
+        try Data(#"[{"id":"damaged"},\#(entry)]"#.utf8).write(to: list)
+        #expect(try store.load() == [record])
+
+        store.write(Data("video".utf8), to: store.videoURL(for: record.id))
+        store.write(Data("video".utf8), to: store.videoURL(for: "damaged"))
+        store.removeStrays(keeping: [record.id])
+        #expect(store.hasVideo(for: record.id))
+        #expect(!store.hasVideo(for: "damaged"))
+        #expect(try store.load() == [record])
     }
 
     @Test

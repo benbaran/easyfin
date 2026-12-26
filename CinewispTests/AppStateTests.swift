@@ -256,6 +256,92 @@ struct AppStateTests {
     }
 
     @Test
+    func removingAProfileShowsTheNextOnesHome() async throws {
+        try store.save(StubServer.session(user: "ana"))
+        try store.save(StubServer.session(user: "ben"))
+        let appState = try makeAppState(server: homeServer())
+        await appState.home.load()
+        let ben = try #require(appState.account.savedProfiles.first { $0.session.userID == "ben" })
+        try appState.removeProfile(ben)
+        #expect(appState.account.session?.userID == "ana")
+        #expect(appState.home.libraries.isEmpty)
+        #expect(await eventually { appState.home.hasLoadedLibraries && !appState.home.isLoading })
+    }
+
+    @Test
+    func comingBackShowsWhatWasWatchedElsewhere() async throws {
+        try store.save(StubServer.session(user: "ana"))
+        let hasWatchedMore = Flag()
+        let appState = try makeAppState(server: StubServer { request in
+            let path = request.url?.path ?? ""
+            if path.hasSuffix("Views") {
+                return .init(json: StubServer.items(["Movies"], type: "CollectionFolder"))
+            }
+            guard path == "/UserItems/Resume" else { return .init(json: StubServer.items([])) }
+            return .init(json: """
+            {"Items":[{"Id":"film","Name":"Film","Type":"Movie",
+            "UserData":{"PlaybackPositionTicks":\(hasWatchedMore.isSet ? 900 : 100)}}],"TotalRecordCount":1}
+            """)
+        })
+        await appState.home.load()
+        #expect(appState.home.resumeItems.first?.userData?.playbackPositionTicks == 100)
+        hasWatchedMore.set()
+        await appState.connectionMayHaveChanged()
+        #expect(appState.home.resumeItems.first?.userData?.playbackPositionTicks == 900)
+        #expect(!appState.home.libraries.isEmpty)
+    }
+
+    @Test
+    func refreshingProgressNeverCutsAFullLoadShort() async throws {
+        try store.save(StubServer.session(user: "ana"))
+        let appState = try makeAppState(server: homeServer())
+        let load = Task { await appState.home.load() }
+        #expect(await eventually { appState.home.isLoading })
+        await appState.home.loadProgress()
+        await load.value
+        #expect(appState.home.hasLoadedLibraries)
+        #expect(!appState.home.isLoading)
+    }
+
+    @Test
+    func anotherServerAtTheSameAddressNeverSeesTheSignIn() async throws {
+        let address = "http://192.168.1.5:8096"
+        let mine = DiscoveredServer(id: "mine", name: "Mine", address: try #require(URL(string: address)), version: nil)
+        try store.save(StubServer.session(user: "ana", address: address).at(mine))
+        let defaults = try newDefaults()
+        SavedServerStore(defaults: defaults).remember(mine)
+        // Someone else signed in to the other server on this device.
+        SavedServerStore(defaults: defaults).remember(.init(id: "theirs", name: "Theirs", address: mine.address, version: nil))
+        let isHome = Flag()
+        let sawSignIn = Flag()
+        let server = StubServer { request in
+            if request.url?.path == "/System/Info/Public" {
+                return .init(json: #"{"Id":"\#(isHome.isSet ? "mine" : "theirs")","ServerName":"Server"}"#)
+            }
+            guard isHome.isSet else {
+                if request.value(forHTTPHeaderField: "Authorization")?.contains("token-ana") == true { sawSignIn.set() }
+                return .init(status: 401)
+            }
+            return .init(json: StubServer.items(["Movies"], type: "CollectionFolder"))
+        }
+        let appState = AppState(
+            credentialStore: store,
+            defaults: defaults,
+            locator: ServerLocator(urlSession: server.urlSession, nearby: { [] })
+        ) { server.client(for: $0) }
+        await appState.home.load()
+        #expect(appState.account.server?.id == "mine")
+        #expect(appState.home.librariesErrorMessage == AccountModel.elsewhereMessage)
+        #expect(!sawSignIn.isSet)
+        #expect(appState.account.session?.userID == "ana")
+
+        isHome.set()
+        await appState.connectionMayHaveChanged()
+        #expect(appState.home.libraries.map(\.name) == ["Movies"])
+        #expect(appState.home.librariesErrorMessage == nil)
+    }
+
+    @Test
     func theNextProfileNeverSeesThePreviousProfilesHome() async throws {
         try store.save(StubServer.session(user: "ana"))
         try store.save(StubServer.session(user: "ben"))
@@ -395,7 +481,7 @@ struct AppStateTests {
         #expect(title.subtitle == "45m left")
         #expect(title.progress == 0.25)
 
-        appState.account.signOut()
+        // The next person's Home doesn't start with this one's videos, even before theirs have loaded.
         home.clear()
         #expect(shared.load() == nil)
     }

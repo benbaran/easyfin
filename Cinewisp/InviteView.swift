@@ -37,24 +37,27 @@ struct InviteView: View {
             if !invitations.waiting.isEmpty {
                 Section(titled: "Waiting to Join") {
                     ForEach(invitations.waiting) { member in
-                        Menu {
+                        choices(for: member) {
                             Button("Make a New Link", systemImage: "link") {
                                 perform { ready = try await invitations.inviteAgain(member) }
                             }
                             Button("Cancel Invitation", systemImage: "trash", role: .destructive) {
                                 selected = member
                             }
-                        } label: {
-                            HStack {
-                                Text(member.name)
-                                Spacer()
-                                Image(systemName: "ellipsis")
-                                    .foregroundStyle(Style.detail)
-                            }
-                            .frame(minHeight: Style.iconButtonSize)
-                            .contentShape(Rectangle())
                         }
                         .accessibilityIdentifier("waiting-\(member.name)")
+                    }
+                }
+            }
+            if !invitations.joined.isEmpty {
+                Section(titled: "Joined") {
+                    ForEach(invitations.joined) { member in
+                        choices(for: member) {
+                            Button("Remove From Library", systemImage: "person.badge.minus", role: .destructive) {
+                                selected = member
+                            }
+                        }
+                        .accessibilityIdentifier("joined-\(member.name)")
                     }
                 }
             }
@@ -64,27 +67,51 @@ struct InviteView: View {
         .disabled(isWorking)
         .task {
             do {
-                try await invitations.loadWaiting()
+                try await invitations.load()
             } catch {
                 errorMessage = appState.presentableMessage(for: error)
             }
         }
         .alert(
-            "Cancel \(selected?.name ?? "this")'s invitation?",
+            question,
             isPresented: Binding(get: { selected != nil }, set: { if !$0 { selected = nil } }),
             presenting: selected
         ) { member in
             Button("Keep", role: .cancel) {}
-            Button("Cancel Invitation", role: .destructive) {
+            Button(member.hasJoined ? "Remove" : "Cancel Invitation", role: .destructive) {
                 perform {
-                    try await invitations.cancel(member)
-                    if ready?.username == member.name {
-                        ready = nil
+                    if member.hasJoined {
+                        try await invitations.remove(member)
+                    } else {
+                        try await invitations.cancel(member)
+                        if ready?.username == member.name {
+                            ready = nil
+                        }
                     }
                 }
             }
-        } message: { _ in
-            Text("Their link stops working.")
+        } message: { member in
+            Text(member.hasJoined
+                ? "They can't watch anymore. Their account, playlists, and what they've watched are deleted for good."
+                : "Their link stops working.")
+        }
+    }
+
+    private var question: String {
+        let name = selected?.name ?? "this person"
+        return selected?.hasJoined == true ? "Remove \(name) from \(libraryName)?" : "Cancel \(name)'s invitation?"
+    }
+
+    private func choices(for member: LibraryMember, @ViewBuilder _ actions: () -> some View) -> some View {
+        Menu(content: actions) {
+            HStack {
+                Text(member.name)
+                Spacer()
+                Image(systemName: "ellipsis")
+                    .foregroundStyle(Style.detail)
+            }
+            .frame(minHeight: Style.iconButtonSize)
+            .contentShape(Rectangle())
         }
     }
 
@@ -106,9 +133,9 @@ struct InviteView: View {
         Section {
             Button(action: create) {
                 if isWorking {
-                    ProgressView().actionLabel()
+                    ProgressView().actionLabel(fillsRow: true)
                 } else {
-                    Text("Create Invitation").actionLabel()
+                    Text("Create Invitation").actionLabel(fillsRow: true)
                 }
             }
             .prominentButton()
@@ -138,7 +165,7 @@ struct InviteView: View {
                         subject: Text("Join \(invitation.libraryName)"),
                         message: Text("You're invited to watch my movies and shows. Open this on your iPhone or iPad:")
                     ) {
-                        Label("Send Invitation", systemImage: "square.and.arrow.up").actionLabel()
+                        Label("Send Invitation", systemImage: "square.and.arrow.up").actionLabel(fillsRow: true)
                     }
                     .prominentButton()
                     .accessibilityIdentifier("sendInvitationButton")
@@ -147,7 +174,7 @@ struct InviteView: View {
                     name = ""
                     ready = nil
                 } label: {
-                    Text("Invite Someone Else").actionLabel()
+                    Text("Invite Someone Else").actionLabel(fillsRow: true)
                 }
                 .quietButton()
                 .accessibilityIdentifier("inviteAnotherButton")
@@ -231,9 +258,9 @@ struct AcceptInvitationView: View {
                 Section {
                     Button(action: join) {
                         if isWorking {
-                            ProgressView().actionLabel()
+                            ProgressView().actionLabel(fillsRow: true)
                         } else {
-                            Text("Join").actionLabel()
+                            Text("Join").actionLabel(fillsRow: true)
                         }
                     }
                     .prominentButton()

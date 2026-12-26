@@ -28,13 +28,22 @@ check_manifest() {
     echo "Verified privacy manifest: $bundled"
 }
 
+declares() {
+    local manifest="$1" platform="$2"
+    shift 2
+    bash "$repo_root/Scripts/check-declared-apis.sh" "$repo_root/$manifest" "$platform" "${@/#/$repo_root/}"
+}
+
 if [[ "$mode" == all || "$mode" == ios ]]; then
+    declares Cinewisp/PrivacyInfo.xcprivacy ios Cinewisp Sources
+    declares CinewispWidget/PrivacyInfo.xcprivacy ios CinewispWidget Sources
     check_manifest "$repo_root/Cinewisp/PrivacyInfo.xcprivacy" \
         "$derived_data/ios/Build/Products/Debug-iphonesimulator/Cinewisp.app/PrivacyInfo.xcprivacy"
     check_manifest "$repo_root/CinewispWidget/PrivacyInfo.xcprivacy" \
         "$derived_data/ios/Build/Products/Debug-iphonesimulator/Cinewisp.app/PlugIns/CinewispWidget.appex/PrivacyInfo.xcprivacy"
 fi
 if [[ "$mode" == all || "$mode" == tvos ]]; then
+    declares CinewispTopShelf/PrivacyInfo.xcprivacy tvos Cinewisp CinewispTopShelf Sources
     check_manifest "$repo_root/CinewispTopShelf/PrivacyInfo.xcprivacy" \
         "$derived_data/tvos/Build/Products/Debug-appletvsimulator/CinewispTV.app/PrivacyInfo.xcprivacy"
     check_manifest "$repo_root/CinewispTopShelf/PrivacyInfo.xcprivacy" \

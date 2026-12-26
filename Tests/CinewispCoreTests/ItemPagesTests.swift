@@ -16,6 +16,19 @@ struct ItemPagesTests {
     }
 
     @Test
+    func aRefreshedBeginningKeepsTheRestUnlessTitlesChanged() throws {
+        var pages = ItemPages()
+        pages.append(page(0..<10, total: 30))
+        pages.append(page(10..<20, total: 30))
+        let refreshed = try #require(pages.refreshed(with: page(0..<10, total: 30)))
+        #expect(refreshed.items.count == 20)
+        #expect(refreshed.nextIndex == 20)
+        #expect(refreshed.hasMore)
+        #expect(pages.refreshed(with: page(0..<10, total: 31)) == nil)
+        #expect(pages.refreshed(with: page(1..<11, total: 30)) == nil)
+    }
+
+    @Test
     func skipsRepeatedItemsWithoutLosingItsPlace() {
         var pages = ItemPages()
         pages.append(page(0..<10, total: 30))

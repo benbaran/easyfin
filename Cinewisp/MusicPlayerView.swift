@@ -122,7 +122,8 @@ struct MusicPlayerView: View {
     }
 
     private var queue: some View {
-        VStack(alignment: .leading, spacing: Style.queueSpacing) {
+        // Lazy, because a whole library can be waiting to play.
+        LazyVStack(alignment: .leading, spacing: Style.queueSpacing) {
             SectionTitle("Up Next")
             ForEach(Array(controller.playlist.enumerated()), id: \.offset) { index, track in
                 Button {

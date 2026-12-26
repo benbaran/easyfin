@@ -27,6 +27,7 @@ final class AppState {
     /// What's playing now. Music continues here after its screen closes.
     private(set) var playback: PlaybackController?
     private(set) var isPlayerPresented = false
+    private var homeLoad: Task<Void, Never>?
 
     /// The parameters let tests supply their own storage and server.
     init(
@@ -35,7 +36,7 @@ final class AppState {
         locator: ServerLocator = ServerLocator(),
         makeClient: @escaping @MainActor (JellyfinSession) -> JellyfinClient = { JellyfinClient(session: $0) }
     ) {
-        servers = ServerFinder(defaults: defaults)
+        servers = ServerFinder(defaults: defaults, locator: locator)
         account = AccountModel(
             credentialStore: credentialStore,
             servers: servers,
@@ -52,10 +53,13 @@ final class AppState {
         actions.onChange = { [downloads] in downloads.apply($0) }
 #endif
         account.onChange = { [weak self] in
-            self?.stopPlayback()
-            self?.home.clear()
-            self?.playlists.clear()
-            self?.actions.clear()
+            guard let self else { return }
+            stopPlayback()
+            home.clear()
+            playlists.clear()
+            actions.clear()
+            // However someone new became the current profile, Home and the widget are theirs now.
+            homeLoad = account.session == nil ? nil : Task { await self.home.load() }
         }
     }
 
@@ -83,6 +87,9 @@ final class AppState {
         let hasMoved = await account.locateServer()
         if hasMoved || home.librariesErrorMessage != nil {
             await home.load()
+        } else if !home.isLoading {
+            // Someone may have watched something on another device.
+            await home.loadProgress()
         }
 #if os(iOS)
         await downloads.restore()
@@ -103,7 +110,7 @@ final class AppState {
 
     func switchProfile(_ profile: SavedProfile) async throws {
         guard try account.switchProfile(profile) else { return }
-        await home.load()
+        await homeLoad?.value
     }
 
     /// Answers who's watching. The profile that was used last is already signed in.
@@ -129,12 +136,6 @@ final class AppState {
         try account.removeProfile(profile)
 #if os(iOS)
         downloads.removeAll(exceptFor: account.savedProfiles.map(\.session.userID))
-#endif
-#if os(tvOS)
-        // The Home Screen's Top Shelf shows the remaining profile's videos.
-        if account.session != nil {
-            Task { await home.load() }
-        }
 #endif
     }
 

@@ -19,6 +19,10 @@ public struct DownloadRecord: Codable, Equatable, Identifiable, Sendable {
     /// The server only estimates this for a video it converts.
     public var expectedBytes: Int64?
     public var mediaSourceID: String?
+    /// How many seconds the video should have, when the server converts it and a missing end would go unnoticed.
+    public var expectedSeconds: Double?
+    /// Where it comes from. The system can only continue a download from the same place.
+    public var address: URL?
     public var subtitles: [DownloadedSubtitles] = []
     public var chapters: [PlaybackChapter] = []
     public var segments: [PlaybackSegment] = []
@@ -88,11 +92,33 @@ public final class DownloadStore: Sendable {
         DownloadStore(root: URL.applicationSupportDirectory.appending(path: "Downloads", directoryHint: .isDirectory))
     }
 
-    public func load() -> [DownloadRecord] {
-        guard let data = try? Data(contentsOf: listURL) else { return [] }
-        return Diagnostics.attempt("Reading downloads", in: .storage) {
-            try JSONDecoder().decode([DownloadRecord].self, from: data)
-        } ?? []
+    /// Fails only while the list can't be read, such as before the device is first unlocked. Saving an empty list then
+    /// would lose every download.
+    public func load() throws -> [DownloadRecord] {
+        guard FileManager.default.fileExists(atPath: listURL.path) else { return [] }
+        let data = try Data(contentsOf: listURL)
+        // One damaged entry shouldn't take the others with it.
+        let entries = Diagnostics.attempt("Reading downloads", in: .storage) {
+            try JSONDecoder().decode([ReadableRecord].self, from: data)
+        }
+        return entries?.compactMap(\.record) ?? []
+    }
+
+    private struct ReadableRecord: Decodable {
+        let record: DownloadRecord?
+
+        init(from decoder: Decoder) throws {
+            record = try? DownloadRecord(from: decoder)
+        }
+    }
+
+    /// Frees the space of videos that aren't in the list, which nobody could see or remove.
+    public func removeStrays(keeping ids: Set<String>) {
+        let folders = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isDirectoryKey])) ?? []
+        for folder in folders where !ids.contains(folder.lastPathComponent) {
+            guard (try? folder.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true else { continue }
+            remove(folder.lastPathComponent)
+        }
     }
 
     public func save(_ records: [DownloadRecord]) {
@@ -122,6 +148,14 @@ public final class DownloadStore: Sendable {
             try createFolder(url.deletingLastPathComponent())
             try data.write(to: url, options: .atomic)
         }
+    }
+
+    public func discardResumeData(for id: String) {
+        try? FileManager.default.removeItem(at: resumeURL(for: id))
+    }
+
+    public func removeVideo(for id: String) {
+        try? FileManager.default.removeItem(at: videoURL(for: id))
     }
 
     public func remove(_ id: String) {

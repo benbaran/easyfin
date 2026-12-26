@@ -68,9 +68,9 @@ struct ApproveDeviceView: View {
             Section {
                 Button(action: approve) {
                     if isApproving {
-                        ProgressView().actionLabel()
+                        ProgressView().actionLabel(fillsRow: true)
                     } else {
-                        Text("Sign In as \(username)").actionLabel()
+                        Text("Sign In as \(username)").actionLabel(fillsRow: true)
                     }
                 }
                 .prominentButton()

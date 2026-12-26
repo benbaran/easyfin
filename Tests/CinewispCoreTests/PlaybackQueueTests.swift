@@ -78,6 +78,23 @@ struct PlaybackQueueTests {
         #expect(queue.current.id == "extra")
     }
 
+    @Test
+    func songsThatArriveLaterJoinTheQueue() {
+        var queue = PlaybackQueue(items: Array(songs.prefix(2)), startingAt: songs[1])
+        queue.append(Array(songs.dropFirst(2)))
+        #expect(queue.items == songs)
+        #expect(queue.nextIndex == 2)
+
+        var shuffled = PlaybackQueue(items: Array(songs.prefix(2)), startingAt: songs[1])
+        shuffled.shuffle()
+        shuffled.append(Array(songs.dropFirst(2)))
+        #expect(shuffled.current == songs[1])
+        #expect(Set(shuffled.items.map(\.id)) == Set(songs.map(\.id)))
+        shuffled.restoreOrder()
+        #expect(shuffled.items == songs)
+        #expect(shuffled.current == songs[1])
+    }
+
     private static func song(_ id: String) -> JellyfinItem {
         JellyfinItem(
             id: id, name: id, type: "Audio", overview: nil, productionYear: nil,

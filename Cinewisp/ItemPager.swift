@@ -7,6 +7,9 @@ import SwiftUI
 final class ItemPager {
     typealias PageLoader = @MainActor (_ startIndex: Int, _ limit: Int) async throws -> ItemsResponse
 
+    /// For items that nobody waits to see.
+    private static let largePageSize = 500
+
     private(set) var pages = ItemPages()
     private(set) var isLoading: Bool
     private(set) var isLoadingMore = false
@@ -32,11 +35,20 @@ final class ItemPager {
         isLoadingMore = false
         loadMoreErrorMessage = nil
         do {
-            let page = try await loader(0, isRefresh ? pages.nextIndex : AppState.itemPageSize)
+            let page = try await loader(0, AppState.itemPageSize)
             guard generation.isCurrent(current) else { return }
-            var firstPage = ItemPages()
-            firstPage.append(page)
-            pages = firstPage
+            var loaded = ItemPages()
+            if isRefresh, let refreshed = pages.refreshed(with: page) {
+                loaded = refreshed
+            } else {
+                loaded.append(page)
+                // Titles were added or removed. Loads as far as before, so the viewer's position still exists.
+                while isRefresh, loaded.hasMore, loaded.nextIndex < pages.nextIndex {
+                    loaded.append(try await loader(loaded.nextIndex, Self.largePageSize))
+                    guard generation.isCurrent(current) else { return }
+                }
+            }
+            pages = loaded
             errorMessage = nil
         } catch {
             guard generation.isCurrent(current) else { return }
@@ -67,7 +79,19 @@ final class ItemPager {
         isLoadingMore = false
     }
 
-    /// Loads everything that's left, for actions such as Play All.
+    /// Passes on everything after what's loaded, without making the list on screen longer.
+    /// - Parameter use: Returns whether to continue.
+    func eachRemainingPage(_ use: @MainActor ([JellyfinItem]) -> Bool) async {
+        guard let loader else { return }
+        var rest = pages
+        while rest.hasMore, let page = try? await loader(rest.nextIndex, Self.largePageSize) {
+            let count = rest.items.count
+            rest.append(page)
+            guard use(Array(rest.items.dropFirst(count))) else { return }
+        }
+    }
+
+    /// Loads everything that's left, for actions such as Download Season.
     func loadAll(appState: AppState) async {
         while pages.hasMore, !isLoadingMore, loadMoreErrorMessage == nil, !Task.isCancelled {
             await loadMore(appState: appState)

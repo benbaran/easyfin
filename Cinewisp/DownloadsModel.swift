@@ -1,4 +1,5 @@
 #if os(iOS)
+import AVFoundation
 import Foundation
 import Observation
 
@@ -11,7 +12,9 @@ final class DownloadsModel {
     private static let spareBytes: Int64 = 500_000_000
 
     /// Everyone's downloads on this device, in the order they were chosen.
-    private var records: [DownloadRecord]
+    private var records: [DownloadRecord] = []
+    /// Whether `records` holds what was saved. Until the device is first unlocked, the list can't be read.
+    private var hasLoadedRecords = false
     var errorMessage: String?
     private(set) var usesCellular: Bool
 
@@ -22,6 +25,8 @@ final class DownloadsModel {
     private let copyStore: VideoCopyStore
     private let preferencesStore: PlaybackPreferencesStore
     private let configuration: URLSessionConfiguration
+    /// How many seconds of video a file has, or `nil` when that can't be told. Tests supply their own.
+    private let videoLength: @Sendable (URL) async -> Double?
     private let events: AsyncStream<DownloadEvent>
     private let delegate: DownloadDelegate
     /// Created when it's needed, because it wakes the app when downloads finish.
@@ -35,8 +40,10 @@ final class DownloadsModel {
         account: AccountModel,
         defaults: UserDefaults = .standard,
         store: DownloadStore = .standard,
-        configuration: URLSessionConfiguration = DownloadsModel.backgroundConfiguration
+        configuration: URLSessionConfiguration = DownloadsModel.backgroundConfiguration,
+        videoLength: @escaping @Sendable (URL) async -> Double? = { await DownloadsModel.length(of: $0) }
     ) {
+        self.videoLength = videoLength
         self.account = account
         self.defaults = defaults
         self.store = store
@@ -45,15 +52,23 @@ final class DownloadsModel {
         copyStore = VideoCopyStore(defaults: defaults)
         preferencesStore = PlaybackPreferencesStore(defaults: defaults)
         usesCellular = defaults.bool(forKey: Self.cellularKey)
-        records = AppState.samples == nil ? store.load() : []
         let (events, continuation) = AsyncStream<DownloadEvent>.makeStream()
         self.events = events
         delegate = DownloadDelegate(store: store, events: continuation)
+        loadRecords()
         Task { [weak self] in
             for await event in events {
-                self?.handle(event)
+                await self?.handle(event)
             }
         }
+    }
+
+    private func loadRecords() {
+        guard AppState.samples == nil, !hasLoadedRecords,
+              let saved = Diagnostics.attempt("Reading downloads", in: .storage, store.load) else { return }
+        records = saved
+        hasLoadedRecords = true
+        store.removeStrays(keeping: Set(saved.map(\.id)))
     }
 
     static var backgroundConfiguration: URLSessionConfiguration {
@@ -96,6 +111,7 @@ final class DownloadsModel {
     /// Adds videos that aren't here yet, in this order.
     func add(_ items: [JellyfinItem]) async {
         guard let userID = account.session?.userID else { return }
+        loadRecords()
         do {
             if AppState.samples == nil, try await account.client?.canDownload() == false {
                 errorMessage = "Your library doesn't allow downloads. The person who looks after it can turn them on."
@@ -171,6 +187,8 @@ final class DownloadsModel {
     func setUsesCellular(_ isOn: Bool) async {
         usesCellular = isOn
         defaults.set(isOn, forKey: Self.cellularKey)
+        // So does anything that would continue halfway.
+        visible.filter { $0.state != .finished }.forEach { store.discardResumeData(for: $0.id) }
         // What's already under way keeps the rule it started with, so it starts again with the new one.
         for record in visible where [.waiting, .downloading].contains(record.state) {
             transfers.removeValue(forKey: record.id)?.cancel()
@@ -183,13 +201,18 @@ final class DownloadsModel {
 
     /// Picks up where the app left off, after it opens or someone else signs in.
     func restore() async {
+        loadRecords()
         guard AppState.samples == nil, records.contains(where: { $0.state == .waiting || $0.state == .downloading }) else { return }
         for task in await session.allTasks {
             guard let task = task as? URLSessionDownloadTask, let id = task.taskDescription, transfers[id] == nil else { continue }
             transfers[id] = task
         }
         for record in visible where record.state == .downloading && transfers[record.id] == nil {
-            update(record.id) { $0.state = store.hasVideo(for: record.id) ? .finished : .waiting }
+            if store.hasVideo(for: record.id) {
+                await finish(record.id)
+            } else {
+                update(record.id) { $0.state = .waiting }
+            }
         }
         await startWaiting()
     }
@@ -213,9 +236,11 @@ final class DownloadsModel {
         do {
             let resumeURL = store.resumeURL(for: record.id)
             if let data = try? Data(contentsOf: resumeURL) {
-                try? FileManager.default.removeItem(at: resumeURL)
-                begin(session.downloadTask(withResumeData: data), for: record.id)
-                return
+                store.discardResumeData(for: record.id)
+                if record.address == client.session.address {
+                    begin(session.downloadTask(withResumeData: data), for: record.id)
+                    return
+                }
             }
             let preferences = preferencesStore.load()
             let plan = try await client.downloadPlan(
@@ -237,6 +262,8 @@ final class DownloadsModel {
                 $0.expectedBytes = plan.expectedBytes
                 $0.receivedBytes = 0
                 $0.mediaSourceID = plan.mediaSourceID
+                $0.expectedSeconds = plan.expectedSeconds
+                $0.address = client.session.address
             }
             begin(session.downloadTask(with: request), for: record.id)
         } catch {
@@ -286,7 +313,7 @@ final class DownloadsModel {
         }
     }
 
-    private func handle(_ event: DownloadEvent) {
+    private func handle(_ event: DownloadEvent) async {
         switch event {
         case .progress(let id, let received, let expected):
             guard transfers[id] != nil else { return }
@@ -302,7 +329,7 @@ final class DownloadsModel {
                 save()
             }
         case .finished(let id):
-            finish(id)
+            await finish(id)
         case .failed(let id, let resumeData):
             transfers[id] = nil
             if let resumeData {
@@ -319,18 +346,43 @@ final class DownloadsModel {
         }
     }
 
-    private func finish(_ id: String) {
+    private func finish(_ id: String) async {
         transfers[id] = nil
-        guard records.contains(where: { $0.id == id }) else {
+        loadRecords()
+        // Until the list can be read, the file waits for `restore`.
+        guard hasLoadedRecords else { return }
+        guard let record = records.first(where: { $0.id == id }) else {
             // It was removed in its last moments.
             store.remove(id)
             return
         }
-        update(id) {
-            $0.state = .finished
-            $0.receivedBytes = store.videoSize(for: id)
+        // While it's checked, it shouldn't look like one that still has to start.
+        update(id) { $0.state = .downloading }
+        let isComplete = await isComplete(record)
+        // Someone may have removed it, or started it again, during the check.
+        guard records.contains(where: { $0.id == id }), transfers[id] == nil else { return }
+        if isComplete {
+            update(id) {
+                $0.state = .finished
+                $0.receivedBytes = store.videoSize(for: id)
+            }
+        } else {
+            store.removeVideo(for: id)
+            update(id) { $0.state = .failed }
         }
         save()
+    }
+
+    /// When a server stops converting halfway, the file ends early without anything reporting a problem.
+    private func isComplete(_ record: DownloadRecord) async -> Bool {
+        guard let expected = record.expectedSeconds, let length = await videoLength(store.videoURL(for: record.id)) else { return true }
+        // The stated length is often a little off.
+        return expected - length <= max(1, min(30, expected * 0.05))
+    }
+
+    nonisolated static func length(of file: URL) async -> Double? {
+        let seconds = try? await AVURLAsset(url: file).load(.duration).seconds
+        return seconds.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
     }
 
     private func restart(_ id: String, resumeData: Data?) {
@@ -359,7 +411,8 @@ final class DownloadsModel {
     }
 
     private func save() {
-        guard AppState.samples == nil else { return }
+        // An empty list must never replace one that couldn't be read.
+        guard AppState.samples == nil, hasLoadedRecords else { return }
         store.save(records)
     }
 
@@ -411,9 +464,15 @@ final class DownloadsModel {
             }
         }
         for record in finished {
-            guard let userData = try? await client.item(id: record.item.id).userData else { return }
-            if userData != record.item.userData {
-                apply(ItemChange(itemID: record.item.id, userData: userData))
+            do {
+                if let userData = try await client.item(id: record.item.id).userData, userData != record.item.userData {
+                    apply(ItemChange(itemID: record.item.id, userData: userData))
+                }
+            } catch JellyfinClientError.requestFailed(404) {
+                // It's no longer in the library, but the others still are.
+                continue
+            } catch {
+                return
             }
         }
     }

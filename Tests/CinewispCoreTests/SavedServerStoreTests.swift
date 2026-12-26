@@ -60,6 +60,19 @@ struct SavedServerStoreTests {
     }
 
     @Test
+    func twoHomesCanUseTheSameAddress() throws {
+        let (store, suiteName) = makeStore()
+        defer { UserDefaults.standard.removePersistentDomain(forName: suiteName) }
+        let address = try #require(URL(string: "http://192.168.1.5:8096"))
+        let away = try #require(URL(string: "https://away.example"))
+        store.remember(DiscoveredServer(id: "mine", name: "Mine", address: address, version: nil))
+        store.setAwayAddress(away, for: "mine")
+        store.remember(DiscoveredServer(id: "theirs", name: "Theirs", address: address, version: nil))
+        #expect(store.server(withID: "mine")?.awayAddress == away)
+        #expect(store.server(withID: "theirs")?.awayAddress == nil)
+    }
+
+    @Test
     func loadsExistingSavedServersAndDiscoveryState() throws {
         let (store, suiteName) = makeStore()
         defer { UserDefaults.standard.removePersistentDomain(forName: suiteName) }

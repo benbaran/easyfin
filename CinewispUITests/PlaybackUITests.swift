@@ -460,6 +460,8 @@ final class PlaybackUITests: UITestCase {
                 app.buttons["trackMenuButton"]
             ]
             assertControlsFit(controls, in: app)
+            // It would cover them when the text is very large.
+            XCTAssertFalse(app.buttons["skipSegmentButton"].exists)
             for control in controls {
                 XCTAssertFalse(explanation.frame.intersects(control.frame), "The explanation covers \(control)")
             }

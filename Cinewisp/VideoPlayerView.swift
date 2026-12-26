@@ -53,7 +53,8 @@ struct VideoPlayerView: View {
             VStack(spacing: Style.spacing) {
                 topBar
                 Spacer(minLength: 0)
-                if scrubSeconds == nil {
+                // While the video waits, its explanation needs the room.
+                if scrubSeconds == nil, controller.shownWait == nil || controller.autoplayEpisode != nil {
                     PlaybackPrompts(controller: controller)
                         .frame(maxWidth: .infinity, alignment: .trailing)
                 }

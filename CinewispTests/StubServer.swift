@@ -10,6 +10,8 @@ final class StubServer: @unchecked Sendable {
         var data: Data?
         /// Nothing answers at all.
         var failure: URLError?
+        /// The connection stays open without an answer.
+        var isSilent = false
     }
 
     private static let identifierHeader = "X-Stub-Server"
@@ -84,7 +86,9 @@ private final class StubProtocol: URLProtocol, @unchecked Sendable {
     override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
-        guard let reply = StubServer.reply(to: request),
+        let reply = StubServer.reply(to: request)
+        guard reply?.isSilent != true else { return }
+        guard let reply,
               let url = request.url,
               reply.failure == nil,
               let response = HTTPURLResponse(url: url, statusCode: reply.status, httpVersion: nil, headerFields: nil) else {

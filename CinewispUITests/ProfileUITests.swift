@@ -110,6 +110,41 @@ final class ProfileUITests: UITestCase {
         XCTAssertTrue(waiting.waitForNonExistence(timeout: 5))
     }
 
+    @MainActor
+    func testRemovingSomeoneWhoJoined() {
+        continueAfterFailure = false
+        let app = launchApp(signedIn: true)
+        openProfile(in: app)
+        let invite = app.buttons["invite-someone"]
+        XCTAssertTrue(invite.appears(within: 5))
+        XCTAssertFalse(app.buttons["ask-to-delete-account"].exists)
+        invite.tap()
+        let guest = app.buttons["joined-Alex"]
+        XCTAssertTrue(guest.appears(within: 5))
+        guest.tap()
+        let remove = app.buttons["Remove From Library"]
+        XCTAssertTrue(remove.appears(within: 5))
+        attachScreenshot(named: "joined")
+        remove.tap()
+        XCTAssertTrue(app.alerts["Remove Alex from Home Theater?"].appears(within: 5))
+        attachScreenshot(named: "remove-guest")
+        app.alerts.buttons["Remove"].tap()
+        XCTAssertTrue(guest.waitForNonExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testAGuestCanAskToHaveTheirAccountDeleted() {
+        continueAfterFailure = false
+        let app = launchApp(signedIn: true, extraArguments: ["-ui-testing-guest"])
+        openProfile(in: app)
+        let ask = app.buttons["ask-to-delete-account"]
+        scrollTo(ask, in: app)
+        XCTAssertFalse(app.buttons["invite-someone"].exists)
+        attachScreenshot(named: "guest")
+        ask.tap()
+        XCTAssertTrue(app.otherElements["ActivityListView"].appears(within: 10))
+    }
+
     /// What the invitation page's button opens, for Sam and the library in Demo Mode.
     private static let invitationLink = "easyfin://invite?code="
         + Data(#"{"a":["http://jellyfin.test:8096"],"i":"demo-server","l":"Home Theater","p":"temporary","u":"Sam"}"#.utf8)

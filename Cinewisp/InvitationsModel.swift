@@ -10,6 +10,8 @@ final class InvitationsModel {
 
     /// People invited from this device who haven't joined yet.
     private(set) var waiting: [LibraryMember] = []
+    /// People invited from this device who have joined.
+    private(set) var joined: [LibraryMember] = []
 
     private let account: AccountModel
     private let defaults: UserDefaults
@@ -26,21 +28,22 @@ final class InvitationsModel {
 
     func isAllowed() async -> Bool {
         guard let client = account.client else { return false }
-        if AppState.samples != nil { return true }
+        if let samples = AppState.samples { return samples.managesLibrary }
         return (try? await client.canInvite()) ?? false
     }
 
     /// Whether the library has an address that works outside the home.
     var worksAnywhere: Bool { addresses.contains { !JellyfinURL.isHomeOnly($0) } }
 
-    func loadWaiting() async throws {
+    func load() async throws {
         let members = if let samples = AppState.samples {
             samples.members
         } else {
             try await account.client?.members() ?? []
         }
-        waiting = members.filter { invitedIDs.contains($0.id) && !$0.hasJoined }
-        invitedIDs.subtract(members.filter(\.hasJoined).map(\.id))
+        let invited = members.filter { AppState.samples != nil || invitedIDs.contains($0.id) }
+        waiting = invited.filter { !$0.hasJoined }
+        joined = invited.filter(\.hasJoined)
     }
 
     func invite(_ typedName: String) async throws -> Invitation {
@@ -70,16 +73,29 @@ final class InvitationsModel {
 
     /// Removes the account that was made for someone who hasn't joined.
     func cancel(_ member: LibraryMember) async throws {
+        if AppState.samples == nil {
+            // They may have joined since the list was loaded, and then it's their account.
+            try await load()
+            guard waiting.contains(where: { $0.id == member.id }) else { return }
+        }
+        try await remove(member)
+    }
+
+    /// Deletes someone's account, and what the library remembers about them.
+    func remove(_ member: LibraryMember) async throws {
         if let samples = AppState.samples {
             samples.members.removeAll { $0.id == member.id }
         } else {
-            // They may have joined since the list was loaded, and then it's their account.
-            try await loadWaiting()
-            guard waiting.contains(where: { $0.id == member.id }) else { return }
-            try await account.client?.removeMember(member.id)
+            guard invitedIDs.contains(member.id), let client = account.client else { return }
+            do {
+                try await client.removeMember(member.id)
+            } catch JellyfinClientError.requestFailed(404) {
+                // Someone already removed it another way.
+            }
         }
         invitedIDs.remove(member.id)
         waiting.removeAll { $0.id == member.id }
+        joined.removeAll { $0.id == member.id }
     }
 
     private var addresses: [URL] {

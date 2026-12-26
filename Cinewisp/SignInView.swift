@@ -603,8 +603,8 @@ struct SignInView: View {
     }
 
     private func signIn() async {
-        guard !username.isEmpty, !password.isEmpty else {
-            focusedField = username.isEmpty ? .username : .password
+        guard !username.isEmpty else {
+            focusedField = .username
             return
         }
         isWorking = true
@@ -617,6 +617,10 @@ struct SignInView: View {
             server = resolvedServer.address.absoluteString
             try await appState.account.signIn(server: server, username: username, password: password)
             password = ""
+        } catch JellyfinClientError.unauthorized where password.isEmpty {
+            // Some people have no password, so it's only asked for when it's needed.
+            localError = "Check the name, and type the password too if there is one."
+            focusedField = .password
         } catch {
             if !UserFacingError.isCancellation(error) {
                 localError = UserFacingError.message(for: error)

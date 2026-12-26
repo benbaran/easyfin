@@ -7,6 +7,9 @@ import Observation
 final class AccountModel {
     static let sessionExpiredMessage = "For your security, you've been signed out. Sign in again to keep watching."
 
+    static let elsewhereMessage = "Your library isn't on this Wi-Fi. It works again on your home Wi-Fi. "
+        + "To watch from other places too, set up Watch Away From Home in Profile."
+
     private(set) var session: JellyfinSession?
     private(set) var savedProfiles: [SavedProfile] = []
     /// Changes whenever someone signs in or out, or switches profiles.
@@ -14,6 +17,8 @@ final class AccountModel {
     var errorMessage: String?
     /// Whether several people share this device and nobody said who's watching since the app opened.
     private(set) var isChoosingProfile = false
+    /// Whether someone else's server answers at the library's address, as in a home that uses the same numbers.
+    private var isElsewhere = false
 
     private let credentialStore: CredentialStore
     private let servers: ServerFinder
@@ -94,16 +99,30 @@ final class AccountModel {
            let address = await locator.firstReachable(addresses, serverID: server.id) {
             return use(address, for: session)
         }
-        guard searchesNearby, let found = await locator.findNearby(serverID: server.id),
-              ServerLocator.canSwitch(from: session.serverURL, to: found.address) else { return false }
-        servers.noticed(found)
-        return use(found.address, for: session)
+        if searchesNearby, let found = await locator.findNearby(serverID: server.id),
+           ServerLocator.canSwitch(from: session.serverURL, to: found.address) {
+            servers.noticed(found)
+            return use(found.address, for: session)
+        }
+        // Encryption already proves who's there.
+        let isElsewhere = session.address.scheme == "http"
+            ? await locator.isAnotherServer(at: session.address, serverID: server.id) : false
+        if isCurrent(session) {
+            self.isElsewhere = isElsewhere
+        }
+        return false
+    }
+
+    private func isCurrent(_ other: JellyfinSession) -> Bool {
+        session.map { SavedProfile.identifier(for: $0) } == SavedProfile.identifier(for: other)
     }
 
     private func use(_ address: URL, for located: JellyfinSession) -> Bool {
         // Someone may have switched profiles while the server was answering.
-        guard let session, SavedProfile.identifier(for: session) == SavedProfile.identifier(for: located),
-              session.address != address else { return false }
+        guard let session, isCurrent(located) else { return false }
+        let wasElsewhere = isElsewhere
+        isElsewhere = false
+        guard session.address != address else { return wasElsewhere }
         self.session = session.using(address)
         return true
     }
@@ -121,10 +140,7 @@ final class AccountModel {
     /// Checks and saves an address for watching away from home.
     func setAwayAddress(_ value: String) async throws {
         guard let server else { throw JellyfinClientError.invalidServerURL }
-        let hasScheme = value.contains("://")
-        // An address outside the home should be encrypted, so that's tried first.
-        let candidates = (hasScheme ? [] : JellyfinURL.serverCandidates(from: "https://\(value)"))
-            + JellyfinURL.serverCandidates(from: value)
+        let candidates = JellyfinURL.serverCandidates(from: value)
         guard !candidates.isEmpty else { throw JellyfinClientError.invalidServerURL }
         if AppState.samples != nil {
             servers.setAwayAddress(candidates.first, for: server)
@@ -144,7 +160,7 @@ final class AccountModel {
     }
 
     var client: JellyfinClient? {
-        session.map(makeClient)
+        session.map { makeClient(isElsewhere ? $0.withoutAccess : $0) }
     }
 
     /// What the current profile looked for lately, newest first.
@@ -170,7 +186,8 @@ final class AccountModel {
         guard let serverURL = JellyfinURL.normalizedServerURL(from: server) else {
             throw JellyfinClientError.invalidServerURL
         }
-        let discoveredServer = try await JellyfinClient.validateServer(at: serverURL)
+        let discoveredServer = try await locator.identify(serverURL)
+        guard !discoveredServer.isTooOld else { throw JellyfinClientError.serverTooOld }
         let newSession = try await JellyfinClient.signIn(
             serverURL: discoveredServer.address,
             username: username,
@@ -265,6 +282,9 @@ final class AccountModel {
         if let clientError = error as? JellyfinClientError,
            clientError == .unauthorized,
            session != nil {
+            if isElsewhere {
+                return Self.elsewhereMessage
+            }
             if AppState.samples != nil {
                 expireSession()
                 return nil
@@ -327,6 +347,7 @@ final class AccountModel {
     }
 
     private func completeSignIn(_ newSession: JellyfinSession, server: DiscoveredServer) throws {
+        let newSession = newSession.at(server)
         try credentialStore.save(newSession, serverName: server.name)
         session = newSession
         savedProfiles = try credentialStore.loadProfiles()
@@ -351,6 +372,11 @@ final class AccountModel {
             do {
                 try await client.checkSignIn()
             } catch JellyfinClientError.unauthorized {
+                // Someone else's server rejects the sign-in too, but that doesn't end it.
+                if let server, await locator.isAnotherServer(at: session.address, serverID: server.id) {
+                    isElsewhere = isCurrent(session)
+                    return
+                }
                 guard self.session == session else { return }
                 expireSession()
             } catch {
@@ -386,6 +412,7 @@ final class AccountModel {
     private func didChange() {
         errorMessage = nil
         isChoosingProfile = false
+        isElsewhere = false
         revision += 1
         onChange()
     }

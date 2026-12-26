@@ -71,4 +71,17 @@ if bash "$repo_root/Scripts/check-privacy-manifests.sh" "$test_dir" invalid >"$t
     exit 1
 fi
 
+sources="$test_dir/sources"
+mkdir "$sources"
+printf '#if os(iOS)\nlet key = URLResourceKey.volumeAvailableCapacityKey\n#endif\n' >"$sources/Space.swift"
+printf 'let defaults = UserDefaults.standard\n' >"$sources/Settings.swift"
+check_apis=(bash "$repo_root/Scripts/check-declared-apis.sh")
+"${check_apis[@]}" "$repo_root/Cinewisp/PrivacyInfo.xcprivacy" ios "$sources"
+"${check_apis[@]}" "$repo_root/CinewispTopShelf/PrivacyInfo.xcprivacy" tvos "$sources"
+if "${check_apis[@]}" "$repo_root/CinewispWidget/PrivacyInfo.xcprivacy" ios "$sources" >"$test_dir/output" 2>&1; then
+    echo "Expected validation to reject an API that isn't declared." >&2
+    exit 1
+fi
+grep -Fq "must declare NSPrivacyAccessedAPICategoryDiskSpace" "$test_dir/output"
+
 echo "Privacy manifest validation tests passed."

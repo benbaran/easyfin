@@ -20,6 +20,8 @@ public enum LocalNetworkCandidateProvider {
             let data = interface.pointee
             if let addressPointer = data.ifa_addr,
                Int32(data.ifa_flags) & IFF_UP != 0,
+               // Mobile networks and VPNs don't lead to neighbors, only to strangers.
+               Int32(data.ifa_flags) & IFF_BROADCAST != 0,
                Int32(addressPointer.pointee.sa_family) == AF_INET {
                 let address = UnsafeRawPointer(addressPointer)
                     .assumingMemoryBound(to: sockaddr_in.self)

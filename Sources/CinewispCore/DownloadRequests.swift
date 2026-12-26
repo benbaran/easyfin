@@ -7,6 +7,8 @@ public struct DownloadPlan: Sendable {
     /// Exact for an original file, and an estimate for one the server converts while sending it.
     public let expectedBytes: Int64?
     public let subtitles: [DownloadedSubtitles]
+    /// How many seconds a converted video should have. An original file has a known size instead.
+    public let expectedSeconds: Double?
 }
 
 extension VideoQuality {
@@ -70,7 +72,8 @@ public extension JellyfinClient {
             expectedBytes: isOriginal || !source.needsVideoConversion ? source.size : Self.convertedSize(of: source, url: url),
             subtitles: (source.mediaStreams ?? [])
                 .filter { $0.type == "Subtitle" && $0.isText == true }
-                .map { DownloadedSubtitles(track: playbackTrack($0)) }
+                .map { DownloadedSubtitles(track: playbackTrack($0)) },
+            expectedSeconds: isOriginal ? nil : source.runTimeTicks.map { Double($0) / 10_000_000 }
         )
     }
 

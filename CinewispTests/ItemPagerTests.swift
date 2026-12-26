@@ -62,6 +62,51 @@ struct ItemPagerTests {
         #expect(!pager.isLoading)
     }
 
+    @Test
+    func returningToALongListOnlyChecksItsBeginning() async {
+        let library = library(of: 2_000)
+        await pager.load(appState: appState, using: library)
+        for _ in 0..<5 { await pager.loadMore(appState: appState) }
+        #expect(pager.items.count == 600)
+        var limits: [Int] = []
+        await pager.load(appState: appState) { startIndex, limit in
+            limits.append(limit)
+            return try await library(startIndex, limit)
+        }
+        #expect(limits == [AppState.itemPageSize])
+        #expect(pager.items.count == 600)
+        #expect(pager.pages.hasMore)
+
+        // A title was removed, so everything that was showing is asked for again, in parts.
+        let shorter = self.library(of: 1_999)
+        limits = []
+        await pager.load(appState: appState) { startIndex, limit in
+            limits.append(limit)
+            return try await shorter(startIndex, limit)
+        }
+        #expect(limits == [100, 500])
+        #expect(pager.items.count == 600)
+    }
+
+    @Test
+    func theRestOfAListArrivesWithoutMakingItLonger() async {
+        await pager.load(appState: appState, using: library(of: 1_250))
+        var rest: [String] = []
+        await pager.eachRemainingPage {
+            rest += $0.map(\.id)
+            return true
+        }
+        #expect(rest == (100..<1_250).map(String.init))
+        #expect(pager.items.count == 100)
+
+        var pages = 0
+        await pager.eachRemainingPage { _ in
+            pages += 1
+            return false
+        }
+        #expect(pages == 1)
+    }
+
     private func library(of count: Int) -> ItemPager.PageLoader {
         { startIndex, limit in
             let page = (startIndex..<min(startIndex + limit, count)).map { Self.item(String($0)) }
