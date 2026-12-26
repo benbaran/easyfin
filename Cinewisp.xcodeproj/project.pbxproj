@@ -25,6 +25,7 @@
 		10000000000000000000004B /* Cinewisp/PlaybackOptionsMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000004B /* Cinewisp/PlaybackOptionsMenu.swift */; };
 		10000000000000000000004A /* Cinewisp/TelevisionPlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000004A /* Cinewisp/TelevisionPlayerView.swift */; };
 		1000000000000000000000B2 /* Cinewisp/VideoPicture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000B2 /* Cinewisp/VideoPicture.swift */; };
+		1000000000000000000000B3 /* Cinewisp/SubtitlePlaylistLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000B3 /* Cinewisp/SubtitlePlaylistLoader.swift */; };
 		1000000000000000000000B1 /* Cinewisp/VideoPlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000B1 /* Cinewisp/VideoPlayerView.swift */; };
 		100000000000000000000049 /* Cinewisp/MusicPlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000049 /* Cinewisp/MusicPlayerView.swift */; };
 		100000000000000000000048 /* Cinewisp/PlaybackRemoteControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000048 /* Cinewisp/PlaybackRemoteControls.swift */; };
@@ -44,6 +45,7 @@
 		10000000000000000000000A /* Sources/CinewispCore/Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000000A /* Sources/CinewispCore/Models.swift */; };
 		10000000000000000000000B /* Sources/CinewispCore/JellyfinClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000000B /* Sources/CinewispCore/JellyfinClient.swift */; };
 		10000000000000000000000C /* Sources/CinewispCore/CredentialStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000000C /* Sources/CinewispCore/CredentialStore.swift */; };
+		1000000000000000000000B4 /* Sources/CinewispCore/SubtitlePlaylist.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000B4 /* Sources/CinewispCore/SubtitlePlaylist.swift */; };
 		10000000000000000000000D /* Sources/CinewispCore/KeychainCredentialDataStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000010 /* Sources/CinewispCore/KeychainCredentialDataStore.swift */; };
 		10000000000000000000000E /* Sources/CinewispCore/ConnectionModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000011 /* Sources/CinewispCore/ConnectionModels.swift */; };
 		10000000000000000000000F /* Sources/CinewispCore/SavedServerStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000012 /* Sources/CinewispCore/SavedServerStore.swift */; };
@@ -87,6 +89,7 @@
 		11000000000000000000004B /* Cinewisp/PlaybackOptionsMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000004B /* Cinewisp/PlaybackOptionsMenu.swift */; };
 		11000000000000000000004A /* Cinewisp/TelevisionPlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000004A /* Cinewisp/TelevisionPlayerView.swift */; };
 		1100000000000000000000B2 /* Cinewisp/VideoPicture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000B2 /* Cinewisp/VideoPicture.swift */; };
+		1100000000000000000000B3 /* Cinewisp/SubtitlePlaylistLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000B3 /* Cinewisp/SubtitlePlaylistLoader.swift */; };
 		1100000000000000000000B1 /* Cinewisp/VideoPlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000B1 /* Cinewisp/VideoPlayerView.swift */; };
 		110000000000000000000049 /* Cinewisp/MusicPlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000049 /* Cinewisp/MusicPlayerView.swift */; };
 		110000000000000000000048 /* Cinewisp/PlaybackRemoteControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000048 /* Cinewisp/PlaybackRemoteControls.swift */; };
@@ -106,6 +109,7 @@
 		11000000000000000000000A /* Sources/CinewispCore/Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000000A /* Sources/CinewispCore/Models.swift */; };
 		11000000000000000000000B /* Sources/CinewispCore/JellyfinClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000000B /* Sources/CinewispCore/JellyfinClient.swift */; };
 		11000000000000000000000C /* Sources/CinewispCore/CredentialStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000000C /* Sources/CinewispCore/CredentialStore.swift */; };
+		1100000000000000000000B4 /* Sources/CinewispCore/SubtitlePlaylist.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000B4 /* Sources/CinewispCore/SubtitlePlaylist.swift */; };
 		11000000000000000000000D /* Sources/CinewispCore/KeychainCredentialDataStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000010 /* Sources/CinewispCore/KeychainCredentialDataStore.swift */; };
 		11000000000000000000000E /* Sources/CinewispCore/ConnectionModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000011 /* Sources/CinewispCore/ConnectionModels.swift */; };
 		11000000000000000000000F /* Sources/CinewispCore/SavedServerStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000012 /* Sources/CinewispCore/SavedServerStore.swift */; };
@@ -207,6 +211,7 @@
 		20000000000000000000004B /* Cinewisp/PlaybackOptionsMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/PlaybackOptionsMenu.swift; sourceTree = SOURCE_ROOT; };
 		20000000000000000000004A /* Cinewisp/TelevisionPlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/TelevisionPlayerView.swift; sourceTree = SOURCE_ROOT; };
 		2000000000000000000000B2 /* Cinewisp/VideoPicture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/VideoPicture.swift; sourceTree = SOURCE_ROOT; };
+		2000000000000000000000B3 /* Cinewisp/SubtitlePlaylistLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/SubtitlePlaylistLoader.swift; sourceTree = SOURCE_ROOT; };
 		2000000000000000000000B1 /* Cinewisp/VideoPlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/VideoPlayerView.swift; sourceTree = SOURCE_ROOT; };
 		200000000000000000000049 /* Cinewisp/MusicPlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/MusicPlayerView.swift; sourceTree = SOURCE_ROOT; };
 		200000000000000000000048 /* Cinewisp/PlaybackRemoteControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/PlaybackRemoteControls.swift; sourceTree = SOURCE_ROOT; };
@@ -227,6 +232,7 @@
 		20000000000000000000000A /* Sources/CinewispCore/Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CinewispCore/Models.swift; sourceTree = SOURCE_ROOT; };
 		20000000000000000000000B /* Sources/CinewispCore/JellyfinClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CinewispCore/JellyfinClient.swift; sourceTree = SOURCE_ROOT; };
 		20000000000000000000000C /* Sources/CinewispCore/CredentialStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CinewispCore/CredentialStore.swift; sourceTree = SOURCE_ROOT; };
+		2000000000000000000000B4 /* Sources/CinewispCore/SubtitlePlaylist.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CinewispCore/SubtitlePlaylist.swift; sourceTree = SOURCE_ROOT; };
 		20000000000000000000000D /* Cinewisp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Cinewisp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		20000000000000000000000E /* CinewispTV.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CinewispTV.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		20000000000000000000000F /* Package.swift */ = {isa = PBXFileReference; lastKnownFileType = text; path = Package.swift; sourceTree = SOURCE_ROOT; };
@@ -363,6 +369,7 @@
 				20000000000000000000004B /* Cinewisp/PlaybackOptionsMenu.swift */,
 				20000000000000000000004A /* Cinewisp/TelevisionPlayerView.swift */,
 				2000000000000000000000B2 /* Cinewisp/VideoPicture.swift */,
+				2000000000000000000000B3 /* Cinewisp/SubtitlePlaylistLoader.swift */,
 				2000000000000000000000B1 /* Cinewisp/VideoPlayerView.swift */,
 				200000000000000000000049 /* Cinewisp/MusicPlayerView.swift */,
 				200000000000000000000048 /* Cinewisp/PlaybackRemoteControls.swift */,
@@ -395,6 +402,7 @@
 				20000000000000000000000A /* Sources/CinewispCore/Models.swift */,
 				20000000000000000000000B /* Sources/CinewispCore/JellyfinClient.swift */,
 				20000000000000000000000C /* Sources/CinewispCore/CredentialStore.swift */,
+				2000000000000000000000B4 /* Sources/CinewispCore/SubtitlePlaylist.swift */,
 				200000000000000000000010 /* Sources/CinewispCore/KeychainCredentialDataStore.swift */,
 				200000000000000000000011 /* Sources/CinewispCore/ConnectionModels.swift */,
 				200000000000000000000012 /* Sources/CinewispCore/SavedServerStore.swift */,
@@ -681,6 +689,7 @@
 				10000000000000000000004B /* Cinewisp/PlaybackOptionsMenu.swift in Sources */,
 				10000000000000000000004A /* Cinewisp/TelevisionPlayerView.swift in Sources */,
 				1000000000000000000000B2 /* Cinewisp/VideoPicture.swift in Sources */,
+				1000000000000000000000B3 /* Cinewisp/SubtitlePlaylistLoader.swift in Sources */,
 				1000000000000000000000B1 /* Cinewisp/VideoPlayerView.swift in Sources */,
 				100000000000000000000049 /* Cinewisp/MusicPlayerView.swift in Sources */,
 				100000000000000000000048 /* Cinewisp/PlaybackRemoteControls.swift in Sources */,
@@ -701,6 +710,7 @@
 				10000000000000000000000A /* Sources/CinewispCore/Models.swift in Sources */,
 				10000000000000000000000B /* Sources/CinewispCore/JellyfinClient.swift in Sources */,
 				10000000000000000000000C /* Sources/CinewispCore/CredentialStore.swift in Sources */,
+				1000000000000000000000B4 /* Sources/CinewispCore/SubtitlePlaylist.swift in Sources */,
 				10000000000000000000000D /* Sources/CinewispCore/KeychainCredentialDataStore.swift in Sources */,
 				10000000000000000000000E /* Sources/CinewispCore/ConnectionModels.swift in Sources */,
 				10000000000000000000000F /* Sources/CinewispCore/SavedServerStore.swift in Sources */,
@@ -750,6 +760,7 @@
 				11000000000000000000004B /* Cinewisp/PlaybackOptionsMenu.swift in Sources */,
 				11000000000000000000004A /* Cinewisp/TelevisionPlayerView.swift in Sources */,
 				1100000000000000000000B2 /* Cinewisp/VideoPicture.swift in Sources */,
+				1100000000000000000000B3 /* Cinewisp/SubtitlePlaylistLoader.swift in Sources */,
 				1100000000000000000000B1 /* Cinewisp/VideoPlayerView.swift in Sources */,
 				110000000000000000000049 /* Cinewisp/MusicPlayerView.swift in Sources */,
 				110000000000000000000048 /* Cinewisp/PlaybackRemoteControls.swift in Sources */,
@@ -770,6 +781,7 @@
 				11000000000000000000000A /* Sources/CinewispCore/Models.swift in Sources */,
 				11000000000000000000000B /* Sources/CinewispCore/JellyfinClient.swift in Sources */,
 				11000000000000000000000C /* Sources/CinewispCore/CredentialStore.swift in Sources */,
+				1100000000000000000000B4 /* Sources/CinewispCore/SubtitlePlaylist.swift in Sources */,
 				11000000000000000000000D /* Sources/CinewispCore/KeychainCredentialDataStore.swift in Sources */,
 				11000000000000000000000E /* Sources/CinewispCore/ConnectionModels.swift in Sources */,
 				11000000000000000000000F /* Sources/CinewispCore/SavedServerStore.swift in Sources */,

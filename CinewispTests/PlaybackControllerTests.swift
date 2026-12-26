@@ -16,7 +16,7 @@ struct PlaybackControllerTests {
         #expect(controller.player != nil)
         #expect(controller.errorMessage == nil)
         #expect(controller.playbackPlan?.mediaSourceID == "source")
-        #expect(server.requestedPaths.contains("/Sessions/Playing"))
+        #expect(await eventually { server.requestedPaths.contains("/Sessions/Playing") })
 
         controller.stop()
         #expect(controller.player == nil)
@@ -24,16 +24,54 @@ struct PlaybackControllerTests {
     }
 
     @Test
-    func closingWhileTheServerIsAnsweringNeverStartsTheSound() async throws {
-        let server = mediaServer(startDelay: 0.5)
+    func thePictureNeverWaitsForTheServerToNoteTheStart() async {
+        let answer = DispatchSemaphore(value: 0)
+        let media = mediaServer()
+        let server = StubServer { request in
+            if request.url?.path == "/Sessions/Playing" {
+                _ = answer.wait(timeout: .now() + 5)
+            }
+            return media.reply(request)
+        }
+        let controller = makeController(server: server, queue: [Self.episode(1)])
+        await controller.prepare()
+        #expect(controller.player?.rate == 1)
+
+        // The server has to hear about the start before the end, or it would show the video as still playing.
+        #expect(await eventually { server.requestedPaths.contains("/Sessions/Playing") })
+        controller.stop()
+        #expect(!server.requestedPaths.contains("/Sessions/Playing/Stopped"))
+        answer.signal()
+        #expect(await eventually { server.requestedPaths.contains("/Sessions/Playing/Stopped") })
+    }
+
+    @Test
+    func closingWhileTheServerIsAnsweringNeverStartsTheSound() async {
+        let server = mediaServer(answerDelay: 0.5)
         let controller = makeController(server: server, queue: [Self.episode(1)])
         let preparation = Task { await controller.prepare() }
-        #expect(await eventually { server.requestedPaths.contains("/Sessions/Playing") })
-        let player = try #require(controller.player)
+        #expect(await eventually { server.requestedPaths.contains { $0.hasSuffix("PlaybackInfo") } })
         controller.stop()
         await preparation.value
-        #expect(player.rate == 0)
         #expect(controller.player == nil)
+        #expect(!server.requestedPaths.contains("/Sessions/Playing"))
+    }
+
+    @Test
+    func closingBeforeTheVideoArrivesKeepsTheViewersPlace() async {
+        let positions = StoppedPositions()
+        let media = mediaServer()
+        let server = StubServer { request in
+            if request.url?.path == "/Sessions/Playing/Stopped" {
+                positions.record(request)
+            }
+            return media.reply(request)
+        }
+        let item = Self.episode(1).copy(userData: UserData(playbackPositionTicks: 100_000_000, played: false))
+        let controller = makeController(server: server, queue: [item])
+        await controller.prepare()
+        controller.stop()
+        #expect(await eventually { positions.all == [100_000_000] })
     }
 
     @Test
@@ -53,6 +91,35 @@ struct PlaybackControllerTests {
         await controller.prepare()
         #expect(controller.errorMessage == nil)
         #expect(controller.player != nil)
+        controller.stop()
+    }
+
+    @Test
+    func subtitlesThatCannotBeCorrectedAreLeftToTheServer() async {
+        let requests = PlaybackRequests()
+        let server = StubServer { request in
+            guard request.url?.path.hasSuffix("PlaybackInfo") == true else {
+                return .init(json: StubServer.items([]))
+            }
+            requests.record(request)
+            // Nothing listens there, so the playlist can't be read.
+            return .init(json: """
+            {"MediaSources":[{
+              "Id":"source","Container":"mkv","SupportsDirectPlay":false,"SupportsTranscoding":true,
+              "TranscodingUrl":"http://127.0.0.1:9/master.m3u8","DefaultSubtitleStreamIndex":2,
+              "MediaStreams":[{"Type":"Subtitle","Index":2,"Language":"spa"}]
+            }]}
+            """)
+        }
+        let controller = makeController(server: server, queue: [Self.episode(1)])
+        await controller.prepare()
+        #expect((controller.player?.currentItem?.asset as? AVURLAsset)?.url.scheme == "cinewisp-http")
+        #expect(await eventually { controller.errorMessage != nil })
+
+        await controller.prepare()
+        #expect((controller.player?.currentItem?.asset as? AVURLAsset)?.url.scheme == "http")
+        #expect(requests.containers.first == "mp4")
+        #expect(requests.containers.last == "ts")
         controller.stop()
     }
 
@@ -79,9 +146,9 @@ struct PlaybackControllerTests {
         let item = Self.episode(1).copy(userData: UserData(playbackPositionTicks: 100_000_000, played: false))
         let controller = makeController(server: mediaServer(), queue: [item], patience: .milliseconds(300))
         await controller.prepare()
-        #expect(controller.errorMessage != nil)
-        #expect(controller.player == nil)
+        #expect(await eventually { controller.errorMessage != nil })
         #expect(!controller.isBuffering)
+        controller.stop()
     }
 
     @Test
@@ -183,10 +250,10 @@ struct PlaybackControllerTests {
 
     @Test
     func theSleepTimerStopsAVideoThatIsStillGettingReady() async {
-        let server = mediaServer(startDelay: 1)
+        let server = mediaServer(answerDelay: 1)
         let controller = makeController(server: server, queue: [Self.episode(1)], minute: .milliseconds(1))
         let preparation = Task { await controller.prepare() }
-        #expect(await eventually { server.requestedPaths.contains("/Sessions/Playing") })
+        #expect(await eventually { server.requestedPaths.contains { $0.hasSuffix("PlaybackInfo") } })
         controller.setSleepTimer(.minutes(15))
         await preparation.value
         #expect(controller.sleepTimer == .off)
@@ -402,13 +469,11 @@ struct PlaybackControllerTests {
         }
     }
 
-    private func mediaServer(startDelay: TimeInterval = 0) -> StubServer {
+    private func mediaServer(answerDelay: TimeInterval = 0) -> StubServer {
         StubServer { request in
             let path = request.url?.path ?? ""
-            if path == "/Sessions/Playing" {
-                Thread.sleep(forTimeInterval: startDelay)
-            }
             if path.hasSuffix("PlaybackInfo") {
+                Thread.sleep(forTimeInterval: answerDelay)
                 return .init(json: """
                 {"PlaySessionId":"play","MediaSources":[{
                   "Id":"source","Container":"mp4","SupportsDirectPlay":true,
@@ -439,6 +504,19 @@ struct PlaybackControllerTests {
     }
 }
 
+/// Where the server was told that playback stopped.
+private final class StoppedPositions: @unchecked Sendable {
+    private let lock = NSLock()
+    private var ticks: [Int64] = []
+
+    var all: [Int64] { lock.withLock { ticks } }
+
+    func record(_ request: URLRequest) {
+        guard let position = request.jsonBody?["PositionTicks"] as? NSNumber else { return }
+        lock.withLock { ticks.append(position.int64Value) }
+    }
+}
+
 private final class Attempts: @unchecked Sendable {
     private let lock = NSLock()
     private var count = 0
@@ -448,5 +526,35 @@ private final class Attempts: @unchecked Sendable {
             count += 1
             return count
         }
+    }
+}
+
+/// The kinds of stream the server was asked for.
+private final class PlaybackRequests: @unchecked Sendable {
+    private let lock = NSLock()
+    private var requested: [String] = []
+
+    var containers: [String] { lock.withLock { requested } }
+
+    func record(_ request: URLRequest) {
+        guard let profile = request.jsonBody?["DeviceProfile"] as? [String: Any],
+              let streams = profile["TranscodingProfiles"] as? [[String: Any]],
+              let container = streams.first?["Container"] as? String else { return }
+        lock.withLock { requested.append(container) }
+    }
+}
+
+private extension URLRequest {
+    /// Requests that reach a test server carry their contents as a stream.
+    var jsonBody: [String: Any]? {
+        guard let stream = httpBodyStream else { return nil }
+        stream.open()
+        defer { stream.close() }
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 4_096)
+        while case let count = stream.read(&buffer, maxLength: buffer.count), count > 0 {
+            data.append(contentsOf: buffer.prefix(count))
+        }
+        return try? JSONSerialization.jsonObject(with: data) as? [String: Any]
     }
 }

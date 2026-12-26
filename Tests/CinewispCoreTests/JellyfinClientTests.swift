@@ -1238,10 +1238,13 @@ struct JellyfinClientTests {
     @Test(arguments: [
         SubtitleChoice(requested: nil, serverDefault: nil, codecs: ["hevc,h264"]),
         SubtitleChoice(requested: -1, serverDefault: 3, codecs: ["hevc,h264"]),
-        SubtitleChoice(requested: 3, serverDefault: nil, codecs: ["h264"]),
-        SubtitleChoice(requested: nil, serverDefault: 3, codecs: ["hevc,h264", "h264"])
+        SubtitleChoice(requested: 3, serverDefault: nil, codecs: ["hevc,h264"], isCorrected: true),
+        SubtitleChoice(requested: nil, serverDefault: 3, codecs: ["hevc,h264"], isCorrected: true),
+        SubtitleChoice(usesServerPlaylists: true, requested: nil, serverDefault: nil, codecs: ["hevc,h264"]),
+        SubtitleChoice(usesServerPlaylists: true, requested: 3, serverDefault: nil, codecs: ["h264"]),
+        SubtitleChoice(usesServerPlaylists: true, requested: nil, serverDefault: 3, codecs: ["hevc,h264", "h264"])
     ])
-    fileprivate func requestsHEVCOnlyWithoutSubtitles(_ choice: SubtitleChoice) async throws {
+    fileprivate func subtitlesOnlyChangeTheVideoWhenTheServerMustTimeThem(_ choice: SubtitleChoice) async throws {
         let requestedCodecs = LockedValue<[String]>([])
         URLProtocolStub.handler = { request in
             let body = try #require(request.bodyData())
@@ -1250,6 +1253,7 @@ struct JellyfinClientTests {
             let video = try #require((profile["TranscodingProfiles"] as? [[String: Any]])?.first)
             let codec = try #require(video["VideoCodec"] as? String)
             #expect(video["Container"] as? String == (codec == "h264" ? "ts" : "mp4"))
+            #expect(video["AudioCodec"] as? String == "aac,ac3,eac3")
             requestedCodecs.mutate { $0.append(codec) }
             return response(
                 to: request,
@@ -1270,10 +1274,14 @@ struct JellyfinClientTests {
         }
         defer { URLProtocolStub.handler = nil }
 
-        _ = try await JellyfinClient(session: session(), urlSession: stubbedURLSession())
-            .playbackPlan(for: playbackItem(), subtitleStreamIndex: choice.requested)
+        let plan = try await JellyfinClient(session: session(), urlSession: stubbedURLSession()).playbackPlan(
+            for: playbackItem(),
+            subtitleStreamIndex: choice.requested,
+            usesServerSubtitlePlaylists: choice.usesServerPlaylists
+        )
 
         #expect(requestedCodecs.value == choice.codecs)
+        #expect(plan.needsSubtitleCorrection == choice.isCorrected)
     }
 
     @Test
@@ -1787,9 +1795,11 @@ final class URLProtocolStub: URLProtocol, @unchecked Sendable {
 }
 
 private struct SubtitleChoice: Sendable {
+    var usesServerPlaylists = false
     let requested: Int?
     let serverDefault: Int?
     let codecs: [String]
+    var isCorrected = false
 }
 
 private struct ServerDiscoveryTransportStub: ServerDiscoveryTransport {

@@ -28,6 +28,8 @@ public struct PlaybackPlan: Equatable, Sendable {
     public let subtitleTracks: [PlaybackTrack]
     public let selectedAudioIndex: Int?
     public let selectedSubtitleIndex: Int?
+    /// Whether the stream's subtitles are only in time once `SubtitlePlaylist` has corrected them.
+    public let needsSubtitleCorrection: Bool
 
     public init(
         itemID: String,
@@ -39,7 +41,8 @@ public struct PlaybackPlan: Equatable, Sendable {
         audioTracks: [PlaybackTrack] = [],
         subtitleTracks: [PlaybackTrack] = [],
         selectedAudioIndex: Int? = nil,
-        selectedSubtitleIndex: Int? = nil
+        selectedSubtitleIndex: Int? = nil,
+        needsSubtitleCorrection: Bool = false
     ) {
         self.itemID = itemID
         self.url = url
@@ -51,6 +54,7 @@ public struct PlaybackPlan: Equatable, Sendable {
         self.subtitleTracks = subtitleTracks
         self.selectedAudioIndex = selectedAudioIndex
         self.selectedSubtitleIndex = selectedSubtitleIndex
+        self.needsSubtitleCorrection = needsSubtitleCorrection
     }
 }
 
@@ -409,16 +413,17 @@ struct DeviceProfile: Encodable {
     ]
     let transcodingProfiles: [TranscodingProfile]
 
-    /// HEVC needs MP4 segments, but the server's text subtitles are only in time with TS segments.
-    init(includesSubtitles: Bool = false) {
+    /// HEVC needs MP4 segments, but the server's own subtitle playlists are only in time with TS segments.
+    init(usesServerSubtitlePlaylists: Bool = false) {
         transcodingProfiles = [
             TranscodingProfile(
                 type: "Video",
                 context: "Streaming",
                 protocolName: "hls",
-                container: includesSubtitles ? "ts" : "mp4",
-                videoCodec: includesSubtitles ? "h264" : "hevc,h264",
-                audioCodec: "aac",
+                container: usesServerSubtitlePlaylists ? "ts" : "mp4",
+                videoCodec: usesServerSubtitlePlaylists ? "h264" : "hevc,h264",
+                // The first one is used when the sound must be converted. The others keep surround sound as it is.
+                audioCodec: "aac,ac3,eac3",
                 copyTimestamps: true,
                 enableSubtitlesInManifest: true
             ),
