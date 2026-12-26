@@ -71,6 +71,14 @@ struct CredentialStoreTests {
         #expect(throws: DecodingError.self) {
             try malformedStore.load()
         }
+        let session = JellyfinSession(
+            serverURL: URL(string: "https://jellyfin.example")!,
+            accessToken: "token",
+            userID: "user",
+            username: "viewer"
+        )
+        #expect(throws: Never.self) { try malformedStore.save(session) }
+        #expect((try? malformedStore.load()) == session)
 
         let failingStore = CredentialStore(dataStore: MemoryCredentialDataStore(error: TestStorageError.failed))
         #expect(throws: TestStorageError.self) {

@@ -21,7 +21,14 @@ final class PlaybackController {
     private(set) var playbackContext = PlaybackContext(chapters: [], segments: [], trickplay: nil)
     private(set) var currentPlaybackSeconds: Double = 0
     private(set) var previewImage: UIImage?
-    private(set) var isBuffering = false
+    private(set) var isBuffering = false {
+        didSet {
+            if isBuffering != oldValue {
+                watchForStall()
+            }
+        }
+    }
+    private var stallCheck: Task<Void, Never>?
     private(set) var nextEpisode: JellyfinItem?
     private var queue: PlaybackQueue
     private(set) var isAdvancingPlaylist = false
@@ -61,7 +68,11 @@ final class PlaybackController {
     private let presentableMessage: @MainActor (Error) -> String?
     /// Tests use a shorter one.
     private let minute: Duration
-    let client: JellyfinClient
+    /// How long to wait for a video that isn't arriving before offering Try Again.
+    private let patience: Duration
+    private(set) var client: JellyfinClient
+    /// Finds the server again after a problem, because it may answer at another address now.
+    private let findClient: @MainActor () async -> JellyfinClient?
 
     init(
         client: JellyfinClient,
@@ -71,12 +82,16 @@ final class PlaybackController {
         isShuffled: Bool = false,
         preferencesStore: PlaybackPreferencesStore = PlaybackPreferencesStore(),
         minute: Duration = .seconds(60),
+        patience: Duration = .seconds(45),
+        findClient: @escaping @MainActor () async -> JellyfinClient? = { nil },
         presentableMessage: @escaping @MainActor (Error) -> String?
     ) {
         self.client = client
         self.preferencesStore = preferencesStore
         self.presentableMessage = presentableMessage
         self.minute = minute
+        self.patience = patience
+        self.findClient = findClient
         self.queue = PlaybackQueue(items: queue.isEmpty ? [item] : queue, startingAt: item)
         if isShuffled {
             self.queue.shuffle()
@@ -168,27 +183,26 @@ final class PlaybackController {
         lastItemBeforeSleepID = nil
         retryPositionTicks = startTimeTicks
         retryMediaSourceID = mediaSourceID
+        let isRetry = errorMessage != nil
         errorMessage = nil
+        if isRetry, let found = await findClient() {
+            guard preparationGeneration.isCurrent(generation) else { return }
+            client = found
+        }
         do {
             try configureAudioSession()
             if let samples = AppState.samples {
                 prepareSample(from: samples, startTimeTicks: startTimeTicks, audioIndex: audioStreamIndex, subtitleIndex: subtitleStreamIndex)
                 return
             }
-            let preferences = preferencesStore.load()
-            let plan = try await client.playbackPlan(
-                for: item,
-                startTimeTicks: startTimeTicks,
+            let plan = try await requestPlan(
                 audioStreamIndex: audioStreamIndex,
                 subtitleStreamIndex: subtitleStreamIndex,
-                mediaSourceID: mediaSourceID,
-                languages: isMusic ? PlaybackLanguages() : preferences.languages,
-                maxBitrate: preferences.videoQuality.maxBitrate(
-                    isDataLimited: NetworkConditions.shared.isDataLimited
-                )
+                startTimeTicks: startTimeTicks,
+                mediaSourceID: mediaSourceID
             )
             guard preparationGeneration.isCurrent(generation) else { return }
-            let nextPlayer = await makePlayer(for: plan)
+            let nextPlayer = try await makePlayer(for: plan)
             guard preparationGeneration.isCurrent(generation) else { return }
             player = nextPlayer
             playbackPlan = plan
@@ -208,10 +222,32 @@ final class PlaybackController {
             startPlaying(nextPlayer)
         } catch {
             guard preparationGeneration.isCurrent(generation) else { return }
-            if let message = presentableMessage(error) {
-                errorMessage = message
-            }
+            errorMessage = error is PlaybackProblem ? Self.message(for: error) : presentableMessage(error)
         }
+    }
+
+    private func requestPlan(
+        audioStreamIndex: Int?,
+        subtitleStreamIndex: Int?,
+        startTimeTicks: Int64?,
+        mediaSourceID: String?
+    ) async throws -> PlaybackPlan {
+        let preferences = preferencesStore.load()
+        return try await client.playbackPlan(
+            for: item,
+            startTimeTicks: startTimeTicks,
+            audioStreamIndex: audioStreamIndex,
+            subtitleStreamIndex: subtitleStreamIndex,
+            mediaSourceID: mediaSourceID,
+            languages: isMusic ? PlaybackLanguages() : preferences.languages,
+            maxBitrate: preferences.videoQuality.maxBitrate(
+                isDataLimited: NetworkConditions.shared.isDataLimited
+            )
+        )
+    }
+
+    private static func message(for error: Error) -> String {
+        (error as? PlaybackProblem)?.errorDescription ?? UserFacingError.message(for: error)
     }
 
     private func prepareSample(from samples: any SampleContent, startTimeTicks: Int64?, audioIndex: Int?, subtitleIndex: Int?) {
@@ -272,7 +308,7 @@ final class PlaybackController {
         }
     }
 
-    private func makePlayer(for plan: PlaybackPlan) async -> AVPlayer {
+    private func makePlayer(for plan: PlaybackPlan) async throws -> AVPlayer {
         let asset = AVURLAsset(
             url: plan.url,
             options: [
@@ -286,15 +322,46 @@ final class PlaybackController {
         if !isMusic {
             // The viewer's choices in this app decide the tracks, not the device language.
             player.appliesMediaSelectionCriteriaAutomatically = false
+            let limit = Task { [patience] in
+                try await Task.sleep(for: patience)
+                asset.cancelLoading()
+            }
             await selectSubtitles(for: plan, in: asset, playerItem: playerItem)
+            limit.cancel()
         }
         if plan.startTimeTicks > 0 {
-            await player.seek(to: CMTime(
-                seconds: Double(plan.startTimeTicks) / 10_000_000,
-                preferredTimescale: 1_000
-            ))
+            try await move(player, playing: playerItem, to: Double(plan.startTimeTicks) / 10_000_000)
         }
         return player
+    }
+
+    /// Moves to where someone stopped. The system never finishes moving when a video can't be reached,
+    /// so this also watches for a problem and gives up after a while.
+    private func move(_ player: AVPlayer, playing item: AVPlayerItem, to seconds: Double) async throws {
+        let progress = SeekProgress()
+        player.seek(to: CMTime(seconds: seconds, preferredTimescale: 1_000)) { _ in
+            Task { @MainActor in progress.isFinished = true }
+        }
+        let deadline = ContinuousClock.now + patience
+        while !progress.isFinished {
+            if item.status == .failed {
+                throw item.error ?? PlaybackProblem.tooSlow
+            }
+            guard ContinuousClock.now < deadline else { throw PlaybackProblem.tooSlow }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+    }
+
+    /// The system can wait forever for a video that stopped arriving, so this ends the wait.
+    private func watchForStall() {
+        stallCheck?.cancel()
+        stallCheck = nil
+        guard isBuffering else { return }
+        stallCheck = Task { [weak self, patience] in
+            try? await Task.sleep(for: patience)
+            guard !Task.isCancelled else { return }
+            self?.handlePlaybackFailure(PlaybackProblem.tooSlow)
+        }
     }
 
     private func selectSubtitles(
@@ -374,10 +441,10 @@ final class PlaybackController {
     private func handlePlaybackFailure(_ error: Error?) {
         Diagnostics.record("Playback", in: .playback, error: error)
         player?.pause()
+        isBuffering = false
         retryPositionTicks = Int64(currentPlaybackSeconds * 10_000_000)
         retryMediaSourceID = playbackPlan?.mediaSourceID
-        errorMessage = error.map { UserFacingError.message(for: $0) }
-            ?? "Playback was interrupted. Try again."
+        errorMessage = error.map(Self.message) ?? "Playback was interrupted. Try again."
     }
 
     func togglePlayback() {
@@ -800,5 +867,18 @@ final class PlaybackController {
             options: []
         )
         try session.setActive(true)
+    }
+}
+
+@MainActor
+private final class SeekProgress {
+    var isFinished = false
+}
+
+enum PlaybackProblem: LocalizedError {
+    case tooSlow
+
+    var errorDescription: String? {
+        "This is taking too long. Check that your library is turned on and connected, then try again."
     }
 }

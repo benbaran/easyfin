@@ -17,6 +17,9 @@ This document is the short, prioritized product roadmap for Cinewisp. For detail
 - [x] Jellyfin PlaybackInfo and AVPlayer device-profile negotiation
 - [x] Prefer direct play and direct stream/remux before transcoding when supported
 - [x] Resume position and playback start/progress/stop reporting
+- [x] One library at home and away: add a second address once, and the app switches by itself
+- [x] Stay signed in when the server is only starting up or briefly unreachable
+- [x] No endless waiting: slow screens say so, and videos that never arrive offer Try Again
 
 ## Next: Playback controls
 

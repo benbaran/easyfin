@@ -124,6 +124,23 @@ final class ProfileUITests: UITestCase {
     }
 
     @MainActor
+    func testAnAddressForWatchingAwayFromHomeCanBeAddedAndRemoved() {
+        let app = launchApp(signedIn: true)
+        openProfile(in: app)
+        let away = app.buttons["away-address"]
+        scrollTo(away, in: app)
+        away.tap()
+        let field = app.textFields["away-address-field"]
+        XCTAssertTrue(field.appears(within: 5))
+        field.tap()
+        field.typeText("away.example.com")
+        app.buttons["away-address-save"].tap()
+        XCTAssertTrue(app.staticTexts["Ready to use away from home"].appears(within: 5))
+        app.buttons["Remove This Address"].tap()
+        XCTAssertTrue(field.appears(within: 5))
+    }
+
+    @MainActor
     func testRejectedSavedSignInReturnsToSignInWithExplanation() {
         let app = launchApp(signedIn: true, extraArguments: ["-ui-testing-session-expired"])
 

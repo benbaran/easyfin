@@ -46,6 +46,21 @@ final class HomeModel {
 
     func load() async {
         let generation = loadGeneration.begin()
+        await account.locateServer()
+        await loadRows(generation)
+        // The server may have a new address on this network.
+        if librariesErrorMessage != nil, loadGeneration.isCurrent(generation),
+           await account.locateServer(searchesNearby: true) {
+            await loadRows(generation)
+        }
+        await loadRecommendations(generation)
+#if os(tvOS)
+        await updateTopShelf(generation)
+#endif
+    }
+
+    private func loadRows(_ generation: UInt64) async {
+        guard loadGeneration.isCurrent(generation) else { return }
         noticeMessage = nil
         async let libraries: Void = loadLibrariesAndLatestItems(generation)
         async let resume: Void = loadResumeItems(generation)
@@ -57,10 +72,6 @@ final class HomeModel {
         await nextUp
         await collections
         await playlists
-        await loadRecommendations(generation)
-#if os(tvOS)
-        await updateTopShelf(generation)
-#endif
     }
 
     func loadLibraries() async {

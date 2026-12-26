@@ -33,11 +33,34 @@ public final class SavedServerStore: @unchecked Sendable {
             id: server.id,
             name: server.name,
             address: server.address,
-            lastConnected: connected ? .now : (previous?.lastConnected ?? .distantPast)
+            lastConnected: connected ? .now : (previous?.lastConnected ?? .distantPast),
+            previousAddresses: previous.flatMap { $0.id == server.id ? earlierAddresses(of: $0, now: server.address) : nil },
+            awayAddress: previous.flatMap { $0.id == server.id ? $0.awayAddress : nil }
         )
         servers.removeAll { $0.id == saved.id || $0.address == saved.address }
         servers.insert(saved, at: 0)
         save(servers)
+    }
+
+    /// The server someone signed in to at an address, even if it answers somewhere else now.
+    public func server(at address: URL) -> SavedServer? {
+        let servers = load()
+        return servers.first { $0.address == address } ?? servers.first { $0.addresses.contains(address) }
+    }
+
+    public func setAwayAddress(_ address: URL?, for serverID: String) {
+        save(load().map { server in
+            var server = server
+            if server.id == serverID {
+                server.awayAddress = address
+            }
+            return server
+        })
+    }
+
+    private func earlierAddresses(of server: SavedServer, now address: URL) -> [URL]? {
+        let earlier = ([server.address] + (server.previousAddresses ?? [])).filter { $0 != address && $0 != server.awayAddress }
+        return earlier.isEmpty ? nil : Array(earlier.prefix(4))
     }
 
     public func forget(_ server: SavedServer) {

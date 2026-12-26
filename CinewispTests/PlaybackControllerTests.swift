@@ -75,6 +75,42 @@ struct PlaybackControllerTests {
     }
 
     @Test
+    func aResumedVideoThatCannotBeReachedIsExplained() async {
+        let item = Self.episode(1).copy(userData: UserData(playbackPositionTicks: 100_000_000, played: false))
+        let controller = makeController(server: mediaServer(), queue: [item], patience: .milliseconds(300))
+        await controller.prepare()
+        #expect(controller.errorMessage != nil)
+        #expect(controller.player == nil)
+        #expect(!controller.isBuffering)
+    }
+
+    @Test
+    func aVideoThatNeverArrivesOffersTryAgain() async {
+        let controller = makeController(server: mediaServer(), queue: [Self.episode(1)], patience: .milliseconds(50))
+        await controller.prepare()
+        #expect(await eventually { controller.errorMessage != nil })
+        #expect(!controller.isBuffering)
+        controller.stop()
+    }
+
+    @Test
+    func tryAgainLooksForTheServerFirst() async {
+        let moved = mediaServer()
+        let controller = makeController(
+            server: StubServer { _ in .init(status: 500) },
+            queue: [Self.episode(1)],
+            findClient: { moved.client(for: StubServer.session(user: "ana")) }
+        )
+        await controller.prepare()
+        #expect(controller.errorMessage != nil)
+        #expect(moved.requestedPaths.isEmpty)
+        await controller.prepare()
+        #expect(controller.errorMessage == nil)
+        #expect(controller.player != nil)
+        controller.stop()
+    }
+
+    @Test
     func startingOverIgnoresTheSavedPosition() async {
         let item = Self.episode(1).copy(userData: UserData(playbackPositionTicks: 100_000_000, played: false))
         let controller = makeController(server: mediaServer(), queue: [item], fromBeginning: true)
@@ -326,7 +362,9 @@ struct PlaybackControllerTests {
         server: StubServer,
         queue: [JellyfinItem],
         fromBeginning: Bool = false,
-        minute: Duration = .seconds(60)
+        minute: Duration = .seconds(60),
+        patience: Duration = .seconds(45),
+        findClient: @escaping @MainActor () async -> JellyfinClient? = { nil }
     ) -> PlaybackController {
         PlaybackController(
             client: server.client(for: StubServer.session(user: "ana")),
@@ -335,6 +373,8 @@ struct PlaybackControllerTests {
             fromBeginning: fromBeginning,
             preferencesStore: PlaybackPreferencesStore(defaults: defaults),
             minute: minute,
+            patience: patience,
+            findClient: findClient,
             presentableMessage: { UserFacingError.message(for: $0) }
         )
     }

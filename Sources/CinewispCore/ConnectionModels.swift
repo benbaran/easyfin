@@ -5,12 +5,30 @@ public struct SavedServer: Codable, Equatable, Identifiable, Sendable {
     public var name: String
     public var address: URL
     public var lastConnected: Date
+    /// Earlier addresses. A home server's address can change when its router restarts.
+    public var previousAddresses: [URL]?
+    /// Typed by the person, for watching from somewhere else.
+    public var awayAddress: URL?
 
-    public init(id: String, name: String, address: URL, lastConnected: Date = .now) {
+    public init(
+        id: String,
+        name: String,
+        address: URL,
+        lastConnected: Date = .now,
+        previousAddresses: [URL]? = nil,
+        awayAddress: URL? = nil
+    ) {
         self.id = id
         self.name = name
         self.address = address
         self.lastConnected = lastConnected
+        self.previousAddresses = previousAddresses
+        self.awayAddress = awayAddress
+    }
+
+    /// Everywhere this server has answered, most likely first.
+    public var addresses: [URL] {
+        [address] + [awayAddress].compactMap { $0 } + (previousAddresses ?? [])
     }
 }
 

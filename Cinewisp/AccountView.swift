@@ -59,13 +59,21 @@ struct AccountView: View {
 
                 if let session = appState.account.session {
                     Section(titled: "Current Profile") {
+                        if appState.account.server != nil {
+                            NavigationLink {
+                                AwayAddressView()
+                            } label: {
+                                Label("Watch Away From Home", systemImage: "house.and.flag")
+                            }
+                            .accessibilityIdentifier("away-address")
+                        }
                         Button("Details") {
                             showsProfileDetails.toggle()
                         }
                         if showsProfileDetails {
                             LabeledContent("Name", value: session.username)
                             LabeledContent("Server") {
-                                Text(session.serverURL.absoluteString)
+                                Text(session.address.absoluteString)
 #if os(iOS)
                                     .textSelection(.enabled)
 #endif

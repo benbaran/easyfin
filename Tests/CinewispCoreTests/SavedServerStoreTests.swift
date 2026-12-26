@@ -36,6 +36,30 @@ struct SavedServerStoreTests {
     }
 
     @Test
+    func keepsEveryAddressOfAServer() throws {
+        let (store, suiteName) = makeStore()
+        defer { UserDefaults.standard.removePersistentDomain(forName: suiteName) }
+        let first = try #require(URL(string: "http://192.0.2.1:8096"))
+        let second = try #require(URL(string: "http://192.0.2.2:8096"))
+        let away = try #require(URL(string: "https://away.example"))
+
+        store.remember(DiscoveredServer(id: "home", name: "Home", address: first, version: nil))
+        store.setAwayAddress(away, for: "home")
+        store.rememberDiscovered(DiscoveredServer(id: "home", name: "Home", address: second, version: nil))
+        #expect(store.server(at: first)?.addresses == [second, away, first])
+        #expect(store.server(at: away)?.id == "home")
+
+        store.rememberDiscovered(DiscoveredServer(id: "home", name: "Home", address: first, version: nil))
+        store.setAwayAddress(nil, for: "home")
+        #expect(store.load().first?.addresses == [first, second])
+
+        // A different server that took over an address starts fresh.
+        store.remember(DiscoveredServer(id: "new", name: "New", address: first, version: nil))
+        #expect(store.server(at: first)?.id == "new")
+        #expect(store.load().first?.previousAddresses == nil)
+    }
+
+    @Test
     func loadsExistingSavedServersAndDiscoveryState() throws {
         let (store, suiteName) = makeStore()
         defer { UserDefaults.standard.removePersistentDomain(forName: suiteName) }
