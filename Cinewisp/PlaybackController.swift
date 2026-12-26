@@ -596,25 +596,10 @@ final class PlaybackController {
     }
 
     private var subtitleStyleRules: [AVTextStyleRule]? {
-        switch subtitleAppearance {
-        case .standard:
-            return nil
-        case .large:
-            return [
-                AVTextStyleRule(textMarkupAttributes: [
-                    kCMTextMarkupAttribute_BaseFontSizePercentageRelativeToVideoHeight as String: 6
-                ])
-            ]
-            .compactMap { $0 }
-        case .highContrast:
-            return [
-                AVTextStyleRule(textMarkupAttributes: [
-                    kCMTextMarkupAttribute_BaseFontSizePercentageRelativeToVideoHeight as String: 6.5,
-                    kCMTextMarkupAttribute_ForegroundColorARGB as String: 0xFFFF_FFFF,
-                    kCMTextMarkupAttribute_BackgroundColorARGB as String: 0xD000_0000
-                ])
-            ]
-            .compactMap { $0 }
+        subtitleAppearance.percentOfPicture.map { percent in
+            [AVTextStyleRule(textMarkupAttributes: [
+                kCMTextMarkupAttribute_BaseFontSizePercentageRelativeToVideoHeight as String: percent
+            ])].compactMap { $0 }
         }
     }
 

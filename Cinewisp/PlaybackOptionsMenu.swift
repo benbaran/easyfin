@@ -147,7 +147,7 @@ struct SubtitleStyleMenu: View {
     let controller: PlaybackController
 
     var body: some View {
-        Menu("Subtitle Style") {
+        Menu("Subtitle Size") {
             ForEach(SubtitleAppearance.allCases) { appearance in
                 ChoiceButton(title: appearance.title, isSelected: controller.subtitleAppearance == appearance) {
                     controller.updateSubtitleAppearance(appearance)

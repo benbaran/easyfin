@@ -13,7 +13,7 @@ struct PlaybackPreferencesStoreTests {
 
         #expect(store.load() == .defaults)
         store.update { $0.playbackSpeed = 1.5 }
-        store.update { $0.subtitleAppearance = .highContrast }
+        store.update { $0.subtitleAppearance = .largest }
         store.update { $0.autoplaysNextEpisode = false }
         store.update { $0.languages.audio = "jpn" }
         store.update { $0.languages.subtitles = .language("eng") }
@@ -21,7 +21,7 @@ struct PlaybackPreferencesStoreTests {
 
         #expect(store.load() == PlaybackPreferences(
             playbackSpeed: 1.5,
-            subtitleAppearance: .highContrast,
+            subtitleAppearance: .largest,
             autoplaysNextEpisode: false,
             languages: PlaybackLanguages(audio: "jpn", subtitles: .language("eng")),
             videoQuality: .best
@@ -33,7 +33,7 @@ struct PlaybackPreferencesStoreTests {
         let suiteName = "CinewispPlaybackTests.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suiteName))
         defer { UserDefaults.standard.removePersistentDomain(forName: suiteName) }
-        let preferences = PlaybackPreferences(playbackSpeed: 1.5, subtitleAppearance: .highContrast)
+        let preferences = PlaybackPreferences(playbackSpeed: 1.5, subtitleAppearance: .largest)
         defaults.set(try JSONEncoder().encode(preferences), forKey: "easyfin.playbackPreferences")
 
         #expect(PlaybackPreferencesStore(defaults: defaults).load() == preferences)

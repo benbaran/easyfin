@@ -3,7 +3,8 @@ import Foundation
 public enum SubtitleAppearance: String, Codable, CaseIterable, Identifiable, Sendable {
     case standard
     case large
-    case highContrast
+    /// Named after what it first promised. The system decides how dark the box behind the words is.
+    case largest = "highContrast"
 
     public var id: String { rawValue }
 
@@ -13,8 +14,17 @@ public enum SubtitleAppearance: String, Codable, CaseIterable, Identifiable, Sen
             return "Standard"
         case .large:
             return "Larger"
-        case .highContrast:
-            return "High Contrast"
+        case .largest:
+            return "Largest"
+        }
+    }
+
+    /// How tall the letters are, compared with the picture. `nil` follows the choice in the device's own settings.
+    public var percentOfPicture: Double? {
+        switch self {
+        case .standard: nil
+        case .large: 6
+        case .largest: 8
         }
     }
 }

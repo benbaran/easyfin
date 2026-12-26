@@ -177,7 +177,7 @@ struct TelevisionPlayerView: UIViewControllerRepresentable {
     }
 
     private var subtitleStyles: UIMenu {
-        UIMenu(title: "Subtitle Style", options: [.displayInline, .singleSelection], children: SubtitleAppearance.allCases.map { appearance in
+        UIMenu(title: "Subtitle Size", options: [.displayInline, .singleSelection], children: SubtitleAppearance.allCases.map { appearance in
             choice(appearance.title, isSelected: appearance == content.subtitleAppearance) {
                 controller.updateSubtitleAppearance(appearance)
             }
