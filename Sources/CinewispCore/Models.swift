@@ -258,8 +258,9 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
     }
 
     public var duration: String? {
-        guard let runTimeTicks else { return nil }
-        let minutes = Int(runTimeTicks / 600_000_000)
+        guard let runTimeTicks, runTimeTicks > 0 else { return nil }
+        // "0m" would look like nothing to watch.
+        let minutes = max(1, Int(runTimeTicks / 600_000_000))
         return minutes >= 60 ? "\(minutes / 60)h \(minutes % 60)m" : "\(minutes)m"
     }
 
@@ -283,7 +284,7 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
               let playbackPositionTicks = userData?.playbackPositionTicks else {
             return nil
         }
-        let remainingMinutes = max(0, Int((runTimeTicks - playbackPositionTicks) / 600_000_000))
+        let remainingMinutes = max(1, Int((runTimeTicks - playbackPositionTicks) / 600_000_000))
         return remainingMinutes >= 60
             ? "\(remainingMinutes / 60)h \(remainingMinutes % 60)m left"
             : "\(remainingMinutes)m left"

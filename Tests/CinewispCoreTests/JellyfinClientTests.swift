@@ -852,7 +852,7 @@ struct JellyfinClientTests {
                 response(to: request, json: #"[{"Id":"t","Name":"Trailer","Type":"Trailer","ExtraType":"Trailer"}]"#)
             case "/Items/film/SpecialFeatures":
                 response(to: request, json: #"""
-                    [{"Id":"d","Name":"The Lost Field","Type":"Video","ExtraType":"DeletedScene",
+                    [{"Id":"d","Name":"The Lost Field","Type":"Video","ExtraType":"DeletedScene","RunTimeTicks":400000000,
                     "ImageTags":{"Primary":"p"},"BackdropImageTags":["b"]},
                     {"Id":"s","Name":"Sample","Type":"Video","ExtraType":"Sample"},
                     {"Id":"m","Name":"Theme","Type":"Audio","ExtraType":"ThemeSong"}]
@@ -871,6 +871,7 @@ struct JellyfinClientTests {
         // "Trailer · Trailer" would say the same thing twice.
         #expect(extras.map(\.extraLabel) == [nil, "Deleted Scene"])
         #expect(extras.last?.wideArtwork.type == "Primary")
+        #expect(extras.last?.duration == "1m")
 
         // A problem with one part keeps the other.
         #expect(await client.extras(for: "show").map(\.extraLabel) == ["Trailer"])
