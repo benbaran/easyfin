@@ -34,6 +34,7 @@ final class SampleLibrary: SampleContent {
         )
     let server = SampleLibrary.homeTheater
     let quickConnectRequest = QuickConnectRequest(code: "123456", secret: "ui-test-secret")
+    var members: [LibraryMember] = []
     /// What was marked while the app is open.
     private var marks: [String: UserData] = [:]
     private var addedSubtitles: [PlaybackTrack] = []

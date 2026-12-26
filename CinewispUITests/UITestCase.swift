@@ -70,7 +70,8 @@ class UITestCase: XCTestCase {
     func typeText(
         _ text: String,
         into element: XCUIElement,
-        app: XCUIApplication
+        app: XCUIApplication,
+        expecting expected: String? = nil
     ) {
         // A keyboard can be on screen before this field is ready, so check the field itself.
         for _ in 0..<3 where !element.hasKeyboardFocus {
@@ -88,7 +89,7 @@ class UITestCase: XCTestCase {
         // On a slow machine, letters can still be arriving after `typeText` returns. Password fields show dots.
         let arrived = element.elementType == .secureTextField
             ? NSPredicate(format: "value.length >= %d", text.count)
-            : NSPredicate(format: "value ENDSWITH %@", text)
+            : NSPredicate(format: "value ENDSWITH %@", expected ?? text)
         if !arrived.evaluate(with: element) {
             let finished = XCTNSPredicateExpectation(predicate: arrived, object: element)
             _ = XCTWaiter.wait(for: [finished], timeout: 10)

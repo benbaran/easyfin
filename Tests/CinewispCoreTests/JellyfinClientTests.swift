@@ -1888,7 +1888,7 @@ struct JellyfinClientTests {
         #expect(JellyfinClientError.transport("Offline").errorDescription == "Offline")
     }
 
-    private func session() -> JellyfinSession {
+    func session() -> JellyfinSession {
         JellyfinSession(
             serverURL: serverURL,
             accessToken: "secret token",
@@ -1911,7 +1911,7 @@ struct JellyfinClientTests {
         )
     }
 
-    private func stubbedURLSession() -> URLSession {
+    func stubbedURLSession() -> URLSession {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [URLProtocolStub.self]
         return URLSession(configuration: configuration)
@@ -1936,7 +1936,7 @@ struct JellyfinClientTests {
         }
     }
 
-    private func response(
+    func response(
         to request: URLRequest,
         status: Int = 200,
         json: String = "{}"
@@ -2064,7 +2064,7 @@ private extension URL {
     }
 }
 
-private extension URLRequest {
+extension URLRequest {
     func bodyData() -> Data? {
         if let httpBody {
             return httpBody

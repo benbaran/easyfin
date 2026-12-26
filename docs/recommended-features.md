@@ -56,6 +56,7 @@ This document is the short, prioritized product roadmap for Cinewisp. For detail
 ## Apple TV polish
 
 - [x] Sign in by scanning a code with an iPhone or iPad that's already signed in
+- [x] Invite someone with one link that explains how to get the app and signs them in
 - [ ] Each Apple TV user opens their own profile
 - [x] tvOS Top Shelf Continue Watching and Next Up, or recently added videos when there is nothing to continue
 - [x] Siri Remote playback, seeking, timeline, and focus feedback

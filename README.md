@@ -30,6 +30,7 @@ The app, Xcode project, targets, schemes, and `CinewispCore` module use Cinewisp
 - Downloads on iPhone and iPad: movies, episodes, or whole seasons to watch without a connection, with the watched position sent home afterwards
 - Several copies of a movie: the best one plays by itself, and a Version button offers the others in plain words
 - Set up a new Apple TV by scanning a code with an iPhone or iPad that's already signed in
+- Invite someone to your library from Profile: one link shows them how to get the app and lets them choose their own password
 - A sleep timer, an "Are you still watching?" question after several episodes, and shuffle and repeat for music
 - Shared implementation with platform-specific iOS and tvOS presentation
 
