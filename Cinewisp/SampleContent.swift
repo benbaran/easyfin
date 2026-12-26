@@ -16,6 +16,8 @@ protocol SampleContent: AnyObject {
     func discoverServers() async throws -> [DiscoveredServer]
     func finishDiscoveryAfterManualEntry()
     func resolveServer() throws -> DiscoveredServer
+    /// Everyone with an account, for inviting someone.
+    var members: [LibraryMember] { get set }
     func signIn(username: String, isAddingProfile: Bool) async throws -> JellyfinSession
     func quickConnect(at address: URL, isAddingProfile: Bool) async throws -> JellyfinSession
     func profiles(_ profiles: [SavedProfile], afterSigningInTo session: JellyfinSession) -> [SavedProfile]

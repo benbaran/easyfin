@@ -181,6 +181,21 @@ final class AccountModel {
         try completeSignIn(newSession, server: discoveredServer)
     }
 
+    /// Accepts an invitation: signs in with it, and keeps the password that the person chose.
+    func join(_ invitation: Invitation, choosing password: String) async throws {
+        if let samples = AppState.samples {
+            completeSampleSignIn(try await samples.signIn(username: invitation.username, isAddingProfile: session != nil))
+            return
+        }
+        let joined = try await locator.join(invitation, choosing: password, deviceID: deviceIdentifier())
+        try completeSignIn(joined.session, server: joined.server)
+        // Joining at home shouldn't mean typing the other address later.
+        if JellyfinURL.isHomeOnly(joined.server.address), let server,
+           let away = invitation.addresses.first(where: { !JellyfinURL.isHomeOnly($0) }) {
+            servers.setAwayAddress(away, for: server)
+        }
+    }
+
     func beginQuickConnect(at serverURL: URL) async throws -> QuickConnectRequest {
         if let samples = AppState.samples {
             return samples.quickConnectRequest

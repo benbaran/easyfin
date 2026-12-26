@@ -2,7 +2,7 @@ import Foundation
 
 /// Finds which of a server's addresses answers right now, such as one at home and another away from home.
 public struct ServerLocator: Sendable {
-    private let urlSession: URLSession?
+    let urlSession: URLSession?
     private let nearby: @Sendable () async throws -> [DiscoveredServer]
 
     public init(
