@@ -889,8 +889,9 @@ final class PlaybackController {
             Task { @MainActor in
                 guard let self, observed === self.player else { return }
                 self.isPlaying = observed.timeControlStatus != .paused
-                if observed.timeControlStatus == .paused, self.finishedItemID == nil, !self.isNearEnd {
-                    // Someone paused with the system's own controls.
+                if observed.timeControlStatus == .paused, observed.currentItem?.status != .failed,
+                   self.finishedItemID == nil, !self.isNearEnd {
+                    // Someone paused with the system's own controls. A video that fails stops by itself.
                     self.unattendedEpisodes = 0
                 }
                 self.isBuffering = observed.timeControlStatus == .waitingToPlayAtSpecifiedRate
