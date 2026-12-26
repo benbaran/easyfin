@@ -17,6 +17,10 @@ final class PlaybackController {
     private(set) var selectedSubtitleIndex: Int?
     private(set) var playbackSpeed: Float = 1
     private(set) var subtitleAppearance: SubtitleAppearance = .standard
+    /// How many seconds later to show the subtitles, or earlier if it's negative.
+    private(set) var subtitleDelay = 0.0
+    private(set) var canFindSubtitles = false
+    var isFindingSubtitles = false
     private(set) var videoQuality: VideoQuality = .automatic
     private(set) var playbackContext = PlaybackContext(chapters: [], segments: [], trickplay: nil)
     private(set) var currentPlaybackSeconds: Double = 0
@@ -62,6 +66,7 @@ final class PlaybackController {
     private var progressObserver: Any?
     private var positionObserver: Any?
     private var endObserver: (any NSObjectProtocol)?
+    private var shownSubtitles: (group: AVMediaSelectionGroup, option: AVMediaSelectionOption)?
     private var itemStatusObserver: NSKeyValueObservation?
     private var playerStatusObserver: NSKeyValueObservation?
     private var screenObserver: NSKeyValueObservation?
@@ -76,6 +81,7 @@ final class PlaybackController {
     private let minute: Duration
     /// How long to wait for a video that isn't arriving before offering Try Again.
     private let patience: Duration
+    private let subtitleCheckPause: Duration
     private(set) var client: JellyfinClient
     /// Finds the server again after a problem, because it may answer at another address now.
     private let findClient: @MainActor () async -> JellyfinClient?
@@ -89,6 +95,7 @@ final class PlaybackController {
         preferencesStore: PlaybackPreferencesStore = PlaybackPreferencesStore(),
         minute: Duration = .seconds(60),
         patience: Duration = .seconds(45),
+        subtitleCheckPause: Duration = .seconds(1),
         findClient: @escaping @MainActor () async -> JellyfinClient? = { nil },
         presentableMessage: @escaping @MainActor (Error) -> String?
     ) {
@@ -97,6 +104,7 @@ final class PlaybackController {
         self.presentableMessage = presentableMessage
         self.minute = minute
         self.patience = patience
+        self.subtitleCheckPause = subtitleCheckPause
         self.findClient = findClient
         self.queue = PlaybackQueue(items: queue.isEmpty ? [item] : queue, startingAt: item)
         if isShuffled {
@@ -218,6 +226,7 @@ final class PlaybackController {
             installProgressObserver(on: nextPlayer)
             if !isMusic {
                 loadPlaybackContext(for: item.id)
+                checkSubtitlePermission()
             }
             startRemoteControls(for: nextPlayer)
             loadNextEpisode(for: plan.itemID)
@@ -227,7 +236,7 @@ final class PlaybackController {
             startPlaying(nextPlayer)
         } catch {
             guard preparationGeneration.isCurrent(generation) else { return }
-            errorMessage = error is PlaybackProblem ? Self.message(for: error) : presentableMessage(error)
+            errorMessage = message(for: error)
         }
     }
 
@@ -252,6 +261,11 @@ final class PlaybackController {
         )
     }
 
+    /// What to tell the viewer, or `nil` when the app already asks them to sign in again.
+    func message(for error: Error) -> String? {
+        error is PlaybackProblem ? Self.message(for: error) : presentableMessage(error)
+    }
+
     private static func message(for error: Error) -> String {
         (error as? PlaybackProblem)?.errorDescription ?? UserFacingError.message(for: error)
     }
@@ -272,6 +286,7 @@ final class PlaybackController {
         currentPlaybackSeconds = Double(plan.startTimeTicks) / 10_000_000
         // Sample videos have no media, so they wait for the viewer instead of pretending to play.
         isPlaying = isMusic
+        canFindSubtitles = !isMusic
         if !isMusic {
             loadPlaybackContext(for: item.id)
         }
@@ -325,7 +340,7 @@ final class PlaybackController {
         )
         if appPlaylist != nil {
             // The asset doesn't keep its delegate.
-            subtitlePlaylistLoader = SubtitlePlaylistLoader(headers: client.mediaRequestHeaders)
+            subtitlePlaylistLoader = SubtitlePlaylistLoader(headers: client.mediaRequestHeaders, delay: subtitleDelay)
             asset.resourceLoader.setDelegate(subtitlePlaylistLoader, queue: SubtitlePlaylistLoader.queue)
         }
         let playerItem = AVPlayerItem(asset: asset)
@@ -362,8 +377,17 @@ final class PlaybackController {
     ) async {
         // Playback should continue without subtitles if the list can't be read.
         guard let group = try? await asset.loadMediaSelectionGroup(for: .legible) else { return }
-        let wantsSubtitles = (plan.selectedSubtitleIndex ?? -1) >= 0
-        playerItem.select(wantsSubtitles ? group.defaultOption : nil, in: group)
+        let option = (plan.selectedSubtitleIndex ?? -1) >= 0 ? group.defaultOption : nil
+        playerItem.select(option, in: group)
+        guard let option, playerItem === player?.currentItem else { return }
+        shownSubtitles = (group, option)
+    }
+
+    /// Apple TV's player often turns subtitles off just after a video is ready, without telling anyone.
+    private func keepSubtitlesOn() {
+        guard let shownSubtitles, let playerItem = player?.currentItem,
+              playerItem.currentMediaSelection.selectedMediaOption(in: shownSubtitles.group) == nil else { return }
+        playerItem.select(shownSubtitles.option, in: shownSubtitles.group)
     }
 
     private func loadPlaybackContext(for itemID: String) {
@@ -574,7 +598,73 @@ final class PlaybackController {
         } else if let language = track?.language {
             preferencesStore.update { $0.languages.subtitles = .language(language) }
         }
+        subtitleDelay = 0
         await switchTracks(audioIndex: selectedAudioIndex, subtitleIndex: track?.index ?? -1)
+    }
+
+    var offersSubtitles: Bool {
+        canFindSubtitles || playbackPlan?.subtitleTracks.isEmpty == false
+    }
+
+    /// Only text can move. Over AirPlay, the other screen gets its subtitles straight from the server.
+    var canMoveSubtitles: Bool {
+        guard let plan = playbackPlan, plan.needsSubtitleCorrection else { return false }
+        return plan.subtitleTracks.contains { $0.index == selectedSubtitleIndex && $0.isText }
+    }
+
+    func updateSubtitleDelay(_ delay: Double) async {
+        guard delay != subtitleDelay else { return }
+        subtitleDelay = delay
+        // Reopens the video at the same moment, because the player can't move subtitles it already has.
+        await switchTracks(audioIndex: selectedAudioIndex, subtitleIndex: selectedSubtitleIndex)
+    }
+
+    // MARK: Finding subtitles
+
+    private func checkSubtitlePermission() {
+        guard !canFindSubtitles else { return }
+        Task {
+            canFindSubtitles = (try? await client.canAddSubtitles()) ?? false
+        }
+    }
+
+    /// The language to look in first, as a three-letter code.
+    var preferredSubtitleLanguage: String? {
+        guard case .language(let language) = preferencesStore.load().languages.subtitles else { return nil }
+        return language
+    }
+
+    func findSubtitles(in language: String) async throws -> [SubtitleMatch] {
+        if let samples = AppState.samples {
+            return samples.subtitleMatches(in: language)
+        }
+        return try await client.subtitleMatches(for: item.id, language: language)
+    }
+
+    /// Adds the subtitles to the library and shows them.
+    func addSubtitles(_ match: SubtitleMatch, in language: String) async throws {
+        if let samples = AppState.samples {
+            await switchTracks(audioIndex: selectedAudioIndex, subtitleIndex: samples.addSubtitles(match))
+            return
+        }
+        let itemID = item.id
+        let before = try await client.tracks(of: itemID)
+        try await client.addSubtitles(match, to: itemID)
+        // The server answers before it has looked at the new file.
+        for _ in 0..<20 {
+            try await Task.sleep(for: subtitleCheckPause)
+            let now = try await client.tracks(of: itemID)
+            guard let added = now.subtitlesAdded(since: before) else { continue }
+            guard item.id == itemID else { return }
+            preferencesStore.update { $0.languages.subtitles = .language(added.language ?? language) }
+            subtitleDelay = 0
+            await switchTracks(
+                audioIndex: now.audioIndex(matching: selectedAudioIndex, in: before),
+                subtitleIndex: added.index
+            )
+            return
+        }
+        throw PlaybackProblem.subtitlesNotReady
     }
 
     private func switchTracks(audioIndex: Int?, subtitleIndex: Int?) async {
@@ -630,6 +720,7 @@ final class PlaybackController {
 
     private func updatePosition(seconds: Double, player: AVPlayer) async {
         guard player === self.player else { return }
+        keepSubtitlesOn()
         if pendingSeeks == 0 {
             currentPlaybackSeconds = max(seconds, 0)
         }
@@ -708,6 +799,7 @@ final class PlaybackController {
         change(&queue)
         selectedAudioIndex = nil
         selectedSubtitleIndex = nil
+        subtitleDelay = 0
         await prepare(startingFromCurrentItem: true)
         isAdvancingPlaylist = false
     }
@@ -735,6 +827,7 @@ final class PlaybackController {
                     self.unattendedEpisodes = 0
                 }
                 self.isBuffering = observed.timeControlStatus == .waitingToPlayAtSpecifiedRate
+                self.keepSubtitlesOn()
             }
         }
         screenObserver = player.observe(\.isExternalPlaybackActive, options: [.new]) { [weak self] observed, _ in
@@ -860,6 +953,7 @@ final class PlaybackController {
             NotificationCenter.default.removeObserver(endObserver)
         }
         endObserver = nil
+        shownSubtitles = nil
         isBuffering = false
         let positionTicks = Int64((player.map(viewerPosition) ?? 0) * 10_000_000)
         pendingSeeks = 0
@@ -904,8 +998,14 @@ final class PlaybackController {
 
 enum PlaybackProblem: LocalizedError {
     case tooSlow
+    case subtitlesNotReady
 
     var errorDescription: String? {
-        "This is taking too long. Check that your library is turned on and connected, then try again."
+        switch self {
+        case .tooSlow:
+            "This is taking too long. Check that your library is turned on and connected, then try again."
+        case .subtitlesNotReady:
+            "Your library is still getting these subtitles ready. Look for them in the Subtitles menu in a minute."
+        }
     }
 }

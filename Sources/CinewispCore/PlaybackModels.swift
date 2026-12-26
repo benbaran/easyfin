@@ -64,14 +64,17 @@ public struct PlaybackTrack: Equatable, Hashable, Identifiable, Sendable {
     public let isDefault: Bool
     /// The language code from the server, if the track has one.
     public let language: String?
+    /// Whether these are subtitles made of text. Others are pictures, which the server draws into the video.
+    public let isText: Bool
 
     public var id: Int { index }
 
-    public init(index: Int, name: String, isDefault: Bool, language: String? = nil) {
+    public init(index: Int, name: String, isDefault: Bool, language: String? = nil, isText: Bool = false) {
         self.index = index
         self.name = name
         self.isDefault = isDefault
         self.language = language
+        self.isText = isText
     }
 }
 
@@ -354,6 +357,7 @@ struct MediaStream: Decodable {
     let localizedLanguage: String?
     let isDefault: Bool?
     let isForced: Bool?
+    let isText: Bool?
 
     enum CodingKeys: String, CodingKey {
         case type = "Type"
@@ -364,6 +368,7 @@ struct MediaStream: Decodable {
         case localizedLanguage = "LocalizedLanguage"
         case isDefault = "IsDefault"
         case isForced = "IsForced"
+        case isText = "IsTextSubtitleStream"
     }
 }
 

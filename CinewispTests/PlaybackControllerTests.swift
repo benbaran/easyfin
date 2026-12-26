@@ -124,6 +124,48 @@ struct PlaybackControllerTests {
     }
 
     @Test
+    func foundSubtitlesAreAddedAndShown() async throws {
+        let checks = Attempts()
+        let server = StubServer { request in
+            let path = request.url?.path ?? ""
+            if path == "/Users/Me" {
+                return .init(json: #"{"Policy":{"EnableSubtitleManagement":true}}"#)
+            }
+            if path.hasSuffix("RemoteSearch/Subtitles/fra") {
+                return .init(json: #"[{"Id":"found","Name":"Found"}]"#)
+            }
+            // The server puts new subtitles first, and needs a moment to notice them.
+            let isAdded = path == "/Items/episode-1" && checks.next() > 2
+            let streams = isAdded ? """
+            {"Type":"Subtitle","Index":0,"Language":"fra","IsTextSubtitleStream":true},
+            {"Type":"Audio","Index":2,"Language":"eng"},{"Type":"Audio","Index":3,"Language":"jpn"}
+            """ : """
+            {"Type":"Audio","Index":1,"Language":"eng"},{"Type":"Audio","Index":2,"Language":"jpn"}
+            """
+            if path == "/Items/episode-1" {
+                return .init(json: #"{"MediaStreams":[\#(streams)]}"#)
+            }
+            return .init(json: """
+            {"MediaSources":[{"Id":"source","Container":"mkv","SupportsDirectPlay":false,"SupportsTranscoding":true,
+            "TranscodingUrl":"http://127.0.0.1:9/master.m3u8","DefaultAudioStreamIndex":2,"MediaStreams":[\(streams)]}],
+            "Items":[],"TotalRecordCount":0}
+            """)
+        }
+        let controller = makeController(server: server, queue: [Self.episode(1)])
+        await controller.prepare()
+        #expect(await eventually { controller.canFindSubtitles })
+        #expect(controller.offersSubtitles)
+
+        let match = try #require(try await controller.findSubtitles(in: "fra").first)
+        try await controller.addSubtitles(match, in: "fra")
+        #expect(server.requestedPaths.contains("/Items/episode-1/RemoteSearch/Subtitles/found"))
+        #expect(controller.selectedSubtitleIndex == 0)
+        #expect(controller.selectedAudioIndex == 3)
+        #expect(controller.preferredSubtitleLanguage == "fra")
+        controller.stop()
+    }
+
+    @Test
     func offersTheNextEpisodeWhenOneEnds() async {
         let controller = makeController(server: mediaServer(), queue: [Self.episode(1)])
         await controller.prepare()
@@ -441,6 +483,7 @@ struct PlaybackControllerTests {
             preferencesStore: PlaybackPreferencesStore(defaults: defaults),
             minute: minute,
             patience: patience,
+            subtitleCheckPause: .milliseconds(10),
             findClient: findClient,
             presentableMessage: { UserFacingError.message(for: $0) }
         )

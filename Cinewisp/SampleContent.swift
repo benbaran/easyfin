@@ -53,6 +53,9 @@ protocol SampleContent: AnyObject {
     func move(_ entry: JellyfinItem, in playlist: JellyfinItem, to index: Int)
 
     // Playback
+    func subtitleMatches(in language: String) -> [SubtitleMatch]
+    /// - Returns: The number of the new track.
+    func addSubtitles(_ match: SubtitleMatch) -> Int
     var playbackContext: PlaybackContext { get }
     /// Whether playback should fail once, so recovery can be tested.
     var failsPlaybackAfterSeeking: Bool { get }

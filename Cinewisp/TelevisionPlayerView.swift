@@ -18,6 +18,9 @@ struct TelevisionPlayerView: UIViewControllerRepresentable {
         let audioIndex: Int?
         let subtitleIndex: Int?
         let subtitleAppearance: SubtitleAppearance
+        /// `nil` when these subtitles can't move.
+        let subtitleDelay: Double?
+        let canFindSubtitles: Bool
         let speed: Float
         let quality: VideoQuality
         let sleepTimer: SleepTimer
@@ -37,6 +40,8 @@ struct TelevisionPlayerView: UIViewControllerRepresentable {
             audioIndex: controller.selectedAudioIndex,
             subtitleIndex: controller.selectedSubtitleIndex,
             subtitleAppearance: controller.subtitleAppearance,
+            subtitleDelay: controller.canMoveSubtitles ? controller.subtitleDelay : nil,
+            canFindSubtitles: controller.canFindSubtitles,
             speed: controller.playbackSpeed,
             quality: controller.videoQuality,
             sleepTimer: controller.sleepTimer,
@@ -119,12 +124,9 @@ struct TelevisionPlayerView: UIViewControllerRepresentable {
     /// The playback bar only supports menus one level deep, and some versions leave out any others. Sections are fine.
     private var menus: [UIMenuElement] {
         var menus: [UIMenuElement] = []
-        if !content.subtitleTracks.isEmpty {
-            menus.append(UIMenu(
-                title: "Subtitles",
-                image: UIImage(systemName: "captions.bubble"),
-                children: [subtitleChoices, subtitleStyles]
-            ))
+        let subtitles = subtitleSections
+        if !subtitles.isEmpty {
+            menus.append(UIMenu(title: "Subtitles", image: UIImage(systemName: "captions.bubble"), children: subtitles))
         }
         // One language is nothing to choose from.
         if content.audioTracks.count > 1 {
@@ -141,6 +143,25 @@ struct TelevisionPlayerView: UIViewControllerRepresentable {
         }
         menus += [speeds, qualities, sleepTimers]
         return menus
+    }
+
+    private var subtitleSections: [UIMenuElement] {
+        var sections: [UIMenuElement] = content.subtitleTracks.isEmpty ? [] : [subtitleChoices, subtitleStyles]
+        if let delay = content.subtitleDelay {
+            sections.append(UIMenu(
+                title: "Subtitle Timing",
+                options: [.displayInline, .singleSelection],
+                children: SubtitleTiming.choices.map { choice in
+                    self.choice(SubtitleTiming.title(choice), isSelected: choice == delay) {
+                        Task { await controller.updateSubtitleDelay(choice) }
+                    }
+                }
+            ))
+        }
+        if content.canFindSubtitles {
+            sections.append(UIAction(title: "Find Subtitles…") { _ in controller.isFindingSubtitles = true })
+        }
+        return sections
     }
 
     private var subtitleChoices: UIMenu {

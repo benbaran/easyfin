@@ -232,11 +232,9 @@ struct VideoPlayerView: View {
                 }
                 .accessibilityIdentifier("chaptersButton")
             }
-            if let plan = controller.playbackPlan, !plan.subtitleTracks.isEmpty {
+            if controller.offersSubtitles {
                 Menu {
-                    SubtitleChoices(controller: controller)
-                    Divider()
-                    SubtitleStyleMenu(controller: controller)
+                    SubtitlesMenu(controller: controller)
                 } label: {
                     Label("Subtitles", systemImage: "captions.bubble")
                         .playerControl(showsName: showsNames)

@@ -21,10 +21,15 @@ public enum SubtitlePlaylist {
         return URL(string: String(address.dropFirst(schemePrefix.count)))
     }
 
-    /// - Parameter url: Where the playlist came from. Its relative addresses are completed with it.
-    public static func corrected(_ playlist: String, from url: URL) -> String {
-        playlist
-            .split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+    /// - Parameters:
+    ///   - url: Where the playlist came from. Its relative addresses are completed with it.
+    ///   - delay: How many seconds later to show the subtitles, or earlier if it's negative.
+    public static func corrected(_ playlist: String, from url: URL, delay: Double = 0) -> String {
+        let lines = playlist.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+        if delay != 0, let moved = moved(lines, from: url, by: delay) {
+            return moved
+        }
+        return lines
             .map { line in
                 if line.hasPrefix("#EXT-X-MEDIA:"), line.contains("TYPE=SUBTITLES") {
                     return routedThroughApp(String(line), from: url)
@@ -35,6 +40,36 @@ public enum SubtitlePlaylist {
                 return URL(string: address, relativeTo: url)?.absoluteString ?? address
             }
             .joined(separator: "\n")
+    }
+
+    /// The server can count time from any moment, so counting from a different one moves every line. That only works for
+    /// the whole file at once, not for the usual 30-second pieces.
+    /// - Returns: `nil` if this isn't a list of subtitles.
+    private static func moved(_ lines: [Substring], from url: URL, by delay: Double) -> String? {
+        guard let piece = lines.first(where: { $0.contains(".vtt?") }),
+              var components = URLComponents(string: piece.trimmingCharacters(in: .whitespaces)) else { return nil }
+        let duration = lines
+            .filter { $0.hasPrefix("#EXTINF:") }
+            .compactMap { Double($0.dropFirst("#EXTINF:".count).prefix { $0 != "," }) }
+            .reduce(0, +)
+        let replaced = ["copytimestamps", "addvtttimemap", "startpositionticks", "endpositionticks"]
+        components.queryItems = (components.queryItems ?? []).filter { !replaced.contains($0.name.lowercased()) } + [
+            URLQueryItem(name: "CopyTimestamps", value: "false"),
+            URLQueryItem(name: "AddVttTimeMap", value: "false"),
+            URLQueryItem(name: "StartPositionTicks", value: String(Int64(-delay * 10_000_000)))
+        ]
+        guard let address = components.url(relativeTo: url)?.absoluteString else { return nil }
+        return """
+        #EXTM3U
+        #EXT-X-TARGETDURATION:\(Int(duration.rounded(.up)))
+        #EXT-X-VERSION:3
+        #EXT-X-MEDIA-SEQUENCE:0
+        #EXT-X-PLAYLIST-TYPE:VOD
+        #EXTINF:\(duration),
+        \(address)
+        #EXT-X-ENDLIST
+
+        """
     }
 
     /// Subtitle lists are playlists too, and hold the addresses that need correcting.

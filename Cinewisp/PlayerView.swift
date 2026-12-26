@@ -2,7 +2,7 @@ import SwiftUI
 
 struct PlayerView: View {
     @Environment(\.dismiss) private var dismiss
-    let controller: PlaybackController
+    @Bindable var controller: PlaybackController
 
     var body: some View {
         ZStack {
@@ -56,6 +56,9 @@ struct PlayerView: View {
             }
         }
 #endif
+        .popup(isPresented: $controller.isFindingSubtitles) {
+            FindSubtitlesView(controller: controller)
+        }
         // Players are always dark, whatever the device uses elsewhere.
         .environment(\.colorScheme, .dark)
     }

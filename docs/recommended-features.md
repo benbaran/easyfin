@@ -105,7 +105,7 @@ use standard controls and symbols, one prominent primary action, consistent acti
 - [ ] Music lyrics and Instant Mix
 - [ ] Live TV, guide, DVR, and recordings
 - [ ] SyncPlay
-- [ ] Remote subtitle search
+- [x] Find missing subtitles, and show late or early ones on time, without leaving the video
 
 ## Offline and resilience
 

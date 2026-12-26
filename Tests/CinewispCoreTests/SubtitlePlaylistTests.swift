@@ -44,6 +44,31 @@ struct SubtitlePlaylistTests {
         ))
     }
 
+    @Test(arguments: [(0.5, "-5000000"), (-2, "20000000")])
+    func movedSubtitlesAreCountedFromAnotherMoment(delay: Double, start: String) throws {
+        let url = try #require(URL(string: "https://library.test/videos/1/Subtitles/3/subtitles.m3u8"))
+        let playlist = """
+        #EXTM3U
+        #EXTINF:30,
+        stream.vtt?CopyTimestamps=true&AddVttTimeMap=true&StartPositionTicks=0&EndPositionTicks=300000000&ApiKey=k
+        #EXTINF:12.5,
+        stream.vtt?CopyTimestamps=true&AddVttTimeMap=true&StartPositionTicks=300000000&EndPositionTicks=425000000&ApiKey=k
+        #EXT-X-ENDLIST
+        """
+        let moved = SubtitlePlaylist.corrected(playlist, from: url, delay: delay)
+        let address = "https://library.test/videos/1/Subtitles/3/stream.vtt"
+        #expect(moved.components(separatedBy: "stream.vtt").count == 2)
+        #expect(moved.contains("#EXTINF:42.5,"))
+        #expect(moved.contains("\(address)?ApiKey=k&CopyTimestamps=false&AddVttTimeMap=false&StartPositionTicks=\(start)\n"))
+    }
+
+    @Test
+    func movingSubtitlesLeavesTheMainPlaylistAlone() throws {
+        let url = try #require(URL(string: "https://library.test/videos/1/master.m3u8"))
+        let playlist = "#EXTM3U\nmain.m3u8?Tag=a"
+        #expect(SubtitlePlaylist.corrected(playlist, from: url, delay: 1) == SubtitlePlaylist.corrected(playlist, from: url))
+    }
+
     @Test
     func aListThatCannotBeReadStaysAsItWas() throws {
         let url = try #require(URL(string: "https://library.test/master.m3u8"))
