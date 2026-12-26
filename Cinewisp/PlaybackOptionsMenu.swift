@@ -9,6 +9,20 @@ enum PlaybackSpeed {
     }
 }
 
+enum SubtitleTiming {
+    static let choices: [Double] = [-5, -2, -1, -0.5, 0, 0.5, 1, 2, 5]
+
+    static func title(_ delay: Double) -> String {
+        guard delay != 0 else { return "On Time" }
+        let amount = switch abs(delay) {
+        case 0.5: "Half a Second"
+        case 1: "1 Second"
+        default: "\(Int(abs(delay))) Seconds"
+        }
+        return "\(amount) \(delay < 0 ? "Earlier" : "Later")"
+    }
+}
+
 #if os(iOS)
 /// Speed and quality choices.
 struct PlaybackOptionsMenu: View {
@@ -95,6 +109,33 @@ struct SubtitleChoices: View {
                 Task { await controller.chooseSubtitles(track) }
             }
             .accessibilityIdentifier("subtitle-track-\(track.index)")
+        }
+    }
+}
+
+/// Everything about subtitles: which ones, how they look, when they show, and finding others.
+struct SubtitlesMenu: View {
+    let controller: PlaybackController
+
+    var body: some View {
+        if controller.playbackPlan?.subtitleTracks.isEmpty == false {
+            SubtitleChoices(controller: controller)
+            Divider()
+            SubtitleStyleMenu(controller: controller)
+        }
+        if controller.canMoveSubtitles {
+            Menu("Subtitle Timing") {
+                ForEach(SubtitleTiming.choices, id: \.self) { delay in
+                    ChoiceButton(title: SubtitleTiming.title(delay), isSelected: controller.subtitleDelay == delay) {
+                        Task { await controller.updateSubtitleDelay(delay) }
+                    }
+                    .accessibilityIdentifier("subtitle-delay-\(delay)")
+                }
+            }
+        }
+        if controller.canFindSubtitles {
+            Button("Find Subtitles…") { controller.isFindingSubtitles = true }
+                .accessibilityIdentifier("findSubtitlesButton")
         }
     }
 }

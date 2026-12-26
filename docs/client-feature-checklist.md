@@ -154,7 +154,8 @@ Apple TV's remote-friendly controls rather than copying iPhone toolbar layouts.
 - [x] Add automatic tvOS frame-rate matching.
 - [x] Add a next-episode prompt near the end of an episode.
 - [x] Add subtitle appearance controls.
-- [ ] Add subtitle and audio timing offsets if supported by the playback engine.
+- [x] Show subtitles earlier or later, up to 5 seconds, from the Subtitles menu. The server counts their times from another moment, so this works for text subtitles without converting the video; not over AirPlay.
+- [ ] Add an audio timing offset if the playback engine supports one.
 - [ ] Add explicit HDR, Dolby Vision, HEVC, AV1, and tone-mapping capability handling.
 - [ ] Evaluate server HDR-to-SDR fallback behavior and user preferences.
 
@@ -171,7 +172,8 @@ Apple TV's remote-friendly controls rather than copying iPhone toolbar layouts.
 - [ ] Add Live TV channel browsing and guide data.
 - [ ] Add Live TV playback and recordings.
 - [ ] Add DVR timer creation and management.
-- [ ] Add remote subtitle search and download.
+- [x] Find subtitles from inside a video: the best matches first, in plain words, only for people the library allows. The new ones show as soon as the server has them. Searching was checked with Jellyfin 12.4.0; adding was only checked against a simulated server, because the test server has no subtitle service.
+- [ ] Add a found subtitle on a server with a subtitle service.
 - [ ] Add Spotlight, widgets, or Shortcuts where they improve repeat access.
 - [ ] Add multi-server content search.
 
@@ -284,6 +286,7 @@ before changing behavior. Work already planned in other phases is not repeated h
 - [x] Keep the names of highlighted music buttons readable on Apple TV; they were white on white.
 - [ ] Verify the sleep timer on physical devices with the screen locked and while using AirPlay.
 - [x] Explain the problem when a resumed video can't be reached after the server prepared it, and when a playing video stops arriving. Both could wait forever; both now offer Try Again, which also looks for the server again.
+- [x] Show subtitles from the first line on Apple TV. Its player often turned them off just after a video was ready; checked with real video in eight fresh starts.
 - [x] Start videos sooner: the picture no longer waits for the start report or the subtitle list, and HEVC videos with subtitles start without conversion (0.4 instead of 1.6 seconds with a small test video on a one-core server).
 - [x] Land within a second when skipping or resuming. The player could land at the nearest keyframe, 8 seconds away in the test video.
 - [x] Keep Dolby Digital surround sound when a video is only repackaged.

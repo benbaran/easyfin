@@ -275,10 +275,17 @@ final class NavigationUITests: XCTestCase {
 
         let filters = app.buttons["Sort & Filter"].firstMatch
         XCTAssertTrue(filters.appears(within: 10))
-        for _ in 0..<3 { XCUIRemote.shared.press(.down) }
-        XCTAssertTrue(filters.waitForNonExistence(timeout: 5))
-        for _ in 0..<3 { XCUIRemote.shared.press(.up) }
-        XCTAssertTrue(filters.appears(within: 5))
+        // The first presses can arrive before the covers do.
+        for _ in 0..<8 where filters.exists {
+            XCUIRemote.shared.press(.down)
+            _ = filters.waitForNonExistence(timeout: 1)
+        }
+        XCTAssertFalse(filters.exists)
+        for _ in 0..<8 where !filters.exists {
+            XCUIRemote.shared.press(.up)
+            _ = filters.appears(within: 1)
+        }
+        XCTAssertTrue(filters.exists)
     }
 
     @MainActor

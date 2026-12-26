@@ -36,6 +36,7 @@ final class SampleLibrary: SampleContent {
     let quickConnectRequest = QuickConnectRequest(code: "123456", secret: "ui-test-secret")
     /// What was marked while the app is open.
     private var marks: [String: UserData] = [:]
+    private var addedSubtitles: [PlaybackTrack] = []
     var resumeItems: [JellyfinItem] { [Self.resumeMovie].map(marked).filter(\.hasProgress) }
     var nextUpItems: [JellyfinItem] { [Self.episode].map(marked).filter { $0.userData?.played != true } }
     var featuredCollections: [JellyfinItem] { [marked(Self.collection)] }
@@ -415,12 +416,26 @@ final class SampleLibrary: SampleContent {
                 PlaybackTrack(index: 2, name: "Director's commentary", isDefault: false)
             ],
             subtitleTracks: [
-                PlaybackTrack(index: 3, name: "English", isDefault: true),
-                PlaybackTrack(index: 4, name: "Spanish", isDefault: false)
-            ],
+                PlaybackTrack(index: 3, name: "English", isDefault: true, isText: true),
+                PlaybackTrack(index: 4, name: "Spanish", isDefault: false, isText: true)
+            ] + addedSubtitles,
             selectedAudioIndex: audioStreamIndex ?? 1,
-            selectedSubtitleIndex: subtitleStreamIndex ?? 3
+            selectedSubtitleIndex: subtitleStreamIndex ?? 3,
+            needsSubtitleCorrection: true
         )
+    }
+
+    func subtitleMatches(in language: String) -> [SubtitleMatch] {
+        [
+            SubtitleMatch(id: "exact", name: "Sample movie, full version", isExactMatch: true),
+            SubtitleMatch(id: "sounds", name: "Sample movie, with sounds", describesSounds: true)
+        ]
+    }
+
+    func addSubtitles(_ match: SubtitleMatch) -> Int {
+        let index = 5 + addedSubtitles.count
+        addedSubtitles.append(PlaybackTrack(index: index, name: "Added subtitles", isDefault: false, isText: true))
+        return index
     }
 
     // MARK: Items

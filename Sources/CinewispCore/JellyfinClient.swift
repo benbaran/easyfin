@@ -848,6 +848,40 @@ public final class JellyfinClient: @unchecked Sendable {
         return response
     }
 
+    // MARK: Finding subtitles
+
+    /// Whether this person may add subtitles to the library.
+    public func canAddSubtitles() async throws -> Bool {
+        let user: SubtitlePermission = try await request(path: "Users/Me", query: [:])
+        return user.isGranted
+    }
+
+    /// - Parameter language: A three-letter code.
+    /// - Returns: The most promising subtitles first.
+    public func subtitleMatches(for itemID: String, language: String) async throws -> [SubtitleMatch] {
+        let matches: [SubtitleMatch] = try await request(
+            path: "Items/\(itemID)/RemoteSearch/Subtitles/\(language)",
+            query: [:]
+        )
+        return SubtitleMatch.ranked(matches)
+    }
+
+    /// The server saves the subtitles next to the video, for everyone. They appear a few seconds later.
+    public func addSubtitles(_ match: SubtitleMatch, to itemID: String) async throws {
+        var request = authenticatedRequest(path: "Items/\(itemID)/RemoteSearch/Subtitles/\(match.id)", query: [:])
+        request.httpMethod = "POST"
+        try await Self.performRequest(request, with: urlSession)
+    }
+
+    /// The tracks as they are now. Adding subtitles changes the numbers of the others.
+    public func tracks(of itemID: String) async throws -> MediaTracks {
+        let item: MediaStreamsResponse = try await request(path: "Items/\(itemID)", query: ["fields": "MediaStreams"])
+        return MediaTracks(
+            audio: item.mediaStreams.filter { $0.type == "Audio" }.map(playbackTrack),
+            subtitles: item.mediaStreams.filter { $0.type == "Subtitle" }.map(playbackTrack)
+        )
+    }
+
     public func playbackContext(for itemID: String) async throws -> PlaybackContext {
         let metadata: PlaybackMetadataResponse = try await request(
             path: "Items/\(itemID)",
@@ -1152,7 +1186,8 @@ public final class JellyfinClient: @unchecked Sendable {
             index: stream.index,
             name: name,
             isDefault: stream.isDefault == true,
-            language: stream.language
+            language: stream.language,
+            isText: stream.isText == true
         )
     }
 

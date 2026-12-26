@@ -240,6 +240,29 @@ final class PlaybackUITests: UITestCase {
     }
 
     @MainActor
+    func testLateOrMissingSubtitlesAreFixedInsideTheVideo() {
+        continueAfterFailure = false
+        let app = launchApp(signedIn: true)
+        openSampleMovie(in: app)
+        app.buttons["subtitlesButton"].tap()
+        XCTAssertTrue(app.buttons["Subtitle Timing"].appears(within: 5))
+        app.buttons["Subtitle Timing"].tap()
+        XCTAssertTrue(app.buttons["1 Second Earlier"].appears(within: 5))
+        app.buttons["1 Second Earlier"].tap()
+
+        app.buttons["subtitlesButton"].tap()
+        XCTAssertTrue(app.buttons["Find Subtitles…"].appears(within: 5))
+        app.buttons["Find Subtitles…"].tap()
+        let match = app.buttons["subtitle-match-exact"]
+        XCTAssertTrue(match.appears(within: 5))
+        match.tap()
+        XCTAssertTrue(match.waitForNonExistence(timeout: 5))
+
+        app.buttons["subtitlesButton"].tap()
+        XCTAssertTrue(app.buttons["subtitle-track-5"].appears(within: 5))
+    }
+
+    @MainActor
     private func openSampleMovie(in app: XCUIApplication) {
         let resume = app.buttons["continue-watching-demo-movie"]
         XCTAssertTrue(resume.appears(within: 10))
