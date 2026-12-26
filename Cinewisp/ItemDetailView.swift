@@ -138,7 +138,7 @@ struct ItemDetailView: View {
 #if os(iOS)
     private var hero: some View {
         Color.clear
-            .frame(height: horizontalSizeClass == .regular ? Style.heroHeight * 1.6 : Style.heroHeight * 1.2)
+            .heroHeight(horizontalSizeClass == .regular ? 1.6 : 1.2)
             .overlay {
                 AuthenticatedArtworkImage(
                     client: appState.client,

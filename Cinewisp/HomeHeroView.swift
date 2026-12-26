@@ -50,7 +50,7 @@ struct HomeHeroView: View {
             appState.play(item)
         } label: {
             Color.clear
-                .frame(height: horizontalSizeClass == .regular ? Style.heroHeight * 1.4 : Style.heroHeight * 1.25)
+                .heroHeight(horizontalSizeClass == .regular ? 1.4 : 1.25)
                 .overlay {
                     AuthenticatedArtworkImage(client: appState.client, item: item, type: "Backdrop", maxWidth: 1_600)
                 }
