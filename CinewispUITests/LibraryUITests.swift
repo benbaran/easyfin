@@ -238,7 +238,7 @@ final class LibraryUITests: UITestCase {
         let yearWidth = ("2025" as NSString).size(withAttributes: [.font: font]).width
         XCTAssertGreaterThanOrEqual(year.frame.width, floor(yearWidth))
         XCTAssertEqual(play.label, "Resume")
-        let actions = ["playButton", "startOverButton", "watchedActionButton", "favoriteActionButton", "addToPlaylistButton"]
+        let actions = ["playButton", "startOverButton", "watchedActionButton", "favoriteActionButton", "addToPlaylistButton", "versionButton"]
         for action in actions {
             let button = app.buttons[action]
             XCTAssertGreaterThanOrEqual(button.frame.width, 44)
@@ -352,6 +352,48 @@ final class LibraryUITests: UITestCase {
         XCTAssertTrue(app.staticTexts["The Great Adventure"].exists)
         XCTAssertTrue(app.staticTexts["The Road Ahead"].exists)
         XCTAssertTrue(app.buttons["add-titles"].exists)
+    }
+
+    @MainActor
+    func testChoosingAVersionIsRemembered() {
+        continueAfterFailure = false
+        let app = launchApp(signedIn: true)
+        openMoviePage(in: app)
+        let version = app.buttons["versionButton"]
+        XCTAssertTrue(version.appears(within: 10))
+        let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        screenshot.name = "page"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+        let smaller = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Smaller'")).firstMatch
+        version.tap()
+        XCTAssertTrue(smaller.appears(within: 5))
+        XCTAssertTrue(app.buttons["Automatic"].exists)
+        let menu = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        menu.name = "menu"
+        menu.lifetime = .keepAlways
+        add(menu)
+        smaller.tap()
+        XCTAssertTrue(version.waitForLabel(containing: "Smaller"))
+
+        app.terminate()
+        app.launch()
+        openMoviePage(in: app)
+        XCTAssertTrue(version.waitForLabel(containing: "Smaller"))
+        // The next test starts with the automatic choice again.
+        version.tap()
+        app.buttons["Automatic"].tap()
+        XCTAssertTrue(version.waitForLabel(containing: "Automatic"))
+    }
+
+    @MainActor
+    private func openMoviePage(in app: XCUIApplication) {
+        let movie = app.buttons["continue-watching-demo-movie"]
+        XCTAssertTrue(movie.appears(within: 10))
+        movie.press(forDuration: 1)
+        let details = app.buttons["Show Details"]
+        XCTAssertTrue(details.appears(within: 5))
+        details.tap()
     }
 
     @MainActor
@@ -511,5 +553,13 @@ final class LibraryUITests: UITestCase {
         let current = app.staticTexts["Current"]
         XCTAssertTrue(current.appears(within: 5))
         XCTAssertGreaterThan(current.frame.width, current.frame.height)
+    }
+}
+
+private extension XCUIElement {
+    @MainActor
+    func waitForLabel(containing text: String) -> Bool {
+        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", text), object: self)
+        return XCTWaiter.wait(for: [expectation], timeout: 5) == .completed
     }
 }

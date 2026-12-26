@@ -102,6 +102,8 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
     public let parentLogoID: String?
     public let parentLogoTag: String?
     public let playlistItemID: String?
+    /// The files a library has for this title. Lists leave them out.
+    public let copies: [VideoCopy]?
     public let userData: UserData?
 
     public init(
@@ -135,7 +137,8 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
         parentBackdropID: String? = nil,
         parentBackdropTags: [String]? = nil,
         parentLogoID: String? = nil,
-        parentLogoTag: String? = nil
+        parentLogoTag: String? = nil,
+        copies: [VideoCopy]? = nil
     ) {
         self.id = id
         self.name = name
@@ -167,6 +170,7 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
         self.parentBackdropTags = parentBackdropTags
         self.parentLogoID = parentLogoID
         self.parentLogoTag = parentLogoTag
+        self.copies = copies
         self.userData = userData
     }
 
@@ -201,6 +205,7 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
         case parentBackdropTags = "ParentBackdropImageTags"
         case parentLogoID = "ParentLogoItemId"
         case parentLogoTag = "ParentLogoImageTag"
+        case copies = "MediaSources"
         case userData = "UserData"
     }
 
@@ -304,7 +309,8 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
             parentBackdropID: parentBackdropID,
             parentBackdropTags: parentBackdropTags,
             parentLogoID: parentLogoID,
-            parentLogoTag: parentLogoTag
+            parentLogoTag: parentLogoTag,
+            copies: copies
         )
     }
 

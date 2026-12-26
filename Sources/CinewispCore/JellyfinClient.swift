@@ -723,14 +723,18 @@ public final class JellyfinClient: @unchecked Sendable {
         return try await Self.perform(request, with: urlSession)
     }
 
-    /// - Parameter usesServerSubtitlePlaylists: Whether subtitles must work without `SubtitlePlaylist`, such as over
-    ///   AirPlay. The server then has to convert more videos.
+    /// - Parameters:
+    ///   - mediaSourceID: The copy that's already playing, to ask only about that one.
+    ///   - preferredCopyID: The copy someone picked. If the library no longer has it, another one plays.
+    ///   - usesServerSubtitlePlaylists: Whether subtitles must work without `SubtitlePlaylist`, such as over
+    ///     AirPlay. The server then has to convert more videos.
     public func playbackPlan(
         for item: JellyfinItem,
         startTimeTicks: Int64? = nil,
         audioStreamIndex: Int? = nil,
         subtitleStreamIndex: Int? = nil,
         mediaSourceID: String? = nil,
+        preferredCopyID: String? = nil,
         languages: PlaybackLanguages = PlaybackLanguages(),
         maxBitrate: Int = VideoQuality.unlimitedBitrate,
         usesServerSubtitlePlaylists: Bool = false
@@ -748,6 +752,11 @@ public final class JellyfinClient: @unchecked Sendable {
             )
         )
         var response = try await playbackInfo(for: item.id, body: requestBody)
+        if response.mediaSources.count > 1,
+           let source = response.source(for: item.id, preferredID: preferredCopyID) {
+            response.mediaSources = [source]
+            requestBody.mediaSourceID = source.id
+        }
         if let source = response.mediaSources.first {
             let audioIndex = audioStreamIndex == nil ? source.audioIndex(for: languages) : nil
             let subtitleIndex = subtitleStreamIndex == nil ? source.subtitleIndex(for: languages) : nil

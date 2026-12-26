@@ -76,6 +76,7 @@ final class PlaybackController {
     private var preparationGeneration = PlaybackPreparationGeneration()
     private let remoteControls = PlaybackRemoteControls()
     private let preferencesStore: PlaybackPreferencesStore
+    private let copyStore: VideoCopyStore
     private let presentableMessage: @MainActor (Error) -> String?
     /// Tests use a shorter one.
     private let minute: Duration
@@ -93,6 +94,7 @@ final class PlaybackController {
         fromBeginning: Bool = false,
         isShuffled: Bool = false,
         preferencesStore: PlaybackPreferencesStore = PlaybackPreferencesStore(),
+        copyStore: VideoCopyStore = VideoCopyStore(),
         minute: Duration = .seconds(60),
         patience: Duration = .seconds(45),
         subtitleCheckPause: Duration = .seconds(1),
@@ -101,6 +103,7 @@ final class PlaybackController {
     ) {
         self.client = client
         self.preferencesStore = preferencesStore
+        self.copyStore = copyStore
         self.presentableMessage = presentableMessage
         self.minute = minute
         self.patience = patience
@@ -253,6 +256,7 @@ final class PlaybackController {
             audioStreamIndex: audioStreamIndex,
             subtitleStreamIndex: subtitleStreamIndex,
             mediaSourceID: mediaSourceID,
+            preferredCopyID: copyStore.copyID(for: item.id, userID: client.session.userID),
             languages: isMusic ? PlaybackLanguages() : preferences.languages,
             maxBitrate: preferences.videoQuality.maxBitrate(
                 isDataLimited: NetworkConditions.shared.isDataLimited

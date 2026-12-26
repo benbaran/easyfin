@@ -673,7 +673,15 @@ final class SampleLibrary: SampleContent {
             played: false,
             playedPercentage: 33.3,
             isFavorite: true
-        )
+        ),
+        copies: [
+            VideoCopy(
+                id: "demo-movie", name: "2160p", size: 9_600_000_000, runTimeTicks: 10_800_000_000, width: 3_840, height: 2_160
+            ),
+            VideoCopy(
+                id: "demo-movie-small", name: "720p", size: 900_000_000, runTimeTicks: 10_800_000_000, width: 1_280, height: 720
+            )
+        ]
     )
 }
 #endif

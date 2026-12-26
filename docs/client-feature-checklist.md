@@ -47,6 +47,8 @@ This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, a
 - [x] Integrate Siri Remote media controls and focus behavior.
 - [x] Start the highlighted title, or the open title page's, with the remote's Play button. While music plays, the button keeps controlling the music.
 - [x] Skip 10 seconds by tapping twice on either side of the picture on iPhone and iPad.
+- [x] When a title has several copies, play the best picture that the server doesn't have to convert. Another cut, such as an extended one, only plays when someone picks it.
+- [x] Offer those copies on the title page as Best Picture, Smaller, or the cut's own name, and remember the choice wherever the title starts next. Titles with one copy show nothing new.
 - [x] Add tvOS Top Shelf Continue Watching and Next Up content with direct playback, or recently added videos when there is nothing to continue.
 - [ ] Respect iOS background-audio rules for audio playback.
 - [ ] Polish iPad split view, multitasking, and Stage Manager layouts.

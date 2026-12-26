@@ -145,6 +145,35 @@ final class NavigationUITests: XCTestCase {
     }
 
     @MainActor
+    func testVersionsAreOfferedOnTheTitlePage() {
+        continueAfterFailure = false
+        let app = launchSignedInApp()
+        let movie = app.buttons["continue-watching-demo-movie"]
+        XCTAssertTrue(movie.appears(within: 10))
+        focusHomeTab(in: app)
+        moveDownUntilFocused(movie)
+        XCUIRemote.shared.press(.right)
+        assertFocused(app.buttons["heroDetailsButton"])
+        XCUIRemote.shared.press(.select)
+        let version = app.buttons["versionButton"]
+        XCTAssertTrue(version.appears(within: 10))
+        // The page ignores presses until it has finished sliding in.
+        assertFocused(app.buttons["playButton"])
+        // The system doesn't tell tests when a menu's button is highlighted, but Version is last in its row.
+        for _ in 0..<5 {
+            XCUIRemote.shared.press(.right)
+        }
+        let page = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        page.lifetime = .keepAlways
+        add(page)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Best Picture'")).firstMatch.appears(within: 5))
+        let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+    }
+
+    @MainActor
     func testPlayButtonStartsTheHighlightedTitle() {
         continueAfterFailure = false
         let app = launchSignedInApp()

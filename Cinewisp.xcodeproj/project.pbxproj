@@ -49,6 +49,7 @@
 		10000000000000000000000C /* Sources/CinewispCore/CredentialStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000000C /* Sources/CinewispCore/CredentialStore.swift */; };
 		1000000000000000000000B4 /* Sources/CinewispCore/SubtitlePlaylist.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000B4 /* Sources/CinewispCore/SubtitlePlaylist.swift */; };
 		1000000000000000000000B6 /* Sources/CinewispCore/SubtitleMatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000B6 /* Sources/CinewispCore/SubtitleMatch.swift */; };
+		1000000000000000000000B8 /* Sources/CinewispCore/VideoCopy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000B8 /* Sources/CinewispCore/VideoCopy.swift */; };
 		10000000000000000000000D /* Sources/CinewispCore/KeychainCredentialDataStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000010 /* Sources/CinewispCore/KeychainCredentialDataStore.swift */; };
 		10000000000000000000000E /* Sources/CinewispCore/ConnectionModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000011 /* Sources/CinewispCore/ConnectionModels.swift */; };
 		10000000000000000000000F /* Sources/CinewispCore/SavedServerStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000012 /* Sources/CinewispCore/SavedServerStore.swift */; };
@@ -116,6 +117,7 @@
 		11000000000000000000000C /* Sources/CinewispCore/CredentialStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000000C /* Sources/CinewispCore/CredentialStore.swift */; };
 		1100000000000000000000B4 /* Sources/CinewispCore/SubtitlePlaylist.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000B4 /* Sources/CinewispCore/SubtitlePlaylist.swift */; };
 		1100000000000000000000B6 /* Sources/CinewispCore/SubtitleMatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000B6 /* Sources/CinewispCore/SubtitleMatch.swift */; };
+		1100000000000000000000B8 /* Sources/CinewispCore/VideoCopy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000B8 /* Sources/CinewispCore/VideoCopy.swift */; };
 		11000000000000000000000D /* Sources/CinewispCore/KeychainCredentialDataStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000010 /* Sources/CinewispCore/KeychainCredentialDataStore.swift */; };
 		11000000000000000000000E /* Sources/CinewispCore/ConnectionModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000011 /* Sources/CinewispCore/ConnectionModels.swift */; };
 		11000000000000000000000F /* Sources/CinewispCore/SavedServerStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000012 /* Sources/CinewispCore/SavedServerStore.swift */; };
@@ -242,6 +244,7 @@
 		20000000000000000000000C /* Sources/CinewispCore/CredentialStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CinewispCore/CredentialStore.swift; sourceTree = SOURCE_ROOT; };
 		2000000000000000000000B4 /* Sources/CinewispCore/SubtitlePlaylist.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CinewispCore/SubtitlePlaylist.swift; sourceTree = SOURCE_ROOT; };
 		2000000000000000000000B6 /* Sources/CinewispCore/SubtitleMatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CinewispCore/SubtitleMatch.swift; sourceTree = SOURCE_ROOT; };
+		2000000000000000000000B8 /* Sources/CinewispCore/VideoCopy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CinewispCore/VideoCopy.swift; sourceTree = SOURCE_ROOT; };
 		20000000000000000000000D /* Cinewisp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Cinewisp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		20000000000000000000000E /* CinewispTV.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CinewispTV.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		20000000000000000000000F /* Package.swift */ = {isa = PBXFileReference; lastKnownFileType = text; path = Package.swift; sourceTree = SOURCE_ROOT; };
@@ -415,6 +418,7 @@
 				20000000000000000000000C /* Sources/CinewispCore/CredentialStore.swift */,
 				2000000000000000000000B4 /* Sources/CinewispCore/SubtitlePlaylist.swift */,
 				2000000000000000000000B6 /* Sources/CinewispCore/SubtitleMatch.swift */,
+				2000000000000000000000B8 /* Sources/CinewispCore/VideoCopy.swift */,
 				200000000000000000000010 /* Sources/CinewispCore/KeychainCredentialDataStore.swift */,
 				200000000000000000000011 /* Sources/CinewispCore/ConnectionModels.swift */,
 				200000000000000000000012 /* Sources/CinewispCore/SavedServerStore.swift */,
@@ -726,6 +730,7 @@
 				10000000000000000000000C /* Sources/CinewispCore/CredentialStore.swift in Sources */,
 				1000000000000000000000B4 /* Sources/CinewispCore/SubtitlePlaylist.swift in Sources */,
 				1000000000000000000000B6 /* Sources/CinewispCore/SubtitleMatch.swift in Sources */,
+				1000000000000000000000B8 /* Sources/CinewispCore/VideoCopy.swift in Sources */,
 				10000000000000000000000D /* Sources/CinewispCore/KeychainCredentialDataStore.swift in Sources */,
 				10000000000000000000000E /* Sources/CinewispCore/ConnectionModels.swift in Sources */,
 				10000000000000000000000F /* Sources/CinewispCore/SavedServerStore.swift in Sources */,
@@ -800,6 +805,7 @@
 				11000000000000000000000C /* Sources/CinewispCore/CredentialStore.swift in Sources */,
 				1100000000000000000000B4 /* Sources/CinewispCore/SubtitlePlaylist.swift in Sources */,
 				1100000000000000000000B6 /* Sources/CinewispCore/SubtitleMatch.swift in Sources */,
+				1100000000000000000000B8 /* Sources/CinewispCore/VideoCopy.swift in Sources */,
 				11000000000000000000000D /* Sources/CinewispCore/KeychainCredentialDataStore.swift in Sources */,
 				11000000000000000000000E /* Sources/CinewispCore/ConnectionModels.swift in Sources */,
 				11000000000000000000000F /* Sources/CinewispCore/SavedServerStore.swift in Sources */,
