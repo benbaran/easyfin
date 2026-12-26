@@ -3,6 +3,9 @@ import SwiftUI
 /// Now playing for music: artwork, controls, and the queue.
 struct MusicPlayerView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+#if os(tvOS)
+    @FocusState private var isPlayFocused: Bool
+#endif
     let controller: PlaybackController
 
     var body: some View {
@@ -31,12 +34,12 @@ struct MusicPlayerView: View {
                 }
                 HStack(spacing: Style.sectionSpacing) {
                     Button {
-                        Task { await controller.playMusicTrack(at: controller.currentPlaylistIndex - 1) }
+                        Task { await controller.playPrevious() }
                     } label: {
                         Label("Previous", systemImage: "backward.end.fill")
                             .frame(minWidth: Style.iconButtonSize, minHeight: Style.iconButtonSize)
                     }
-                    .disabled(controller.currentPlaylistIndex == 0 || controller.isAdvancingPlaylist)
+                    .disabled(!controller.canPlayPrevious || controller.isAdvancingPlaylist)
                     .accessibilityIdentifier("music-previous")
                     Button {
                         controller.togglePlayback()
@@ -45,18 +48,25 @@ struct MusicPlayerView: View {
                             .frame(minWidth: Style.iconButtonSize, minHeight: Style.iconButtonSize)
                     }
                     .accessibilityIdentifier("music-play-pause")
+#if os(tvOS)
+                    .focused($isPlayFocused)
+#endif
                     Button {
-                        Task { await controller.advancePlaylistIfNeeded() }
+                        Task { await controller.playNext() }
                     } label: {
                         Label("Next", systemImage: "forward.end.fill")
                             .frame(minWidth: Style.iconButtonSize, minHeight: Style.iconButtonSize)
                     }
-                    .disabled(controller.currentPlaylistIndex >= controller.playlist.count - 1 || controller.isAdvancingPlaylist)
+                    .disabled(!controller.canPlayNext || controller.isAdvancingPlaylist)
                     .accessibilityIdentifier("music-next")
                 }
                 .buttonStyle(.bordered)
                 .labelStyle(.iconOnly)
                 .font(.title3)
+                ViewThatFits(in: .horizontal) {
+                    options
+                    options.labelStyle(.iconOnly)
+                }
                 VStack(alignment: .leading, spacing: 0) {
                     SectionTitle("Up Next")
                     ForEach(Array(controller.playlist.enumerated()), id: \.offset) { index, track in
@@ -65,6 +75,10 @@ struct MusicPlayerView: View {
                         } label: {
                             queueRowLayout {
                                 Text(track.name)
+                                    // The current song can't be chosen, but shouldn't look faded.
+                                    .foregroundStyle(
+                                        index == controller.currentPlaylistIndex ? AnyShapeStyle(.white) : AnyShapeStyle(.foreground)
+                                    )
                                     .multilineTextAlignment(.leading)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                 if index == controller.currentPlaylistIndex {
@@ -86,7 +100,68 @@ struct MusicPlayerView: View {
             .padding()
             .frame(maxWidth: .infinity)
         }
+#if os(tvOS)
+        // White text would disappear on a highlighted button, which is white too.
+        .defaultFocus($isPlayFocused, true)
+#else
         .foregroundStyle(.white)
+#endif
+    }
+
+    private var options: some View {
+        HStack(spacing: Style.spacing) {
+            Button {
+                controller.setShuffled(!controller.isShuffled)
+            } label: {
+                optionLabel("Shuffle", systemImage: "shuffle", choice: controller.isShuffled ? "On" : nil)
+            }
+            .modifier(OptionTint(isOn: controller.isShuffled))
+            .accessibilityValue(controller.isShuffled ? "On" : "Off")
+            .accessibilityIdentifier("music-shuffle")
+            Menu {
+                ForEach(RepeatMode.allCases) { mode in
+                    ChoiceButton(title: mode.title, isSelected: controller.repeatMode == mode) {
+                        controller.setRepeatMode(mode)
+                    }
+                    .accessibilityIdentifier("repeat-\(mode.rawValue)")
+                }
+            } label: {
+                optionLabel(
+                    "Repeat",
+                    systemImage: controller.repeatMode == .one ? "repeat.1" : "repeat",
+                    choice: controller.repeatMode == .off ? nil : controller.repeatMode.title
+                )
+            }
+            .modifier(OptionTint(isOn: controller.repeatMode != .off))
+            .accessibilityValue(controller.repeatMode.title)
+            .accessibilityIdentifier("music-repeat")
+            Menu {
+                SleepTimerChoices(controller: controller)
+            } label: {
+                optionLabel(
+                    "Sleep",
+                    systemImage: "moon.zzz",
+                    choice: controller.sleepTimer == .off ? nil : controller.sleepTimer.title(for: controller.item)
+                )
+            }
+            .modifier(OptionTint(isOn: controller.sleepTimer != .off))
+            .accessibilityLabel("Sleep Timer")
+            .accessibilityValue(controller.sleepTimer.title(for: controller.item))
+            .accessibilityIdentifier("music-sleep")
+        }
+        .buttonStyle(.bordered)
+        .menuOrder(.fixed)
+        .font(.subheadline)
+    }
+
+    /// - Parameter choice: What's turned on. Apple TV spells it out instead of using color.
+    private func optionLabel(_ title: String, systemImage: String, choice: String?) -> some View {
+#if os(tvOS)
+        let title = choice.map { "\(title): \($0)" } ?? title
+#endif
+        return Label(title, systemImage: systemImage)
+            .lineLimit(1)
+            .frame(minHeight: Style.buttonHeight)
     }
 
     /// Very large text needs the whole width for the song's name.
@@ -99,5 +174,18 @@ struct MusicPlayerView: View {
     /// Leaves room for the controls when text is very large.
     private var artworkSize: CGFloat {
         dynamicTypeSize.isAccessibilitySize ? 160 : 240
+    }
+}
+
+/// Colors an option that's turned on. Apple TV uses the color behind a highlighted button, where it would hide the name.
+private struct OptionTint: ViewModifier {
+    let isOn: Bool
+
+    func body(content: Content) -> some View {
+#if os(tvOS)
+        content
+#else
+        content.tint(isOn ? Style.accent : .white)
+#endif
     }
 }

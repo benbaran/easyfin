@@ -51,11 +51,7 @@ struct PlayerView: View {
 #else
         .overlay(alignment: .bottomTrailing) {
             if let episode = controller.autoplayEpisode {
-                AutoplayCountdownView(episode: episode) {
-                    Task { await controller.playNextEpisode() }
-                } onCancel: {
-                    controller.cancelAutoplay()
-                }
+                NextEpisodeCountdown(controller: controller, episode: episode)
                 .padding(Style.panelPadding)
             }
         }
@@ -113,6 +109,22 @@ struct PlayerView: View {
     }
 }
 
+/// Continues with the next episode after a countdown, or asks first when nobody has touched anything for a while.
+private struct NextEpisodeCountdown: View {
+    let controller: PlaybackController
+    let episode: JellyfinItem
+
+    var body: some View {
+        AutoplayCountdownView(episode: episode, asksFirst: controller.asksIfStillWatching) {
+            Task { await controller.playNextEpisode() }
+        } onCountdownEnd: {
+            Task { await controller.playNextEpisode(isUnattended: true) }
+        } onCancel: {
+            controller.cancelAutoplay()
+        }
+    }
+}
+
 #if os(iOS)
 /// What to do next: skip an introduction or recap, or continue with the next episode.
 struct PlaybackPrompts: View {
@@ -120,11 +132,7 @@ struct PlaybackPrompts: View {
 
     var body: some View {
         if let episode = controller.autoplayEpisode {
-            AutoplayCountdownView(episode: episode) {
-                Task { await controller.playNextEpisode() }
-            } onCancel: {
-                controller.cancelAutoplay()
-            }
+            NextEpisodeCountdown(controller: controller, episode: episode)
         } else {
             buttons
         }

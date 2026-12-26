@@ -66,6 +66,7 @@ final class PlaybackUITests: UITestCase {
         assertControlsFit([
             app.buttons["music-previous"], toggle, app.buttons["music-next"]
         ], in: app)
+        checkMusicOptions(in: app)
         XCTAssertFalse(app.buttons["music-previous"].isEnabled)
         app.buttons["music-play-pause"].tap()
         XCTAssertTrue(app.buttons["music-play-pause"].label.contains("Play"))
@@ -96,6 +97,39 @@ final class PlaybackUITests: UITestCase {
         movie.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
         XCTAssertTrue(app.staticTexts["Demo playback"].appears(within: 10))
         XCTAssertFalse(app.staticTexts["This video couldn't start"].exists)
+    }
+
+    /// Shuffle, repeat, and the sleep timer. Leaves the songs in order.
+    @MainActor
+    private func checkMusicOptions(in app: XCUIApplication) {
+        let shuffle = app.buttons["music-shuffle"]
+        for _ in 0..<5 where !shuffle.isHittable {
+            app.swipeUp()
+        }
+        assertControlsFit([shuffle, app.buttons["music-repeat"], app.buttons["music-sleep"]], in: app)
+        XCTAssertEqual(shuffle.value as? String, "Off")
+        shuffle.tap()
+        XCTAssertEqual(shuffle.value as? String, "On")
+        XCTAssertEqual(app.staticTexts["music-now-playing"].label, "First Light")
+        shuffle.tap()
+        XCTAssertEqual(shuffle.value as? String, "Off")
+
+        app.buttons["music-repeat"].tap()
+        XCTAssertTrue(app.buttons["All Songs"].appears(within: 5))
+        app.buttons["All Songs"].tap()
+        XCTAssertEqual(app.buttons["music-repeat"].value as? String, "All Songs")
+        app.buttons["music-repeat"].tap()
+        XCTAssertTrue(app.buttons["Off"].appears(within: 5))
+        app.buttons["Off"].tap()
+
+        app.buttons["music-sleep"].tap()
+        XCTAssertTrue(app.buttons["End of This Song"].appears(within: 5))
+        app.buttons["30 Minutes"].tap()
+        XCTAssertEqual(app.buttons["music-sleep"].value as? String, "30 Minutes")
+        let previous = app.buttons["music-previous"]
+        for _ in 0..<5 where !previous.isHittable {
+            app.swipeDown()
+        }
     }
 
     @MainActor
@@ -268,6 +302,45 @@ final class PlaybackUITests: UITestCase {
         finishVideo(in: app)
         XCTAssertTrue(app.staticTexts["autoplay-countdown"].appears(within: 5))
         XCTAssertTrue(app.staticTexts["The Great Story · S2 E5"].appears(within: 25))
+    }
+
+    @MainActor
+    func testAsksBeforePlayingMoreWhenNobodyIsAround() {
+        continueAfterFailure = false
+        let app = launchApp(signedIn: true, extraArguments: ["-ui-testing-still-watching"])
+        let episode = app.buttons["next-up-demo-episode"]
+        XCTAssertTrue(episode.appears(within: 10))
+        episode.tap()
+        finishVideo(in: app)
+        XCTAssertTrue(app.staticTexts["still-watching"].appears(within: 5))
+        XCTAssertFalse(app.staticTexts["autoplay-countdown"].exists)
+        app.buttons["Not Now"].tap()
+        XCTAssertFalse(app.staticTexts["still-watching"].exists)
+
+        finishVideo(in: app)
+        XCTAssertTrue(app.buttons["Keep Watching"].appears(within: 5))
+        app.buttons["Keep Watching"].tap()
+        XCTAssertTrue(app.staticTexts["The Great Story · S2 E5"].appears(within: 5))
+    }
+
+    @MainActor
+    func testSleepTimerIsRememberedWhileWatching() {
+        continueAfterFailure = false
+        let app = launchApp(signedIn: true)
+        let resume = app.buttons["continue-watching-demo-movie"]
+        XCTAssertTrue(resume.appears(within: 10))
+        resume.tap()
+        XCTAssertTrue(app.buttons["trackMenuButton"].appears(within: 10))
+        app.buttons["trackMenuButton"].tap()
+        XCTAssertTrue(app.buttons["Sleep Timer"].appears(within: 5))
+        app.buttons["Sleep Timer"].tap()
+        XCTAssertTrue(app.buttons["End of This Movie"].appears(within: 5))
+        app.buttons["15 Minutes"].tap()
+        app.buttons["trackMenuButton"].tap()
+        app.buttons["Sleep Timer"].tap()
+        let chosen = app.buttons["15 Minutes"]
+        XCTAssertTrue(chosen.appears(within: 5))
+        XCTAssertTrue(chosen.isSelected || chosen.images["checkmark"].exists)
     }
 
     @MainActor

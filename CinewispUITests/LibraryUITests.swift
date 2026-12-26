@@ -214,7 +214,7 @@ final class LibraryUITests: UITestCase {
         )
         let yearWidth = ("2025" as NSString).size(withAttributes: [.font: font]).width
         XCTAssertGreaterThanOrEqual(year.frame.width, floor(yearWidth))
-        for action in ["Resume", "moreItemActionsButton"] {
+        for action in ["Resume", "startOverButton", "moreItemActionsButton"] {
             let button = app.buttons[action]
             XCTAssertGreaterThanOrEqual(button.frame.width, 44)
             XCTAssertGreaterThanOrEqual(button.frame.height, 44)
@@ -231,6 +231,68 @@ final class LibraryUITests: UITestCase {
         }
         watched.tap()
         XCTAssertTrue(app.buttons["Mark Unwatched"].appears(within: 5))
+        // A finished movie starts from the beginning anyway.
+        XCTAssertTrue(app.buttons["Play"].exists)
+        XCTAssertFalse(app.buttons["startOverButton"].exists)
+    }
+
+    @MainActor
+    func testHoldingAPictureOffersWhatToDoWithIt() {
+        continueAfterFailure = false
+        let app = launchApp(signedIn: true)
+        let movie = app.buttons["continue-watching-demo-movie"]
+        XCTAssertTrue(movie.appears(within: 10))
+        movie.press(forDuration: 1.2)
+        for action in ["Resume", "Start from Beginning", "Show Details", "Mark Watched", "Add to Playlist"] {
+            XCTAssertTrue(app.buttons[action].appears(within: 5), "\(action) should be in the menu")
+        }
+        app.buttons["Add to Playlist"].tap()
+        XCTAssertTrue(app.buttons["pick-playlist-demo-playlist"].appears(within: 5))
+        app.buttons["cancelPlaylistPicker"].tap()
+
+        XCTAssertTrue(movie.appears(within: 5))
+        movie.press(forDuration: 1.2)
+        XCTAssertTrue(app.buttons["Remove from Continue Watching"].appears(within: 5))
+        app.buttons["Remove from Continue Watching"].tap()
+        let question = app.alerts["Remove from Continue Watching?"]
+        XCTAssertTrue(question.appears(within: 5))
+        question.buttons["Cancel"].tap()
+        XCTAssertTrue(movie.exists)
+
+        movie.press(forDuration: 1.2)
+        app.buttons["Remove from Continue Watching"].tap()
+        XCTAssertTrue(question.appears(within: 5))
+        question.buttons["Remove"].tap()
+        XCTAssertTrue(movie.waitForNonExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testStartingOverAndFindingMoreWithAnActor() {
+        continueAfterFailure = false
+        let app = launchApp(signedIn: true)
+        let movie = app.buttons["continue-watching-demo-movie"]
+        XCTAssertTrue(movie.appears(within: 10))
+        movie.press(forDuration: 1.2)
+        XCTAssertTrue(app.buttons["Show Details"].appears(within: 5))
+        app.buttons["Show Details"].tap()
+
+        let startOver = app.buttons["startOverButton"]
+        XCTAssertTrue(startOver.appears(within: 5))
+        startOver.tap()
+        XCTAssertTrue(app.staticTexts["elapsedTime"].appears(within: 10))
+        XCTAssertEqual(app.staticTexts["elapsedTime"].label, "0:00")
+        app.buttons["Close player"].tap()
+
+        let actor = app.buttons["person-demo-person-1"]
+        XCTAssertTrue(startOver.appears(within: 5))
+        scrollTo(actor, in: app)
+        XCTAssertEqual(actor.label, "Avery Stone, Sam")
+        actor.tap()
+        XCTAssertTrue(app.navigationBars["Avery Stone"].appears(within: 5))
+        XCTAssertTrue(app.buttons["person-title-demo-movie"].appears(within: 5))
+        XCTAssertTrue(app.buttons["person-title-demo-series"].exists)
+        app.buttons["person-title-demo-series"].tap()
+        XCTAssertTrue(app.navigationBars["The Great Story"].appears(within: 5))
     }
 
     @MainActor

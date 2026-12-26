@@ -255,6 +255,16 @@ before changing behavior. Work already planned in other phases is not repeated h
 - [x] Remember preferred audio and subtitle languages.
 - [x] Offer plain-language video quality choices: Automatic, Save Data, and Best. Cellular behavior still needs verification on a physical device.
 - [x] Show album artwork in music lists, the music player, and lock screen details.
+- [x] Offer Start from Beginning next to Resume, and refresh where a video stopped as soon as its player closes.
+- [x] Press and hold a title's picture to play, open details, mark as watched, favorite, or add to a playlist. Every screen showing the title updates.
+- [x] Remove a title from Continue Watching. Jellyfin can only do this by forgetting where the viewer stopped, so the app asks first; verified with Jellyfin 12.4.0, which keeps favorites and works for movies and episodes.
+- [x] Show pictures of the people in a title, and open everything else they're in; verified with Jellyfin 12.4.0.
+- [x] Ask "Are you still watching?" after three episodes start by themselves.
+- [x] Add a sleep timer for videos and music: 15, 30, 45, or 60 minutes, or the end of what's playing.
+- [x] Shuffle and repeat music, from song lists, music playlists, and the music player.
+- [x] Keep the names of highlighted music buttons readable on Apple TV; they were white on white.
+- [ ] Verify the sleep timer on physical devices with the screen locked and while using AirPlay.
+- [ ] Explain the problem when a resumed video can't be reached after the server prepared it. A unit test showed that preparing it can wait forever.
 - [x] Add a mini player for browsing while listening on iPhone and iPad, attached to the tab bar on iOS 26.1 and later. On Apple TV, closing the player still stops music.
 
 ## MVP App Store submission checklist

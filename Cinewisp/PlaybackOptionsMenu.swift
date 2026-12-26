@@ -25,6 +25,9 @@ struct PlaybackOptionsMenu: View {
                     .accessibilityIdentifier("speed-\(speed)")
                 }
             }
+            Menu("Sleep Timer") {
+                SleepTimerChoices(controller: controller)
+            }
             Menu("Video Quality") {
                 ForEach(VideoQuality.allCases) { quality in
                     ChoiceButton(title: quality.title, isSelected: controller.videoQuality == quality) {
@@ -41,6 +44,8 @@ struct PlaybackOptionsMenu: View {
         .accessibilityIdentifier("trackMenuButton")
     }
 }
+
+#endif
 
 /// One choice in a menu, with a checkmark when it's the current one.
 struct ChoiceButton: View {
@@ -63,6 +68,7 @@ struct ChoiceButton: View {
     }
 }
 
+#if os(iOS)
 struct AudioChoices: View {
     let controller: PlaybackController
 

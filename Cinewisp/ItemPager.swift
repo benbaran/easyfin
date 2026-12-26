@@ -74,6 +74,10 @@ final class ItemPager {
         }
     }
 
+    func apply(_ change: ItemChange) {
+        pages.apply(change)
+    }
+
     func clear() {
         _ = generation.begin()
         loader = nil

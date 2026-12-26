@@ -182,6 +182,57 @@ struct AppStateTests {
         #expect(appState.account.searches.isEmpty)
     }
 
+    @Test
+    func removingFromContinueWatchingUpdatesHomeAndTellsTheServer() async throws {
+        try store.save(StubServer.session(user: "ana"))
+        let removed = Flag()
+        let server = StubServer { request in
+            let path = request.url?.path ?? ""
+            if path == "/UserItems/film/UserData" {
+                removed.set()
+                return .init(json: #"{"PlaybackPositionTicks":0,"Played":false,"IsFavorite":true}"#)
+            }
+            if path.hasSuffix("Resume"), !removed.isSet {
+                return .init(json: """
+                {"Items":[{"Id":"film","Name":"Film","Type":"Movie","UserData":{"PlaybackPositionTicks":50}}],"TotalRecordCount":1}
+                """)
+            }
+            return .init(json: StubServer.items([]))
+        }
+        let appState = try makeAppState(server: server)
+        await appState.home.load()
+        let film = try #require(appState.home.resumeItems.first)
+
+        try await appState.actions.removeFromContinueWatching(film)
+        #expect(appState.home.resumeItems.isEmpty)
+        #expect(appState.actions.latestChange?.itemID == "film")
+        #expect(appState.actions.latestChange?.userData.isFavorite == true)
+    }
+
+    @Test
+    func aProblemWithAMenuActionIsExplainedAndChangesNothing() async throws {
+        try store.save(StubServer.session(user: "ana"))
+        let appState = try makeAppState(server: StubServer { _ in .init(status: 500) })
+        appState.actions.perform { try await $0.setFavorite(true, for: self.item("film", type: "Movie")) }
+        #expect(await eventually { appState.actions.errorMessage != nil })
+        #expect(appState.actions.latestChange == nil)
+        appState.account.signOut()
+        #expect(appState.actions.errorMessage == nil)
+    }
+
+    @Test
+    func closingAVideoShowsWhereItStopped() async throws {
+        try store.save(StubServer.session(user: "ana"))
+        let appState = try makeAppState(server: StubServer { request in
+            request.url?.path == "/Items/film"
+                ? .init(json: #"{"Id":"film","Name":"Film","Type":"Movie","UserData":{"PlaybackPositionTicks":70}}"#)
+                : .init(json: StubServer.items([]))
+        })
+        appState.play(item("film", type: "Movie"))
+        appState.closePlayer()
+        #expect(await eventually { appState.actions.latestChange?.userData.playbackPositionTicks == 70 })
+    }
+
     private func item(_ id: String, type: String) -> JellyfinItem {
         JellyfinItem(
             id: id, name: id, type: type, overview: nil, productionYear: nil,
@@ -201,4 +252,12 @@ struct AppStateTests {
         let defaults = try #require(UserDefaults(suiteName: "CinewispTests.\(UUID().uuidString)"))
         return AppState(credentialStore: store, defaults: defaults) { server.client(for: $0) }
     }
+}
+
+private final class Flag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = false
+
+    var isSet: Bool { lock.withLock { value } }
+    func set() { lock.withLock { value = true } }
 }

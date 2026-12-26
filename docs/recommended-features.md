@@ -137,6 +137,12 @@ the items that need confirmation first.
 - [x] Simple video quality choices
 - [x] Album artwork in music
 - [x] A music mini player on iPhone and iPad
+- [x] Start from Beginning next to Resume
+- [x] A press-and-hold menu on every title's picture
+- [x] Remove titles from Continue Watching
+- [x] Pictures of people, and everything else they're in
+- [x] "Are you still watching?" and a sleep timer
+- [x] Shuffle and repeat for music
 
 ## App Store readiness
 

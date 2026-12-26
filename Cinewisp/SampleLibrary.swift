@@ -33,9 +33,13 @@ final class SampleLibrary: SampleContent {
         )
     let server = SampleLibrary.homeTheater
     let quickConnectRequest = QuickConnectRequest(code: "123456", secret: "ui-test-secret")
-    let resumeItems = [SampleLibrary.resumeMovie]
-    let nextUpItems = [SampleLibrary.episode]
-    let featuredCollections = [SampleLibrary.collection]
+    /// What was marked while the app is open.
+    private var marks: [String: UserData] = [:]
+    var resumeItems: [JellyfinItem] { [Self.resumeMovie].map(marked).filter(\.hasProgress) }
+    var nextUpItems: [JellyfinItem] { [Self.episode].map(marked).filter { $0.userData?.played != true } }
+    var featuredCollections: [JellyfinItem] { [marked(Self.collection)] }
+    /// Tests can ask right away instead of waiting for several countdowns.
+    let unattendedEpisodeLimit = SampleLibrary.isTesting("still-watching") ? 0 : PlaybackController.unattendedEpisodeLimit
     let failsPlaybackAfterSeeking = SampleLibrary.isTesting("playback-failure")
     let filterOptions = LibraryFilterOptions(
         genres: ["Adventure", "Drama", "Family"],
@@ -167,15 +171,29 @@ final class SampleLibrary: SampleContent {
     }
 
     func latestItems(in library: JellyfinItem) -> [JellyfinItem] {
-        library.id == Self.showLibrary.id ? [Self.series, Self.followingEpisode] : [Self.movie]
+        (library.id == Self.showLibrary.id ? [Self.series, Self.followingEpisode] : [Self.movie]).map(marked)
     }
 
     func item(id: String) -> JellyfinItem {
-        [Self.resumeMovie, Self.episode].first { $0.id == id } ?? Self.movie
+        marked([Self.resumeMovie, Self.episode].first { $0.id == id } ?? Self.movie)
     }
 
     func details(for item: JellyfinItem) -> JellyfinItem {
-        item.id == Self.movie.id ? Self.movie : item
+        marked(item.id == Self.movie.id ? Self.movie : item)
+    }
+
+    func update(_ userData: UserData, for item: JellyfinItem) {
+        marks[item.id] = userData
+    }
+
+    private func marked(_ item: JellyfinItem) -> JellyfinItem {
+        marks[item.id].map { item.copy(userData: $0) } ?? item
+    }
+
+    func titles(with person: JellyfinPerson, group: SearchGroup, startIndex: Int, limit: Int) -> ItemsResponse {
+        // The sample director made only the movie.
+        let items = person.type == "Actor" ? [Self.movie, Self.series] : [Self.movie]
+        return page(of: items.filter { group.itemTypes.contains($0.type ?? "") }, startIndex: startIndex, limit: limit)
     }
 
     func similarItems(to item: JellyfinItem) -> [JellyfinItem] {
@@ -210,7 +228,7 @@ final class SampleLibrary: SampleContent {
     }
 
     private func page(of items: [JellyfinItem], startIndex: Int, limit: Int) -> ItemsResponse {
-        ItemsResponse(items: Array(items.dropFirst(startIndex).prefix(limit)), totalRecordCount: items.count)
+        ItemsResponse(items: items.dropFirst(startIndex).prefix(limit).map(marked), totalRecordCount: items.count)
     }
 
     private func libraryItems(parentID: String?) -> [JellyfinItem] {
@@ -232,7 +250,7 @@ final class SampleLibrary: SampleContent {
     }
 
     private func filteredItems(parentID: String?, filters: LibraryFilters) -> [JellyfinItem] {
-        var result = libraryItems(parentID: parentID).filter { matches($0, filters: filters) }
+        var result = libraryItems(parentID: parentID).map(marked).filter { matches($0, filters: filters) }
         result.sort { lhs, rhs in
             switch filters.sort {
             case .name:

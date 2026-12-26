@@ -173,6 +173,8 @@ struct MediaCard: View {
     var showsProgress = false
     /// Grids choose the width themselves.
     var fillsWidth = false
+    /// Replaces the usual line of details, such as with an actor's role.
+    var note: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: Style.tightSpacing) {
@@ -314,6 +316,7 @@ struct MediaCard: View {
 
     private var detailParts: [String] {
         if shape == .library { return [] }
+        if let note { return [note] }
         if shape == .recent, item.type == "Episode" { return [item.numberedName].compactMap { $0 } }
         let duration = showsProgress ? item.remainingDuration : item.duration
         let first = shape == .wide ? item.episodeLabel : item.productionYear.map(String.init)

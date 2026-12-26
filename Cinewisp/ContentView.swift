@@ -53,6 +53,7 @@ struct ContentView: View {
         .onOpenURL { url in
             Task { await appState.open(url) }
         }
+        .itemActionPrompts(for: appState.actions)
         .fullScreenCover(isPresented: Binding(
             get: { appState.isPlayerPresented },
             set: { if !$0 { appState.closePlayer() } }
@@ -86,6 +87,9 @@ extension View {
     func cinewispNavigationDestination() -> some View {
         navigationDestination(for: JellyfinItem.self) { item in
             CinewispItemDestination(item: item)
+        }
+        .navigationDestination(for: JellyfinPerson.self) { person in
+            PersonView(person: person)
         }
     }
 }

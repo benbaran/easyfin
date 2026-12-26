@@ -46,6 +46,18 @@ final class PlaybackRemoteControls {
         loadArtwork(client: client, item: item)
     }
 
+    /// Changes which songs the previous and next buttons lead to, without touching what's shown.
+    func updateTracks(previous: (@MainActor () -> Void)?, next: (@MainActor () -> Void)?) {
+        let center = MPRemoteCommandCenter.shared()
+        for command in [center.previousTrackCommand, center.nextTrackCommand] {
+            for (_, target) in commandTargets.filter({ $0.0 === command }) {
+                command.removeTarget(target)
+            }
+            commandTargets.removeAll { $0.0 === command }
+        }
+        configureTrackCommands(previousTrack: previous, nextTrack: next)
+    }
+
     func update(player: AVPlayer) {
         let center = MPNowPlayingInfoCenter.default()
         var info = center.nowPlayingInfo ?? [:]

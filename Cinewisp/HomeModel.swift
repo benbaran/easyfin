@@ -78,6 +78,15 @@ final class HomeModel {
         await loadNextUpItems(generation)
     }
 
+    /// Shows something that was just marked, without waiting for the server's lists.
+    func apply(_ change: ItemChange) {
+        resumeItems = resumeItems.applying(change).filter { $0.id != change.itemID || $0.hasProgress }
+        nextUpItems = nextUpItems.applying(change)
+        recentlyAdded = recentlyAdded.map { RecentlyAdded(library: $0.library, items: $0.items.applying(change)) }
+        recommendedItems = recommendedItems.applying(change)
+        featuredCollections = featuredCollections.applying(change)
+    }
+
     /// Forgets everything shown, including anything still loading.
     func clear() {
         _ = loadGeneration.begin()

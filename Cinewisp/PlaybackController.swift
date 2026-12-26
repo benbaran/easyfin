@@ -7,6 +7,9 @@ import UIKit
 @MainActor
 @Observable
 final class PlaybackController {
+    /// How many episodes start by themselves before asking whether anyone is still watching.
+    static let unattendedEpisodeLimit = 3
+
     private(set) var player: AVPlayer?
     private(set) var playbackPlan: PlaybackPlan?
     private(set) var errorMessage: String?
@@ -20,12 +23,22 @@ final class PlaybackController {
     private(set) var previewImage: UIImage?
     private(set) var isBuffering = false
     private(set) var nextEpisode: JellyfinItem?
-    private(set) var playlist: [JellyfinItem]
-    private(set) var currentPlaylistIndex = 0
+    private var queue: PlaybackQueue
     private(set) var isAdvancingPlaylist = false
     private(set) var isPlaying = true
     /// The video that just played to its end, until the viewer goes back or cancels the countdown.
     private var finishedItemID: String?
+    private(set) var sleepTimer = SleepTimer.off
+    private var sleepTask: Task<Void, Never>?
+    /// The item that ended with the sleep timer. Nothing follows it until the viewer chooses something.
+    private var lastItemBeforeSleepID: String?
+    /// Whether the sleep timer ran out while the next item was still being prepared.
+    private var pausesWhenReady = false
+    private var isPreparing = false
+    /// Episodes that started by themselves since the viewer last did something.
+    private var unattendedEpisodes = 0
+    /// Finishes once the server knows where playback stopped.
+    private(set) var stopReport: Task<Void, Never>?
     /// Where Try Again should begin, or `nil` to use the item's saved position.
     private var retryPositionTicks: Int64?
     private var retryMediaSourceID: String?
@@ -46,37 +59,80 @@ final class PlaybackController {
     private let remoteControls = PlaybackRemoteControls()
     private let preferencesStore: PlaybackPreferencesStore
     private let presentableMessage: @MainActor (Error) -> String?
+    /// Tests use a shorter one.
+    private let minute: Duration
     let client: JellyfinClient
 
     init(
         client: JellyfinClient,
         item: JellyfinItem,
         queue: [JellyfinItem] = [],
+        fromBeginning: Bool = false,
+        isShuffled: Bool = false,
         preferencesStore: PlaybackPreferencesStore = PlaybackPreferencesStore(),
+        minute: Duration = .seconds(60),
         presentableMessage: @escaping @MainActor (Error) -> String?
     ) {
         self.client = client
         self.preferencesStore = preferencesStore
         self.presentableMessage = presentableMessage
-        playlist = queue.isEmpty ? [item] : queue
-        currentPlaylistIndex = playlist.firstIndex(of: item) ?? 0
+        self.minute = minute
+        self.queue = PlaybackQueue(items: queue.isEmpty ? [item] : queue, startingAt: item)
+        if isShuffled {
+            self.queue.shuffle()
+        }
+        if fromBeginning {
+            retryPositionTicks = 0
+        }
     }
 
-    var item: JellyfinItem {
-        playlist[min(currentPlaylistIndex, playlist.count - 1)]
-    }
+    var item: JellyfinItem { queue.current }
+    var playlist: [JellyfinItem] { queue.items }
+    var currentPlaylistIndex: Int { queue.index }
 
     var isMusic: Bool { item.type == "Audio" }
 
     /// Ends playback for good. A video that's still being prepared won't start afterwards.
     func stop() {
         _ = preparationGeneration.begin()
+        setSleepTimer(.off)
         stopPlayer()
     }
 
     func cancelAutoplay() {
         finishedItemID = nil
+        unattendedEpisodes = 0
     }
+
+    // MARK: Sleep timer
+
+    func setSleepTimer(_ timer: SleepTimer) {
+        sleepTask?.cancel()
+        sleepTask = nil
+        sleepTimer = timer
+        unattendedEpisodes = 0
+        guard case .minutes(let minutes) = timer else { return }
+        sleepTask = Task { [weak self, minute] in
+            try? await Task.sleep(for: minute * minutes)
+            guard !Task.isCancelled else { return }
+            self?.fallAsleep()
+        }
+    }
+
+    private func fallAsleep() {
+        sleepTimer = .off
+        sleepTask = nil
+        // Stops a countdown to the next episode too.
+        finishedItemID = nil
+        pausesWhenReady = isPreparing
+        player?.pause()
+        isPlaying = false
+        if let player {
+            remoteControls.update(player: player)
+        }
+    }
+
+    // MARK: Preparing
 
     func prepare(startingFromCurrentItem: Bool = false) async {
         let preferences = preferencesStore.load()
@@ -101,34 +157,22 @@ final class PlaybackController {
     ) async {
         let generation = preparationGeneration.begin()
         stopPlayer()
+        isPreparing = true
+        defer {
+            if preparationGeneration.isCurrent(generation) {
+                isPreparing = false
+            }
+        }
+        pausesWhenReady = false
         finishedItemID = nil
+        lastItemBeforeSleepID = nil
         retryPositionTicks = startTimeTicks
         retryMediaSourceID = mediaSourceID
         errorMessage = nil
         do {
             try configureAudioSession()
             if let samples = AppState.samples {
-                let plan = samples.playbackPlan(
-                    for: item,
-                    startTimeTicks: startTimeTicks ?? item.userData?.playbackPositionTicks ?? 0,
-                    audioStreamIndex: audioStreamIndex,
-                    subtitleStreamIndex: subtitleStreamIndex
-                )
-                guard preparationGeneration.isCurrent(generation) else { return }
-                let nextPlayer = AVPlayer(playerItem: samples.playerItem(for: item))
-                player = nextPlayer
-                playbackPlan = plan
-                selectedAudioIndex = plan.selectedAudioIndex
-                selectedSubtitleIndex = plan.selectedSubtitleIndex
-                nextPlayer.defaultRate = playbackSpeed
-                currentPlaybackSeconds = Double(plan.startTimeTicks) / 10_000_000
-                // Sample videos have no media, so they wait for the viewer instead of pretending to play.
-                isPlaying = isMusic
-                if !isMusic {
-                    loadPlaybackContext(for: item.id)
-                }
-                startRemoteControls(for: nextPlayer)
-                loadNextEpisode(for: plan.itemID)
+                prepareSample(from: samples, startTimeTicks: startTimeTicks, audioIndex: audioStreamIndex, subtitleIndex: subtitleStreamIndex)
                 return
             }
             let preferences = preferencesStore.load()
@@ -161,9 +205,7 @@ final class PlaybackController {
             try? await client.reportPlaybackStarted(plan)
             // The viewer may have closed the player while the server was answering.
             guard preparationGeneration.isCurrent(generation) else { return }
-            nextPlayer.play()
-            observePlaybackStatus(nextPlayer)
-            nextPlayer.rate = playbackSpeed
+            startPlaying(nextPlayer)
         } catch {
             guard preparationGeneration.isCurrent(generation) else { return }
             if let message = presentableMessage(error) {
@@ -172,14 +214,62 @@ final class PlaybackController {
         }
     }
 
+    private func prepareSample(from samples: any SampleContent, startTimeTicks: Int64?, audioIndex: Int?, subtitleIndex: Int?) {
+        let plan = samples.playbackPlan(
+            for: item,
+            startTimeTicks: startTimeTicks ?? item.userData?.playbackPositionTicks ?? 0,
+            audioStreamIndex: audioIndex,
+            subtitleStreamIndex: subtitleIndex
+        )
+        let nextPlayer = AVPlayer(playerItem: samples.playerItem(for: item))
+        player = nextPlayer
+        playbackPlan = plan
+        selectedAudioIndex = plan.selectedAudioIndex
+        selectedSubtitleIndex = plan.selectedSubtitleIndex
+        nextPlayer.defaultRate = playbackSpeed
+        currentPlaybackSeconds = Double(plan.startTimeTicks) / 10_000_000
+        // Sample videos have no media, so they wait for the viewer instead of pretending to play.
+        isPlaying = isMusic
+        if !isMusic {
+            loadPlaybackContext(for: item.id)
+        }
+        startRemoteControls(for: nextPlayer)
+        loadNextEpisode(for: plan.itemID)
+    }
+
+    private func startPlaying(_ player: AVPlayer) {
+        if pausesWhenReady {
+            isPlaying = false
+            observePlaybackStatus(player)
+        } else {
+            player.play()
+            observePlaybackStatus(player)
+            player.rate = playbackSpeed
+        }
+    }
+
     private func startRemoteControls(for player: AVPlayer) {
         remoteControls.start(
             player: player,
             item: item,
             client: client,
-            previousTrack: currentPlaylistIndex > 0 ? playPreviousTrack : nil,
-            nextTrack: currentPlaylistIndex < playlist.count - 1 ? playNextTrack : nil
+            previousTrack: previousTrackAction,
+            nextTrack: nextTrackAction
         )
+    }
+
+    private var previousTrackAction: (@MainActor () -> Void)? {
+        guard canPlayPrevious else { return nil }
+        return { [weak self] in
+            Task { await self?.playPrevious() }
+        }
+    }
+
+    private var nextTrackAction: (@MainActor () -> Void)? {
+        guard canPlayNext else { return nil }
+        return { [weak self] in
+            Task { await self?.playNext() }
+        }
     }
 
     private func makePlayer(for plan: PlaybackPlan) async -> AVPlayer {
@@ -268,6 +358,8 @@ final class PlaybackController {
         }
         currentPlaybackSeconds = seconds
         finishedItemID = nil
+        lastItemBeforeSleepID = nil
+        unattendedEpisodes = 0
         if AppState.samples != nil, let durationTicks = item.runTimeTicks,
            seconds >= Double(durationTicks) / 10_000_000 - 1 {
             // Sample videos have no media, so choosing the last moment finishes them.
@@ -290,6 +382,7 @@ final class PlaybackController {
 
     func togglePlayback() {
         guard let player else { return }
+        unattendedEpisodes = 0
         if isPlaying {
             player.pause()
         } else {
@@ -416,6 +509,7 @@ final class PlaybackController {
 
     private func switchTracks(audioIndex: Int?, subtitleIndex: Int?) async {
         guard let plan = playbackPlan, let player else { return }
+        unattendedEpisodes = 0
         let currentSeconds = player.currentTime().seconds
         let currentTicks = Int64((currentSeconds.isFinite ? currentSeconds : 0) * 10_000_000)
         if AppState.samples == nil {
@@ -468,53 +562,76 @@ final class PlaybackController {
         if player.timeControlStatus == .playing {
             // The viewer went back with the system's controls.
             finishedItemID = nil
+            lastItemBeforeSleepID = nil
         }
         isBuffering = player.timeControlStatus == .waitingToPlayAtSpecifiedRate
-        if !isMusic, let duration = player.currentItem?.duration.seconds,
+        if !isMusic, sleepTimer != .endOfItem, lastItemBeforeSleepID == nil,
+           let duration = player.currentItem?.duration.seconds,
            duration.isFinite,
            seconds >= max(0, duration - 0.25) {
             await advancePlaylistIfNeeded()
         }
     }
 
-    func advancePlaylistIfNeeded() async {
-        guard !isAdvancingPlaylist,
-              currentPlaylistIndex < playlist.count - 1 else {
-            return
+    // MARK: Queue
+
+    var isShuffled: Bool { queue.isShuffled }
+    var repeatMode: RepeatMode { queue.repeatMode }
+    var canPlayPrevious: Bool { queue.previousIndex != nil }
+    var canPlayNext: Bool { queue.nextIndex != nil }
+
+    func setShuffled(_ isShuffled: Bool) {
+        guard isShuffled != queue.isShuffled else { return }
+        if isShuffled {
+            queue.shuffle()
+        } else {
+            queue.restoreOrder()
         }
-        isAdvancingPlaylist = true
-        currentPlaylistIndex += 1
-        selectedAudioIndex = nil
-        selectedSubtitleIndex = nil
-        await prepare(startingFromCurrentItem: true)
-        isAdvancingPlaylist = false
+        updateTrackControls()
+    }
+
+    func setRepeatMode(_ mode: RepeatMode) {
+        queue.repeatMode = mode
+        updateTrackControls()
+    }
+
+    /// The lock screen's buttons depend on what comes before and after the current song.
+    private func updateTrackControls() {
+        guard isMusic, player != nil else { return }
+        remoteControls.updateTracks(previous: previousTrackAction, next: nextTrackAction)
+    }
+
+    func advancePlaylistIfNeeded() async {
+        guard !queue.isAtEnd else { return }
+        await playNext()
+    }
+
+    func playNext() async {
+        guard let index = queue.nextIndex else { return }
+        await playMusicTrack(at: index)
+    }
+
+    func playPrevious() async {
+        guard let index = queue.previousIndex else { return }
+        await playMusicTrack(at: index)
     }
 
     func playMusicTrack(at index: Int) async {
-        guard !isAdvancingPlaylist, playlist.indices.contains(index), index != currentPlaylistIndex else {
-            return
-        }
-        isAdvancingPlaylist = true
-        currentPlaylistIndex = index
-        selectedAudioIndex = nil
-        selectedSubtitleIndex = nil
-        await prepare(startingFromCurrentItem: true)
-        isAdvancingPlaylist = false
+        guard playlist.indices.contains(index), index != currentPlaylistIndex else { return }
+        await changeItem { $0.move(to: index) }
     }
 
-    private func playPreviousTrack() {
-        Task { await playMusicTrack(at: currentPlaylistIndex - 1) }
-    }
-
-    private func playNextTrack() {
-        Task { await advancePlaylistIfNeeded() }
-    }
-
-    func playNextEpisode() async {
+    /// - Parameter isUnattended: Whether the countdown ended without anyone choosing.
+    func playNextEpisode(isUnattended: Bool = false) async {
         guard let nextEpisode, !isAdvancingPlaylist else { return }
+        unattendedEpisodes = isUnattended ? unattendedEpisodes + 1 : 0
+        await changeItem { $0.continueWith(nextEpisode) }
+    }
+
+    private func changeItem(_ change: (inout PlaybackQueue) -> Void) async {
+        guard !isAdvancingPlaylist else { return }
         isAdvancingPlaylist = true
-        playlist.append(nextEpisode)
-        currentPlaylistIndex = playlist.count - 1
+        change(&queue)
         selectedAudioIndex = nil
         selectedSubtitleIndex = nil
         await prepare(startingFromCurrentItem: true)
@@ -538,6 +655,10 @@ final class PlaybackController {
             Task { @MainActor in
                 guard let self, observed === self.player else { return }
                 self.isPlaying = observed.timeControlStatus != .paused
+                if observed.timeControlStatus == .paused, self.finishedItemID == nil, !self.isNearEnd {
+                    // Someone paused with the system's own controls.
+                    self.unattendedEpisodes = 0
+                }
                 self.isBuffering = observed.timeControlStatus == .waitingToPlayAtSpecifiedRate
             }
         }
@@ -552,14 +673,36 @@ final class PlaybackController {
         }
     }
 
+    private var isNearEnd: Bool {
+        duration > 0 && currentPlaybackSeconds >= duration - 2
+    }
+
     private func playbackEnded() async {
-        if !isMusic {
+        if sleepTimer == .endOfItem {
+            sleepTimer = .off
+            lastItemBeforeSleepID = item.id
+            if isMusic {
+                rewindMusic()
+            }
+        } else if !isMusic {
             finishedItemID = item.id
-        } else if currentPlaylistIndex == playlist.count - 1 {
-            rewindMusic()
+        } else if repeatMode == .one || (repeatMode == .all && playlist.count == 1) {
+            await repeatSong()
+        } else if canPlayNext {
+            await playNext()
         } else {
-            await advancePlaylistIfNeeded()
+            rewindMusic()
         }
+    }
+
+    private func repeatSong() async {
+        guard let player else { return }
+        await player.seek(to: .zero)
+        // The song may have been changed or stopped meanwhile.
+        guard player === self.player else { return }
+        currentPlaybackSeconds = 0
+        player.play()
+        remoteControls.update(player: player)
     }
 
     /// Doesn't wait for the player to move, which may never happen if the song became unavailable.
@@ -592,8 +735,13 @@ final class PlaybackController {
         return nextEpisode
     }
 
+    /// Whether to ask first, instead of counting down, because nobody has touched anything for a while.
+    var asksIfStillWatching: Bool {
+        unattendedEpisodes >= (AppState.samples?.unattendedEpisodeLimit ?? Self.unattendedEpisodeLimit)
+    }
+
     var shouldPromptForNextEpisode: Bool {
-        guard currentPlaylistIndex == playlist.count - 1,
+        guard queue.isAtEnd,
               nextEpisode != nil,
               let durationTicks = item.runTimeTicks else {
             return false
@@ -632,7 +780,7 @@ final class PlaybackController {
         let positionSeconds = hasFailed ? currentPlaybackSeconds : player?.currentTime().seconds ?? 0
         let positionTicks = Int64((positionSeconds.isFinite ? positionSeconds : 0) * 10_000_000)
         if AppState.samples == nil {
-            Task {
+            stopReport = Task {
                 try? await client.reportPlaybackStopped(
                     playbackPlan,
                     positionTicks: positionTicks,

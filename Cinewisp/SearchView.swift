@@ -145,6 +145,7 @@ struct SearchView: View {
                                     MediaCard(item: item, client: appState.client)
                                 }
                                 .cardButton()
+                                .itemMenu(item)
                                 .accessibilityIdentifier("search-suggestion-\(item.id)")
                             }
                         }
@@ -248,10 +249,12 @@ private struct SearchResultsRow: View {
                     MediaCard(item: item, client: appState.client)
                 }
                 .cardButton()
+                .itemMenu(item)
                 .accessibilityIdentifier("search-result-\(item.id)")
                 .loadsMore(from: pager, after: item, appState: appState)
             }
             PageFooter(pager: pager)
         }
+        .updates(pager, from: appState.actions)
     }
 }

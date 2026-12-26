@@ -223,7 +223,8 @@ final class ConnectionUITests: UITestCase {
         XCTAssertTrue(app.buttons["Remove Favorite"].exists)
         more.tap()
         XCTAssertFalse(app.buttons["watchedActionButton"].exists)
-        XCTAssertTrue(app.buttons["Resume"].exists)
+        // A watched movie has nothing left to resume.
+        XCTAssertTrue(app.buttons["Play"].exists)
 
         openProfile(in: app)
         XCTAssertTrue(app.buttons["profile-ui-test-user"].appears(within: 5))

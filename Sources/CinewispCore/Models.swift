@@ -185,6 +185,21 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
         }
     }
 
+    /// Whether someone can mark this as watched. Marking a show or season marks all its episodes.
+    public var canBeWatched: Bool {
+        ["Movie", "Episode", "Video", "MusicVideo", "Series", "Season"].contains(type ?? "")
+    }
+
+    /// Libraries, playlists, and people can't be favorites here.
+    public var canBeFavorite: Bool {
+        !["CollectionFolder", "UserView", "Folder", "Playlist", "Person"].contains(type ?? "Folder")
+    }
+
+    /// Whether playback stopped partway through.
+    public var hasProgress: Bool {
+        (userData?.playbackPositionTicks ?? 0) > 0
+    }
+
     public var isPlaylist: Bool {
         type == "Playlist"
     }
@@ -214,7 +229,12 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
     }
 
     /// The same item with some details replaced.
-    public func copy(id: String? = nil, name: String? = nil, playlistItemID: String? = nil) -> JellyfinItem {
+    public func copy(
+        id: String? = nil,
+        name: String? = nil,
+        playlistItemID: String? = nil,
+        userData: UserData? = nil
+    ) -> JellyfinItem {
         JellyfinItem(
             id: id ?? self.id,
             name: name ?? self.name,
@@ -237,7 +257,7 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
             runTimeTicks: runTimeTicks,
             imageTags: imageTags,
             backdropImageTags: backdropImageTags,
-            userData: userData,
+            userData: userData ?? self.userData,
             playlistItemID: playlistItemID ?? self.playlistItemID,
             collectionType: collectionType,
             seriesPictureTag: seriesPictureTag,
@@ -292,6 +312,8 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
             return "tv"
         case "Audio", "MusicAlbum", "MusicArtist":
             return "music.note"
+        case "Person":
+            return "person.fill"
         case "CollectionFolder", "BoxSet", "Folder", "Playlist":
             return "rectangle.stack"
         default:
@@ -312,6 +334,24 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
             return "\(seriesName) · S\(parentIndexNumber) E\(indexNumber)"
         }
         return seriesName
+    }
+}
+
+/// Something that was just marked, or watched, so every screen that shows it can catch up.
+public struct ItemChange: Equatable, Sendable {
+    public let itemID: String
+    public let userData: UserData
+
+    public init(itemID: String, userData: UserData) {
+        self.itemID = itemID
+        self.userData = userData
+    }
+}
+
+extension Array where Element == JellyfinItem {
+    /// The same list with a change applied wherever its item appears.
+    public func applying(_ change: ItemChange) -> [JellyfinItem] {
+        map { $0.id == change.itemID ? $0.copy(userData: change.userData) : $0 }
     }
 }
 
@@ -364,6 +404,45 @@ public struct JellyfinPerson: Codable, Equatable, Hashable, Sendable, Identifiab
         case role = "Role"
         case type = "Type"
         case primaryImageTag = "PrimaryImageTag"
+    }
+
+    /// The person as an item, so their picture loads like any other.
+    public var item: JellyfinItem {
+        JellyfinItem(
+            id: id, name: name ?? "Unknown", type: "Person", overview: nil, productionYear: nil, runTimeTicks: nil,
+            imageTags: primaryImageTag.map { ["Primary": $0] }, backdropImageTags: nil, userData: nil
+        )
+    }
+}
+
+extension JellyfinPerson {
+    /// Who they play, or how they helped.
+    public var credit: String {
+        role.flatMap { $0.isEmpty ? nil : $0 } ?? type ?? ""
+    }
+}
+
+extension Array where Element == JellyfinPerson {
+    /// Everyone once, with all their credits. The server lists someone again for each one.
+    public var credits: [JellyfinPerson] {
+        var order: [String] = []
+        var people: [String: JellyfinPerson] = [:]
+        for person in self {
+            guard let known = people[person.id] else {
+                order.append(person.id)
+                people[person.id] = person
+                continue
+            }
+            let credits = [known.credit, person.credit].filter { !$0.isEmpty }
+            people[person.id] = JellyfinPerson(
+                id: known.id,
+                name: known.name,
+                role: known.credit == person.credit ? known.credit : credits.joined(separator: ", "),
+                type: known.type,
+                primaryImageTag: known.primaryImageTag ?? person.primaryImageTag
+            )
+        }
+        return order.compactMap { people[$0] }
     }
 }
 

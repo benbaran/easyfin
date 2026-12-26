@@ -42,6 +42,15 @@ struct PlaylistView: View {
                             Label("Play All", systemImage: "play.fill")
                         }
                         .accessibilityIdentifier("play-all-playlist")
+                        // The player can only turn shuffle off again for music.
+                        if items.count > 1, items.allSatisfy({ $0.type == "Audio" }), let first = items.randomElement() {
+                            Button {
+                                appState.play(first, queue: items, isShuffled: true)
+                            } label: {
+                                Label("Shuffle", systemImage: "shuffle")
+                            }
+                            .accessibilityIdentifier("shuffle-playlist")
+                        }
                     }
 
                     Section(titled: "Items") {
