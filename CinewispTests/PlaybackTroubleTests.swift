@@ -1,12 +1,14 @@
 import AVFoundation
 @testable import Cinewisp
 import Foundation
+import os
 import Testing
 import UIKit
 
 /// Plays real videos over a real connection that goes wrong in every way we know of. Whatever happens, the viewer
 /// must see the video go on, or read why it doesn't. A Play button without an explanation is always a mistake.
 @MainActor
+@Suite(.whereVideoPlays)
 struct PlaybackTroubleTests {
     typealias Trouble = VideoServer.Trouble
 
@@ -127,36 +129,20 @@ struct PlaybackTroubleTests {
     /// The system may give up on each request and log an error, but the library only needs longer.
     @Test
     func aSlowConversionIsLeftAlone() async throws {
-        let ready = ContinuousClock.now + .seconds(7.5)
+        let start = OSAllocatedUnfairLock<ContinuousClock.Instant?>(initialState: nil)
         let theater = try await Theater(Situation("slow conversion", .converted) {
-            let wait = (ready - ContinuousClock.now) / .seconds(1)
-            return $0 != VideoServer.playlistPath && wait > 0 ? .delay(wait) : .none
+            guard $0 != VideoServer.playlistPath else { return .none }
+            let passed = start.withLock { start in
+                let first = start ?? .now
+                start = first
+                return (ContinuousClock.now - first) / .seconds(1)
+            }
+            return passed < 7.5 ? .delay(7.5 - passed) : .none
         })
         #expect(await theater.playsToTheEnd())
         #expect(theater.conversions == 0)
         #expect(theater.media.requestedPaths.count { $0 == VideoServer.playlistPath } == 1)
         theater.close()
-    }
-
-    /// The system waits until the rest arrives quickly enough, which a slow library never manages.
-    @Test(arguments: [(ready: 12.0, plays: true), (ready: 4.0, plays: false)])
-    func playsWhatIsReadyAfterAWhile(ready: Double, plays: Bool) async {
-        let monitor = PlaybackWaitMonitor(second: .milliseconds(10), patience: 45) { false }
-        var received = 0.0
-        var troubles: [PlaybackWaitMonitor.Trouble] = []
-        monitor.begin {
-            received += 1
-            return .init(hasPlayed: true, isConverting: true, received: received, ready: ready)
-        } isLibraryAnswering: {
-            true
-        } onTrouble: {
-            troubles.append($0)
-        }
-        #expect(await eventually { received > 15 })
-        #expect(troubles.isEmpty)
-        #expect(await eventually { received > 40 })
-        #expect(troubles.contains(.heldBack) == plays)
-        monitor.end()
     }
 
     // MARK: Explains itself
@@ -257,11 +243,51 @@ struct PlaybackTroubleTests {
     }
 }
 
+private extension Trait where Self == ConditionTrait {
+    static var whereVideoPlays: Self {
+        .enabled("This simulator can't play any video, as on some virtual machines.") { await Theater.canPlay.value }
+    }
+}
+
+@MainActor
+struct PlaybackWaitMonitorTests {
+    /// The system waits until the rest arrives quickly enough, which a slow library never manages.
+    @Test(arguments: [(ready: 12.0, plays: true), (ready: 4.0, plays: false)])
+    func playsWhatIsReadyAfterAWhile(ready: Double, plays: Bool) async {
+        let monitor = PlaybackWaitMonitor(second: .milliseconds(10), patience: 45) { false }
+        var received = 0.0
+        var troubles: [PlaybackWaitMonitor.Trouble] = []
+        monitor.begin {
+            received += 1
+            return .init(hasPlayed: true, isConverting: true, received: received, ready: ready)
+        } isLibraryAnswering: {
+            true
+        } onTrouble: {
+            troubles.append($0)
+        }
+        #expect(await eventually { received > 15 })
+        #expect(troubles.isEmpty)
+        #expect(await eventually { received > 40 })
+        #expect(troubles.contains(.heldBack) == plays)
+        monitor.end()
+    }
+}
+
 /// A library, a player, and someone who watches what the screen says.
 @MainActor
 private final class Theater {
     /// Waits pass ten times as fast as for people.
     static let second = Duration.milliseconds(100)
+
+    /// Whether a healthy video plays here at all. Without that, no trouble can be told from any other.
+    static let canPlay = Task { @MainActor in
+        guard let theater = try? await Theater(.init("a healthy file", .file) { _ in .none }) else { return false }
+        defer { theater.close() }
+        return await eventually { theater.controller.hasPlayed }
+    }
+
+    /// More videos at once than the computer can handle would all stand still.
+    private static var freeSeats = ProcessInfo.processInfo.activeProcessorCount
 
     let controller: PlaybackController
     let media: VideoServer
@@ -323,6 +349,10 @@ private final class Theater {
             audioEvents: audioEvents,
             presentableMessage: { UserFacingError.message(for: $0) }
         )
+        while Self.freeSeats < 1 {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        Self.freeSeats -= 1
         showPicture()
         watch()
         await controller.prepare()
@@ -381,6 +411,7 @@ private final class Theater {
     }
 
     func close() {
+        Self.freeSeats += 1
         watcher?.cancel()
         controller.stop()
         screen.removeFromSuperlayer()
