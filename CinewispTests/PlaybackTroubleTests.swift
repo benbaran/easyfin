@@ -146,7 +146,8 @@ struct PlaybackTroubleTests {
 
     @Test
     func picturesForDraggingAreReadyOnceTheVideoIs() async throws {
-        let theater = try await Theater(Situation("previews", .file) { _ in .none }, hasPreviews: true)
+        // Pictures load one after another while the video plays, so it has to last long enough.
+        let theater = try await Theater(Situation("previews", .file) { _ in .none }, speed: 1, hasPreviews: true)
         #expect(await theater.eventuallyWithinAMinute { theater.requestedPreviews == 4 })
         await theater.controller.loadPreview(at: 7)
         #expect(theater.controller.previewImage != nil)
@@ -214,7 +215,10 @@ struct PlaybackTroubleTests {
         let theater = try await Theater(
             Situation("no answer", .converted) { $0.hasPrefix("/part") ? .silence : .none }, answersOtherQuestions: false
         )
-        #expect(await theater.eventuallyWithinAMinute { theater.controller.waiting.wait == .unreachable })
+        #expect(
+            await theater.eventuallyWithinAMinute { theater.controller.waiting.wait == .unreachable },
+            theater.situationNow
+        )
         theater.close()
     }
 
@@ -388,6 +392,7 @@ private final class Theater {
         canConvert: Bool = true,
         answersOtherQuestions: Bool = true,
         isOffline: Bool = false,
+        speed: Float = 2,
         hasPreviews: Bool = false,
         isWarmUp: Bool = false,
         hasNextInPlaylist: Bool = false
@@ -438,7 +443,7 @@ private final class Theater {
         )
         let movie = Self.movie("movie", seconds: video.seconds)
         // Nothing here depends on how fast the video goes, and everything waits for it.
-        preferences.update { $0.playbackSpeed = 2 }
+        preferences.update { $0.playbackSpeed = speed }
         controller = PlaybackController(
             client: library.client(for: StubServer.session(user: "ana")),
             item: movie,
@@ -507,7 +512,7 @@ private final class Theater {
         let length = controller.player?.currentItem?.duration.seconds ?? 0
         return """
         At \(controller.currentPlaybackSeconds) of \(length) seconds, playing: \(controller.isPlaying), \
-        buffering: \(controller.isBuffering), opening again: \(controller.isReconnecting), \
+        buffering: \(controller.isBuffering), waiting: \(controller.waiting.wait.map(String.init(describing:)) ?? "no"), opening again: \(controller.isReconnecting), \
         problem: \(controller.errorMessage ?? "none"), last requests: \(media.requestedPaths.suffix(8))
         """
     }
