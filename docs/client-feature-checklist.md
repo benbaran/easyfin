@@ -375,6 +375,7 @@ Work through these groups in order; mark items complete only after verification.
 ### 2. Finish the user experience
 
 - [x] Verify the public GitHub Pages support and privacy pages published from `docs/`.
+- [x] Let people ask for help by email, without a GitHub account.
 - [x] Make privacy and support information accessible in the app, including before sign-in and on Apple TV.
 - [ ] Verify sign-in, browsing, playback, recovery, and compact layouts across supported devices.
   - A real-library iPhone simulator test reproduced a playback artwork crash: the system requested the image on a background queue while the callback was main-actor isolated. A sendable callback restored picture and sound in the simulator. The user subsequently confirmed video playback on the physical iPhone in TestFlight build 3; other physical-device workflows remain open.
