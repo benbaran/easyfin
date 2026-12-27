@@ -31,7 +31,7 @@ struct PurchasesTests {
 
     @Test
     func afterTheTrialOnlyThePurchasePlays() async throws {
-        purchaseStore.bought = [.trial: .now.addingTimeInterval(-31 * 86_400)]
+        purchaseStore.bought = [.trial: Self.daysFromNow(-31)]
         let appState = try await makeAppState()
         appState.play(Self.film)
         #expect(appState.isOfferPresented)
@@ -47,11 +47,11 @@ struct PurchasesTests {
 
     @Test
     func aVideoThatIsPlayingGoesOnWhenTheTrialEnds() async throws {
-        purchaseStore.bought = [.trial: .now.addingTimeInterval(-29 * 86_400)]
+        purchaseStore.bought = [.trial: Self.daysFromNow(-29)]
         let appState = try await makeAppState()
         appState.play(Self.film)
         #expect(appState.playback != nil)
-        appState.purchases.now = { .now.addingTimeInterval(2 * 86_400) }
+        appState.purchases.now = { Self.daysFromNow(2) }
         #expect(appState.purchases.access == .ended)
         #expect(appState.playback != nil)
         #expect(!appState.isOfferPresented)
@@ -97,6 +97,10 @@ struct PurchasesTests {
         id: "film", name: "Film", type: "Movie", overview: nil, productionYear: nil, seriesID: nil,
         runTimeTicks: nil, imageTags: nil, backdropImageTags: nil, userData: nil
     )
+
+    private static func daysFromNow(_ days: Double) -> Date {
+        Date.now.addingTimeInterval(days * 86_400)
+    }
 
     private func makeAppState() async throws -> AppState {
         try store.save(StubServer.session(user: "ana"))

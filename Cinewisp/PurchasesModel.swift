@@ -193,7 +193,7 @@ final class SamplePurchaseStore: PurchaseStore {
         bought = if arguments.contains("-ui-testing-trial-new") {
             [:]
         } else if arguments.contains("-ui-testing-trial-ended") {
-            [.trial: .now.addingTimeInterval(-40 * 86_400)]
+            [.trial: .now.addingTimeInterval(-40.0 * 86_400)]
         } else if arguments.contains("-demo-mode") || arguments.contains("-ui-testing-trial-ending") {
             [.trial: .now.addingTimeInterval(-27.5 * 86_400)]
         } else {
