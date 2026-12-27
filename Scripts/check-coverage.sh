@@ -35,6 +35,9 @@ if [[ -z "$coverage" ]]; then
 fi
 
 echo "CinewispCore line coverage: ${coverage}% (required: ${minimum_coverage}%)"
+if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
+    echo "coverage=$coverage" >>"$GITHUB_OUTPUT"
+fi
 awk -v coverage="$coverage" -v minimum="$minimum_coverage" '
     BEGIN {
         if (coverage + 0 < minimum + 0) {

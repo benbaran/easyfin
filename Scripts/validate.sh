@@ -66,6 +66,7 @@ if [[ "$mode" == all || "$mode" == core ]]; then
 
     echo "==> Testing nightly result reporting"
     bash "$repo_root/Scripts/test-report-nightly.sh"
+    bash "$repo_root/Scripts/test-publish-badges.sh"
     bash "$repo_root/Scripts/test-publish-release.sh"
     bash "$repo_root/Scripts/test-signed-app.sh"
 
