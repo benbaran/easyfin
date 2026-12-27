@@ -251,11 +251,7 @@ final class AccountModel {
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
             try Task.checkCancellation()
-            if try await JellyfinClient.quickConnectIsAuthorized(
-                at: serverURL,
-                secret: secret,
-                deviceID: deviceIdentifier()
-            ) {
+            if try await isApproved(secret, at: serverURL) {
                 let newSession = try await JellyfinClient.finishQuickConnect(
                     at: serverURL,
                     secret: secret,
@@ -269,6 +265,24 @@ final class AccountModel {
             try await Task.sleep(for: .seconds(2))
         }
         throw JellyfinClientError.quickConnectExpired
+    }
+
+    /// The connection may drop for a moment, for example while someone approves the code in a browser on this device.
+    func isApproved(
+        _ secret: String,
+        at serverURL: URL,
+        with urlSession: URLSession? = nil
+    ) async throws -> Bool {
+        do {
+            return try await JellyfinClient.quickConnectIsAuthorized(
+                at: serverURL,
+                secret: secret,
+                deviceID: deviceIdentifier(),
+                urlSession: urlSession
+            )
+        } catch JellyfinClientError.transport, JellyfinClientError.notConnected {
+            return false
+        }
     }
 
     /// Returns text to show for a failed request, or `nil` when nothing should be shown.
@@ -297,7 +311,9 @@ final class AccountModel {
 
     /// Keeps the profile that was used last.
     func finishChoosingProfile() {
+        guard isChoosingProfile else { return }
         isChoosingProfile = false
+        errorMessage = nil
     }
 
     /// Returns false when the profile is no longer saved.
@@ -385,23 +401,28 @@ final class AccountModel {
         }
     }
 
-    /// Ends a session the server no longer accepts and returns to sign-in with a plain explanation.
+    /// Ends a session the server no longer accepts, with a plain explanation. Returns to sign-in, or to the other profiles.
     private func expireSession() {
         guard let expiredSession = session else { return }
         let profileID = SavedProfile.identifier(for: expiredSession)
-        session = nil
         recentSearches.removeSearches(forProfile: profileID)
         Task { await ArtworkCache.shared.removePictures(forProfile: profileID) }
-        didChange()
-        errorMessage = Self.sessionExpiredMessage
         if AppState.samples != nil {
+            session = nil
+            didChange()
+            errorMessage = Self.sessionExpiredMessage
             savedProfiles.removeAll { $0.id == profileID }
             return
         }
         do {
-            _ = try credentialStore.remove(profileID)
+            session = try credentialStore.remove(profileID)
             savedProfiles = try credentialStore.loadProfiles()
+            didChange()
+            isChoosingProfile = session != nil
+            errorMessage = Self.sessionExpiredMessage
         } catch {
+            session = nil
+            didChange()
             // The person still lands on sign-in. If the rejected sign-in couldn't be removed,
             // the next launch is rejected the same way and returns here, so explain the
             // stored sign-in problem rather than hiding it.
@@ -422,7 +443,11 @@ final class AccountModel {
         guard AppState.samples == nil else { return }
         for session in sessions {
             let client = makeClient(session)
+            let serverID = servers.server(for: session)?.id
             Task {
+                // Another server that uses the same address here mustn't learn about the sign-in.
+                if session.address.scheme == "http", let serverID,
+                   await locator.isAnotherServer(at: session.address, serverID: serverID) { return }
                 try? await client.signOut()
             }
         }

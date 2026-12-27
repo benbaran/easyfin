@@ -233,6 +233,12 @@ struct MusicListView: View {
         return false
     }
 
+    /// Songs show small covers, which are quick to load.
+    private var cards: MediaCard.Shape? {
+        if case .songs = category { return nil }
+        return .poster
+    }
+
     private func songLabel(_ item: JellyfinItem) -> some View {
         HStack(spacing: Style.rowSpacing) {
             AuthenticatedArtworkImage(client: appState.client, item: item, maxWidth: 200)
@@ -281,7 +287,7 @@ struct MusicListView: View {
     }
 
     private func load() async {
-        await pager.load(appState: appState) { startIndex, limit in
+        await pager.load(appState: appState, cards: cards) { startIndex, limit in
             if let samples = AppState.samples {
                 return samples.musicPage(category, startIndex: startIndex, limit: limit)
             }

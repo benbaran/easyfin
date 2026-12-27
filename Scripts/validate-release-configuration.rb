@@ -106,6 +106,7 @@ assets = JSON.parse(File.read(File.join(tv, "Contents.json"))).fetch("assets")
   stack = File.join(tv, entry.fetch("filename"))
   layers = JSON.parse(File.read(File.join(stack, "Contents.json"))).fetch("layers")
   check(!layers.empty?, "Apple TV icon stack must contain layers: #{stack}")
+  pictures = []
   layers.each_with_index do |layer, index|
     imageset = File.join(stack, layer.fetch("filename"), "Content.imageset")
     images = JSON.parse(File.read(File.join(imageset, "Contents.json"))).fetch("images")
@@ -114,9 +115,12 @@ assets = JSON.parse(File.read(File.join(tv, "Contents.json"))).fetch("assets")
       entry = images.find { |item| item["idiom"] == "tv" && item["scale"] == "#{scale}x" }
       check(entry, "Missing #{scale}x Apple TV icon layer: #{imageset}")
       width, height = size.split("x").map { |dimension| dimension.to_i * scale }
-      image(File.join(imageset, entry.fetch("filename")), width, height, opaque: index == layers.length - 1)
+      path = File.join(imageset, entry.fetch("filename"))
+      image(path, width, height, opaque: index == layers.length - 1)
+      pictures << File.binread(path)
     end
   end
+  check(pictures.uniq.length == pictures.length, "Apple TV icon layers must differ, or the icon looks flat: #{stack}")
 end
 { "top-shelf-image" => "1920x720", "top-shelf-image-wide" => "2320x720" }.each do |role, size|
   entry = assets.find { |item| item["idiom"] == "tv" && item["role"] == role && item["size"] == size }

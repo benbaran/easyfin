@@ -281,6 +281,7 @@ before changing behavior. Work already planned in other phases is not repeated h
 - [x] Show the latest build, test, and coverage results of `main` as badges in the README.
 - [x] Add a small Xcode 27 UI smoke test to pull requests, which otherwise run UI tests with Xcode 16.4 and iOS/tvOS 18.5.
 - [x] Shorten validation without dropping tests: a separate iPad job, three iPhone test groups, and building before the simulator starts.
+- [x] Wait less in tests without dropping any: iPhone and iPad UI tests run without animations, playback tests watch at double speed, and the three iPhone groups take about equally long.
 - [x] Restart a GitHub simulator that is stuck on its startup screen, and skip the slow system report after a failed test.
 - [ ] Automate signed TestFlight uploads, including entitlement and embedded-profile checks.
   - [x] Add a TestFlight workflow that signs, checks, uploads, and publishes release notes. The signing and checking steps were verified locally for Apple TV.
@@ -312,6 +313,13 @@ before changing behavior. Work already planned in other phases is not repeated h
   - [x] Returning to a long list checks only its beginning, unless titles were added or removed.
   - [x] Music starts right away, and the rest of a long list joins the queue while the first song plays.
 - [x] Cache artwork in memory and on disk, separated by profile and cleared at sign-out.
+- [x] Save the pictures someone will probably reach next while nothing else needs the connection: the rest of Home, the pages of titles on Home, the next cards of a long list, and the beginning of each library.
+  - [x] Wait while a video plays or any picture on screen is loading, load one at a time, and don't use mobile data, Low Data Mode, or Low Power Mode for it.
+  - [x] Load the small pictures for dragging through a video ahead of time, once the video itself has plenty ready.
+  - [x] Keep the pictures that were used last when the cache is full.
+  - [ ] Show the last Home right away at launch, and refresh it afterwards.
+  - [ ] Prepare the next episode during the last minute, so it starts without a wait.
+  - [ ] Keep a title's details and seasons for a few minutes, so its page opens at once.
 - [x] Allow HEVC in the streaming profile to avoid unnecessary H.264 conversion, with or without subtitles. Jellyfin 12.4.0 times its text subtitles for TS streams, so Cinewisp corrects the subtitle playlists of MP4 streams itself; verified against that server. Over AirPlay, and after a playback problem, it asks for H.264 TS streams instead. HDR behavior remains part of Phase 4.
 
 ### Feature additions
@@ -319,6 +327,7 @@ before changing behavior. Work already planned in other phases is not repeated h
 - [x] Search as the user types, cancel outdated requests, and group results by type. Show suggestions and each profile's last five searches before typing.
 - [x] Automatically play the next episode after a 15-second countdown, with a setting to turn it off.
 - [x] Remember preferred audio and subtitle languages.
+- [x] Start in the language someone expects: the one picked last in the app, then the one set in their account, then the device's, including its regional version (such as Brazilian Portuguese). Without sound in any of the device's languages, matching subtitles come on. Files that only hint at the version in a track's title are recognized for Spanish, Portuguese, French, and Chinese.
 - [x] Offer plain-language video quality choices: Automatic, Save Data, and Best. Cellular behavior still needs verification on a physical device.
 - [x] Show album artwork in music lists, the music player, and lock screen details.
 - [x] Offer Start from Beginning next to Resume, and refresh where a video stopped as soon as its player closes.
@@ -370,7 +379,23 @@ Work through these groups in order; mark items complete only after verification.
   - A real-library iPhone simulator test reproduced a playback artwork crash: the system requested the image on a background queue while the callback was main-actor isolated. A sendable callback restored picture and sound in the simulator. The user subsequently confirmed video playback on the physical iPhone in TestFlight build 3; other physical-device workflows remain open.
   - Demo Mode supplies playback artwork so UI tests exercise the system's background artwork requests rather than skipping this integration.
   - Physical-iPhone diagnostics showed audio-session setup failing before playback because the playback category was explicitly given incompatible routing options. The user confirmed video works in TestFlight build 3 using implicit audio routing; music and external audio still need physical-device verification.
+- [x] Fix what a second review before release found:
+  - [x] Keep a video closed when it's closed while its sound, subtitles, or quality change, and stay on a playlist's video when it breaks off.
+  - [x] Save the place in a downloaded video while it plays, because the system can end the app at any time.
+  - [x] Let music start after its screen closes, and show the right cover on the Lock Screen after a quick change of song.
+  - [x] Close one person's pages and search results when someone else chooses their profile, and let the other people go on when one sign-in ends.
+  - [x] Keep waiting downloads waiting without a connection, and keep a sign-in code valid through a short interruption.
+  - [x] Say when a server's security certificate is out of date or not trusted, instead of suggesting a wrong address.
+  - [x] Never replace the password of someone who already joined, and only call someone a guest when the server says so.
+  - [x] Show the music controls without scrolling with an iPhone on its side, and put them above the queue on an upright iPad.
+  - [x] Leave out Live TV and book libraries, which had nothing to open.
 - [ ] Review Dynamic Type, touch targets, VoiceOver, and Apple TV remote navigation across core workflows.
+- [x] Let people try everything free for 30 days, starting with the first thing they play, and then buy the app once.
+  - [x] Explain the length, what stops, and the price before the trial starts, as App Review Guideline 3.1.1 asks.
+  - [x] Ask before anything plays, wherever it was started from, and never interrupt something that's playing.
+  - [x] Mention the last three days on Home, and offer the purchase and Restore My Purchase in Profile.
+  - [x] Keep playing when the App Store can't be reached and the trial hasn't started, so nobody is locked out by mistake.
+  - [ ] Create both purchases in App Store Connect, and test them with a TestFlight build. Until they exist, the app stays free.
 
 ### 3. Prepare release builds
 
@@ -380,6 +405,7 @@ Work through these groups in order; mark items complete only after verification.
   - [x] Use Cinewisp names for the project, targets, schemes, core module, source folders, Demo Mode simulator, and validation tooling while preserving Apple identifiers and saved-storage keys.
   - [x] Configure automatic signing with a consistent team for iOS, Apple TV, and Top Shelf, and check the app/extension App Groups against shared storage.
   - [x] Supply and check the opaque 1024×1024 iOS store icon, 400×240 Apple TV home-icon layers at 1x/2x, and 1280×768 Apple TV store-icon layers.
+  - [x] Give the Apple TV icon separate glow, ring, and play layers, so it moves in depth when it's highlighted. The release check refuses identical layers.
   - [x] Supply and check the Top Shelf pictures and the extension's required `arm64` capability, which App Store Connect validation rejected as missing; signed builds of both apps then passed Apple's validation.
   - [x] Verify the shared app identifier and one Cinewisp App Store Connect record with iOS and tvOS.
   - [x] Register `io.github.benbaran.easyfin.topshelf` and verify its saved shared App Group association; leave the unused old `.tv.topshelf` identifier unchanged.

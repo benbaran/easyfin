@@ -39,7 +39,8 @@ struct PlayerView: View {
         .task {
             // Music may already be playing when its screen opens again.
             guard controller.player == nil else { return }
-            await controller.prepare()
+            // Music goes on when its screen closes, even before it started. Closing a video ends this another way.
+            await Task { await controller.prepare() }.value
         }
 #if os(iOS)
         .safeAreaInset(edge: .top, spacing: 0) {

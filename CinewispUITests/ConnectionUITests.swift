@@ -187,7 +187,7 @@ final class ConnectionUITests: UITestCase {
         XCTAssertTrue(app.buttons["Video Quality"].exists)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
         XCTAssertTrue(app.buttons["skipSegmentButton"].appears(within: 5))
-        app.buttons["Close player"].tap()
+        closeVideo(in: app)
 
         app.tabBars.buttons["Browse"].tap()
         XCTAssertTrue(app.buttons["browse-library-demo-library"].appears(within: 10))
@@ -223,6 +223,7 @@ final class ConnectionUITests: UITestCase {
         XCTAssertTrue(app.buttons["add-profile"].exists)
         XCTAssertFalse(app.staticTexts["http://jellyfin.test:8096"].exists)
         app.buttons["profile-ui-test-kids-user"].tap()
+        openProfile(in: app)
         XCTAssertFalse(app.buttons["profile-ui-test-kids-user"].isEnabled)
         app.buttons["add-profile"].tap()
         XCTAssertTrue(app.buttons["confirmDiscoveredServerButton"].appears(within: 5))

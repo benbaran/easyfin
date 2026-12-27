@@ -58,7 +58,14 @@ final class SampleLibrary: SampleContent {
     private let discoveryGate = AsyncStream<Void>.makeStream()
 
     static func requestedAtLaunch() -> SampleLibrary? {
-        isUITesting || arguments.contains("-demo-mode") ? SampleLibrary() : nil
+        #if os(iOS)
+        // Every tap waits until the screen stands still, which adds up to minutes on a slow test machine.
+        // On Apple TV, the highlight would no longer find its way back after a menu.
+        if isUITesting {
+            UIView.setAnimationsEnabled(false)
+        }
+        #endif
+        return isUITesting || arguments.contains("-demo-mode") ? SampleLibrary() : nil
     }
 
     private static let isUITesting = arguments.contains("-ui-testing")

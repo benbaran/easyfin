@@ -17,6 +17,7 @@ final class ItemPager {
     private(set) var loadMoreErrorMessage: String?
     private var generation = RequestGeneration()
     private var loader: PageLoader?
+    private var cards: MediaCard.Shape?
 
     var items: [JellyfinItem] { pages.items }
 
@@ -27,10 +28,12 @@ final class ItemPager {
 
     /// Loads the first page. Without `reset`, a list that's already showing refreshes in place,
     /// so returning to it keeps the viewer's position.
-    func load(appState: AppState, reset: Bool = false, using loader: @escaping PageLoader) async {
+    /// - Parameter cards: How the items appear, so their pictures can be ready before someone scrolls to them.
+    func load(appState: AppState, reset: Bool = false, cards: MediaCard.Shape? = nil, using loader: @escaping PageLoader) async {
         let current = generation.begin()
         let isRefresh = !reset && !pages.items.isEmpty
         self.loader = loader
+        self.cards = cards
         isLoading = !isRefresh
         isLoadingMore = false
         loadMoreErrorMessage = nil
@@ -50,6 +53,7 @@ final class ItemPager {
             }
             pages = loaded
             errorMessage = nil
+            preparePictures(of: page.items, appState: appState)
         } catch {
             guard generation.isCurrent(current) else { return }
             // A stopped request loads again when the screen returns.
@@ -72,11 +76,17 @@ final class ItemPager {
             let page = try await loader(pages.nextIndex, AppState.itemPageSize)
             guard generation.isCurrent(current) else { return }
             pages.append(page)
+            preparePictures(of: page.items, appState: appState)
         } catch {
             guard generation.isCurrent(current) else { return }
             loadMoreErrorMessage = appState.presentableMessage(for: error)
         }
         isLoadingMore = false
+    }
+
+    private func preparePictures(of items: [JellyfinItem], appState: AppState) {
+        guard let cards else { return }
+        appState.pictures.prepare(items, as: cards)
     }
 
     /// Passes on everything after what's loaded, without making the list on screen longer.

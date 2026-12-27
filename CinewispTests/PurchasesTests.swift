@@ -1,0 +1,151 @@
+@testable import Cinewisp
+import Foundation
+import Testing
+
+@MainActor
+struct PurchasesTests {
+    private let store = CredentialStore(dataStore: MemoryCredentials())
+    private let purchaseStore = TestPurchaseStore()
+
+    @Test
+    func theFirstVideoWaitsUntilTheTrialStarts() async throws {
+        let appState = try await makeAppState()
+        appState.play(Self.film)
+        #expect(appState.isOfferPresented)
+        #expect(appState.playback == nil)
+
+        // Changing one's mind in Apple's question leaves the offer open.
+        purchaseStore.accepts = false
+        #expect(await !appState.purchases.buy(.trial))
+        #expect(appState.purchases.errorMessage == nil)
+        #expect(appState.isOfferPresented)
+
+        purchaseStore.accepts = true
+        #expect(await appState.purchases.buy(.trial))
+        appState.continueAfterOffer()
+        #expect(!appState.isOfferPresented)
+        #expect(appState.playback?.item.id == "film")
+        #expect(appState.purchases.access == .trial(daysLeft: 30))
+        appState.stopPlayback()
+    }
+
+    @Test
+    func afterTheTrialOnlyThePurchasePlays() async throws {
+        purchaseStore.bought = [.trial: Self.daysFromNow(-31)]
+        let appState = try await makeAppState()
+        appState.play(Self.film)
+        #expect(appState.isOfferPresented)
+        appState.closeOffer()
+        #expect(appState.playback == nil)
+
+        appState.play(Self.film)
+        #expect(await appState.purchases.buy(.fullApp))
+        appState.continueAfterOffer()
+        #expect(appState.playback?.item.id == "film")
+        appState.stopPlayback()
+    }
+
+    @Test
+    func aVideoThatIsPlayingGoesOnWhenTheTrialEnds() async throws {
+        purchaseStore.bought = [.trial: Self.daysFromNow(-29)]
+        let appState = try await makeAppState()
+        appState.play(Self.film)
+        #expect(appState.playback != nil)
+        appState.purchases.now = { Self.daysFromNow(2) }
+        #expect(appState.purchases.access == .ended)
+        #expect(appState.playback != nil)
+        #expect(!appState.isOfferPresented)
+        appState.stopPlayback()
+    }
+
+    @Test
+    func nobodyIsKeptFromWatchingWhenTheAppStoreIsMissing() async throws {
+        purchaseStore.isReachable = false
+        let appState = try await makeAppState()
+        appState.play(Self.film)
+        #expect(appState.playback != nil)
+        appState.stopPlayback()
+
+        #expect(await !appState.purchases.buy(.fullApp))
+        #expect(appState.purchases.errorMessage == PurchaseError.unavailable.errorDescription)
+    }
+
+    @Test
+    func playingRightAfterLaunchWaitsForEarlierPurchases() async throws {
+        purchaseStore.bought = [.trial: .distantPast]
+        try store.save(StubServer.session(user: "ana"))
+        let appState = AppState.forTest(store: store, purchaseStore: purchaseStore)
+        appState.purchases.start()
+        appState.play(Self.film)
+        #expect(await eventually { appState.isOfferPresented })
+        #expect(appState.playback == nil)
+    }
+
+    @Test
+    func purchasesFromElsewhereCount() async throws {
+        let appState = try await makeAppState()
+        #expect(await !appState.purchases.restore())
+        #expect(appState.purchases.errorMessage == PurchaseError.nothingToRestore.errorDescription)
+
+        purchaseStore.bought = [.fullApp: .now]
+        purchaseStore.announceChange()
+        #expect(await eventually { appState.purchases.access == .bought })
+        #expect(await appState.purchases.restore())
+    }
+
+    private static let film = JellyfinItem(
+        id: "film", name: "Film", type: "Movie", overview: nil, productionYear: nil, seriesID: nil,
+        runTimeTicks: nil, imageTags: nil, backdropImageTags: nil, userData: nil
+    )
+
+    private static func daysFromNow(_ days: Double) -> Date {
+        Date.now.addingTimeInterval(days * 86_400)
+    }
+
+    private func makeAppState() async throws -> AppState {
+        try store.save(StubServer.session(user: "ana"))
+        let appState = AppState.forTest(store: store, purchaseStore: purchaseStore)
+        appState.purchases.start()
+        await appState.purchases.opening?.value
+        await appState.purchases.loadPrices()
+        return appState
+    }
+}
+
+private extension AppState {
+    static func forTest(store: CredentialStore, purchaseStore: any PurchaseStore) -> AppState {
+        let server = StubServer { _ in .init(json: StubServer.items([])) }
+        return AppState(
+            credentialStore: store,
+            defaults: UserDefaults(suiteName: "CinewispTests.\(UUID().uuidString)") ?? .standard,
+            purchaseStore: purchaseStore,
+            makeClient: { server.client(for: $0) }
+        )
+    }
+}
+
+@MainActor
+private final class TestPurchaseStore: PurchaseStore {
+    var bought: [StoreItem: Date] = [:]
+    var accepts = true
+    var isReachable = true
+    private let announcements = AsyncStream<Void>.makeStream()
+
+    var changes: AsyncStream<Void> { announcements.stream }
+
+    func announceChange() { announcements.continuation.yield() }
+
+    func prices() async throws -> [StoreItem: String] {
+        isReachable ? [.trial: "€0.00", .fullApp: "€1.99"] : [:]
+    }
+
+    func purchases() async -> [StoreItem: Date] { bought }
+
+    func buy(_ item: StoreItem) async throws -> Bool {
+        guard isReachable else { throw PurchaseError.unavailable }
+        if accepts { bought[item] = .now }
+        return accepts
+    }
+
+    func restore() async throws {}
+}

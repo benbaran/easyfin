@@ -52,7 +52,8 @@ struct AuthenticatedArtworkImage: View {
                     image = samples.picture(for: item, type: type)
                 } else {
                     let data = try await client?.artworkData(for: item, type: type, maxWidth: maxWidth)
-                    image = data.flatMap(UIImage.init(data:))
+                    // Reading a picture takes long enough to interrupt scrolling.
+                    image = await data.flatMap(UIImage.init(data:))?.byPreparingForDisplay()
                 }
                 isUnavailable = image == nil
                 loadedArtworkID = image == nil ? nil : artworkID
@@ -115,6 +116,16 @@ struct HomeView: View {
                                     Task { await appState.home.load() }
                                 }
                                 .padding(.horizontal, Style.margin)
+                            }
+                            if let days = appState.purchases.access.daysToMention, appState.purchases.isOffered {
+                                Button {
+                                    appState.showOffer()
+                                } label: {
+                                    Label(TrialText.remaining(days), systemImage: "clock")
+                                }
+                                .quietButton()
+                                .padding(.horizontal, Style.margin)
+                                .accessibilityIdentifier("trial-reminder")
                             }
                             if !remainingResumeItems.isEmpty {
                                 CardRow(title: "Continue Watching") {
@@ -192,11 +203,7 @@ struct HomeView: View {
             appState.titleToShow = nil
         }
         .task {
-            let home = appState.home
-            if !home.isLoading, home.libraries.isEmpty || home.resumeItems.isEmpty ||
-                home.nextUpItems.isEmpty || home.recentlyAdded.isEmpty {
-                await appState.home.load()
-            }
+            await appState.home.loadIfNeeded()
         }
     }
 
@@ -455,7 +462,8 @@ struct ItemListView: View {
 
     private func load(reset: Bool = false) async {
         let filters = filters
-        await pager.load(appState: appState, reset: reset) { startIndex, limit in
+        let cards = isSeason ? MediaCard.Shape.episode : .poster
+        await pager.load(appState: appState, reset: reset, cards: cards) { startIndex, limit in
             if let samples = AppState.samples {
                 return samples.itemPage(parentID: parentID, filters: filters, startIndex: startIndex, limit: limit)
             }

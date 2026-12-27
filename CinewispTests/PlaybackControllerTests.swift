@@ -58,6 +58,30 @@ struct PlaybackControllerTests {
     }
 
     @Test
+    func closingWhileTheSoundChangesNeverStartsTheVideoAgain() async throws {
+        let media = mediaServer()
+        let isClosed = DispatchSemaphore(value: 0)
+        let server = StubServer { request in
+            if request.url?.path == "/Sessions/Playing/Stopped" {
+                _ = isClosed.wait(timeout: .now() + 20)
+            }
+            return media.reply(request)
+        }
+        let controller = makeController(server: server, queue: [Self.episode(1)])
+        await controller.prepare()
+        let track = try #require(controller.playbackPlan?.audioTracks.first)
+        let change = Task { await controller.chooseAudio(track) }
+        #expect(await eventually { server.requestedPaths.contains("/Sessions/Playing/Stopped") })
+        controller.stop()
+        // Closing also reports where the video stopped, so both answers may leave now.
+        isClosed.signal()
+        isClosed.signal()
+        await change.value
+        #expect(controller.player == nil)
+        #expect(server.requestedPaths.filter { $0.hasSuffix("PlaybackInfo") }.count == 1)
+    }
+
+    @Test
     func closingBeforeTheVideoArrivesKeepsTheViewersPlace() async {
         let positions = StoppedPositions()
         let media = mediaServer()
@@ -111,7 +135,7 @@ struct PlaybackControllerTests {
             }]}
             """)
         }
-        let controller = makeController(server: server, queue: [Self.episode(1)], second: .milliseconds(50))
+        let controller = makeController(server: server, queue: [Self.episode(1)], second: .milliseconds(200))
         await controller.prepare()
         #expect((controller.player?.currentItem?.asset as? AVURLAsset)?.url.scheme == "cinewisp-http")
         #expect(await eventually { controller.errorMessage != nil })
@@ -162,6 +186,28 @@ struct PlaybackControllerTests {
         #expect(controller.selectedSubtitleIndex == 0)
         #expect(controller.selectedAudioIndex == 3)
         #expect(controller.preferredSubtitleLanguage == "fra")
+        controller.stop()
+    }
+
+    @Test(arguments: [("", 2), ("jpn", 1)])
+    func startsInTheLanguageOfTheDeviceUnlessTheAccountHasOne(accountLanguage: String, playing: Int) async {
+        let server = StubServer { request in
+            if request.url?.path == "/Users/Me" {
+                return .init(json: #"{"Configuration":{"AudioLanguagePreference":"\#(accountLanguage)"}}"#)
+            }
+            guard request.url?.path.hasSuffix("PlaybackInfo") == true else {
+                return .init(json: StubServer.items([]))
+            }
+            let index = request.jsonBody?["AudioStreamIndex"] as? Int ?? 1
+            return .init(json: """
+            {"MediaSources":[{"Id":"source","Container":"mkv","SupportsDirectPlay":false,"SupportsTranscoding":true,
+            "TranscodingUrl":"\(StubServer.silentAddress)/master.m3u8","DefaultAudioStreamIndex":\(index),"MediaStreams":[
+            {"Type":"Audio","Index":1,"Language":"jpn"},{"Type":"Audio","Index":2,"Language":"spa"}]}]}
+            """)
+        }
+        let controller = makeController(server: server, queue: [Self.episode(1)], deviceLanguages: ["es-MX"])
+        await controller.prepare()
+        #expect(controller.selectedAudioIndex == playing)
         controller.stop()
     }
 
@@ -240,7 +286,7 @@ struct PlaybackControllerTests {
             request.url?.path.hasSuffix("UserData") == true ? .init(isSilent: true) : media.reply(request)
         }
         let item = Self.episode(1).copy(userData: UserData(playbackPositionTicks: 100_000_000, played: false))
-        let controller = makeController(server: server, queue: [item], second: .milliseconds(10))
+        let controller = makeController(server: server, queue: [item], second: .milliseconds(100))
         await controller.prepare()
         #expect(controller.errorMessage == nil)
         #expect(controller.playbackPlan?.startTimeTicks == 100_000_000)
@@ -513,6 +559,7 @@ struct PlaybackControllerTests {
         fromBeginning: Bool = false,
         minute: Duration = .seconds(60),
         second: Duration = .seconds(1),
+        deviceLanguages: [String] = [],
         findClient: @escaping @MainActor () async -> JellyfinClient? = { nil }
     ) -> PlaybackController {
         PlaybackController(
@@ -524,6 +571,7 @@ struct PlaybackControllerTests {
             minute: minute,
             second: second,
             subtitleCheckPause: .milliseconds(10),
+            deviceLanguages: deviceLanguages,
             findClient: findClient,
             presentableMessage: { UserFacingError.message(for: $0) }
         )

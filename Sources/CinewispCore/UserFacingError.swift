@@ -89,7 +89,7 @@ public struct UserFacingError: Equatable, Sendable {
                 message: "Connect this device to Wi-Fi, then try again. If it's already connected, open Settings and let "
                     + "\(ClientIdentity.applicationName) use the local network."
             )
-        case .startupWizardIncomplete, .insecureAddress, .serverTooOld:
+        case .startupWizardIncomplete, .insecureAddress, .untrustedCertificate, .serverTooOld:
             return setupPresentation(for: error)
         case .transport:
             return UserFacingError(
@@ -109,6 +109,12 @@ public struct UserFacingError: Equatable, Sendable {
                 title: "Check the address",
                 message: "Your library doesn't have a secure connection at this address. Check the spelling, or ask the person who "
                     + "set it up for an address that starts with https."
+            )
+        case .untrustedCertificate:
+            return UserFacingError(
+                title: "Connection not trusted",
+                message: "Your library answered, but this device can't confirm that the connection is safe. Ask the person who "
+                    + "set it up to renew its security certificate, or to use one that Apple devices trust."
             )
         case .serverTooOld:
             return UserFacingError(

@@ -73,6 +73,76 @@ struct ArtworkCacheTests {
         await cache.removeAll()
     }
 
+    @Test
+    func keepsThePicturesThatWereUsedLast() async throws {
+        let downloads = Counter()
+        let size = Self.picture.count
+        let cache = ArtworkCache(directory: directory, memoryLimit: 1, diskLimit: size * 4)
+        for number in 0..<4 {
+            try await load("poster \(number)", from: cache, counting: downloads)
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        // The oldest one is still in use, even though a new launch has nothing in memory.
+        let relaunched = ArtworkCache(directory: directory, diskLimit: size * 4)
+        try await load("poster 0", from: relaunched, counting: downloads)
+        try await Task.sleep(for: .milliseconds(20))
+        try await load("poster 4", from: relaunched, counting: downloads)
+        #expect(await downloads.count == 5)
+
+        let later = ArtworkCache(directory: directory, diskLimit: size * 4)
+        try await load("poster 0", from: later, counting: downloads)
+        #expect(await downloads.count == 5)
+        try await load("poster 1", from: later, counting: downloads)
+        #expect(await downloads.count == 6)
+        await cache.removeAll()
+    }
+
+    @Test
+    func aPictureThatWasPreparedNeedsNoDownload() async throws {
+        let downloads = Counter()
+        let cache = ArtworkCache(directory: directory)
+        for _ in 0..<2 {
+            try await cache.prepare("poster", profileID: "one") {
+                await downloads.increment()
+                return Self.picture
+            }
+        }
+        #expect(await downloads.count == 1)
+        #expect(try await load("poster", from: cache, counting: downloads) == Self.picture)
+        #expect(await downloads.count == 1)
+        await cache.removeAll()
+    }
+
+    @Test
+    func preparingWaitsForPicturesOnScreen() async throws {
+        let cache = ArtworkCache(directory: directory)
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        let (started, start) = AsyncStream<Void>.makeStream()
+        let order = Order()
+        let visible = Task {
+            try await cache.data(for: "visible", profileID: "one") {
+                start.yield()
+                for await _ in gate { break }
+                await order.append("visible")
+                return Self.picture
+            }
+        }
+        for await _ in started { break }
+        let early = Task {
+            try await cache.prepare("early", profileID: "one") {
+                await order.append("early")
+                return Self.picture
+            }
+        }
+        try await Task.sleep(for: .milliseconds(150))
+        #expect(await order.names.isEmpty)
+        open.yield()
+        _ = try await visible.value
+        try await early.value
+        #expect(await order.names == ["visible", "early"])
+        await cache.removeAll()
+    }
+
     @discardableResult
     private func load(
         _ key: String,
@@ -84,6 +154,14 @@ struct ArtworkCacheTests {
             await downloads.increment()
             return Self.picture
         }
+    }
+}
+
+private actor Order {
+    private(set) var names: [String] = []
+
+    func append(_ name: String) {
+        names.append(name)
     }
 }
 

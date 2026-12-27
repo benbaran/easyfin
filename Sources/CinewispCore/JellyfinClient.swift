@@ -21,6 +21,8 @@ public enum JellyfinClientError: LocalizedError, Equatable, Sendable {
     case notConnected
     /// The system refuses unencrypted connections beyond the home network.
     case insecureAddress
+    /// The server's certificate is out of date, or one that this device doesn't trust.
+    case untrustedCertificate
     /// The library's version doesn't answer what this app asks.
     case serverTooOld
     case transport(String)
@@ -55,6 +57,8 @@ public enum JellyfinClientError: LocalizedError, Equatable, Sendable {
             return "This device isn't connected to a network."
         case .insecureAddress:
             return "The server doesn't offer an encrypted connection at this address."
+        case .untrustedCertificate:
+            return "The server's certificate isn't trusted by this device."
         case .serverTooOld:
             return "The server is older than version \(DiscoveredServer.oldestSupportedVersion)."
         case .transport(let message):
@@ -138,16 +142,28 @@ public final class JellyfinClient: @unchecked Sendable {
     let urlSession: URLSession
     private let artworkCache: ArtworkCache?
     static let apiURLSession = URLSession(configuration: apiURLSessionConfiguration())
+    /// For pictures that nobody is waiting for: one at a time, after everything else, and only without a data allowance.
+    private static let preparationURLSession: URLSession = {
+        let configuration = apiURLSessionConfiguration()
+        configuration.networkServiceType = .background
+        configuration.httpMaximumConnectionsPerHost = 1
+        configuration.allowsExpensiveNetworkAccess = false
+        configuration.allowsConstrainedNetworkAccess = false
+        return URLSession(configuration: configuration)
+    }()
+    private let preparationURLSession: URLSession
 
     public init(session: JellyfinSession) {
         self.session = session
         urlSession = Self.apiURLSession
+        preparationURLSession = Self.preparationURLSession
         artworkCache = .shared
     }
 
     public init(session: JellyfinSession, urlSession: URLSession, artworkCache: ArtworkCache? = nil) {
         self.session = session
         self.urlSession = urlSession
+        preparationURLSession = urlSession
         self.artworkCache = artworkCache
     }
 
@@ -339,7 +355,8 @@ public final class JellyfinClient: @unchecked Sendable {
             path: "UserViews",
             query: ["userId": session.userID, "includeExternalContent": "false"]
         )
-        return result.items
+        // The app has nothing to show in these, so they would only lead nowhere.
+        return result.items.filter { !["livetv", "books"].contains($0.collectionType ?? "") }
     }
 
     public func resumeItems(limit: Int = 20) async throws -> [JellyfinItem] {
@@ -719,6 +736,10 @@ public final class JellyfinClient: @unchecked Sendable {
         return userData.playbackPositionTicks
     }
 
+    public func accountLanguages() async throws -> AccountLanguages {
+        try await request(path: "Users/Me", query: [:])
+    }
+
     public func item(id: String) async throws -> JellyfinItem {
         try await request(
             path: "Items/\(id)",
@@ -805,6 +826,8 @@ public final class JellyfinClient: @unchecked Sendable {
     /// - Parameters:
     ///   - mediaSourceID: The copy that's already playing, to ask only about that one.
     ///   - preferredCopyID: The copy someone picked. If the library no longer has it, another one plays.
+    ///   - languages: What someone picked in the app, which always wins.
+    ///   - expectedLanguages: What to start with otherwise. Without these, the library decides.
     ///   - usesServerSubtitlePlaylists: Whether subtitles must work without `SubtitlePlaylist`, such as over
     ///     AirPlay. The server then has to convert more videos.
     ///   - convertsVideo: Whether to make a new picture and sound even if the original should play, because it didn't.
@@ -816,6 +839,7 @@ public final class JellyfinClient: @unchecked Sendable {
         mediaSourceID: String? = nil,
         preferredCopyID: String? = nil,
         languages: PlaybackLanguages = PlaybackLanguages(),
+        expectedLanguages: ExpectedLanguages? = nil,
         maxBitrate: Int = VideoQuality.unlimitedBitrate,
         usesServerSubtitlePlaylists: Bool = false,
         convertsVideo: Bool = false
@@ -845,8 +869,10 @@ public final class JellyfinClient: @unchecked Sendable {
             requestBody.mediaSourceID = source.id
         }
         if let source = response.mediaSources.first {
-            let audioIndex = audioStreamIndex == nil ? source.audioIndex(for: languages) : nil
-            let subtitleIndex = subtitleStreamIndex == nil ? source.subtitleIndex(for: languages) : nil
+            let audioIndex = audioStreamIndex == nil ? source.audioIndex(for: languages, orElse: expectedLanguages) : nil
+            let subtitleIndex = subtitleStreamIndex == nil ? source.subtitleIndex(
+                for: languages, orElse: expectedLanguages, audioIndex: audioStreamIndex ?? audioIndex
+            ) : nil
             if audioIndex != nil || subtitleIndex != nil {
                 return try await playbackPlan(
                     for: item,
@@ -1130,16 +1156,41 @@ public final class JellyfinClient: @unchecked Sendable {
         guard let request = imageRequest(for: item, type: type, maxWidth: maxWidth) else {
             throw JellyfinClientError.invalidServerURL
         }
-        // The server gives a picture a new tag when it changes. Without one, a saved copy could be outdated.
-        let tag = type == "Backdrop" ? item.backdropImageTags?.first : item.imageTags?[type]
-        guard let artworkCache, let tag else {
+        guard let artworkCache, let key = Self.artworkKey(for: item, type: type, maxWidth: maxWidth) else {
             return try await Self.validatedData(for: request, with: urlSession)
         }
         return try await artworkCache.data(
-            for: "\(item.id)|\(type)|\(maxWidth)|\(tag)",
+            for: key,
             profileID: SavedProfile.identifier(for: session)
         ) { [urlSession] in
             try await Self.validatedData(for: request, with: urlSession)
+        }
+    }
+
+    /// The server gives a picture a new tag when it changes. Without one, a saved copy could be outdated.
+    private static func artworkKey(for item: JellyfinItem, type: String, maxWidth: Int) -> String? {
+        let tag = type == "Backdrop" ? item.backdropImageTags?.first : item.imageTags?[type]
+        return tag.map { "\(item.id)|\(type)|\(maxWidth)|\($0)" }
+    }
+
+    /// Saves artwork before it's needed, so it can appear at once. Asks for nothing when it's already saved.
+    /// - Parameter type: As for `artworkData`, or "Logo" for the drawn name.
+    public func prepareArtwork(for item: JellyfinItem, type: String = "Primary", maxWidth: Int = 600) async throws {
+        let source = type == "Logo" ? item.logoSource.map { ($0, type) } : Self.artwork(of: item, type: type)
+        guard let (item, type) = source,
+              let artworkCache,
+              let key = Self.artworkKey(for: item, type: type, maxWidth: maxWidth),
+              let request = imageRequest(for: item, type: type, maxWidth: maxWidth) else { return }
+        try await artworkCache.prepare(key, profileID: SavedProfile.identifier(for: session)) { [preparationURLSession] in
+            try await Self.validatedData(for: request, with: preparationURLSession)
+        }
+    }
+
+    private static func artwork(of item: JellyfinItem, type: String) -> (item: JellyfinItem, type: String) {
+        switch type {
+        case "Wide": item.wideArtwork
+        case "Backdrop": item.sceneArtwork
+        default: (item.artworkSource, type)
         }
     }
 
@@ -1150,11 +1201,7 @@ public final class JellyfinClient: @unchecked Sendable {
         type: String = "Primary",
         maxWidth: Int = 600
     ) async throws -> Data {
-        let (item, type) = switch type {
-        case "Wide": item.wideArtwork
-        case "Backdrop": item.sceneArtwork
-        default: (item.artworkSource, type)
-        }
+        let (item, type) = Self.artwork(of: item, type: type)
         do {
             return try await imageData(for: item, type: type, maxWidth: maxWidth)
         } catch JellyfinClientError.requestFailed(404) where type != "Primary" {
@@ -1170,9 +1217,14 @@ public final class JellyfinClient: @unchecked Sendable {
     }
 
     /// The picture someone chose for their profile.
+    ///
+    /// Servers show these before anyone signs in. Asking without the saved sign-in keeps it from another server that
+    /// happens to have the same address on this network.
     public func profilePictureData() async throws -> Data {
-        try await Self.validatedData(
-            for: authenticatedRequest(path: "UserImage", query: ["userId": session.userID]),
+        var request = authenticatedRequest(path: "UserImage", query: ["userId": session.userID])
+        request.setValue(nil, forHTTPHeaderField: Self.authorizationHeaderName)
+        return try await Self.validatedData(
+            for: request,
             with: urlSession
         )
     }
@@ -1360,6 +1412,9 @@ public final class JellyfinClient: @unchecked Sendable {
             switch (error as? URLError)?.code {
             case .notConnectedToInternet: throw JellyfinClientError.notConnected
             case .appTransportSecurityRequiresSecureConnection: throw JellyfinClientError.insecureAddress
+            case .serverCertificateUntrusted, .serverCertificateHasBadDate, .serverCertificateHasUnknownRoot,
+                 .serverCertificateNotYetValid:
+                throw JellyfinClientError.untrustedCertificate
             default: break
             }
             throw JellyfinClientError.transport(error.localizedDescription)

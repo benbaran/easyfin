@@ -274,6 +274,18 @@ final class LibraryUITests: UITestCase {
     }
 
     @MainActor
+    func testPagesScrollFromTheirLargePicture() {
+        continueAfterFailure = false
+        let app = launchApp(signedIn: true)
+        turnOnItsSide(app)
+        let movie = app.buttons["continue-watching-demo-movie"]
+        XCTAssertTrue(movie.appears(within: 10))
+        let start = movie.frame.minY
+        movie.swipeUp()
+        XCTAssertLessThan(movie.frame.minY, start - 50)
+    }
+
+    @MainActor
     func testHoldingAPictureOffersWhatToDoWithIt() {
         continueAfterFailure = false
         let app = launchApp(signedIn: true)
@@ -321,7 +333,7 @@ final class LibraryUITests: UITestCase {
         startOver.tap()
         XCTAssertTrue(app.staticTexts["elapsedTime"].appears(within: 10))
         XCTAssertEqual(app.staticTexts["elapsedTime"].label, "0:00")
-        app.buttons["Close player"].tap()
+        closeVideo(in: app)
 
         let actor = app.buttons["person-demo-person-1"]
         XCTAssertTrue(startOver.appears(within: 5))
@@ -422,7 +434,7 @@ final class LibraryUITests: UITestCase {
         XCTAssertTrue(app.staticTexts["Space Used"].exists || app.otherElements["downloads-space"].exists)
         row.tap()
         XCTAssertTrue(app.buttons["playPauseButton"].appears(within: 10))
-        app.buttons["Close player"].tap()
+        closeVideo(in: app)
 
         XCTAssertTrue(row.appears(within: 5))
         row.swipeLeft()

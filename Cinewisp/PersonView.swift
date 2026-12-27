@@ -65,7 +65,7 @@ struct PersonView: View {
             for group in Self.groups {
                 guard let pager = pagers[group] else { continue }
                 tasks.addTask {
-                    await pager.load(appState: appState) { startIndex, limit in
+                    await pager.load(appState: appState, cards: .poster) { startIndex, limit in
                         if let samples = AppState.samples {
                             return samples.titles(with: person, group: group, startIndex: startIndex, limit: limit)
                         }

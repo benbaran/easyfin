@@ -144,6 +144,27 @@ struct PlaybackTroubleTests {
         theater.close()
     }
 
+    @Test
+    func picturesForDraggingAreReadyOnceTheVideoIs() async throws {
+        // Pictures load one after another while the video plays, so it has to last long enough.
+        let theater = try await Theater(Situation("previews", .file) { _ in .none }, speed: 1, hasPreviews: true)
+        #expect(await theater.eventuallyWithinAMinute { theater.requestedPreviews == 4 })
+        await theater.controller.loadPreview(at: 7)
+        #expect(theater.controller.previewImage != nil)
+        #expect(theater.requestedPreviews == 4)
+        #expect(await theater.playsToTheEnd())
+        theater.close()
+    }
+
+    @Test
+    func picturesForDraggingWaitForTheVideo() async throws {
+        let theater = try await Theater(Situation("previews", .file) { _ in .silence }, hasPreviews: true)
+        #expect(await eventually { theater.controller.playbackContext.trickplay != nil })
+        try await Task.sleep(for: .seconds(2))
+        #expect(theater.requestedPreviews == 0)
+        theater.close()
+    }
+
     // MARK: Explains itself
 
     @Test(arguments: [
@@ -194,7 +215,10 @@ struct PlaybackTroubleTests {
         let theater = try await Theater(
             Situation("no answer", .converted) { $0.hasPrefix("/part") ? .silence : .none }, answersOtherQuestions: false
         )
-        #expect(await theater.eventuallyWithinAMinute { theater.controller.waiting.wait == .unreachable })
+        #expect(
+            await theater.eventuallyWithinAMinute { theater.controller.waiting.wait == .unreachable },
+            theater.situationNow
+        )
         theater.close()
     }
 
@@ -212,13 +236,49 @@ struct PlaybackTroubleTests {
         let theater = try await Theater(
             Situation("damage", .parts) { Self.isLate($0) ? .status(404) : .none }, canConvert: false
         )
-        #expect(await theater.eventuallyWithinAMinute { theater.controller.problem == .partMissing })
+        #expect(
+            await theater.eventuallyWithinAMinute { theater.controller.problem == .partMissing },
+            theater.situationNow
+        )
         theater.media.change { _ in .none }
         await theater.controller.skipAhead()
         // Never past the end, however short the rest is.
         #expect(theater.controller.playbackPlan?.startTimeTicks == 30_000_000)
         #expect(await theater.playsToTheEnd())
         theater.close()
+    }
+
+    @Test
+    func aVideoThatBreaksOffDoesNotMoveOnToTheNextInThePlaylist() async throws {
+        let theater = try await Theater(
+            Situation("playlist", .parts) { Self.isLate($0) ? .status(404) : .none }, canConvert: false, hasNextInPlaylist: true
+        )
+        #expect(
+            await theater.eventuallyWithinAMinute { theater.controller.problem == .partMissing },
+            theater.situationNow
+        )
+        #expect(theater.controller.item.id == "movie")
+        theater.close()
+    }
+
+    /// The system can end the app without a word, so the place is saved while the video plays.
+    @Test
+    func aDownloadsPlaceIsSavedBeforeTheVideoIsClosed() async throws {
+        let shelf = try await Shelf()
+        let controller = PlaybackController(
+            client: StubServer { _ in .init(failure: URLError(.notConnectedToInternet)) }.client(for: StubServer.session(user: "ana")),
+            item: shelf.item,
+            preferencesStore: PlaybackPreferencesStore(
+                defaults: UserDefaults(suiteName: "CinewispTests.\(UUID().uuidString)") ?? .standard
+            ),
+            localVideos: shelf,
+            presentableMessage: { UserFacingError.message(for: $0) }
+        )
+        await controller.prepare()
+        #expect(await eventually { controller.hasPlayed && controller.currentPlaybackSeconds >= 1 })
+        controller.togglePlayback()
+        #expect(await eventually { shelf.places.contains { $0 >= 1 } })
+        controller.stop()
     }
 
     @Test
@@ -266,6 +326,35 @@ struct PlaybackWaitMonitorTests {
     }
 }
 
+/// One downloaded video, and every place that was saved for it.
+@MainActor
+private final class Shelf: LocalVideos {
+    let item: JellyfinItem
+    private(set) var places: [Double] = []
+    private let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).mp4")
+
+    init() async throws {
+        let video = try await TestVideo.shared.value
+        try video.file.write(to: url)
+        item = Theater.movie("movie", seconds: video.seconds)
+    }
+
+    func video(for item: JellyfinItem) -> LocalVideo? {
+        LocalVideo(
+            url: url, mediaSourceID: "source", subtitles: [], context: PlaybackContext(chapters: [], segments: [], trickplay: nil)
+        )
+    }
+
+    func subtitles(for item: JellyfinItem, index: Int) async -> SubtitleCues? { nil }
+    func nextEpisode(after item: JellyfinItem) -> JellyfinItem? { nil }
+    func serverKnows(_ progress: OfflineProgress) {}
+
+    func stopped(itemID: String, at seconds: Double) -> OfflineProgress? {
+        places.append(seconds)
+        return nil
+    }
+}
+
 /// A library, a player, and someone who watches what the screen says.
 @MainActor
 private final class Theater {
@@ -289,11 +378,13 @@ private final class Theater {
     let audioEvents = NotificationCenter()
     private(set) var sawUnexplainedPause = false
     private let converter: VideoServer
+    private let library: StubServer
     private let screen = AVPlayerLayer()
     private var watcher: Task<Void, Never>?
     private var hasEnded = false
 
     var conversions: Int { converter.requestedPaths.count }
+    var requestedPreviews: Int { library.requestedPaths.count { $0.hasSuffix(".jpg") } }
 
     /// - Parameter canConvert: Whether converting the video avoids the trouble.
     init(
@@ -301,7 +392,10 @@ private final class Theater {
         canConvert: Bool = true,
         answersOtherQuestions: Bool = true,
         isOffline: Bool = false,
-        isWarmUp: Bool = false
+        speed: Float = 2,
+        hasPreviews: Bool = false,
+        isWarmUp: Bool = false,
+        hasNextInPlaylist: Bool = false
     ) async throws {
         if !isWarmUp {
             await Self.warmUp.value
@@ -314,10 +408,21 @@ private final class Theater {
         let original = media.address(situation.source == .file ? VideoServer.filePath : VideoServer.playlistPath)
         let sent = media.address(VideoServer.playlistPath)
         let conversion = canConvert ? converter.address(VideoServer.playlistPath) : original
+        let sheet = UIGraphicsImageRenderer(size: CGSize(width: 20, height: 10)).pngData { _ in }
         let library = StubServer { request in
             guard request.url?.path.hasSuffix("PlaybackInfo") == true else {
                 if !answersOtherQuestions, request.url?.path == "/Users/Me" {
                     return .init(failure: URLError(.cannotConnectToHost))
+                }
+                if hasPreviews, request.url?.path.hasSuffix(".jpg") == true {
+                    return .init(data: sheet)
+                }
+                if hasPreviews, request.url?.query()?.contains("Trickplay") == true {
+                    // Two moments in each of four sheets.
+                    return .init(json: """
+                    {"Trickplay":{"source":{"320":{"Width":10,"Height":10,"TileWidth":2,"TileHeight":1,\
+                    "ThumbnailCount":8,"Interval":1000}}}}
+                    """)
                 }
                 return .init(json: StubServer.items([]))
             }
@@ -332,18 +437,21 @@ private final class Theater {
             }]}
             """)
         }
+        self.library = library
         preferences = PlaybackPreferencesStore(
             defaults: UserDefaults(suiteName: "CinewispTests.\(UUID().uuidString)") ?? .standard
         )
+        let movie = Self.movie("movie", seconds: video.seconds)
+        // Nothing here depends on how fast the video goes, and everything waits for it.
+        preferences.update { $0.playbackSpeed = speed }
         controller = PlaybackController(
             client: library.client(for: StubServer.session(user: "ana")),
-            item: JellyfinItem(
-                id: "movie", name: "Movie", type: "Movie", overview: nil, productionYear: nil, seriesID: nil,
-                runTimeTicks: Int64(video.seconds) * 10_000_000, imageTags: nil, backdropImageTags: nil, userData: nil
-            ),
+            item: movie,
+            queue: hasNextInPlaylist ? [movie, Self.movie("next", seconds: video.seconds)] : [],
             preferencesStore: preferences,
             second: Self.second,
             isOffline: { isOffline },
+            deviceLanguages: [],
             audioEvents: audioEvents,
             presentableMessage: { UserFacingError.message(for: $0) }
         )
@@ -354,6 +462,13 @@ private final class Theater {
         showPicture()
         watch()
         await controller.prepare()
+    }
+
+    static func movie(_ id: String, seconds: Int) -> JellyfinItem {
+        JellyfinItem(
+            id: id, name: "Movie", type: "Movie", overview: nil, productionYear: nil, seriesID: nil,
+            runTimeTicks: Int64(seconds) * 10_000_000, imageTags: nil, backdropImageTags: nil, userData: nil
+        )
     }
 
     /// The system only plays a video in parts when there's somewhere to show it.
@@ -392,8 +507,18 @@ private final class Theater {
         }
     }
 
+    /// What to look at when a test fails on another computer.
+    var situationNow: Comment {
+        let length = controller.player?.currentItem?.duration.seconds ?? 0
+        return """
+        At \(controller.currentPlaybackSeconds) of \(length) seconds, playing: \(controller.isPlaying), \
+        buffering: \(controller.isBuffering), waiting: \(controller.waiting.wait.map(String.init(describing:)) ?? "no"), opening again: \(controller.isReconnecting), \
+        problem: \(controller.errorMessage ?? "none"), last requests: \(media.requestedPaths.suffix(8))
+        """
+    }
+
     func eventuallyWithinAMinute(_ condition: () -> Bool) async -> Bool {
-        for _ in 0..<6 where await eventually(condition) { return true }
+        for _ in 0..<2 where await eventually(condition) { return true }
         return false
     }
 

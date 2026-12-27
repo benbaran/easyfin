@@ -80,9 +80,14 @@ final class PlaybackController {
     private var retryMediaSourceID: String?
     private var hasSimulatedFailure = false
     /// The picture the server made of many moments, and which moment to show from it.
+    private static let secondsBeforePreviews = 15.0
+    private static let nearbySheets = 3
     private var previewSheet: (index: Int, picture: CGImage)?
     private var previewPosition: TrickplayTilePosition?
-    private var loadingSheetIndex: Int?
+    /// Sheets of small pictures that already arrived, by number.
+    private var previewSheets: [Int: Data] = [:]
+    private var requestedSheets: Set<Int> = []
+    private var loadingSheets: Set<Int> = []
     private var contextItemID: String?
     /// While the player moves, it still reports where it was.
     private var pendingSeeks = 0
@@ -112,6 +117,10 @@ final class PlaybackController {
     private let minute: Duration
     private let second: Duration
     private let subtitleCheckPause: Duration
+    /// What the device is set to, such as "pt-BR".
+    private let deviceLanguages: [String]
+    /// Asked once, because hardly anyone changes this while watching.
+    private var accountLanguages: AccountLanguages?
     /// Where the system announces phone calls and the like.
     private let audioEvents: NotificationCenter
     private(set) var client: JellyfinClient
@@ -132,6 +141,7 @@ final class PlaybackController {
         patience: Int = 45,
         isOffline: @escaping @MainActor () -> Bool = { NetworkConditions.shared.isOffline },
         subtitleCheckPause: Duration = .seconds(1),
+        deviceLanguages: [String] = Locale.preferredLanguages,
         audioEvents: NotificationCenter = .default,
         findClient: @escaping @MainActor () async -> JellyfinClient? = { nil },
         presentableMessage: @escaping @MainActor (Error) -> String?
@@ -145,6 +155,7 @@ final class PlaybackController {
         self.second = second
         waiting = PlaybackWaitMonitor(second: second, patience: patience, isOffline: isOffline)
         self.subtitleCheckPause = subtitleCheckPause
+        self.deviceLanguages = deviceLanguages
         self.audioEvents = audioEvents
         self.findClient = findClient
         self.queue = PlaybackQueue(items: queue.isEmpty ? [item] : queue, startingAt: item)
@@ -299,14 +310,27 @@ final class PlaybackController {
     /// also save it over the new one.
     private func latestPosition() async -> Int64? {
         guard !isMusic, localVideos?.video(for: item) == nil else { return nil }
-        let question = Task { [client, item] in try? await client.position(of: item.id) }
         // The place from the list is better than a long wait.
+        return await answerSoon { [client, item] in try await client.position(of: item.id) } ?? nil
+    }
+
+    private func answerSoon<Answer: Sendable>(_ ask: @escaping @Sendable () async throws -> Answer) async -> Answer? {
+        let question = Task { try? await ask() }
         let limit = Task { [second] in
             try await Task.sleep(for: second * 2)
             question.cancel()
         }
         defer { limit.cancel() }
         return await question.value
+    }
+
+    /// What to start with when nobody picked a language in the app.
+    private func expectedLanguages(besides chosen: PlaybackLanguages) async -> ExpectedLanguages? {
+        guard !isMusic, chosen.audio == nil else { return nil }
+        if accountLanguages == nil {
+            accountLanguages = await answerSoon { [client] in try await client.accountLanguages() }
+        }
+        return ExpectedLanguages(device: deviceLanguages, account: accountLanguages ?? AccountLanguages())
     }
 
     private func requestPlan(
@@ -330,6 +354,7 @@ final class PlaybackController {
                 selectedSubtitleIndex: subtitleStreamIndex ?? preferences.languages.subtitleIndex(in: local.subtitles)
             )
         }
+        async let expected = expectedLanguages(besides: preferences.languages)
         let latestPosition = startTimeTicks == nil ? await latestPosition() : nil
         return try await client.playbackPlan(
             for: item,
@@ -339,6 +364,7 @@ final class PlaybackController {
             mediaSourceID: mediaSourceID,
             preferredCopyID: copyStore.copyID(for: item.id, userID: client.session.userID),
             languages: isMusic ? PlaybackLanguages() : preferences.languages,
+            expectedLanguages: await expected,
             maxBitrate: maxBitrate,
             usesServerSubtitlePlaylists: usesServerSubtitlePlaylists,
             convertsVideo: convertsVideo
@@ -483,7 +509,13 @@ final class PlaybackController {
 
     private var secondsReady: Double {
         // A paused video isn't held back by the system.
-        guard let player, isBuffering, let ranges = player.currentItem?.loadedTimeRanges else { return 0 }
+        guard let player, isBuffering else { return 0 }
+        return secondsAhead(in: player)
+    }
+
+    /// How much of the video already arrived, from this moment on.
+    private func secondsAhead(in player: AVPlayer) -> Double {
+        guard let ranges = player.currentItem?.loadedTimeRanges else { return 0 }
         let now = player.currentTime()
         return ranges.map(\.timeRangeValue).first { $0.containsTime(now) }.map { ($0.end - now).seconds } ?? 0
     }
@@ -492,6 +524,12 @@ final class PlaybackController {
     private static func isRefusal(_ event: AVPlayerItemErrorLogEvent) -> Bool {
         // Not allowed, not found, and a mistake in the library.
         event.errorDomain == "CoreMediaErrorDomain" && [-12_660, -12_938, -16_847].contains(event.errorStatusCode)
+    }
+
+    /// Whether the library says that the next part of the video doesn't exist, instead of having trouble making it.
+    private var isPartNotFound: Bool {
+        guard let event = player?.currentItem?.errorLog()?.events.last(where: Self.isRefusal) else { return false }
+        return event.errorStatusCode == -12_938
     }
 
     /// What to tell the viewer about the current wait.
@@ -552,8 +590,12 @@ final class PlaybackController {
         // Nobody misses anything once the video is over.
         guard finishedItemID != item.id else { return }
         Diagnostics.record("Playback", in: .playback, error: error)
-        let problem = error as? PlaybackProblem
+        var problem = error as? PlaybackProblem
             ?? error.flatMap { PlaybackProblem(systemError: $0, isConverted: isConverted) }
+        // The system may call the same gap an early end or a failure. Either way, skipping ahead helps.
+        if problem == .conversionFailed, hasPlayed, isPartNotFound {
+            problem = .partMissing
+        }
         // Converting the same thing again rarely helps, but a lost connection may take more than one try.
         let limit = problem != nil && isConverted ? 1 : 2
         guard AppState.samples == nil, !isLocal, reconnections < limit else {
@@ -689,7 +731,11 @@ final class PlaybackController {
             contextItemID = itemID
             playbackContext = PlaybackContext(chapters: [], segments: [], trickplay: nil)
             previewSheet = nil
+            previewPosition = nil
             previewImage = nil
+            previewSheets = [:]
+            requestedSheets = []
+            loadingSheets = []
         }
         if let samples = AppState.samples {
             playbackContext = samples.playbackContext
@@ -778,7 +824,6 @@ final class PlaybackController {
 
     func loadPreview(at seconds: Double) async {
         guard let trickplay = playbackContext.trickplay,
-              let plan = playbackPlan,
               let position = trickplay.tilePosition(for: seconds) else {
             previewImage = nil
             return
@@ -789,24 +834,46 @@ final class PlaybackController {
             return
         }
         previewImage = nil
+        await loadPreviewSheet(position.tileIndex, of: trickplay)
+    }
+
+    /// Loads the small pictures around this moment, once the video itself has plenty ready.
+    private func preparePreviews(for player: AVPlayer) {
+        guard let trickplay = playbackContext.trickplay, loadingSheets.isEmpty,
+              !NetworkConditions.shared.isDataLimited,
+              // Near the end, there's less left to wait for.
+              secondsAhead(in: player) >= min(Self.secondsBeforePreviews, duration - currentPlaybackSeconds - 1),
+              let current = trickplay.tilePosition(for: currentPlaybackSeconds)?.tileIndex else { return }
+        let nearby = max(current - Self.nearbySheets, 0)...current + Self.nearbySheets
+        previewSheets = previewSheets.filter { nearby.contains($0.key) }
+        requestedSheets.formIntersection(nearby)
+        let next = nearby.filter { $0 < trickplay.tileCount && previewSheets[$0] == nil && !requestedSheets.contains($0) }
+            .min { abs($0 - current) < abs($1 - current) }
+        guard let next else { return }
+        // A sheet that's missing isn't asked for again until someone wants it.
+        requestedSheets.insert(next)
+        Task { await loadPreviewSheet(next, of: trickplay) }
+    }
+
+    private func loadPreviewSheet(_ index: Int, of trickplay: TrickplaySpec) async {
         // Dragging asks many times a second, but each sheet is needed only once.
-        guard loadingSheetIndex != position.tileIndex else { return }
-        loadingSheetIndex = position.tileIndex
-        let data = try? await client.trickplayTile(
-            itemID: plan.itemID,
-            tileIndex: position.tileIndex,
-            width: trickplay.width,
-            mediaSourceID: plan.mediaSourceID
-        )
-        if loadingSheetIndex == position.tileIndex {
-            loadingSheetIndex = nil
+        if previewSheets[index] == nil {
+            guard let plan = playbackPlan, loadingSheets.insert(index).inserted else { return }
+            let data = try? await client.trickplayTile(
+                itemID: plan.itemID,
+                tileIndex: index,
+                width: trickplay.width,
+                mediaSourceID: plan.mediaSourceID
+            )
+            // Another episode may have started.
+            guard plan.itemID == item.id else { return }
+            loadingSheets.remove(index)
+            previewSheets[index] = data
         }
-        // The viewer may have moved on to another part, or another episode.
-        guard plan.itemID == item.id, previewPosition?.tileIndex == position.tileIndex,
-              let picture = data.flatMap(UIImage.init(data:))?.cgImage else {
-            return
-        }
-        previewSheet = (position.tileIndex, picture)
+        // The viewer may have moved on to another part, or not be looking for one.
+        guard previewPosition?.tileIndex == index, previewSheet?.index != index,
+              let picture = previewSheets[index].flatMap(UIImage.init(data:))?.cgImage else { return }
+        previewSheet = (index, picture)
         showPreview(from: trickplay)
     }
 
@@ -976,10 +1043,13 @@ final class PlaybackController {
         guard let plan = playbackPlan, let player else { return }
         unattendedEpisodes = 0
         let currentTicks = Int64(viewerPosition(in: player) * 10_000_000)
+        let generation = preparationGeneration.current
         if AppState.samples == nil {
             await startReport?.value
             try? await client.reportPlaybackStopped(plan, positionTicks: currentTicks)
         }
+        // The viewer may have closed the video, or moved on to another one, before the server answered.
+        guard preparationGeneration.isCurrent(generation) else { return }
         selectedAudioIndex = audioIndex
         selectedSubtitleIndex = subtitleIndex
         playbackPlan = nil
@@ -996,9 +1066,9 @@ final class PlaybackController {
         progressObserver = player.addPeriodicTimeObserver(
             forInterval: CMTime(seconds: 10, preferredTimescale: 1),
             queue: .main
-        ) { [weak self] time in
+        ) { [weak self, weak player] time in
             Task { @MainActor in
-                guard let self, player === self.player else { return }
+                guard let self, let player, player === self.player else { return }
                 self.remoteControls.update(player: player)
                 self.reportProgress(of: player, at: time.seconds, plan: plan)
             }
@@ -1006,8 +1076,9 @@ final class PlaybackController {
         positionObserver = player.addPeriodicTimeObserver(
             forInterval: CMTime(seconds: 1, preferredTimescale: 1),
             queue: .main
-        ) { [weak self] time in
+        ) { [weak self, weak player] time in
             Task { @MainActor in
+                guard let player else { return }
                 await self?.updatePosition(seconds: time.seconds, player: player)
             }
         }
@@ -1017,10 +1088,26 @@ final class PlaybackController {
         // While moving, the player still says where it was.
         guard pendingSeeks == 0 else { return }
         let isPaused = player.timeControlStatus == .paused
-        Task { [client, startReport] in
+        let progress = saveLocalPlace(at: seconds)
+        Task { [client, startReport, weak localVideos] in
             await startReport?.value
-            try? await client.reportPlaybackProgress(plan, positionTicks: Int64(seconds * 10_000_000), isPaused: isPaused)
+            do {
+                try await client.reportPlaybackProgress(plan, positionTicks: Int64(seconds * 10_000_000), isPaused: isPaused)
+                // The server only marks a video as watched once it stops.
+                if let progress, !progress.isPlayed {
+                    localVideos?.serverKnows(progress)
+                }
+            } catch {
+                // A download's place is sent later. Another video reports again in a moment.
+            }
         }
+    }
+
+    /// The system can end the app at any time, and nobody but this device may know where a download was.
+    @discardableResult
+    private func saveLocalPlace(at seconds: Double) -> OfflineProgress? {
+        guard isLocal, hasPlayed, let playbackPlan else { return nil }
+        return localVideos?.stopped(itemID: playbackPlan.itemID, at: seconds)
     }
 
     private func updatePosition(seconds: Double, player: AVPlayer) async {
@@ -1035,6 +1122,10 @@ final class PlaybackController {
                 reconnections = 0
             }
             checkPicture(of: player)
+#if os(iOS)
+            // Apple TV's player finds its own.
+            preparePreviews(for: player)
+#endif
             // The viewer went back with the system's controls.
             finishedItemID = nil
             lastItemBeforeSleepID = nil
@@ -1043,7 +1134,7 @@ final class PlaybackController {
         if !isMusic, sleepTimer != .endOfItem, lastItemBeforeSleepID == nil,
            let duration = player.currentItem?.duration.seconds,
            duration.isFinite,
-           seconds >= max(0, duration - 0.25) {
+           seconds >= max(0, duration - 0.25), !endedTooEarly {
             await advancePlaylistIfNeeded()
         }
     }
@@ -1145,9 +1236,9 @@ final class PlaybackController {
                 forName: .AVPlayerItemDidPlayToEndTime,
                 object: player.currentItem,
                 queue: .main
-            ) { [weak self] _ in
+            ) { [weak self, weak player] _ in
                 Task { @MainActor in
-                    guard let self, self.player === player else { return }
+                    guard let self, let player, self.player === player else { return }
                     await self.playbackEnded()
                 }
             },
@@ -1156,10 +1247,10 @@ final class PlaybackController {
                 forName: .AVPlayerItemFailedToPlayToEndTime,
                 object: player.currentItem,
                 queue: .main
-            ) { [weak self] notification in
+            ) { [weak self, weak player] notification in
                 let error = notification.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error
                 Task { @MainActor in
-                    guard let self, self.player === player else { return }
+                    guard let self, let player, self.player === player else { return }
                     self.handlePlaybackFailure(error)
                 }
             }
@@ -1177,6 +1268,9 @@ final class PlaybackController {
                    self.finishedItemID == nil, !self.isNearEnd {
                     // Someone paused with the system's own controls. A video that fails stops by itself.
                     self.unattendedEpisodes = 0
+                    if self.pendingSeeks == 0 {
+                        self.saveLocalPlace(at: observed.currentTime().seconds)
+                    }
                 }
                 self.isBuffering = observed.timeControlStatus == .waitingToPlayAtSpecifiedRate
                 self.keepSubtitlesOn()

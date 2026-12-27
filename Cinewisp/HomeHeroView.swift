@@ -52,7 +52,7 @@ struct HomeHeroView: View {
             Color.clear
                 .heroHeight(horizontalSizeClass == .regular ? 1.4 : 1.25)
                 .overlay {
-                    AuthenticatedArtworkImage(client: appState.client, item: item, type: "Backdrop", maxWidth: 1_600)
+                    AuthenticatedArtworkImage(client: appState.client, item: item, type: "Backdrop", maxWidth: Style.scenePictureWidth)
                 }
                 .background(Style.artworkBackground)
                 .overlay { PictureShade() }

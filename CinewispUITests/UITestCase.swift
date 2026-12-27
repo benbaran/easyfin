@@ -2,6 +2,27 @@ import XCTest
 
 /// Shared helpers for the iPhone and iPad UI tests.
 class UITestCase: XCTestCase {
+    override func tearDown() async throws {
+        // A test that fails halfway must not leave the device on its side for the next one.
+        await MainActor.run {
+            if XCUIDevice.shared.orientation != .portrait {
+                XCUIDevice.shared.orientation = .portrait
+            }
+        }
+        try await super.tearDown()
+    }
+
+    /// Turns the device on its side, and waits until the app has turned too.
+    @MainActor
+    func turnOnItsSide(_ app: XCUIApplication) {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let turned = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in app.windows.firstMatch.frame.width > app.windows.firstMatch.frame.height },
+            object: nil
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [turned], timeout: 10), .completed)
+    }
+
     @MainActor
     func signInWithQuickConnect(_ app: XCUIApplication) {
         let server = app.buttons["confirmDiscoveredServerButton"]
@@ -62,12 +83,23 @@ class UITestCase: XCTestCase {
         waitUntilStill(element)
     }
 
+    /// A video's controls leave by themselves after a few seconds. A tap on the picture brings them back.
+    @MainActor
+    func closeVideo(in app: XCUIApplication) {
+        let close = app.buttons["Close player"]
+        if !close.exists {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
+            XCTAssertTrue(close.appears(within: 5))
+        }
+        close.tap()
+    }
+
     @MainActor
     func waitUntilStill(_ element: XCUIElement) {
         var frame = CGRect.null
-        for _ in 0..<10 where element.frame != frame {
+        for _ in 0..<20 where element.frame != frame {
             frame = element.frame
-            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.3))
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.15))
         }
     }
 

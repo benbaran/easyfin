@@ -108,6 +108,24 @@ enum Style {
     static func cardWidth(_ width: CGFloat, isLargeText: Bool) -> CGFloat {
         isLargeText ? width * 1.5 : width
     }
+
+    /// Wide enough to stay sharp, and the same everywhere, so a picture that's already saved can be used again.
+    static let posterPictureWidth = 600
+    static let logoPictureWidth = 800
+#if os(tvOS)
+    static let scenePictureWidth = 1_920
+#else
+    static let scenePictureWidth = 1_600
+#endif
+
+    @MainActor
+    static func pictureWidth(for cardWidth: CGFloat) -> Int {
+#if os(iOS)
+        Int(cardWidth * (UIDevice.current.userInterfaceIdiom == .pad ? roomyCardScale : 1) * 3)
+#else
+        Int(cardWidth * 3)
+#endif
+    }
 }
 
 /// The heading above a row or a group.
@@ -325,6 +343,8 @@ struct MediaCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Style.captionSpacing) {
             artwork
+                // However many lines very large words need, the picture keeps its size.
+                .layoutPriority(1)
             ZStack(alignment: .topLeading) {
                 if isInRow {
                     // A long name in a row would otherwise shrink its own picture to make room.
@@ -367,9 +387,9 @@ struct MediaCard: View {
             .overlay {
                 AuthenticatedArtworkImage(
                     client: client,
-                    item: shape == .recent ? item.posterSource : item,
-                    type: shape == .wide || shape == .episode ? "Wide" : "Primary",
-                    maxWidth: isWide ? Int(cardWidth * 3) : 600,
+                    item: shape.pictured(item),
+                    type: shape.pictureType,
+                    maxWidth: shape.pictureWidth,
                     contentMode: isWide ? .fill : .fit(pictureShape)
                 )
             }
@@ -440,7 +460,7 @@ struct MediaCard: View {
         item.type == "MusicArtist" ? AnyShape(Circle()) : AnyShape(RoundedRectangle(cornerRadius: Style.cornerRadius))
     }
 
-    private var isWide: Bool { shape == .wide || shape == .library || shape == .episode }
+    private var isWide: Bool { shape.isWide }
 
     private var cardWidth: CGFloat {
         let widths: [Shape: CGFloat] = [.wide: Style.wideCardWidth, .episode: Style.wideCardWidth, .library: Style.libraryWidth]

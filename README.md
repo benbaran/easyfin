@@ -50,7 +50,7 @@ The app, Xcode project, targets, schemes, and `CinewispCore` module use Cinewisp
 
 Open [Cinewisp.xcodeproj](Cinewisp.xcodeproj) in Xcode, select either `Cinewisp` or `CinewispTV`, choose a simulator or device, and run.
 
-The connection screen searches for a server each time it opens and remembers servers it finds, even before sign-in. A temporarily unavailable server stays saved for another try but is not automatically selected. You can enter details instead while the search continues. Manual entry accepts a hostname, IP address with port, or full URL. Scheme-less addresses use HTTP so local Jellyfin servers work without extra configuration. HTTPS is recommended when connecting over the internet.
+The connection screen searches for a server each time it opens and remembers servers it finds, even before sign-in. A temporarily unavailable server stays saved for another try but is not automatically selected. You can enter details instead while the search continues. Manual entry accepts a hostname, IP address with port, or full URL. Without `http://` or `https://`, a domain name is tried securely first, and a local name or IP address with HTTP. Apple allows HTTP only for IP addresses, `.local` names, and names without a dot, so a domain name needs HTTPS.
 
 ## Verify
 
@@ -84,7 +84,7 @@ The validation gate checks patch whitespace, runs SwiftLint, enforces at least 8
 
 Each GitHub UI job shows separate build, simulator preparation, test, and privacy-check steps, with phase durations and results in the job summary. `build-for-testing` and `test-without-building` share the same build directory within that job; tests do not rebuild the app. Xcode also reports build timings. Building has a ten-minute limit, preparation five minutes, and testing twenty minutes, within a forty-minute job limit. A timeout fails the required check; it does not retry or skip tests. When any UI-job phase fails, CI uploads its Xcode result bundle as a seven-day workflow artifact if one was produced. A timeout or early failure may leave no usable bundle. The tests use demo fixtures; do not put real credentials or private server details in them.
 
-The iPhone groups are listed in `Scripts/run-ui-tests.sh` and balanced using test durations from [validation run 51736149602](https://github.com/benbaran/easyfin/actions/runs/51736149602), at about 190, 180, and 210 seconds of tests. Building, simulator startup, and Xcode launch and teardown add several minutes to each job, and runner speed varies, so check whole job times when rebalancing. GitHub runs at most five of these macOS jobs at once, so another group may only add waiting.
+The iPhone groups are listed in `Scripts/run-ui-tests.sh` and balanced using durations from [validation run 52038781768](https://github.com/benbaran/easyfin/actions/runs/52038781768), at about nine to ten minutes for each test step. Building, simulator startup, and Xcode launch and teardown add several minutes to each job, and runner speed varies, so check whole job times when rebalancing. GitHub runs at most five of these macOS jobs at once, so another group may only add waiting.
 
 GitHub's UI jobs build before starting a simulator. With the simulator started first, Xcode sat idle for up to 224 seconds before building on the Xcode 27 runners. Tests still wait for the simulator to finish booting, and a boot failure fails validation.
 
@@ -131,7 +131,7 @@ Open Dependabot pull requests are automatically configured for squash auto-merge
 
 ## App Store preparation
 
-The iOS app, Apple TV app, widget, and Top Shelf extension include privacy manifests for their required-reason API use. `CA92.1` covers app-only UserDefaults settings, saved servers, filters, and device identification. They also declare `1C8F.1`, because each app shares what to watch next with its extension through an App Group. The iOS app declares `E174.1`, because it checks for free space before a download. `make validate` verifies that the built bundles contain the expected manifests, and that every required-reason API in the source is declared.
+The iOS app, Apple TV app, widget, and Top Shelf extension include privacy manifests for their required-reason API use. `CA92.1` covers app-only UserDefaults settings, saved servers, filters, and device identification. They also declare `1C8F.1`, because each app shares what to watch next with its extension through an App Group. The iOS app declares `E174.1`, because it checks for free space before a download, and all four `C617.1`, because the shared picture cache removes its oldest files first. `make validate` verifies that the built bundles contain the expected manifests, and that every required-reason API in the source is declared.
 
 These API declarations do not complete App Store privacy disclosures. Before submission, review data sent to the user's media server and complete App Store Connect's privacy questions. Distribution signing, physical-device testing, store assets, and working App Review access are still required. See [Apple's privacy manifest guidance](https://developer.apple.com/documentation/bundleresources/privacy-manifest-files).
 
@@ -140,6 +140,19 @@ These API declarations do not complete App Store privacy disclosures. Before sub
 The version is set once, as `MARKETING_VERSION` in the project's build settings, and shared by both apps and their extensions. Local builds use build number 1. Builds for TestFlight use `Scripts/build-number.sh`, which counts the changes on `main`, so numbers only grow and can be traced to a commit.
 
 After a build is uploaded, `Scripts/publish-release.sh VERSION BUILD` tags its commit (for example, `v1.0-120`) and publishes a GitHub prerelease listing the pull requests since the previous one. Dependency updates are left out of the notes.
+
+### Free trial and purchase
+
+The app is free to download. The first time someone plays something, it offers a 30-day trial, and afterwards a single purchase. Both are in-app purchases on the shared App Store Connect record, so they work on iPhone, iPad, and Apple TV:
+
+| Reference name | Product ID | Type | Price | Family Sharing |
+| --- | --- | --- | --- | --- |
+| 30-day Trial | `io.github.benbaran.easyfin.trial` | Non-Consumable | Free | Off |
+| Full App | `io.github.benbaran.easyfin.full` | Non-Consumable | $1.99 | On |
+
+Apple asks for this setup, including the name of the trial, in [App Review Guideline 3.1.1](https://developer.apple.com/app-store/review/guidelines/#in-app-purchase). The app shows the price from the App Store. While either product is missing, or the App Store can't be reached, the trial isn't offered and everything plays.
+
+Demo Mode shows the last days of a trial without an Apple Account. To preview the other offers, start a debug build with `-ui-testing -ui-testing-signed-in` and `-ui-testing-trial-new` or `-ui-testing-trial-ended`. Real purchases can only be checked with a Sandbox Apple Account or a TestFlight build, where they cost nothing.
 
 ### TestFlight uploads
 
@@ -162,7 +175,7 @@ Then delete the exported `.p12` file. Never put these files in the repository. T
 
 ### Signing and icons
 
-The Cinewisp App Store Connect record includes iOS and tvOS under `io.github.benbaran.easyfin`. Both app targets use that identifier for one listing; the embedded Top Shelf extension uses `io.github.benbaran.easyfin.topshelf`, and the widget `io.github.benbaran.easyfin.widget`. Apple requires the extension identifier to add exactly one component to its parent; the former `.tv.topshelf` suffix cannot install under the shared app identifier. The corrected extension is registered and its existing App Group association has been verified. A usable Apple Distribution identity and local App Store exports for both platforms have been verified, including the signed Apple TV app and Top Shelf App Group entitlements and their provisioning profiles. Upload, App Store Connect validation, and physical-device testing remain unverified.
+The Cinewisp App Store Connect record includes iOS and tvOS under `io.github.benbaran.easyfin`. Both app targets use that identifier for one listing; the embedded Top Shelf extension uses `io.github.benbaran.easyfin.topshelf`, and the widget `io.github.benbaran.easyfin.widget`. Apple requires the extension identifier to add exactly one component to its parent; the former `.tv.topshelf` suffix cannot install under the shared app identifier. The corrected extension is registered and its existing App Group association has been verified. A usable Apple Distribution identity and local App Store exports for both platforms have been verified, including the signed Apple TV app and Top Shelf App Group entitlements and their provisioning profiles. App Store Connect accepts uploads of both apps. Testing on a physical iPad and Apple TV remains.
 
 All four shipping targets use automatic signing with the same configured team. The apps, the widget, and the Top Shelf extension share `group.io.github.benbaran.easyfin`, matching the shared snapshot storage. The asset catalog includes an opaque 1024×1024 iPhone/iPad store icon, the existing 400×240 Apple TV home icon with 1x/2x layers, a 1280×768 Apple TV store icon, and 1920×720 and 2320×720 Top Shelf pictures using the same artwork. Apple TV shows a Top Shelf picture when there is nothing to continue watching. App Store Connect rejects the Apple TV app without the wide picture, or if the Top Shelf extension doesn't require `arm64`, so the release check covers both.
 
@@ -204,4 +217,4 @@ The static support and privacy website lives in `docs/`. Publish it with GitHub 
 
 ## Scope
 
-This release negotiates direct play, direct stream, remux, and HLS transcoding with Jellyfin. Music browsing includes artists, albums, songs, and a simple playback queue, verified with Jellyfin 10.11.6 on iOS and tvOS simulators. Sign-in and server requests use the standard Jellyfin `Authorization` header, verified against Jellyfin 10.11.6 and 12.4.0. Offline downloads and Live TV are not yet implemented.
+This release negotiates direct play, direct stream, remux, and HLS transcoding with Jellyfin. Music browsing includes artists, albums, songs, and a simple playback queue, verified with Jellyfin 10.11.6 on iOS and tvOS simulators. Sign-in and server requests use the standard Jellyfin `Authorization` header, verified against Jellyfin 10.11.6 and 12.4.0. Videos can be downloaded on iPhone and iPad. Live TV isn't implemented, so those libraries aren't shown.

@@ -548,6 +548,33 @@ final class NavigationUITests: XCTestCase {
     }
 
     @MainActor
+    func testTheTrialStartsWithTheFirstVideo() {
+        let app = launchSignedInApp(extraArguments: ["-ui-testing-trial-new"])
+        let movie = app.buttons["continue-watching-demo-movie"]
+        XCTAssertTrue(movie.appears(within: 10))
+        focusHomeTab(in: app)
+        XCUIRemote.shared.press(.down)
+        assertFocused(movie)
+        XCUIRemote.shared.press(.select)
+        let start = app.buttons["startTrialButton"]
+        XCTAssertTrue(start.appears(within: 5))
+        assertFocused(start)
+        let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        screenshot.name = "offer-new"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+
+        // The Back button closes the offer, and nothing plays.
+        XCUIRemote.shared.press(.menu)
+        assertFocused(movie)
+        XCUIRemote.shared.press(.select)
+        assertFocused(start)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(start.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(movie.isHittable)
+    }
+
+    @MainActor
     func testRecentSearchesComeBeforeTheClearButton() throws {
         let searches = ["http://jellyfin.test:8096|ui-test-user": ["The Great Adventure", "comedy"]]
         let saved = try JSONEncoder().encode(searches).map { String(format: "%02x", $0) }.joined()

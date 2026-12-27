@@ -30,6 +30,7 @@ final class HomeModel {
 
     private let account: AccountModel
     private let playlists: PlaylistsModel
+    private let pictures: PicturePreparer
     private var loadGeneration = RequestGeneration()
     private let topShelfStore: TopShelfStore
 
@@ -46,9 +47,15 @@ final class HomeModel {
         }
     }
 
-    init(account: AccountModel, playlists: PlaylistsModel, topShelfStore: TopShelfStore = TopShelfStore()) {
+    init(
+        account: AccountModel,
+        playlists: PlaylistsModel,
+        pictures: PicturePreparer,
+        topShelfStore: TopShelfStore = TopShelfStore()
+    ) {
         self.account = account
         self.playlists = playlists
+        self.pictures = pictures
         self.topShelfStore = topShelfStore
     }
 
@@ -72,6 +79,24 @@ final class HomeModel {
             SystemSearch.offer(titles)
         }
         await updateTopShelf(generation)
+        if loadGeneration.isCurrent(generation) {
+            preparePictures()
+        }
+    }
+
+    /// Everything someone can reach from Home, starting with what's closest.
+    private func preparePictures() {
+        pictures.prepare(recentlyAdded.flatMap(\.items), as: .recent)
+        pictures.prepare(resumeItems + nextUpItems + recommendedItems, as: .wide)
+        pictures.prepare(libraries, as: .library)
+        pictures.preparePages(of: titles)
+        pictures.prepareLibraries(libraries.filter { $0.collectionType != "music" })
+    }
+
+    /// Loads whatever is missing. It finishes even when the screen that asked is gone, because other screens wait for it.
+    func loadIfNeeded() async {
+        guard !isLoading, libraries.isEmpty || resumeItems.isEmpty || nextUpItems.isEmpty || recentlyAdded.isEmpty else { return }
+        await Task { await load() }.value
     }
 
     private func loadRows(_ generation: UInt64) async {

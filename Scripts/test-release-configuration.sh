@@ -81,6 +81,11 @@ ruby -rjson -e '
 ' "$fixture/Cinewisp/Assets.xcassets/TVAppIcon.brandassets/Contents.json"
 expect_failure "Missing 1280x768 Apple TV icon stack."
 
+prepare_case flat-icon
+stack="$fixture/Cinewisp/Assets.xcassets/TVAppIcon.brandassets/App Icon.imagestack"
+cp "$stack/Back.imagestacklayer/Content.imageset/"*.png "$stack/Middle.imagestacklayer/Content.imageset/"
+expect_failure "Apple TV icon layers must differ"
+
 prepare_case missing-top-shelf-image
 ruby -rjson -e '
   path = ARGV.fetch(0)

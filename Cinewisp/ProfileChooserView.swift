@@ -17,7 +17,7 @@ struct ProfileChooserView: View {
                     .font(.largeTitle.bold())
                     .multilineTextAlignment(.center)
                     .accessibilityAddTraits(.isHeader)
-                if let errorMessage {
+                if let errorMessage = errorMessage ?? appState.account.errorMessage {
                     MessageLabel(message: errorMessage)
                 }
                 LazyVGrid(columns: columns, spacing: Style.sectionSpacing) {

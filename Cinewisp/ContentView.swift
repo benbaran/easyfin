@@ -71,6 +71,10 @@ struct ContentView: View {
     }
 #endif
 
+    private var profileID: String? {
+        appState.account.session.map { SavedProfile.identifier(for: $0) }
+    }
+
     private var appTabs: some View {
         TabView(selection: $selectedTab) {
                 HomeView()
@@ -100,6 +104,11 @@ struct ContentView: View {
                     .tag(MainTab.profile)
 #endif
         }
+        // Pages and search results belong to the person who opened them.
+        .id(profileID)
+        .onChange(of: profileID) {
+            selectedTab = .home
+        }
         .onChange(of: appState.titleToShow) { _, title in
             if title != nil {
                 selectedTab = .home
@@ -118,10 +127,12 @@ struct ContentView: View {
         }
 #endif
         .fullScreenCover(isPresented: Binding(
-            get: { appState.isPlayerPresented },
-            set: { if !$0 { appState.closePlayer() } }
+            get: { appState.isPlayerPresented || appState.isOfferPresented },
+            set: { if !$0 { appState.closeCover() } }
         )) {
-            if let playback = appState.playback {
+            if appState.isOfferPresented {
+                OfferView()
+            } else if let playback = appState.playback {
                 PlayerView(controller: playback)
             }
         }

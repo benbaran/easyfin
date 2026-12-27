@@ -63,6 +63,8 @@ extension JellyfinClientTests {
             case "works.example": response(to: request, json: #"{"Id":"server","ServerName":"Home","Version":"12.4.0"}"#)
             case "new.example": response(to: request, json: #"{"StartupWizardCompleted":false}"#)
             case "open.example": throw URLError(.appTransportSecurityRequiresSecureConnection)
+            case "expired.example": throw URLError(.serverCertificateHasBadDate)
+            case "homemade.example": throw URLError(.serverCertificateUntrusted)
             default: throw URLError(.cannotConnectToHost)
             }
         }
@@ -74,6 +76,10 @@ extension JellyfinClientTests {
         #expect(try await identify("off.example", "works.example").host() == "works.example")
         await #expect(throws: JellyfinClientError.startupWizardIncomplete) { try await identify("off.example", "new.example", "open.example") }
         await #expect(throws: JellyfinClientError.insecureAddress) { try await identify("off.example", "open.example", "off.example") }
+        for host in ["expired.example", "homemade.example"] {
+            await #expect(throws: JellyfinClientError.untrustedCertificate) { try await identify("open.example", "off.example", host) }
+        }
+        #expect(UserFacingError.message(for: JellyfinClientError.untrustedCertificate).contains("certificate"))
         await #expect(throws: JellyfinClientError.invalidServerURL) { try await identify() }
 
         let address = try #require(URL(string: "https://works.example"))

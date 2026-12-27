@@ -81,9 +81,10 @@ public struct ServerLocator: Sendable {
     private static func mostHelpful(_ problems: [JellyfinClientError]) -> JellyfinClientError {
         let specific = problems.first {
             if case .transport = $0 { return false }
-            return $0 != .insecureAddress
+            return $0 != .insecureAddress && $0 != .untrustedCertificate
         }
-        return specific ?? problems.first { $0 == .insecureAddress } ?? problems.last ?? .invalidServerURL
+        // A server that answered without a trusted certificate says more than an address that can't be used at all.
+        return specific ?? problems.first { $0 == .untrustedCertificate } ?? problems.first { $0 == .insecureAddress } ?? problems.last ?? .invalidServerURL
     }
 
     public func identify(_ address: URL) async throws -> DiscoveredServer {

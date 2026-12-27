@@ -36,6 +36,7 @@ public extension JellyfinClient {
         for item: JellyfinItem,
         preferredCopyID: String? = nil,
         languages: PlaybackLanguages = PlaybackLanguages(),
+        expectedLanguages: ExpectedLanguages? = nil,
         maxBitrate: Int
     ) async throws -> DownloadPlan {
         var body = PlaybackInfoRequest(
@@ -52,7 +53,7 @@ public extension JellyfinClient {
             .source(for: item.id, preferredID: preferredCopyID) else {
             throw JellyfinClientError.noCompatiblePlayback
         }
-        if source.supportsDirectPlay != true, let audioIndex = source.audioIndex(for: languages) {
+        if source.supportsDirectPlay != true, let audioIndex = source.audioIndex(for: languages, orElse: expectedLanguages) {
             body.mediaSourceID = source.id
             body.audioStreamIndex = audioIndex
             source = try await playbackInfo(for: item.id, body: body).mediaSources.first ?? source

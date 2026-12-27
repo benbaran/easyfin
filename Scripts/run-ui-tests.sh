@@ -43,12 +43,12 @@ run_ios() {
     # Recorded durations balance these groups. Everything not listed, including new tests, runs in ios-rest.
     local -a group_1=(
         CinewispTests/PlaybackTroubleTests
-        CinewispUITests/ConnectionUITests
-        CinewispUITests/ProfileUITests/testCancellingProfileSetupKeepsCurrentProfileDuringQuickConnect
+        CinewispUITests/ProfileUITests
+        CinewispUITests/ConnectionUITests/testAPasswordIsAskedForWhenItIsNeeded
+        CinewispUITests/ConnectionUITests/testManualAddressLoginCompletes
     )
     local -a group_2=(
         CinewispUITests/LibraryUITests
-        CinewispUITests/ProfileUITests/testCancellingProfileSetupStopsPendingPasswordSignIn
     )
     local -a selections=()
     local -a result_args=()

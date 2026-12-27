@@ -116,6 +116,7 @@ use standard controls and symbols, one prominent primary action, consistent acti
 - [x] Tap twice beside the picture to skip on iPhone and iPad
 - [x] Trailers and extras from the library on the title page
 - [x] Home Screen widget with Continue Watching (iPhone and iPad)
+- [x] Try everything free for 30 days, then buy the app once
 
 ## Offline and resilience
 
@@ -154,7 +155,7 @@ the items that need confirmation first.
 - [x] Make player and app-state logic easier to test
 - [x] Search as you type, with suggestions and recent searches before typing
 - [x] Play the next episode automatically, with an off switch
-- [x] Remember language choices
+- [x] Remember language choices, and start in the device's language and regional version
 - [x] Simple video quality choices
 - [x] Album artwork in music
 - [x] A music mini player on iPhone and iPad
