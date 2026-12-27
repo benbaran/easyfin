@@ -67,7 +67,8 @@ final class PicturePreparer {
 
     private func begin() {
         guard work == nil, !waiting.isEmpty || !waitingLibraries.isEmpty else { return }
-        work = Task(priority: .background) {
+        // Background work may get no time at all on a busy device. This only waits for the library, one picture at a time.
+        work = Task(priority: .utility) {
             await saveWaiting()
             if !Task.isCancelled {
                 work = nil

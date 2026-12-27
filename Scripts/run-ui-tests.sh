@@ -43,14 +43,12 @@ run_ios() {
     # Recorded durations balance these groups. Everything not listed, including new tests, runs in ios-rest.
     local -a group_1=(
         CinewispTests/PlaybackTroubleTests
-        CinewispUITests/LibraryUITests/testAddingTitlesFromInsideANewPlaylist
-        CinewispUITests/LibraryUITests/testDownloadingAMovieAndRemovingIt
-        CinewispUITests/LibraryUITests/testPlaylistEditorCreatesRenamesAndCancels
-        CinewispUITests/ProfileUITests/testCancellingProfileSetupKeepsCurrentProfileDuringQuickConnect
+        CinewispUITests/ProfileUITests
+        CinewispUITests/ConnectionUITests/testAPasswordIsAskedForWhenItIsNeeded
+        CinewispUITests/ConnectionUITests/testManualAddressLoginCompletes
     )
     local -a group_2=(
         CinewispUITests/LibraryUITests
-        CinewispUITests/ProfileUITests/testCancellingProfileSetupStopsPendingPasswordSignIn
     )
     local -a selections=()
     local -a result_args=()
@@ -83,9 +81,6 @@ run_ios() {
     elif [[ "$mode" == ios-2 ]]; then
         for test_id in "${group_2[@]}"; do
             selections+=("-only-testing:$test_id")
-        done
-        for test_id in "${group_1[@]}"; do
-            selections+=("-skip-testing:$test_id")
         done
     else
         selections+=("-only-testing:CinewispTests" "-only-testing:CinewispUITests")
