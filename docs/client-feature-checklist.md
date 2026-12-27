@@ -326,6 +326,7 @@ before changing behavior. Work already planned in other phases is not repeated h
 - [x] Search as the user types, cancel outdated requests, and group results by type. Show suggestions and each profile's last five searches before typing.
 - [x] Automatically play the next episode after a 15-second countdown, with a setting to turn it off.
 - [x] Remember preferred audio and subtitle languages.
+- [x] Start in the language someone expects: the one picked last in the app, then the one set in their account, then the device's, including its regional version (such as Brazilian Portuguese). Without sound in any of the device's languages, matching subtitles come on. Files that only hint at the version in a track's title are recognized for Spanish, Portuguese, French, and Chinese.
 - [x] Offer plain-language video quality choices: Automatic, Save Data, and Best. Cellular behavior still needs verification on a physical device.
 - [x] Show album artwork in music lists, the music player, and lock screen details.
 - [x] Offer Start from Beginning next to Resume, and refresh where a video stopped as soon as its player closes.

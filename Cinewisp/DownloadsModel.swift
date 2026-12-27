@@ -248,6 +248,10 @@ final class DownloadsModel {
                 for: record.item,
                 preferredCopyID: copyStore.copyID(for: record.item.id, userID: record.userID),
                 languages: preferences.languages,
+                expectedLanguages: preferences.languages.audio == nil ? ExpectedLanguages(
+                    device: Locale.preferredLanguages,
+                    account: (try? await client.accountLanguages()) ?? AccountLanguages()
+                ) : nil,
                 maxBitrate: preferences.videoQuality.downloadBitrate
             )
             guard hasRoom(for: plan.expectedBytes ?? 0) else {

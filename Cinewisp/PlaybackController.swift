@@ -117,6 +117,10 @@ final class PlaybackController {
     private let minute: Duration
     private let second: Duration
     private let subtitleCheckPause: Duration
+    /// What the device is set to, such as "pt-BR".
+    private let deviceLanguages: [String]
+    /// Asked once, because hardly anyone changes this while watching.
+    private var accountLanguages: AccountLanguages?
     /// Where the system announces phone calls and the like.
     private let audioEvents: NotificationCenter
     private(set) var client: JellyfinClient
@@ -137,6 +141,7 @@ final class PlaybackController {
         patience: Int = 45,
         isOffline: @escaping @MainActor () -> Bool = { NetworkConditions.shared.isOffline },
         subtitleCheckPause: Duration = .seconds(1),
+        deviceLanguages: [String] = Locale.preferredLanguages,
         audioEvents: NotificationCenter = .default,
         findClient: @escaping @MainActor () async -> JellyfinClient? = { nil },
         presentableMessage: @escaping @MainActor (Error) -> String?
@@ -150,6 +155,7 @@ final class PlaybackController {
         self.second = second
         waiting = PlaybackWaitMonitor(second: second, patience: patience, isOffline: isOffline)
         self.subtitleCheckPause = subtitleCheckPause
+        self.deviceLanguages = deviceLanguages
         self.audioEvents = audioEvents
         self.findClient = findClient
         self.queue = PlaybackQueue(items: queue.isEmpty ? [item] : queue, startingAt: item)
@@ -304,14 +310,27 @@ final class PlaybackController {
     /// also save it over the new one.
     private func latestPosition() async -> Int64? {
         guard !isMusic, localVideos?.video(for: item) == nil else { return nil }
-        let question = Task { [client, item] in try? await client.position(of: item.id) }
         // The place from the list is better than a long wait.
+        return await answerSoon { [client, item] in try await client.position(of: item.id) } ?? nil
+    }
+
+    private func answerSoon<Answer: Sendable>(_ ask: @escaping @Sendable () async throws -> Answer) async -> Answer? {
+        let question = Task { try? await ask() }
         let limit = Task { [second] in
             try await Task.sleep(for: second * 2)
             question.cancel()
         }
         defer { limit.cancel() }
         return await question.value
+    }
+
+    /// What to start with when nobody picked a language in the app.
+    private func expectedLanguages(besides chosen: PlaybackLanguages) async -> ExpectedLanguages? {
+        guard !isMusic, chosen.audio == nil else { return nil }
+        if accountLanguages == nil {
+            accountLanguages = await answerSoon { [client] in try await client.accountLanguages() }
+        }
+        return ExpectedLanguages(device: deviceLanguages, account: accountLanguages ?? AccountLanguages())
     }
 
     private func requestPlan(
@@ -335,6 +354,7 @@ final class PlaybackController {
                 selectedSubtitleIndex: subtitleStreamIndex ?? preferences.languages.subtitleIndex(in: local.subtitles)
             )
         }
+        async let expected = expectedLanguages(besides: preferences.languages)
         let latestPosition = startTimeTicks == nil ? await latestPosition() : nil
         return try await client.playbackPlan(
             for: item,
@@ -344,6 +364,7 @@ final class PlaybackController {
             mediaSourceID: mediaSourceID,
             preferredCopyID: copyStore.copyID(for: item.id, userID: client.session.userID),
             languages: isMusic ? PlaybackLanguages() : preferences.languages,
+            expectedLanguages: await expected,
             maxBitrate: maxBitrate,
             usesServerSubtitlePlaylists: usesServerSubtitlePlaylists,
             convertsVideo: convertsVideo

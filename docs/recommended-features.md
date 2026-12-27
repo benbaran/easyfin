@@ -154,7 +154,7 @@ the items that need confirmation first.
 - [x] Make player and app-state logic easier to test
 - [x] Search as you type, with suggestions and recent searches before typing
 - [x] Play the next episode automatically, with an off switch
-- [x] Remember language choices
+- [x] Remember language choices, and start in the device's language and regional version
 - [x] Simple video quality choices
 - [x] Album artwork in music
 - [x] A music mini player on iPhone and iPad

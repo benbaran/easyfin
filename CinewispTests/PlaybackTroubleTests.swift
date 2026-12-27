@@ -441,6 +441,7 @@ private final class Theater {
             preferencesStore: preferences,
             second: Self.second,
             isOffline: { isOffline },
+            deviceLanguages: [],
             audioEvents: audioEvents,
             presentableMessage: { UserFacingError.message(for: $0) }
         )

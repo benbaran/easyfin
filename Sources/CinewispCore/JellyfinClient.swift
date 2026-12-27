@@ -736,6 +736,10 @@ public final class JellyfinClient: @unchecked Sendable {
         return userData.playbackPositionTicks
     }
 
+    public func accountLanguages() async throws -> AccountLanguages {
+        try await request(path: "Users/Me", query: [:])
+    }
+
     public func item(id: String) async throws -> JellyfinItem {
         try await request(
             path: "Items/\(id)",
@@ -822,6 +826,8 @@ public final class JellyfinClient: @unchecked Sendable {
     /// - Parameters:
     ///   - mediaSourceID: The copy that's already playing, to ask only about that one.
     ///   - preferredCopyID: The copy someone picked. If the library no longer has it, another one plays.
+    ///   - languages: What someone picked in the app, which always wins.
+    ///   - expectedLanguages: What to start with otherwise. Without these, the library decides.
     ///   - usesServerSubtitlePlaylists: Whether subtitles must work without `SubtitlePlaylist`, such as over
     ///     AirPlay. The server then has to convert more videos.
     ///   - convertsVideo: Whether to make a new picture and sound even if the original should play, because it didn't.
@@ -833,6 +839,7 @@ public final class JellyfinClient: @unchecked Sendable {
         mediaSourceID: String? = nil,
         preferredCopyID: String? = nil,
         languages: PlaybackLanguages = PlaybackLanguages(),
+        expectedLanguages: ExpectedLanguages? = nil,
         maxBitrate: Int = VideoQuality.unlimitedBitrate,
         usesServerSubtitlePlaylists: Bool = false,
         convertsVideo: Bool = false
@@ -862,8 +869,10 @@ public final class JellyfinClient: @unchecked Sendable {
             requestBody.mediaSourceID = source.id
         }
         if let source = response.mediaSources.first {
-            let audioIndex = audioStreamIndex == nil ? source.audioIndex(for: languages) : nil
-            let subtitleIndex = subtitleStreamIndex == nil ? source.subtitleIndex(for: languages) : nil
+            let audioIndex = audioStreamIndex == nil ? source.audioIndex(for: languages, orElse: expectedLanguages) : nil
+            let subtitleIndex = subtitleStreamIndex == nil ? source.subtitleIndex(
+                for: languages, orElse: expectedLanguages, audioIndex: audioStreamIndex ?? audioIndex
+            ) : nil
             if audioIndex != nil || subtitleIndex != nil {
                 return try await playbackPlan(
                     for: item,

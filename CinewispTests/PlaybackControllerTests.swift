@@ -185,6 +185,28 @@ struct PlaybackControllerTests {
         controller.stop()
     }
 
+    @Test(arguments: [("", 2), ("jpn", 1)])
+    func startsInTheLanguageOfTheDeviceUnlessTheAccountHasOne(accountLanguage: String, playing: Int) async {
+        let server = StubServer { request in
+            if request.url?.path == "/Users/Me" {
+                return .init(json: #"{"Configuration":{"AudioLanguagePreference":"\#(accountLanguage)"}}"#)
+            }
+            guard request.url?.path.hasSuffix("PlaybackInfo") == true else {
+                return .init(json: StubServer.items([]))
+            }
+            let index = request.jsonBody?["AudioStreamIndex"] as? Int ?? 1
+            return .init(json: """
+            {"MediaSources":[{"Id":"source","Container":"mkv","SupportsDirectPlay":false,"SupportsTranscoding":true,
+            "TranscodingUrl":"\(StubServer.silentAddress)/master.m3u8","DefaultAudioStreamIndex":\(index),"MediaStreams":[
+            {"Type":"Audio","Index":1,"Language":"jpn"},{"Type":"Audio","Index":2,"Language":"spa"}]}]}
+            """)
+        }
+        let controller = makeController(server: server, queue: [Self.episode(1)], deviceLanguages: ["es-MX"])
+        await controller.prepare()
+        #expect(controller.selectedAudioIndex == playing)
+        controller.stop()
+    }
+
     @Test
     func offersTheNextEpisodeWhenOneEnds() async {
         let controller = makeController(server: mediaServer(), queue: [Self.episode(1)])
@@ -533,6 +555,7 @@ struct PlaybackControllerTests {
         fromBeginning: Bool = false,
         minute: Duration = .seconds(60),
         second: Duration = .seconds(1),
+        deviceLanguages: [String] = [],
         findClient: @escaping @MainActor () async -> JellyfinClient? = { nil }
     ) -> PlaybackController {
         PlaybackController(
@@ -544,6 +567,7 @@ struct PlaybackControllerTests {
             minute: minute,
             second: second,
             subtitleCheckPause: .milliseconds(10),
+            deviceLanguages: deviceLanguages,
             findClient: findClient,
             presentableMessage: { UserFacingError.message(for: $0) }
         )
