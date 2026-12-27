@@ -122,6 +122,8 @@ struct HomeView: View {
                                     appState.showOffer()
                                 } label: {
                                     Label(TrialText.remaining(days), systemImage: "clock")
+                                        .font(.subheadline)
+                                        .frame(minHeight: Style.buttonHeight)
                                 }
                                 .quietButton()
                                 .padding(.horizontal, Style.margin)
@@ -152,15 +154,15 @@ struct HomeView: View {
                             if !appState.home.recommendedItems.isEmpty {
                                 CardRow(title: "Recommended for You") {
                                     ForEach(appState.home.recommendedItems) { item in
-                                        playCard(item, identifier: "recommended-\(item.id)")
+                                        pageCard(item, identifier: "recommended-\(item.id)")
                                     }
                                 }
                             }
                             if hasNoRows, appState.home.noticeMessage == nil {
-                                ContentUnavailableView(
+                                MessageView(
                                     "Find something to watch",
                                     systemImage: "square.grid.2x2",
-                                    description: Text("Choose Browse to see everything in your library.")
+                                    message: "Choose Browse to see everything in your library."
                                 )
                             }
                         }
@@ -268,7 +270,7 @@ struct HomeView: View {
         CardRow(title: "Libraries") {
             ForEach(appState.home.libraries) { library in
                 NavigationLink(value: library) {
-                    MediaCard(item: library, client: appState.client, shape: .library)
+                    LibraryCard(library: library)
                 }
                 .cardButton()
                 .accessibilityIdentifier("home-library-\(library.id)")
@@ -281,47 +283,40 @@ struct HomeView: View {
 
     private func recentlyAddedRow(_ row: RecentlyAdded) -> some View {
         CardRow {
-            SectionLink(title: row.title) {
-                ItemListView(
-                    title: row.title,
-                    parentID: row.library.id,
-                    initialFilters: LibraryFilters(sort: .recent)
-                )
-            }
-            .accessibilityIdentifier("see-all-recent-\(row.id)")
+            SectionLink(title: row.title, value: CinewispPage.recentlyAdded(title: row.title, libraryID: row.library.id))
+                .accessibilityIdentifier("see-all-recent-\(row.id)")
 #if os(tvOS)
-            .focused($focusedCardID, equals: "see-all-recent-\(row.id)")
+                .focused($focusedCardID, equals: "see-all-recent-\(row.id)")
 #endif
         } cards: {
             ForEach(row.items) { item in
-                let identifier = "recently-added-\(item.id)"
-                if item.isPlayable {
-                    playCard(item, identifier: identifier, shape: .recent)
-                } else {
-                    NavigationLink(value: item) {
-                        MediaCard(item: item, client: appState.client, shape: .recent)
-                    }
-                    .cardButton()
-                    .itemMenu(item)
-                    .accessibilityIdentifier(identifier)
-#if os(tvOS)
-                    .focused($focusedCardID, equals: identifier)
-#endif
-                }
+                pageCard(item, identifier: "recently-added-\(item.id)")
             }
         }
+    }
+
+    /// A poster opens its page here like everywhere else. Only the wide pictures with a play symbol start right away.
+    private func pageCard(_ item: JellyfinItem, identifier: String) -> some View {
+        NavigationLink(value: item) {
+            MediaCard(item: item, client: appState.client, shape: .recent)
+        }
+        .cardButton()
+        .itemMenu(item)
+        .accessibilityIdentifier(identifier)
+#if os(tvOS)
+        .focused($focusedCardID, equals: identifier)
+#endif
     }
 
     private func playCard(
         _ item: JellyfinItem,
         identifier: String,
-        shape: MediaCard.Shape = .wide,
         isInContinueWatching: Bool = false
     ) -> some View {
         Button {
             appState.play(item)
         } label: {
-            MediaCard(item: item, client: appState.client, shape: shape, showsProgress: isInContinueWatching)
+            MediaCard(item: item, client: appState.client, shape: .wide, showsProgress: isInContinueWatching)
         }
         .cardButton()
         .itemMenu(item, isInContinueWatching: isInContinueWatching) {
@@ -375,18 +370,18 @@ struct ItemListView: View {
                     Task { await load() }
                 }
             } else if pager.items.isEmpty {
-                ContentUnavailableView {
-                    Label("No items", systemImage: "tray")
-                } description: {
+                MessageView(
+                    hasChosenFilters ? "No matches" : "Nothing here yet",
+                    systemImage: "tray",
+                    message: hasChosenFilters ? "Nothing here matches your filters." : nil
+                ) {
                     if hasChosenFilters {
-                        Text("Nothing here matches your filters.")
-                    }
-                } actions: {
-                    if hasChosenFilters {
-                        Button("Clear Filters") {
+                        Button {
                             applyFilters(initialFilters)
+                        } label: {
+                            Text("Clear Filters").actionLabel()
                         }
-                        .quietButton()
+                        .prominentButton()
                         .accessibilityIdentifier("clearFiltersButton")
                     }
                 }
@@ -434,7 +429,6 @@ struct ItemListView: View {
             await itemLoad
         }
         .updates(pager, from: appState.actions)
-        .cinewispNavigationDestination()
     }
 
 #if os(iOS)
@@ -492,7 +486,7 @@ struct ItemListView: View {
 
         private var filterMenu: some View {
             Menu {
-                Menu("Sort") {
+                Menu {
                     ForEach(LibrarySort.allCases) { sort in
                         Button {
                             var next = filters
@@ -506,8 +500,10 @@ struct ItemListView: View {
                             }
                         }
                     }
+                } label: {
+                    choiceLabel("Sort", choice: filters.sort.title)
                 }
-                Menu("Watched") {
+                Menu {
                     ForEach(WatchFilter.allCases) { watch in
                         Button {
                             var next = filters
@@ -521,6 +517,8 @@ struct ItemListView: View {
                             }
                         }
                     }
+                } label: {
+                    choiceLabel("Watched", choice: filters.watch.title)
                 }
                 Toggle(
                     "Favorites Only",
@@ -590,7 +588,7 @@ struct ItemListView: View {
             selected: String?,
             selection: @escaping (String?) -> Void
         ) -> some View {
-            Menu(title) {
+            Menu {
                 Button("Any") {
                     selection(nil)
                 }
@@ -605,7 +603,16 @@ struct ItemListView: View {
                         }
                     }
                 }
+            } label: {
+                choiceLabel(title, choice: selected ?? "Any")
             }
+        }
+
+        /// Shows what's chosen without opening the menu.
+        @ViewBuilder
+        private func choiceLabel(_ title: String, choice: String) -> some View {
+            Text(title)
+            Text(choice)
         }
 
         private func applyFilters(_ filters: LibraryFilters) {

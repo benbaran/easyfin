@@ -65,10 +65,10 @@ struct FindSubtitlesView: View {
     private var results: some View {
         if let matches {
             if matches.isEmpty {
-                ContentUnavailableView(
+                MessageView(
                     "No subtitles found",
                     systemImage: "captions.bubble",
-                    description: Text("Whoever looks after your library may need to turn on subtitle search.")
+                    message: "Whoever looks after your library may need to turn on subtitle search."
                 )
             } else {
                 Section {

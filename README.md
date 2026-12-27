@@ -25,7 +25,8 @@ The app, Xcode project, targets, schemes, and `CinewispCore` module use Cinewisp
 - Playlists with simple creation, adding titles from inside the playlist, ordering, and automatic sequential playback
 - Clear Home, Browse, My Lists, and Search destinations with visible item actions, and Profile one tap away
 - Home starts with what you were watching, then what's next, your libraries, and what's new in each one
-- Recently Added opens shows to their seasons and episodes while playable titles start directly
+- Posters always open a title's page, and wide pictures with a play symbol start playing at once
+- A show's page lists the episodes of the season you're watching, with the other seasons below
 - Title pages have one clear Play or Resume button, with watched, favorite, and playlist actions below it
 - Press and hold any title's picture to start over, mark it watched, favorite it, add it to a playlist, or remove it from Continue Watching
 - Open an actor or director to see everything else they're in

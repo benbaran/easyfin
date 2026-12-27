@@ -21,7 +21,7 @@ struct PersonView: View {
                     Task { await load() }
                 }
             } else {
-                ContentUnavailableView("Nothing else here yet", systemImage: "film")
+                MessageView("Nothing else here yet", systemImage: "film")
             }
         }
         .screenTitle(person.name ?? "Unknown")

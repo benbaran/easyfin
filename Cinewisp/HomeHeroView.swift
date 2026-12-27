@@ -57,6 +57,7 @@ struct HomeHeroView: View {
                 .background(Style.artworkBackground)
                 .overlay { PictureShade() }
                 .clipped()
+                .reachesTopOfScreen()
                 .continuesBehindSideBar()
                 .overlay(alignment: .bottomLeading) {
                     VStack(alignment: .leading, spacing: Style.spacing / 2) {

@@ -30,27 +30,23 @@ struct AwayAddressView: View {
 #endif
                         .onSubmit(save)
                         .accessibilityIdentifier("away-address-field")
-                    Button(action: save) {
-                        if isSaving {
-                            ProgressView()
-                        } else {
-                            Text("Save")
-                        }
+                    if let errorMessage {
+                        MessageLabel(message: errorMessage)
                     }
-                    .disabled(address.isEmpty || isSaving)
-                    .accessibilityIdentifier("away-address-save")
                 } footer: {
                     Text("Ask the person who set up your library for the address to use outside your home. "
                         + "\(ClientIdentity.applicationName) then switches by itself.")
                         .foregroundStyle(Style.detail)
                 }
-                if let errorMessage {
-                    MessageLabel(message: errorMessage)
+                Section {
+                    FormButton("Save", isWorking: isSaving, action: save)
+                        .disabled(address.isEmpty || isSaving)
+                        .accessibilityIdentifier("away-address-save")
                 }
             }
         }
         .alignedRows()
-        .screenTitle("Away From Home")
+        .screenTitle("Watch Away From Home")
         .onAppear { savedAddress = appState.account.server?.awayAddress }
     }
 

@@ -31,13 +31,9 @@ struct PlaylistAddView: View {
                         Task { await model.search(for: term, appState: appState) }
                     }
                 } else if model.searchedTerm.isEmpty {
-                    ContentUnavailableView("Search for something to add", systemImage: "magnifyingglass")
+                    MessageView("Search for something to add", systemImage: "magnifyingglass")
                 } else {
-                    ContentUnavailableView(
-                        "No results",
-                        systemImage: "magnifyingglass",
-                        description: Text("Check the spelling or try fewer words.")
-                    )
+                    MessageView("No results", systemImage: "magnifyingglass", message: "Check the spelling or try fewer words.")
                 }
             }
             .screenTitle("Add to \(playlist.name)")

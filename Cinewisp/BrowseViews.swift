@@ -26,10 +26,10 @@ struct BrowseView: View {
                 } else {
                     ScrollView {
                         VStack(alignment: .leading, spacing: Style.sectionSpacing) {
-                            CardColumns(width: Style.libraryWidth) {
+                            CardColumns(width: Style.libraryWidth, spacing: Style.cardSpacing) {
                                 ForEach(appState.home.libraries) { library in
                                     NavigationLink(value: library) {
-                                        MediaCard(item: library, client: appState.client, shape: .library, fillsWidth: true)
+                                        LibraryCard(library: library, fillsWidth: true)
                                     }
                                     .cardButton()
                                     .accessibilityIdentifier("browse-library-\(library.id)")
@@ -71,9 +71,7 @@ struct BrowseView: View {
                 SectionTitle("Genres")
                 CardColumns(width: Style.libraryWidth, spacing: Style.cardSpacing) {
                     ForEach(genres, id: \.self) { genre in
-                        NavigationLink {
-                            ItemListView(title: genre, initialFilters: LibraryFilters(genre: genre))
-                        } label: {
+                        NavigationLink(value: CinewispPage.genre(genre)) {
                             Text(genre)
                                 .font(.headline)
                                 .lineLimit(2)
@@ -109,21 +107,15 @@ enum MusicCategory {
 struct MusicHomeView: View {
     var body: some View {
         List {
-            NavigationLink {
-                MusicListView(title: "Artists", category: .artists)
-            } label: {
+            NavigationLink(value: CinewispPage.artists) {
                 Label("Artists", systemImage: "person.2")
             }
             .accessibilityIdentifier("music-artists")
-            NavigationLink {
-                MusicListView(title: "Albums", category: .albums(artistID: nil))
-            } label: {
+            NavigationLink(value: CinewispPage.albums) {
                 Label("Albums", systemImage: "square.stack")
             }
             .accessibilityIdentifier("music-albums")
-            NavigationLink {
-                MusicListView(title: "Songs", category: .songs(albumID: nil))
-            } label: {
+            NavigationLink(value: CinewispPage.songs) {
                 Label("Songs", systemImage: "music.note.list")
             }
             .accessibilityIdentifier("music-songs")
@@ -148,10 +140,10 @@ struct MusicListView: View {
                     Task { await load() }
                 }
             } else if pager.items.isEmpty {
-                ContentUnavailableView(
+                MessageView(
                     "No music here yet",
                     systemImage: "music.note",
-                    description: Text("Add music to your library and try again.")
+                    message: "Add music to your library and try again."
                 )
             } else if case .songs = category {
                 songs
@@ -166,24 +158,12 @@ struct MusicListView: View {
 
     private var songs: some View {
         List {
-            Section {
-                Button {
-                    if let first = pager.items.first {
-                        play(first)
-                    }
-                } label: {
-                    Label("Play All", systemImage: "play.fill")
-                }
-                .accessibilityIdentifier("music-play-all")
-                if pager.items.count > 1 {
-                    Button {
-                        Task { await shuffleAll() }
-                    } label: {
-                        Label("Shuffle", systemImage: "shuffle")
-                    }
-                    .accessibilityIdentifier("music-shuffle-all")
-                }
+#if os(iOS)
+            if isAlbum, let song = pager.items.first {
+                albumHeading(song)
             }
+#endif
+            ListActions(actions: listActions)
             Section {
                 ForEach(pager.items) { item in
                     Button {
@@ -201,18 +181,62 @@ struct MusicListView: View {
         .alignedRows()
     }
 
+    private var listActions: [ListAction] {
+        var actions = [ListAction("Play All", systemImage: "play.fill", identifier: "music-play-all") {
+            if let first = pager.items.first {
+                play(first)
+            }
+        }]
+        if pager.items.count > 1 {
+            actions.append(ListAction("Shuffle", systemImage: "shuffle", identifier: "music-shuffle-all") {
+                Task { await shuffleAll() }
+            })
+        }
+        return actions
+    }
+
+    private var isAlbum: Bool {
+        if case .songs(.some) = category { return true }
+        return false
+    }
+
+#if os(iOS)
+    /// The cover once and large, instead of small beside every song.
+    private func albumHeading(_ song: JellyfinItem) -> some View {
+        Section {
+            VStack(spacing: Style.spacing) {
+                AuthenticatedArtworkImage(client: appState.client, item: song, maxWidth: Style.posterPictureWidth)
+                    .frame(width: Style.albumCoverSize, height: Style.albumCoverSize)
+                    .background(Style.artworkBackground)
+                    .clipShape(RoundedRectangle(cornerRadius: Style.cornerRadius))
+                    .accessibilityHidden(true)
+                let details = [albumArtist, song.productionYear.map(String.init)].compactMap { $0 }
+                if !details.isEmpty {
+                    Text(details.joined(separator: " · "))
+                        .font(.subheadline)
+                        .foregroundStyle(Style.detail)
+                        .multilineTextAlignment(.center)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets())
+        }
+    }
+#endif
+
+    /// Whoever made every song in the list, or nobody when they differ.
+    private var albumArtist: String? {
+        let artists = Set(pager.items.map { ($0.artists ?? []).joined(separator: ", ") })
+        return artists.count == 1 ? artists.first.flatMap { $0.isEmpty ? nil : $0 } : nil
+    }
+
     /// Artists and albums are easier to recognize by their pictures.
     private var covers: some View {
         ScrollView {
             CardColumns {
                 ForEach(pager.items) { item in
-                    NavigationLink {
-                        if case .artists = category {
-                            MusicListView(title: item.name, category: .albums(artistID: item.id))
-                        } else {
-                            MusicListView(title: item.name, category: .songs(albumID: item.id))
-                        }
-                    } label: {
+                    NavigationLink(value: item) {
                         MediaCard(item: item, client: appState.client, fillsWidth: true)
                     }
                     .cardButton(isRound: isArtists)
@@ -239,17 +263,32 @@ struct MusicListView: View {
         return .poster
     }
 
+    private func songCover(_ item: JellyfinItem) -> some View {
+        AuthenticatedArtworkImage(client: appState.client, item: item, maxWidth: 200)
+            .frame(width: Style.thumbnailSize, height: Style.thumbnailSize)
+            .background(Style.artworkBackground)
+            .clipShape(RoundedRectangle(cornerRadius: Style.cornerRadius))
+            .accessibilityHidden(true)
+    }
+
     private func songLabel(_ item: JellyfinItem) -> some View {
         HStack(spacing: Style.rowSpacing) {
-            AuthenticatedArtworkImage(client: appState.client, item: item, maxWidth: 200)
-                .frame(width: Style.thumbnailSize, height: Style.thumbnailSize)
-                .background(Style.artworkBackground)
-                .clipShape(RoundedRectangle(cornerRadius: Style.cornerRadius))
-                .accessibilityHidden(true)
+#if os(iOS)
+            if isAlbum {
+                Text(item.indexNumber.map(String.init) ?? "")
+                    .monospacedDigit()
+                    .foregroundStyle(Style.detail)
+                    .frame(minWidth: Style.numberWidth, minHeight: Style.buttonHeight, alignment: .leading)
+            } else {
+                songCover(item)
+            }
+#else
+            songCover(item)
+#endif
             VStack(alignment: .leading) {
                 Text(item.name)
                     .foregroundStyle(Color.primary)
-                if let artists = item.artists, !artists.isEmpty {
+                if !isAlbum || albumArtist == nil, let artists = item.artists, !artists.isEmpty {
                     Text(artists.joined(separator: ", "))
                         .font(.subheadline)
                         .foregroundStyle(Style.detail)
@@ -308,38 +347,27 @@ struct MusicListView: View {
 
 struct MyListsView: View {
     @Environment(AppState.self) private var appState
+    @State private var path = NavigationPath()
     @State private var isCreatingPlaylist = false
 #if os(tvOS)
     @FocusState private var isNewPlaylistFocused: Bool
 #endif
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             List {
                 Section {
-                    NavigationLink {
-                        ItemListView(
-                            title: "Favorites",
-                            initialFilters: LibraryFilters(favoritesOnly: true)
-                        )
-                    } label: {
+                    NavigationLink(value: CinewispPage.favorites) {
                         Label("Favorites", systemImage: "heart.fill")
                     }
                     .accessibilityIdentifier("favorites-list")
 
-                    NavigationLink {
-                        ItemListView(
-                            title: "Collections",
-                            initialFilters: LibraryFilters(collectionsOnly: true)
-                        )
-                    } label: {
+                    NavigationLink(value: CinewispPage.collections) {
                         Label("Collections", systemImage: "rectangle.stack.fill")
                     }
                     .accessibilityIdentifier("collections-list")
 #if os(iOS)
-                    NavigationLink {
-                        DownloadsView()
-                    } label: {
+                    NavigationLink(value: CinewispPage.downloads) {
                         Label("Downloads", systemImage: "arrow.down.circle.fill")
                     }
                     .accessibilityIdentifier("downloads-list")
@@ -363,7 +391,7 @@ struct MyListsView: View {
                     } else {
                         ForEach(appState.playlists.all) { playlist in
                             NavigationLink(value: playlist) {
-                                Label(playlist.name, systemImage: "music.note.list")
+                                Label(playlist.name, systemImage: Style.playlistSymbol)
                             }
                             .accessibilityIdentifier("playlist-\(playlist.id)")
                         }
@@ -383,6 +411,7 @@ struct MyListsView: View {
                 }
             }
         }
+        .environment(\.navigationPath, $path)
     }
 }
 
@@ -414,16 +443,17 @@ struct EmptyLibraryView: View {
     let retry: () -> Void
 
     var body: some View {
-        ContentUnavailableView {
-            Label("Nothing to watch yet", systemImage: "film.stack")
-        } description: {
-            Text("There aren't any movies, shows, or music here yet. Ask the person who set up your library to add some, then try again.")
-        } actions: {
-            Button("Try Again", action: retry)
-                .prominentButton()
-                .accessibilityIdentifier("empty-library-retry")
+        MessageView(
+            "Nothing to watch yet",
+            systemImage: "film.stack",
+            message: "There aren't any movies, shows, or music here yet. Ask the person who set up your library to add some, then try again."
+        ) {
+            Button(action: retry) {
+                Text("Try Again").actionLabel()
+            }
+            .prominentButton()
+            .accessibilityIdentifier("empty-library-retry")
         }
-        .centeredMessage()
     }
 }
 
@@ -469,23 +499,24 @@ struct PrimaryErrorView: View {
     let retry: () -> Void
 
     var body: some View {
-        ContentUnavailableView {
-            Label(title, systemImage: "exclamationmark.triangle")
-        } description: {
-            Text(message)
-        } actions: {
-            Button("Try Again", action: retry)
-                .prominentButton()
+        MessageView(title, systemImage: "exclamationmark.triangle", message: message) {
+            Button(action: retry) {
+                Text("Try Again").actionLabel()
+            }
+            .prominentButton()
 #if os(iOS)
             // The library can't be reached, but these are here.
             if !appState.downloads.finished.isEmpty {
-                Button("Watch Downloads") { isShowingDownloads = true }
-                    .quietButton()
-                    .accessibilityIdentifier("watch-downloads")
+                Button {
+                    isShowingDownloads = true
+                } label: {
+                    Text("Watch Downloads").actionLabel()
+                }
+                .quietButton()
+                .accessibilityIdentifier("watch-downloads")
             }
 #endif
         }
-        .centeredMessage()
 #if os(iOS)
         .navigationDestination(isPresented: $isShowingDownloads) { DownloadsView() }
 #endif

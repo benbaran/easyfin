@@ -96,28 +96,33 @@ struct PlayerView: View {
 #endif
 
     private func playbackError(_ message: String) -> some View {
-        ContentUnavailableView {
-            Label(controller.errorTitle, systemImage: "exclamationmark.triangle")
-        } description: {
-            Text(message)
-        } actions: {
-            Button("Try Again") {
+        MessageView(controller.errorTitle, systemImage: "exclamationmark.triangle", message: message) {
+            Button {
                 Task { await controller.prepare() }
+            } label: {
+                Text("Try Again").actionLabel()
             }
             .prominentButton()
             if controller.offersLowerQuality {
-                LowerQualityButton(controller: controller)
+                LowerQualityButton(controller: controller, fillsMessage: true)
             }
             if controller.problem == .partMissing {
-                Button("Skip Ahead") {
+                Button {
                     Task { await controller.skipAhead() }
+                } label: {
+                    Text("Skip Ahead").actionLabel()
                 }
                 .quietButton()
             }
-            Button("Close") {
+#if os(tvOS)
+            // iPhone and iPad have one in the corner.
+            Button {
                 dismiss()
+            } label: {
+                Text("Close").actionLabel()
             }
             .quietButton()
+#endif
         }
     }
 }

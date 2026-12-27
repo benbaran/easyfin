@@ -67,15 +67,21 @@ struct PlaybackWaitView: View {
 
 struct LowerQualityButton: View {
     let controller: PlaybackController
+    /// As wide as the other buttons of a message.
+    var fillsMessage = false
 
     var body: some View {
         Button {
             Task { await controller.lowerQuality() }
         } label: {
-            Text("Lower Quality")
+            if fillsMessage {
+                Text("Lower Quality").actionLabel()
+            } else {
+                Text("Lower Quality")
 #if os(iOS)
-                .frame(minHeight: Style.buttonHeight)
+                    .frame(minHeight: Style.buttonHeight)
 #endif
+            }
         }
         .quietButton()
         .accessibilityHint("Uses a smaller picture for this video, which arrives sooner")

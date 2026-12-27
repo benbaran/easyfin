@@ -45,7 +45,8 @@ This document is the short, prioritized product roadmap for Cinewisp. For detail
 - [x] Recently Added, recommended titles, and collection rails
 - [x] Libraries on Home, and a Recently Added row for each library whose heading opens everything new in it
 - [x] Wide cards that prefer pictures including the title, and new episodes shown under their show's poster and name
-- [x] Open Recently Added shows to their seasons and episodes while playable titles start directly
+- [x] Open a title's page from every poster, and play at once only from wide pictures with a play symbol
+- [x] The episodes of the current season on the show's own page
 - [x] Watched/unwatched and favorite controls
 - [x] First-class season and episode navigation
 - [x] Genre/studio browsing, collections, cast, and similar-title details
@@ -165,6 +166,7 @@ the items that need confirmation first.
 - [x] Pictures of people, and everything else they're in
 - [x] "Are you still watching?" and a sleep timer
 - [x] Shuffle and repeat for music
+- [x] One layout for lists, forms, messages, and library pictures on iPhone, iPad, and Apple TV
 
 ## App Store readiness
 

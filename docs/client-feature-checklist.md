@@ -76,7 +76,8 @@ This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, a
   - [x] Load Home and clear the widget after every change of profile, including removing one and joining a library.
 - [x] Add Next Up with one-tap episode playback and refresh after playback.
 - [x] Add Latest and recommended content.
-- [x] Open Recently Added shows to their seasons and episodes, while keeping direct playback for playable titles.
+- [x] Open a title's page from every poster, including Recently Added. Only wide pictures with a play symbol play at once.
+- [x] List the current season's episodes on the show's page, starting at the next one to watch.
 - [x] Add collection and See All discovery rails on Home.
 - [x] Add watched/unwatched controls.
 - [x] Add favorite controls.
@@ -389,6 +390,15 @@ Work through these groups in order; mark items complete only after verification.
   - [x] Never replace the password of someone who already joined, and only call someone a guest when the server says so.
   - [x] Show the music controls without scrolling with an iPhone on its side, and put them above the queue on an upright iPad.
   - [x] Leave out Live TV and book libraries, which had nothing to open.
+- [x] Fix what a look at every screen on iPhone, iPad, and Apple TV found, with sample titles and a real library, at normal and large text sizes:
+  - [x] Show each library as its name over a scene from it, instead of pictures that repeat the name or are blank. Playlists are only in My Lists.
+  - [x] Play a playlist title by choosing its row. Its menu opens the page, moves it, or removes it.
+  - [x] Give albums and playlists the same Play All, Shuffle, and Add Titles buttons, and number an album's songs.
+  - [x] Use full-size buttons in messages, and keep buttons readable while they can't be used yet.
+  - [x] Line up the rows in Profile, and open Sign In Another Device as a page like the rows next to it.
+  - [x] Keep lists clear of the iPad sidebar, and the whole sign-in code on an Apple TV screen.
+  - [x] Open titles from every list. After a genre, or Recently Added on Home, choosing a title or a person did nothing.
+  - [x] Keep pictures at the top of a page clear behind the time, instead of under a frosted strip.
 - [ ] Review Dynamic Type, touch targets, VoiceOver, and Apple TV remote navigation across core workflows.
 - [x] Let people try everything free for 30 days, starting with the first thing they play, and then buy the app once.
   - [x] Explain the length, what stops, and the price before the trial starts, as App Review Guideline 3.1.1 asks.

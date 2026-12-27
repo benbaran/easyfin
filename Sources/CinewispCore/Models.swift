@@ -369,8 +369,12 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
         )
     }
 
-    /// The item whose picture represents this one: songs usually share their album's cover.
+    /// The item whose picture represents this one: songs usually share their album's cover, and a season
+    /// without its own poster uses its show's.
     public var artworkSource: JellyfinItem {
+        if type == "Season", imageTags?["Primary"] == nil, let seriesID, let seriesPictureTag {
+            return Self.picture(id: seriesID, name: seriesName ?? name, type: "Series", tags: ["Primary": seriesPictureTag])
+        }
         guard type == "Audio", imageTags?["Primary"] == nil, let albumID else { return self }
         return JellyfinItem(
             id: albumID, name: album ?? name, type: "MusicAlbum", overview: nil, productionYear: nil,
@@ -448,7 +452,12 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
         case "Person":
             return "person.fill"
         case "CollectionFolder", "BoxSet", "Folder", "Playlist":
-            return "rectangle.stack"
+            return switch collectionType {
+            case "movies": "film"
+            case "tvshows": "tv"
+            case "music": "music.note"
+            default: "rectangle.stack"
+            }
         default:
             return "film"
         }

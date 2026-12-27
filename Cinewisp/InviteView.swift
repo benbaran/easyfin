@@ -26,7 +26,7 @@ struct InviteView: View {
                     NavigationLink {
                         AwayAddressView()
                     } label: {
-                        Label("Watch Away From Home", systemImage: "house.and.flag")
+                        Label("Watch Away From Home", systemImage: "suitcase")
                     }
                     .accessibilityIdentifier("invite-away-address")
                 } footer: {
@@ -110,7 +110,6 @@ struct InviteView: View {
                 Image(systemName: "ellipsis")
                     .foregroundStyle(Style.detail)
             }
-            .frame(minHeight: Style.iconButtonSize)
             .contentShape(Rectangle())
         }
     }
@@ -131,18 +130,9 @@ struct InviteView: View {
                 .foregroundStyle(Style.detail)
         }
         Section {
-            Button(action: create) {
-                if isWorking {
-                    ProgressView().actionLabel(fillsRow: true)
-                } else {
-                    Text("Create Invitation").actionLabel(fillsRow: true)
-                }
-            }
-            .prominentButton()
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets())
-            .disabled(name.isEmpty)
-            .accessibilityIdentifier("createInvitationButton")
+            FormButton("Create Invitation", isWorking: isWorking, action: create)
+                .disabled(name.isEmpty)
+                .accessibilityIdentifier("createInvitationButton")
         }
     }
 
@@ -256,18 +246,9 @@ struct AcceptInvitationView: View {
                         .foregroundStyle(Style.detail)
                 }
                 Section {
-                    Button(action: join) {
-                        if isWorking {
-                            ProgressView().actionLabel(fillsRow: true)
-                        } else {
-                            Text("Join").actionLabel(fillsRow: true)
-                        }
-                    }
-                    .prominentButton()
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets())
-                    .disabled(password.isEmpty || repeated.isEmpty || isWorking)
-                    .accessibilityIdentifier("joinButton")
+                    FormButton("Join", isWorking: isWorking, action: join)
+                        .disabled(password.isEmpty || repeated.isEmpty || isWorking)
+                        .accessibilityIdentifier("joinButton")
                 } footer: {
                     Text("Only join if you know who sent this.")
                         .foregroundStyle(Style.detail)

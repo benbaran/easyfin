@@ -26,6 +26,9 @@ struct ItemDetailView: View {
     @State private var detailedItem: JellyfinItem?
     @State private var similarItems: [JellyfinItem] = []
     @State private var seasons: [JellyfinItem] = []
+    /// The season someone is watching, with its episodes.
+    @State private var season: JellyfinItem?
+    @State private var episodes: [JellyfinItem] = []
     @State private var extras: [JellyfinItem] = []
     @State private var isUpdatingState = false
     /// The episode a show's Play button starts.
@@ -34,6 +37,8 @@ struct ItemDetailView: View {
     /// The copy of this title that plays, or `nil` to choose automatically.
     @State private var copyID: String?
     private let copyStore = VideoCopyStore()
+    /// Longer seasons continue on their own page.
+    private static let episodeLimit = 100
 
     var body: some View {
         ScrollView {
@@ -55,7 +60,10 @@ struct ItemDetailView: View {
                     metadataSections
                 }
                 .padding(.horizontal, Style.margin)
-                cardRow("Seasons", seasons)
+                episodesSection
+                if seasons.count > 1 || episodes.isEmpty {
+                    cardRow("Seasons", seasons)
+                }
                 peopleSection
                 extrasSection
                 if !similarItems.isEmpty {
@@ -103,6 +111,7 @@ struct ItemDetailView: View {
             }
             similarItems = similarItems.applying(change)
             seasons = seasons.applying(change)
+            episodes = episodes.applying(change)
             if displayedItem.type == "Series" {
                 // Watching an episode changes which one is next.
                 Task { await loadDetails() }
@@ -154,6 +163,7 @@ struct ItemDetailView: View {
             .background(Style.artworkBackground)
             .overlay { PictureShade() }
             .clipped()
+            .reachesTopOfScreen()
             .continuesBehindSideBar()
             .overlay(alignment: .bottomLeading) {
                 if showsTitleOnPicture {
@@ -418,10 +428,50 @@ struct ItemDetailView: View {
         }
     }
 
+    /// The episodes themselves, so nobody has to find them behind the picture of a season.
+    @ViewBuilder
+    private var episodesSection: some View {
+        let others = episodes.filter { $0.id != displayedItem.id }
+        if let season, !others.isEmpty {
+            ScrollViewReader { row in
+                CardRow {
+                    SectionLink(title: season.name, value: season)
+                        .accessibilityIdentifier("season-\(season.id)")
+                } cards: {
+                    ForEach(others) { episode in
+                        NavigationLink(value: episode) {
+                            MediaCard(
+                                item: episode,
+                                client: appState.client,
+                                shape: .episode,
+                                showsProgress: episode.hasProgress
+                            )
+                        }
+                        .cardButton()
+                        .itemMenu(episode)
+                        .accessibilityIdentifier("episode-\(episode.id)")
+                    }
+                }
+                .onChange(of: nextEpisodeID, initial: true) { _, next in
+                    guard let next else { return }
+                    // Leaves part of the one before in view, so it's clear that there's more on that side.
+                    row.scrollTo(next, anchor: UnitPoint(x: 0.1, y: 0))
+                }
+            }
+        }
+    }
+
+    /// The episode to bring into view: the next one of a show, or the one after this.
+    private var nextEpisodeID: String? {
+        if displayedItem.type == "Series" { return episodeToPlay?.id }
+        guard let index = episodes.firstIndex(where: { $0.id == displayedItem.id }) else { return nil }
+        return episodes.dropFirst(index + 1).first?.id ?? episodes.last { $0.id != displayedItem.id }?.id
+    }
+
     @ViewBuilder
     private var peopleSection: some View {
         if let people = displayedItem.people, !people.isEmpty {
-            CardRow(title: "People") {
+            CardRow(title: "People", fitsTallestCard: true) {
                 ForEach(people.credits.prefix(20)) { person in
                     NavigationLink(value: person) {
                         PersonCard(person: person)
@@ -501,11 +551,26 @@ struct ItemDetailView: View {
                 }
             }
             actionError = nil
+            await loadEpisodes(with: client)
         } catch {
             if let message = appState.presentableMessage(for: error) {
                 actionError = message
             }
         }
+    }
+
+    /// Without its episodes, a show still lists its seasons.
+    private func loadEpisodes(with client: JellyfinClient) async {
+        let number = displayedItem.type == "Series" ? episodeToPlay?.parentIndexNumber : displayedItem.parentIndexNumber
+        guard let current = seasons.first(where: { $0.indexNumber == number }) ?? seasons.first else { return }
+        let page = if let samples = AppState.samples {
+            samples.itemPage(parentID: current.id, filters: .defaults, startIndex: 0, limit: Self.episodeLimit)
+        } else {
+            try? await client.itemPage(parentID: current.id, limit: Self.episodeLimit)
+        }
+        guard let page, !Task.isCancelled else { return }
+        season = current
+        episodes = page.items
     }
 
     private func update(_ action: @escaping @MainActor (ItemActions) async throws -> Void) {

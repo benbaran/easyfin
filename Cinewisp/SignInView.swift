@@ -121,7 +121,10 @@ struct SignInView: View {
     private var tvOSBody: some View {
         ScrollView {
             VStack(spacing: Style.sectionSpacing) {
-                branding
+                // Makes room for the code and its buttons once a library is chosen.
+                if resolvedServer == nil {
+                    branding
+                }
                 if let message = localError ?? appState.account.errorMessage {
                     connectionError(message, title: "We couldn't connect")
                 }
@@ -155,7 +158,7 @@ struct SignInView: View {
 #endif
 
     private var initialDiscoveryProgress: some View {
-        VStack(spacing: Style.spacing) {
+        VStack(spacing: Style.rowSpacing) {
             ProgressView {
                 Text("Looking for your library…")
                     .foregroundStyle(Style.detail)
@@ -177,7 +180,7 @@ struct SignInView: View {
     }
 
     private func automaticDiscoveryConfirmation(_ server: DiscoveredServer) -> some View {
-        VStack(spacing: Style.spacing) {
+        VStack(spacing: Style.rowSpacing) {
             Text("We found your library")
                 .font(.headline)
             Button {
@@ -216,10 +219,7 @@ struct SignInView: View {
 
     private var branding: some View {
         VStack(spacing: Style.tightSpacing) {
-            Image(systemName: "play.circle.fill")
-                .font(.system(size: Style.logoSize))
-                .foregroundStyle(Style.accent)
-                .accessibilityHidden(true)
+            AppMark()
             Text(ClientIdentity.applicationName)
                 .font(.title.bold())
             Text("Your movies, shows, and music.")
@@ -260,7 +260,7 @@ struct SignInView: View {
 
     @ViewBuilder
     private var discoveryOptions: some View {
-        VStack(alignment: .leading, spacing: Style.spacing) {
+        VStack(alignment: .leading, spacing: Style.rowSpacing) {
             HStack {
                 Text("Your libraries")
                     .font(.headline)
@@ -281,7 +281,7 @@ struct SignInView: View {
                         HStack {
                             Text(candidate.name)
                             Spacer()
-                            Image(systemName: "chevron.right")
+                            Image(systemName: "chevron.forward")
                                 .foregroundStyle(Style.detail)
                         }
                         .frame(minHeight: Style.buttonHeight)
@@ -314,7 +314,7 @@ struct SignInView: View {
     }
 
     private var manualServerEntry: some View {
-        VStack(alignment: .leading, spacing: Style.spacing) {
+        VStack(alignment: .leading, spacing: Style.rowSpacing) {
             Text("Type the address")
                 .font(.headline)
             TextField("Library address", text: $server)
@@ -381,7 +381,7 @@ struct SignInView: View {
 
     private var passwordSignIn: some View {
 #if os(tvOS)
-        VStack(spacing: Style.spacing) {
+        VStack(spacing: Style.rowSpacing) {
             if isShowingPasswordSignIn {
                 usernamePasswordFields
             } else {
@@ -408,7 +408,7 @@ struct SignInView: View {
         }
         .panel()
 #else
-        VStack(spacing: Style.spacing) {
+        VStack(spacing: Style.rowSpacing) {
             TextField("Username", text: $username)
                 .accessibilityIdentifier("usernameField")
                 .focused($focusedField, equals: .username)
@@ -466,7 +466,7 @@ struct SignInView: View {
     }
 
     private var usernamePasswordFields: some View {
-        VStack(spacing: Style.spacing) {
+        VStack(spacing: Style.rowSpacing) {
             TextField("Username", text: $username)
                 .accessibilityIdentifier("usernameField")
                 .focused($focusedField, equals: .username)
@@ -489,13 +489,13 @@ struct SignInView: View {
     }
 
     private func quickConnectView(code: String) -> some View {
-        VStack(spacing: Style.spacing) {
+        VStack(spacing: Style.rowSpacing) {
 #if os(tvOS)
             HStack(spacing: Style.cardSpacing) {
                 if let link = DeviceApproval.link(code: code) {
                     ScannablePicture(link: link)
                 }
-                VStack(alignment: .leading, spacing: Style.spacing) {
+                VStack(alignment: .leading, spacing: Style.rowSpacing) {
                     Text("Scan with your iPhone or iPad")
                         .font(.headline)
                     Text(code)

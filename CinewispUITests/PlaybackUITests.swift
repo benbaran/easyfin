@@ -2,13 +2,18 @@ import XCTest
 
 final class PlaybackUITests: UITestCase {
     @MainActor
-    func testRecentlyAddedMovieStillPlaysImmediately() {
+    func testRecentlyAddedMovieOpensItsPage() {
         let app = launchApp(signedIn: true)
 
         XCTAssertTrue(app.buttons["continue-watching-demo-movie"].appears(within: 10))
         let movie = app.buttons["recently-added-demo-movie"]
         scrollTo(movie, in: app)
         movie.tap()
+        // Every poster opens a page. Only the wide pictures with a play symbol start at once.
+        let play = app.buttons["playButton"]
+        XCTAssertTrue(play.appears(within: 5))
+        XCTAssertFalse(app.staticTexts["Demo playback"].exists)
+        play.tap()
         XCTAssertTrue(app.staticTexts["Demo playback"].appears(within: 10))
     }
 

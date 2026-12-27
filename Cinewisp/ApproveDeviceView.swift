@@ -1,50 +1,62 @@
 #if os(iOS)
 import SwiftUI
 
-/// Signs in an Apple TV or another device with the code it shows, so nobody types a password there.
+/// Asks before a scanned device signs in, over whatever is on the screen.
 struct ApproveDeviceView: View {
-    @Environment(AppState.self) private var appState
     @Environment(\.dismiss) private var dismiss
+    @State private var isApproved = false
+    let code: String
+
+    var body: some View {
+        NavigationStack {
+            ApproveDeviceForm(code: code) { isApproved = true }
+                .toolbar {
+                    if isApproved {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { dismiss() }
+                        }
+                    } else {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Cancel") { dismiss() }
+                        }
+                    }
+                }
+        }
+        .shortSheet()
+    }
+}
+
+/// Signs in an Apple TV or another device with the code it shows, so nobody types a password there.
+struct ApproveDeviceForm: View {
+    @Environment(AppState.self) private var appState
     @State private var code: String
     @State private var errorMessage: String?
     @State private var isApproving = false
     @State private var isApproved = false
     @FocusState private var isTyping: Bool
     private let wasScanned: Bool
+    private let onApproved: () -> Void
 
     /// - Parameter code: The code from the picture someone scanned, if any.
-    init(code: String? = nil) {
+    init(code: String? = nil, onApproved: @escaping () -> Void = {}) {
         _code = State(initialValue: code ?? "")
         wasScanned = code != nil
+        self.onApproved = onApproved
     }
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if isApproved {
-                    ContentUnavailableView(
-                        "Signed In",
-                        systemImage: "checkmark.circle.fill",
-                        description: Text("The other device opens your library in a moment.")
-                    )
-                } else {
-                    form
-                }
-            }
-            .screenTitle("Sign In Another Device")
-            .toolbar {
-                if isApproved {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") { dismiss() }
-                    }
-                } else {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") { dismiss() }
-                    }
-                }
+        Group {
+            if isApproved {
+                MessageView(
+                    "Signed In",
+                    systemImage: "checkmark.circle.fill",
+                    message: "The other device opens your library in a moment."
+                )
+            } else {
+                form
             }
         }
-        .shortSheet()
+        .screenTitle("Sign In Another Device")
     }
 
     private var form: some View {
@@ -66,18 +78,9 @@ struct ApproveDeviceView: View {
                 }
             }
             Section {
-                Button(action: approve) {
-                    if isApproving {
-                        ProgressView().actionLabel(fillsRow: true)
-                    } else {
-                        Text("Sign In as \(username)").actionLabel(fillsRow: true)
-                    }
-                }
-                .prominentButton()
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets())
-                .disabled(code.count < DeviceApproval.codeLength || isApproving)
-                .accessibilityIdentifier("approveDeviceButton")
+                FormButton("Sign In as \(username)", isWorking: isApproving, action: approve)
+                    .disabled(code.count < DeviceApproval.codeLength || isApproving)
+                    .accessibilityIdentifier("approveDeviceButton")
             } footer: {
                 Text(wasScanned
                     ? "The device showing this code will open your library. Only continue if it's yours."
@@ -102,6 +105,7 @@ struct ApproveDeviceView: View {
                 try await appState.account.approveDevice(code: code)
                 isTyping = false
                 isApproved = true
+                onApproved()
             } catch DeviceApprovalError.unknownCode {
                 errorMessage = "That code didn't work. Check it, or show a new one on the other device. "
                     + "Both devices need to use the same library."

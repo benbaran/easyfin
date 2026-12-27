@@ -39,6 +39,12 @@ final class HomeModel {
         recentlyAdded.flatMap(\.items).filter { ["Movie", "Series", "Episode", "Video"].contains($0.type) }
     }
 
+    /// Something to show for a library, whose own picture often has its name in it a second time.
+    func newestItem(in library: JellyfinItem) -> JellyfinItem? {
+        if library.collectionType == "boxsets" { return featuredCollections.first }
+        return recentlyAdded.first { $0.id == library.id }?.items.first
+    }
+
     /// Every video on Home, each one once.
     var titles: [JellyfinItem] {
         var known: Set<String> = []
@@ -86,9 +92,9 @@ final class HomeModel {
 
     /// Everything someone can reach from Home, starting with what's closest.
     private func preparePictures() {
-        pictures.prepare(recentlyAdded.flatMap(\.items), as: .recent)
-        pictures.prepare(resumeItems + nextUpItems + recommendedItems, as: .wide)
-        pictures.prepare(libraries, as: .library)
+        pictures.prepare(recentlyAdded.flatMap(\.items) + recommendedItems, as: .recent)
+        pictures.prepare(resumeItems + nextUpItems, as: .wide)
+        pictures.prepareLibraryCards(showing: libraries.compactMap(newestItem))
         pictures.preparePages(of: titles)
         pictures.prepareLibraries(libraries.filter { $0.collectionType != "music" })
     }

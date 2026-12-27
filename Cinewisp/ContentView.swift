@@ -159,6 +159,49 @@ struct CinewispItemDestination: View {
     }
 }
 
+extension EnvironmentValues {
+    /// The pages that are open, for menus, where a link can't be used.
+    @Entry var navigationPath: Binding<NavigationPath>?
+}
+
+/// Every page that isn't about one item. Pages open by value everywhere, because a link that holds its page
+/// itself keeps the links on that page from opening anything.
+enum CinewispPage: Hashable, View {
+    case recentlyAdded(title: String, libraryID: String)
+    case genre(String)
+    case favorites
+    case collections
+    case artists
+    case albums
+    case songs
+#if os(iOS)
+    case downloads
+#endif
+
+    var body: some View {
+        switch self {
+        case .recentlyAdded(let title, let libraryID):
+            ItemListView(title: title, parentID: libraryID, initialFilters: LibraryFilters(sort: .recent))
+        case .genre(let genre):
+            ItemListView(title: genre, initialFilters: LibraryFilters(genre: genre))
+        case .favorites:
+            ItemListView(title: "Favorites", initialFilters: LibraryFilters(favoritesOnly: true))
+        case .collections:
+            ItemListView(title: "Collections", initialFilters: LibraryFilters(collectionsOnly: true))
+        case .artists:
+            MusicListView(title: "Artists", category: .artists)
+        case .albums:
+            MusicListView(title: "Albums", category: .albums(artistID: nil))
+        case .songs:
+            MusicListView(title: "Songs", category: .songs(albumID: nil))
+#if os(iOS)
+        case .downloads:
+            DownloadsView()
+#endif
+        }
+    }
+}
+
 extension View {
     func cinewispNavigationDestination() -> some View {
         navigationDestination(for: JellyfinItem.self) { item in
@@ -167,5 +210,6 @@ extension View {
         .navigationDestination(for: JellyfinPerson.self) { person in
             PersonView(person: person)
         }
+        .navigationDestination(for: CinewispPage.self) { $0 }
     }
 }

@@ -355,8 +355,8 @@ public final class JellyfinClient: @unchecked Sendable {
             path: "UserViews",
             query: ["userId": session.userID, "includeExternalContent": "false"]
         )
-        // The app has nothing to show in these, so they would only lead nowhere.
-        return result.items.filter { !["livetv", "books"].contains($0.collectionType ?? "") }
+        // The app has nothing to show for live TV and books, and playlists have their own place in My Lists.
+        return result.items.filter { !["livetv", "books", "playlists"].contains($0.collectionType ?? "") }
     }
 
     public func resumeItems(limit: Int = 20) async throws -> [JellyfinItem] {

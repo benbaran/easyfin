@@ -49,6 +49,14 @@ final class PicturePreparer {
         }, first: false)
     }
 
+    static let libraryPictureType = "Backdrop"
+    static var libraryPictureWidth: Int { Style.pictureWidth(for: Style.libraryWidth) }
+
+    /// The scenes on the cards of libraries.
+    func prepareLibraryCards(showing items: [JellyfinItem]) {
+        prepare(items.map { Picture(item: $0, type: Self.libraryPictureType, width: Self.libraryPictureWidth) })
+    }
+
     /// The beginning of each library, after everything else.
     func prepareLibraries(_ libraries: [JellyfinItem]) {
         guard AppState.samples == nil else { return }
@@ -127,7 +135,7 @@ final class PicturePreparer {
 }
 
 extension MediaCard.Shape {
-    var isWide: Bool { self == .wide || self == .library || self == .episode }
+    var isWide: Bool { self == .wide || self == .episode }
 
     /// As for `JellyfinClient.artworkData`.
     var pictureType: String { self == .wide || self == .episode ? "Wide" : "Primary" }
@@ -136,7 +144,6 @@ extension MediaCard.Shape {
     var pictureWidth: Int {
         switch self {
         case .wide, .episode: Style.pictureWidth(for: Style.wideCardWidth)
-        case .library: Style.pictureWidth(for: Style.libraryWidth)
         case .poster, .recent: Style.posterPictureWidth
         }
     }
