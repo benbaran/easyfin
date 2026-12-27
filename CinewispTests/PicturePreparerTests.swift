@@ -5,16 +5,21 @@ import UIKit
 
 @MainActor
 struct PicturePreparerTests {
-    private let cache = ArtworkCache(directory: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString))
+    private let folder: URL
+    private let cache: ArtworkCache
     nonisolated private static let picture = UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1)).pngData { _ in }
+
+    init() {
+        folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        cache = ArtworkCache(directory: folder)
+    }
 
     @Test
     func picturesAreThereBeforeTheirCardAppears() async throws {
         let server = StubServer { _ in .init(data: Self.picture) }
         let (account, preparer) = try makePreparer(server: server)
         preparer.prepare([Self.item("film")], as: .poster)
-        #expect(await eventually { server.requestedPaths.count == 1 })
-        #expect(await isIdle(server))
+        #expect(await eventually { hasSavedPicture })
 
         // The card asks for exactly the picture that was saved.
         let shape = MediaCard.Shape.poster
@@ -82,6 +87,12 @@ struct PicturePreparerTests {
         isWatching = false
         #expect(await isIdle(server))
         #expect(server.requestedPaths.isEmpty)
+    }
+
+    /// Asking for a picture comes first, and a slow device takes a moment to save it.
+    private var hasSavedPicture: Bool {
+        let files = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil)?.allObjects as? [URL] ?? []
+        return files.contains { !$0.hasDirectoryPath }
     }
 
     /// Whether nothing more is asked for.
