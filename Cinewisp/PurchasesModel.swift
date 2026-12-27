@@ -24,14 +24,25 @@ protocol PurchaseStore: AnyObject {
 }
 
 enum PurchaseError: LocalizedError {
-    case unavailable, needsApproval, nothingToRestore
+    case unavailable, blocked, needsApproval, nothingToRestore
 
     var errorDescription: String? {
         switch self {
         case .unavailable: "The App Store isn't answering. Check your internet connection, then try again."
+        case .blocked:
+            "Purchases are turned off on this device, so the free trial can't start and the app can't be bought. "
+                + "To turn them on, \(Self.settingsSteps). Then try again."
         case .needsApproval: "Your family organizer needs to approve this first. You can keep browsing until then."
         case .nothingToRestore: "There's no earlier purchase on this Apple Account."
         }
+    }
+
+    private static var settingsSteps: String {
+#if os(tvOS)
+        "open Settings, choose General, then Restrictions, and allow In-App Purchases"
+#else
+        "open Settings, tap Screen Time, and allow In-app Purchases for the App Store"
+#endif
     }
 }
 
@@ -124,6 +135,8 @@ final class PurchasesModel {
             return isDone
         } catch let error as PurchaseError {
             errorMessage = error.errorDescription
+        } catch Product.PurchaseError.purchaseNotAllowed {
+            errorMessage = PurchaseError.blocked.errorDescription
         } catch StoreKitError.userCancelled {
             // Closing Apple's sign-in isn't a problem to explain.
         } catch {
@@ -152,6 +165,8 @@ final class ApplePurchaseStore: PurchaseStore {
     }
 
     func buy(_ item: StoreItem) async throws -> Bool {
+        // Parents, workplaces, and schools can turn purchases off.
+        guard AppStore.canMakePayments else { throw PurchaseError.blocked }
         guard let product = try await Product.products(for: [item.rawValue]).first else { throw PurchaseError.unavailable }
         switch try await product.purchase() {
         case .success(.verified(let transaction)):
@@ -188,8 +203,10 @@ final class ApplePurchaseStore: PurchaseStore {
 /// Sells nothing. Demo Mode shows the last days of a trial, and most tests never see an offer.
 final class SamplePurchaseStore: PurchaseStore {
     private var bought: [StoreItem: Date]
+    private let isBlocked: Bool
 
     init(arguments: [String] = ProcessInfo.processInfo.arguments) {
+        isBlocked = arguments.contains("-ui-testing-purchases-blocked")
         bought = if arguments.contains("-ui-testing-trial-new") {
             [:]
         } else if arguments.contains("-ui-testing-trial-ended") {
@@ -205,6 +222,7 @@ final class SamplePurchaseStore: PurchaseStore {
     func purchases() async -> [StoreItem: Date] { bought }
 
     func buy(_ item: StoreItem) async throws -> Bool {
+        guard !isBlocked else { throw PurchaseError.blocked }
         bought[item] = .now
         return true
     }

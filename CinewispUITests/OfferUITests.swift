@@ -28,6 +28,24 @@ final class OfferUITests: UITestCase {
     }
 
     @MainActor
+    func testBlockedPurchasesAreExplained() {
+        continueAfterFailure = false
+        let app = launchApp(signedIn: true, extraArguments: ["-ui-testing-trial-new", "-ui-testing-purchases-blocked"])
+        let movie = app.buttons["continue-watching-demo-movie"]
+        XCTAssertTrue(movie.appears(within: 10))
+        movie.tap()
+        let start = app.buttons["startTrialButton"]
+        XCTAssertTrue(start.appears(within: 5))
+        start.tap()
+        let message = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Purchases are turned off on this device'"))
+        XCTAssertTrue(message.firstMatch.appears(within: 5))
+        XCTAssertTrue(start.isEnabled)
+        attachScreenshot(of: app, named: "offer-blocked")
+        app.buttons["closeOfferButton"].tap()
+        XCTAssertTrue(movie.appears(within: 5))
+    }
+
+    @MainActor
     func testAfterTheTrialTheAppCanBeBought() {
         continueAfterFailure = false
         let app = launchApp(signedIn: true, extraArguments: [
