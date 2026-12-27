@@ -333,7 +333,7 @@ final class LibraryUITests: UITestCase {
         startOver.tap()
         XCTAssertTrue(app.staticTexts["elapsedTime"].appears(within: 10))
         XCTAssertEqual(app.staticTexts["elapsedTime"].label, "0:00")
-        app.buttons["Close player"].tap()
+        closeVideo(in: app)
 
         let actor = app.buttons["person-demo-person-1"]
         XCTAssertTrue(startOver.appears(within: 5))
@@ -434,7 +434,7 @@ final class LibraryUITests: UITestCase {
         XCTAssertTrue(app.staticTexts["Space Used"].exists || app.otherElements["downloads-space"].exists)
         row.tap()
         XCTAssertTrue(app.buttons["playPauseButton"].appears(within: 10))
-        app.buttons["Close player"].tap()
+        closeVideo(in: app)
 
         XCTAssertTrue(row.appears(within: 5))
         row.swipeLeft()

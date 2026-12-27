@@ -434,6 +434,8 @@ private final class Theater {
             defaults: UserDefaults(suiteName: "CinewispTests.\(UUID().uuidString)") ?? .standard
         )
         let movie = Self.movie("movie", seconds: video.seconds)
+        // Nothing here depends on how fast the video goes, and everything waits for it.
+        preferences.update { $0.playbackSpeed = 2 }
         controller = PlaybackController(
             client: library.client(for: StubServer.session(user: "ana")),
             item: movie,

@@ -187,7 +187,7 @@ final class ConnectionUITests: UITestCase {
         XCTAssertTrue(app.buttons["Video Quality"].exists)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
         XCTAssertTrue(app.buttons["skipSegmentButton"].appears(within: 5))
-        app.buttons["Close player"].tap()
+        closeVideo(in: app)
 
         app.tabBars.buttons["Browse"].tap()
         XCTAssertTrue(app.buttons["browse-library-demo-library"].appears(within: 10))
