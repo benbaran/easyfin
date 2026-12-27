@@ -16,7 +16,7 @@ protocol PurchaseStore: AnyObject {
     func prices() async throws -> [StoreItem: String]
     /// When each item was first bought, on any device. Works without a connection.
     func purchases() async -> [StoreItem: Date]
-    /// - Returns: `false` when someone changed their mind.
+    /// - Returns: `false` when someone changed their mind, or the App Store turned down their sign-in.
     func buy(_ item: StoreItem) async throws -> Bool
     func restore() async throws
     /// Purchases from elsewhere, such as another device or a parent's approval.
@@ -25,6 +25,8 @@ protocol PurchaseStore: AnyObject {
 
 enum PurchaseError: LocalizedError {
     case unavailable, blocked, needsApproval, nothingToRestore
+    /// The App Store says "canceled" both when someone changes their mind and when it turns down their sign-in.
+    case unfinishedTrial, unfinishedPurchase, unfinishedRestore
 
     var errorDescription: String? {
         switch self {
@@ -34,8 +36,13 @@ enum PurchaseError: LocalizedError {
                 + "To turn them on, \(Self.settingsSteps). Then try again."
         case .needsApproval: "Your family organizer needs to approve this first. You can keep browsing until then."
         case .nothingToRestore: "There's no earlier purchase on this Apple Account."
+        case .unfinishedTrial: "The free trial hasn't started. \(Self.laterAdvice)"
+        case .unfinishedPurchase: "The app wasn't bought, and you weren't charged. \(Self.laterAdvice)"
+        case .unfinishedRestore: "Your purchase wasn't restored. \(Self.laterAdvice)"
         }
     }
+
+    private static let laterAdvice = "If you didn't cancel, the App Store may be having trouble. Wait a while, then try again."
 
     private static var settingsSteps: String {
 #if os(tvOS)
@@ -104,11 +111,13 @@ final class PurchasesModel {
 
     /// - Returns: Whether it worked.
     func buy(_ item: StoreItem) async -> Bool {
-        await perform { try await self.purchaseStore.buy(item) }
+        await perform(orExplain: item == .trial ? .unfinishedTrial : .unfinishedPurchase) {
+            try await self.purchaseStore.buy(item)
+        }
     }
 
     func restore() async -> Bool {
-        await perform {
+        await perform(orExplain: .unfinishedRestore) {
             try await self.purchaseStore.restore()
             await self.refresh()
             guard self.access != .notStarted, self.access != .ended else { throw PurchaseError.nothingToRestore }
@@ -124,7 +133,7 @@ final class PurchasesModel {
         purchases = await purchaseStore.purchases()
     }
 
-    private func perform(_ action: () async throws -> Bool) async -> Bool {
+    private func perform(orExplain unfinished: PurchaseError, _ action: () async throws -> Bool) async -> Bool {
         guard !isWorking else { return false }
         isWorking = true
         errorMessage = nil
@@ -132,13 +141,14 @@ final class PurchasesModel {
         do {
             let isDone = try await action()
             await refresh()
+            if !isDone { errorMessage = unfinished.errorDescription }
             return isDone
         } catch let error as PurchaseError {
             errorMessage = error.errorDescription
         } catch Product.PurchaseError.purchaseNotAllowed {
             errorMessage = PurchaseError.blocked.errorDescription
         } catch StoreKitError.userCancelled {
-            // Closing Apple's sign-in isn't a problem to explain.
+            errorMessage = unfinished.errorDescription
         } catch {
             errorMessage = PurchaseError.unavailable.errorDescription
         }
@@ -204,9 +214,11 @@ final class ApplePurchaseStore: PurchaseStore {
 final class SamplePurchaseStore: PurchaseStore {
     private var bought: [StoreItem: Date]
     private let isBlocked: Bool
+    private let isUnfinished: Bool
 
     init(arguments: [String] = ProcessInfo.processInfo.arguments) {
         isBlocked = arguments.contains("-ui-testing-purchases-blocked")
+        isUnfinished = arguments.contains("-ui-testing-purchases-unfinished")
         bought = if arguments.contains("-ui-testing-trial-new") {
             [:]
         } else if arguments.contains("-ui-testing-trial-ended") {
@@ -227,6 +239,7 @@ final class SamplePurchaseStore: PurchaseStore {
             try await Task.sleep(for: .seconds(1))
             throw PurchaseError.blocked
         }
+        guard !isUnfinished else { return false }
         bought[item] = .now
         return true
     }
