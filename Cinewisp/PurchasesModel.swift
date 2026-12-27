@@ -222,7 +222,11 @@ final class SamplePurchaseStore: PurchaseStore {
     func purchases() async -> [StoreItem: Date] { bought }
 
     func buy(_ item: StoreItem) async throws -> Bool {
-        guard !isBlocked else { throw PurchaseError.blocked }
+        if isBlocked {
+            // The App Store takes a moment to answer too.
+            try await Task.sleep(for: .seconds(1))
+            throw PurchaseError.blocked
+        }
         bought[item] = .now
         return true
     }

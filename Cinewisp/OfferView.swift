@@ -7,11 +7,13 @@ struct OfferView: View {
     private var purchases: PurchasesModel { appState.purchases }
 
     var body: some View {
-        ViewThatFits(in: .vertical) {
-            content
-            ScrollView { content }
+        // One layout for every length. Swapping it when a message appears would drop Apple TV's highlight.
+        GeometryReader { screen in
+            ScrollView {
+                content.frame(maxWidth: .infinity, minHeight: screen.size.height)
+            }
+            .scrollBounceBehavior(.basedOnSize)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .opaqueScreen()
 #if os(tvOS)
         .onExitCommand { appState.closeOffer() }
