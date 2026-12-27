@@ -80,9 +80,14 @@ final class PlaybackController {
     private var retryMediaSourceID: String?
     private var hasSimulatedFailure = false
     /// The picture the server made of many moments, and which moment to show from it.
+    private static let secondsBeforePreviews = 15.0
+    private static let nearbySheets = 3
     private var previewSheet: (index: Int, picture: CGImage)?
     private var previewPosition: TrickplayTilePosition?
-    private var loadingSheetIndex: Int?
+    /// Sheets of small pictures that already arrived, by number.
+    private var previewSheets: [Int: Data] = [:]
+    private var requestedSheets: Set<Int> = []
+    private var loadingSheets: Set<Int> = []
     private var contextItemID: String?
     /// While the player moves, it still reports where it was.
     private var pendingSeeks = 0
@@ -483,7 +488,13 @@ final class PlaybackController {
 
     private var secondsReady: Double {
         // A paused video isn't held back by the system.
-        guard let player, isBuffering, let ranges = player.currentItem?.loadedTimeRanges else { return 0 }
+        guard let player, isBuffering else { return 0 }
+        return secondsAhead(in: player)
+    }
+
+    /// How much of the video already arrived, from this moment on.
+    private func secondsAhead(in player: AVPlayer) -> Double {
+        guard let ranges = player.currentItem?.loadedTimeRanges else { return 0 }
         let now = player.currentTime()
         return ranges.map(\.timeRangeValue).first { $0.containsTime(now) }.map { ($0.end - now).seconds } ?? 0
     }
@@ -689,7 +700,11 @@ final class PlaybackController {
             contextItemID = itemID
             playbackContext = PlaybackContext(chapters: [], segments: [], trickplay: nil)
             previewSheet = nil
+            previewPosition = nil
             previewImage = nil
+            previewSheets = [:]
+            requestedSheets = []
+            loadingSheets = []
         }
         if let samples = AppState.samples {
             playbackContext = samples.playbackContext
@@ -778,7 +793,6 @@ final class PlaybackController {
 
     func loadPreview(at seconds: Double) async {
         guard let trickplay = playbackContext.trickplay,
-              let plan = playbackPlan,
               let position = trickplay.tilePosition(for: seconds) else {
             previewImage = nil
             return
@@ -789,24 +803,46 @@ final class PlaybackController {
             return
         }
         previewImage = nil
+        await loadPreviewSheet(position.tileIndex, of: trickplay)
+    }
+
+    /// Loads the small pictures around this moment, once the video itself has plenty ready.
+    private func preparePreviews(for player: AVPlayer) {
+        guard let trickplay = playbackContext.trickplay, loadingSheets.isEmpty,
+              !NetworkConditions.shared.isDataLimited,
+              // Near the end, there's less left to wait for.
+              secondsAhead(in: player) >= min(Self.secondsBeforePreviews, duration - currentPlaybackSeconds - 1),
+              let current = trickplay.tilePosition(for: currentPlaybackSeconds)?.tileIndex else { return }
+        let nearby = max(current - Self.nearbySheets, 0)...current + Self.nearbySheets
+        previewSheets = previewSheets.filter { nearby.contains($0.key) }
+        requestedSheets.formIntersection(nearby)
+        let next = nearby.filter { $0 < trickplay.tileCount && previewSheets[$0] == nil && !requestedSheets.contains($0) }
+            .min { abs($0 - current) < abs($1 - current) }
+        guard let next else { return }
+        // A sheet that's missing isn't asked for again until someone wants it.
+        requestedSheets.insert(next)
+        Task { await loadPreviewSheet(next, of: trickplay) }
+    }
+
+    private func loadPreviewSheet(_ index: Int, of trickplay: TrickplaySpec) async {
         // Dragging asks many times a second, but each sheet is needed only once.
-        guard loadingSheetIndex != position.tileIndex else { return }
-        loadingSheetIndex = position.tileIndex
-        let data = try? await client.trickplayTile(
-            itemID: plan.itemID,
-            tileIndex: position.tileIndex,
-            width: trickplay.width,
-            mediaSourceID: plan.mediaSourceID
-        )
-        if loadingSheetIndex == position.tileIndex {
-            loadingSheetIndex = nil
+        if previewSheets[index] == nil {
+            guard let plan = playbackPlan, loadingSheets.insert(index).inserted else { return }
+            let data = try? await client.trickplayTile(
+                itemID: plan.itemID,
+                tileIndex: index,
+                width: trickplay.width,
+                mediaSourceID: plan.mediaSourceID
+            )
+            // Another episode may have started.
+            guard plan.itemID == item.id else { return }
+            loadingSheets.remove(index)
+            previewSheets[index] = data
         }
-        // The viewer may have moved on to another part, or another episode.
-        guard plan.itemID == item.id, previewPosition?.tileIndex == position.tileIndex,
-              let picture = data.flatMap(UIImage.init(data:))?.cgImage else {
-            return
-        }
-        previewSheet = (position.tileIndex, picture)
+        // The viewer may have moved on to another part, or not be looking for one.
+        guard previewPosition?.tileIndex == index, previewSheet?.index != index,
+              let picture = previewSheets[index].flatMap(UIImage.init(data:))?.cgImage else { return }
+        previewSheet = (index, picture)
         showPreview(from: trickplay)
     }
 
@@ -1055,6 +1091,10 @@ final class PlaybackController {
                 reconnections = 0
             }
             checkPicture(of: player)
+#if os(iOS)
+            // Apple TV's player finds its own.
+            preparePreviews(for: player)
+#endif
             // The viewer went back with the system's controls.
             finishedItemID = nil
             lastItemBeforeSleepID = nil

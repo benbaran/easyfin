@@ -52,7 +52,8 @@ struct AuthenticatedArtworkImage: View {
                     image = samples.picture(for: item, type: type)
                 } else {
                     let data = try await client?.artworkData(for: item, type: type, maxWidth: maxWidth)
-                    image = data.flatMap(UIImage.init(data:))
+                    // Reading a picture takes long enough to interrupt scrolling.
+                    image = await data.flatMap(UIImage.init(data:))?.byPreparingForDisplay()
                 }
                 isUnavailable = image == nil
                 loadedArtworkID = image == nil ? nil : artworkID
@@ -451,7 +452,8 @@ struct ItemListView: View {
 
     private func load(reset: Bool = false) async {
         let filters = filters
-        await pager.load(appState: appState, reset: reset) { startIndex, limit in
+        let cards = isSeason ? MediaCard.Shape.episode : .poster
+        await pager.load(appState: appState, reset: reset, cards: cards) { startIndex, limit in
             if let samples = AppState.samples {
                 return samples.itemPage(parentID: parentID, filters: filters, startIndex: startIndex, limit: limit)
             }

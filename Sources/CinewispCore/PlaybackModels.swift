@@ -188,6 +188,13 @@ public struct TrickplaySpec: Equatable, Sendable {
             self.intervalMilliseconds = intervalMilliseconds
         }
 
+        /// How many sheets hold all the thumbnails.
+        public var tileCount: Int {
+            let thumbnailsPerTile = tileWidth * tileHeight
+            guard thumbnailsPerTile > 0 else { return 0 }
+            return (thumbnailCount + thumbnailsPerTile - 1) / thumbnailsPerTile
+        }
+
         public func tilePosition(for seconds: Double) -> TrickplayTilePosition? {
             guard intervalMilliseconds > 0 else { return nil }
             let thumbnailIndex = Int(seconds * 1_000) / intervalMilliseconds

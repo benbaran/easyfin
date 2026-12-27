@@ -312,6 +312,13 @@ before changing behavior. Work already planned in other phases is not repeated h
   - [x] Returning to a long list checks only its beginning, unless titles were added or removed.
   - [x] Music starts right away, and the rest of a long list joins the queue while the first song plays.
 - [x] Cache artwork in memory and on disk, separated by profile and cleared at sign-out.
+- [x] Save the pictures someone will probably reach next while nothing else needs the connection: the rest of Home, the pages of titles on Home, the next cards of a long list, and the beginning of each library.
+  - [x] Wait while a video plays or any picture on screen is loading, load one at a time, and don't use mobile data, Low Data Mode, or Low Power Mode for it.
+  - [x] Load the small pictures for dragging through a video ahead of time, once the video itself has plenty ready.
+  - [x] Keep the pictures that were used last when the cache is full.
+  - [ ] Show the last Home right away at launch, and refresh it afterwards.
+  - [ ] Prepare the next episode during the last minute, so it starts without a wait.
+  - [ ] Keep a title's details and seasons for a few minutes, so its page opens at once.
 - [x] Allow HEVC in the streaming profile to avoid unnecessary H.264 conversion, with or without subtitles. Jellyfin 12.4.0 times its text subtitles for TS streams, so Cinewisp corrects the subtitle playlists of MP4 streams itself; verified against that server. Over AirPlay, and after a playback problem, it asks for H.264 TS streams instead. HDR behavior remains part of Phase 4.
 
 ### Feature additions

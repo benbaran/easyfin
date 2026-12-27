@@ -29,9 +29,9 @@ struct TitleLogo: View {
         .task(id: item.logoSource?.id) {
             guard loadedID != item.logoSource?.id else { return }
             // A missing logo is fine, because the name is already there.
-            let data = try? await client?.logoData(for: item)
+            let data = try? await client?.logoData(for: item, maxWidth: Style.logoPictureWidth)
             guard !Task.isCancelled else { return }
-            logo = data.flatMap(UIImage.init(data:))
+            logo = await data.flatMap(UIImage.init(data:))?.byPreparingForDisplay()
             loadedID = item.logoSource?.id
         }
     }
@@ -103,8 +103,8 @@ struct SceneBackground: View {
         if let samples = AppState.samples {
             return samples.picture(for: item, type: "Backdrop")
         }
-        let data = try? await client?.artworkData(for: item, type: "Backdrop", maxWidth: 1_920)
-        return data.flatMap(UIImage.init(data:))
+        let data = try? await client?.artworkData(for: item, type: "Backdrop", maxWidth: Style.scenePictureWidth)
+        return await data.flatMap(UIImage.init(data:))?.byPreparingForDisplay()
     }
 }
 #endif

@@ -1,0 +1,147 @@
+import UIKit
+
+/// Saves pictures before someone reaches them, whenever nothing else needs the connection.
+@MainActor
+final class PicturePreparer {
+    struct Picture {
+        let item: JellyfinItem
+        /// As for `JellyfinClient.prepareArtwork`.
+        var type = "Primary"
+        var width = Style.posterPictureWidth
+
+        fileprivate var id: String { "\(item.id)-\(type)-\(width)" }
+    }
+
+    /// Long enough for Home and a few libraries. What someone opened last matters most.
+    private static let waitingLimit = 400
+    /// A few screens of posters.
+    private static let libraryPreviewCount = 40
+    /// The server is probably gone, so the next list that loads starts again.
+    private static let failureLimit = 3
+
+    private let account: AccountModel
+    private let pause: Duration
+    /// Whether nothing more important is going on.
+    var canWork: @MainActor () -> Bool = { true }
+    private var waiting: [Picture] = []
+    private var finished: Set<String> = []
+    private var waitingLibraries: [JellyfinItem] = []
+    private let filterStore = LibraryFilterStore()
+    private var work: Task<Void, Never>?
+
+    init(account: AccountModel, pause: Duration = .seconds(2)) {
+        self.account = account
+        self.pause = pause
+    }
+
+    /// The pictures of cards that are about to be on screen, or just below it.
+    func prepare(_ items: [JellyfinItem], as shape: MediaCard.Shape) {
+        prepare(items.map { Picture(item: shape.pictured($0), type: shape.pictureType, width: shape.pictureWidth) })
+    }
+
+    /// The large pictures and drawn names on the pages of these titles.
+    func preparePages(of items: [JellyfinItem]) {
+        prepare(items.flatMap { item in
+            [
+                Picture(item: item, type: "Backdrop", width: Style.scenePictureWidth),
+                Picture(item: item, type: "Logo", width: Style.logoPictureWidth)
+            ]
+        }, first: false)
+    }
+
+    /// The beginning of each library, after everything else.
+    func prepareLibraries(_ libraries: [JellyfinItem]) {
+        guard AppState.samples == nil else { return }
+        waitingLibraries = libraries.filter { !finished.contains($0.id) }
+        begin()
+    }
+
+    /// - Parameter first: Whether these matter more than what's already waiting.
+    func prepare(_ pictures: [Picture], first: Bool = true) {
+        guard AppState.samples == nil, account.session != nil else { return }
+        var known = finished
+        waiting = ((first ? pictures + waiting : waiting + pictures).filter { known.insert($0.id).inserted })
+        waiting.removeLast(max(waiting.count - Self.waitingLimit, 0))
+        begin()
+    }
+
+    private func begin() {
+        guard work == nil, !waiting.isEmpty || !waitingLibraries.isEmpty else { return }
+        work = Task(priority: .background) {
+            await saveWaiting()
+            if !Task.isCancelled {
+                work = nil
+            }
+        }
+    }
+
+    /// Forgets everything, because someone else is signed in now.
+    func clear() {
+        work?.cancel()
+        work = nil
+        waiting = []
+        waitingLibraries = []
+        finished = []
+    }
+
+    private func saveWaiting() async {
+        var failures = 0
+        while !waiting.isEmpty || !waitingLibraries.isEmpty, !Task.isCancelled {
+            guard canWork(), let client = account.client else {
+                try? await Task.sleep(for: pause)
+                continue
+            }
+            do {
+                if waiting.isEmpty {
+                    try await openLibrary(waitingLibraries.removeFirst(), with: client)
+                } else {
+                    let picture = waiting.removeFirst()
+                    finished.insert(picture.id)
+                    try await client.prepareArtwork(for: picture.item, type: picture.type, maxWidth: picture.width)
+                }
+                failures = 0
+            } catch {
+                guard !Task.isCancelled else { return }
+                failures += 1
+            }
+            if failures == Self.failureLimit {
+                waiting = []
+                waitingLibraries = []
+                finished = []
+            }
+        }
+    }
+
+    /// Finds what its page shows first, in the order that was chosen there.
+    private func openLibrary(_ library: JellyfinItem, with client: JellyfinClient) async throws {
+        finished.insert(library.id)
+        let page = try await client.itemPage(
+            parentID: library.id,
+            filters: filterStore.load(for: library.id),
+            limit: Self.libraryPreviewCount
+        )
+        guard !Task.isCancelled else { return }
+        prepare(page.items, as: .poster)
+    }
+}
+
+extension MediaCard.Shape {
+    var isWide: Bool { self == .wide || self == .library || self == .episode }
+
+    /// As for `JellyfinClient.artworkData`.
+    var pictureType: String { self == .wide || self == .episode ? "Wide" : "Primary" }
+
+    @MainActor
+    var pictureWidth: Int {
+        switch self {
+        case .wide, .episode: Style.pictureWidth(for: Style.wideCardWidth)
+        case .library: Style.pictureWidth(for: Style.libraryWidth)
+        case .poster, .recent: Style.posterPictureWidth
+        }
+    }
+
+    /// The title whose picture a card shows.
+    func pictured(_ item: JellyfinItem) -> JellyfinItem {
+        self == .recent ? item.posterSource : item
+    }
+}

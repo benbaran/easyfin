@@ -522,7 +522,7 @@ struct AppStateTests {
         let suite = "AppStateTests.\(UUID().uuidString)"
         let shared = TopShelfStore(defaults: try #require(UserDefaults(suiteName: suite)), imageDirectory: nil)
         defer { UserDefaults().removePersistentDomain(forName: suite) }
-        let home = HomeModel(account: appState.account, playlists: appState.playlists, topShelfStore: shared)
+        let home = HomeModel(account: appState.account, playlists: appState.playlists, pictures: appState.pictures, topShelfStore: shared)
         await home.load()
 
         let title = try #require(shared.load()?.mostUseful.first)

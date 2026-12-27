@@ -14,6 +14,8 @@ public actor ArtworkCache {
     private let diskLimit: Int
     private let memory = NSCache<NSString, NSData>()
     private var diskSize: Int?
+    /// Pictures that someone is waiting to see.
+    private var visibleDownloads = 0
     /// Changes when pictures are removed, so a download that finishes later isn't saved again.
     private var removals = RequestGeneration()
 
@@ -36,16 +38,39 @@ public actor ArtworkCache {
             return data as Data
         }
         if let data = try? Data(contentsOf: file) {
+            keepLonger(file)
             memory.setObject(data as NSData, forKey: memoryKey, cost: data.count)
             return data
         }
 
         let removal = removals.current
+        visibleDownloads += 1
+        defer { visibleDownloads -= 1 }
         let data = try await download()
         guard removals.isCurrent(removal), Self.isPicture(data) else { return data }
         memory.setObject(data as NSData, forKey: memoryKey, cost: data.count)
         save(data, to: file)
         return data
+    }
+
+    /// Saves a picture that nobody is waiting for yet, after every picture that someone is waiting for.
+    func prepare(
+        _ key: String,
+        profileID: String,
+        download: @Sendable () async throws -> Data
+    ) async throws {
+        let file = folder(for: profileID).appending(path: Self.fileName(for: key))
+        guard !FileManager.default.fileExists(atPath: file.path) else {
+            keepLonger(file)
+            return
+        }
+        let removal = removals.current
+        while visibleDownloads > 0 {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        let data = try await download()
+        guard removals.isCurrent(removal), Self.isPicture(data) else { return }
+        save(data, to: file)
     }
 
     public func removeAll() {
@@ -88,10 +113,15 @@ public actor ArtworkCache {
         }
     }
 
-    /// Makes room by removing pictures in no particular order; any that are needed download again.
+    /// Pictures that were used recently are the last to be removed. The system may refuse, which changes little.
+    private func keepLonger(_ file: URL) {
+        try? FileManager.default.setAttributes([.modificationDate: Date.now], ofItemAtPath: file.path)
+    }
+
+    /// Makes room by removing the pictures that haven't been used for longest; any that are needed download again.
     private func trim() {
         var size = 0
-        for file in savedFiles() {
+        for file in savedFiles().sorted(by: { $0.lastUse > $1.lastUse }) {
             if size + file.size <= diskLimit / 2 {
                 size += file.size
             } else {
@@ -101,11 +131,23 @@ public actor ArtworkCache {
         diskSize = size
     }
 
-    private func savedFiles() -> [(url: URL, size: Int)] {
-        let files = FileManager.default.enumerator(at: directory, includingPropertiesForKeys: [.fileSizeKey])
+    private struct SavedFile {
+        let url: URL
+        let size: Int
+        let lastUse: Date
+    }
+
+    private func savedFiles() -> [SavedFile] {
+        let keys: Set<URLResourceKey> = [.fileSizeKey, .contentModificationDateKey]
+        let files = FileManager.default.enumerator(at: directory, includingPropertiesForKeys: Array(keys))
         return (files?.allObjects as? [URL] ?? []).compactMap { url in
             guard !url.hasDirectoryPath else { return nil }
-            return (url, (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0)
+            let values = try? url.resourceValues(forKeys: keys)
+            return SavedFile(
+                url: url,
+                size: values?.fileSize ?? 0,
+                lastUse: values?.contentModificationDate ?? .distantPast
+            )
         }
     }
 

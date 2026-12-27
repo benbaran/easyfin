@@ -804,6 +804,33 @@ struct JellyfinClientTests {
         await cache.removeAll()
     }
 
+    @Test
+    func preparedArtworkIsTheOneThatIsShownLater() async throws {
+        let picture = Data(
+            base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+        ) ?? Data()
+        URLProtocolStub.handler = { (response(to: $0).0, picture) }
+        defer { URLProtocolStub.handler = nil }
+        let cache = ArtworkCache(directory: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString))
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession(), artworkCache: cache)
+        let movie = JellyfinItem(
+            id: "movie-id", name: "Movie", type: "Movie", overview: nil, productionYear: nil,
+            runTimeTicks: nil, imageTags: ["Primary": "a", "Logo": "b"], backdropImageTags: ["c"], userData: nil
+        )
+        for type in ["Primary", "Wide", "Backdrop", "Logo"] {
+            try await client.prepareArtwork(for: movie, type: type)
+        }
+
+        URLProtocolStub.handler = { response(to: $0, status: 404) }
+        for type in ["Primary", "Wide", "Backdrop"] {
+            #expect(try await client.artworkData(for: movie, type: type) == picture)
+        }
+        #expect(try await client.logoData(for: movie, maxWidth: 600) == picture)
+        // Nothing could tell whether a picture without a tag is still the right one.
+        try await client.prepareArtwork(for: item(posterTag: nil))
+        await cache.removeAll()
+    }
+
     private func item(posterTag: String?) -> JellyfinItem {
         JellyfinItem(
             id: "movie-id", name: "Movie", type: "Movie", overview: nil, productionYear: nil,

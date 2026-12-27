@@ -142,16 +142,28 @@ public final class JellyfinClient: @unchecked Sendable {
     let urlSession: URLSession
     private let artworkCache: ArtworkCache?
     static let apiURLSession = URLSession(configuration: apiURLSessionConfiguration())
+    /// For pictures that nobody is waiting for: one at a time, after everything else, and only without a data allowance.
+    private static let preparationURLSession: URLSession = {
+        let configuration = apiURLSessionConfiguration()
+        configuration.networkServiceType = .background
+        configuration.httpMaximumConnectionsPerHost = 1
+        configuration.allowsExpensiveNetworkAccess = false
+        configuration.allowsConstrainedNetworkAccess = false
+        return URLSession(configuration: configuration)
+    }()
+    private let preparationURLSession: URLSession
 
     public init(session: JellyfinSession) {
         self.session = session
         urlSession = Self.apiURLSession
+        preparationURLSession = Self.preparationURLSession
         artworkCache = .shared
     }
 
     public init(session: JellyfinSession, urlSession: URLSession, artworkCache: ArtworkCache? = nil) {
         self.session = session
         self.urlSession = urlSession
+        preparationURLSession = urlSession
         self.artworkCache = artworkCache
     }
 
@@ -1135,16 +1147,41 @@ public final class JellyfinClient: @unchecked Sendable {
         guard let request = imageRequest(for: item, type: type, maxWidth: maxWidth) else {
             throw JellyfinClientError.invalidServerURL
         }
-        // The server gives a picture a new tag when it changes. Without one, a saved copy could be outdated.
-        let tag = type == "Backdrop" ? item.backdropImageTags?.first : item.imageTags?[type]
-        guard let artworkCache, let tag else {
+        guard let artworkCache, let key = Self.artworkKey(for: item, type: type, maxWidth: maxWidth) else {
             return try await Self.validatedData(for: request, with: urlSession)
         }
         return try await artworkCache.data(
-            for: "\(item.id)|\(type)|\(maxWidth)|\(tag)",
+            for: key,
             profileID: SavedProfile.identifier(for: session)
         ) { [urlSession] in
             try await Self.validatedData(for: request, with: urlSession)
+        }
+    }
+
+    /// The server gives a picture a new tag when it changes. Without one, a saved copy could be outdated.
+    private static func artworkKey(for item: JellyfinItem, type: String, maxWidth: Int) -> String? {
+        let tag = type == "Backdrop" ? item.backdropImageTags?.first : item.imageTags?[type]
+        return tag.map { "\(item.id)|\(type)|\(maxWidth)|\($0)" }
+    }
+
+    /// Saves artwork before it's needed, so it can appear at once. Asks for nothing when it's already saved.
+    /// - Parameter type: As for `artworkData`, or "Logo" for the drawn name.
+    public func prepareArtwork(for item: JellyfinItem, type: String = "Primary", maxWidth: Int = 600) async throws {
+        let source = type == "Logo" ? item.logoSource.map { ($0, type) } : Self.artwork(of: item, type: type)
+        guard let (item, type) = source,
+              let artworkCache,
+              let key = Self.artworkKey(for: item, type: type, maxWidth: maxWidth),
+              let request = imageRequest(for: item, type: type, maxWidth: maxWidth) else { return }
+        try await artworkCache.prepare(key, profileID: SavedProfile.identifier(for: session)) { [preparationURLSession] in
+            try await Self.validatedData(for: request, with: preparationURLSession)
+        }
+    }
+
+    private static func artwork(of item: JellyfinItem, type: String) -> (item: JellyfinItem, type: String) {
+        switch type {
+        case "Wide": item.wideArtwork
+        case "Backdrop": item.sceneArtwork
+        default: (item.artworkSource, type)
         }
     }
 
@@ -1155,11 +1192,7 @@ public final class JellyfinClient: @unchecked Sendable {
         type: String = "Primary",
         maxWidth: Int = 600
     ) async throws -> Data {
-        let (item, type) = switch type {
-        case "Wide": item.wideArtwork
-        case "Backdrop": item.sceneArtwork
-        default: (item.artworkSource, type)
-        }
+        let (item, type) = Self.artwork(of: item, type: type)
         do {
             return try await imageData(for: item, type: type, maxWidth: maxWidth)
         } catch JellyfinClientError.requestFailed(404) where type != "Primary" {

@@ -146,7 +146,7 @@ struct ItemDetailView: View {
                     client: appState.client,
                     item: displayedItem,
                     type: "Backdrop",
-                    maxWidth: 1600
+                    maxWidth: Style.scenePictureWidth
                 )
                 // The name below says the same.
                 .accessibilityHidden(true)

@@ -144,6 +144,26 @@ struct PlaybackTroubleTests {
         theater.close()
     }
 
+    @Test
+    func picturesForDraggingAreReadyOnceTheVideoIs() async throws {
+        let theater = try await Theater(Situation("previews", .file) { _ in .none }, hasPreviews: true)
+        #expect(await theater.eventuallyWithinAMinute { theater.requestedPreviews == 4 })
+        await theater.controller.loadPreview(at: 7)
+        #expect(theater.controller.previewImage != nil)
+        #expect(theater.requestedPreviews == 4)
+        #expect(await theater.playsToTheEnd())
+        theater.close()
+    }
+
+    @Test
+    func picturesForDraggingWaitForTheVideo() async throws {
+        let theater = try await Theater(Situation("previews", .file) { _ in .silence }, hasPreviews: true)
+        #expect(await eventually { theater.controller.playbackContext.trickplay != nil })
+        try await Task.sleep(for: .seconds(2))
+        #expect(theater.requestedPreviews == 0)
+        theater.close()
+    }
+
     // MARK: Explains itself
 
     @Test(arguments: [
@@ -351,11 +371,13 @@ private final class Theater {
     let audioEvents = NotificationCenter()
     private(set) var sawUnexplainedPause = false
     private let converter: VideoServer
+    private let library: StubServer
     private let screen = AVPlayerLayer()
     private var watcher: Task<Void, Never>?
     private var hasEnded = false
 
     var conversions: Int { converter.requestedPaths.count }
+    var requestedPreviews: Int { library.requestedPaths.count { $0.hasSuffix(".jpg") } }
 
     /// - Parameter canConvert: Whether converting the video avoids the trouble.
     init(
@@ -363,6 +385,7 @@ private final class Theater {
         canConvert: Bool = true,
         answersOtherQuestions: Bool = true,
         isOffline: Bool = false,
+        hasPreviews: Bool = false,
         isWarmUp: Bool = false,
         hasNextInPlaylist: Bool = false
     ) async throws {
@@ -377,10 +400,21 @@ private final class Theater {
         let original = media.address(situation.source == .file ? VideoServer.filePath : VideoServer.playlistPath)
         let sent = media.address(VideoServer.playlistPath)
         let conversion = canConvert ? converter.address(VideoServer.playlistPath) : original
+        let sheet = UIGraphicsImageRenderer(size: CGSize(width: 20, height: 10)).pngData { _ in }
         let library = StubServer { request in
             guard request.url?.path.hasSuffix("PlaybackInfo") == true else {
                 if !answersOtherQuestions, request.url?.path == "/Users/Me" {
                     return .init(failure: URLError(.cannotConnectToHost))
+                }
+                if hasPreviews, request.url?.path.hasSuffix(".jpg") == true {
+                    return .init(data: sheet)
+                }
+                if hasPreviews, request.url?.query()?.contains("Trickplay") == true {
+                    // Two moments in each of four sheets.
+                    return .init(json: """
+                    {"Trickplay":{"source":{"320":{"Width":10,"Height":10,"TileWidth":2,"TileHeight":1,\
+                    "ThumbnailCount":8,"Interval":1000}}}}
+                    """)
                 }
                 return .init(json: StubServer.items([]))
             }
@@ -395,6 +429,7 @@ private final class Theater {
             }]}
             """)
         }
+        self.library = library
         preferences = PlaybackPreferencesStore(
             defaults: UserDefaults(suiteName: "CinewispTests.\(UUID().uuidString)") ?? .standard
         )

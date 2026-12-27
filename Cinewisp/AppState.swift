@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import UIKit
 
 /// Connects the app's parts: who is signed in, what they can browse, and what's playing.
 @MainActor
@@ -19,6 +20,7 @@ final class AppState {
     let account: AccountModel
     let playlists: PlaylistsModel
     let home: HomeModel
+    let pictures: PicturePreparer
     let actions: ItemActions
 #if os(iOS)
     let downloads: DownloadsModel
@@ -45,16 +47,19 @@ final class AppState {
             makeClient: makeClient
         )
         playlists = PlaylistsModel(account: account)
-        home = HomeModel(account: account, playlists: playlists)
+        pictures = PicturePreparer(account: account)
+        home = HomeModel(account: account, playlists: playlists, pictures: pictures)
         actions = ItemActions(account: account, home: home)
 #if os(iOS)
         downloads = DownloadsModel(account: account, defaults: defaults)
         invitations = InvitationsModel(account: account, defaults: defaults)
         actions.onChange = { [downloads] in downloads.apply($0) }
 #endif
+        pictures.canWork = { [weak self] in self?.hasTimeForPictures ?? false }
         account.onChange = { [weak self] in
             guard let self else { return }
             stopPlayback()
+            pictures.clear()
             home.clear()
             playlists.clear()
             actions.clear()
@@ -67,6 +72,15 @@ final class AppState {
     }
 
     var client: JellyfinClient? { account.client }
+
+    /// A video needs the whole connection, and someone saving their battery or data needs both.
+    private var hasTimeForPictures: Bool {
+        let process = ProcessInfo.processInfo
+        let network = NetworkConditions.shared
+        return playback?.isMusic != false && UIApplication.shared.applicationState == .active
+            && !process.isLowPowerModeEnabled && [.nominal, .fair].contains(process.thermalState)
+            && !network.isOffline && !network.isDataLimited
+    }
 
     private var localVideos: (any LocalVideos)? {
 #if os(iOS)
