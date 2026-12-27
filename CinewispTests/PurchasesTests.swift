@@ -1,5 +1,6 @@
 @testable import Cinewisp
 import Foundation
+import StoreKit
 import Testing
 
 @MainActor
@@ -70,6 +71,18 @@ struct PurchasesTests {
         #expect(appState.purchases.errorMessage == PurchaseError.unavailable.errorDescription)
     }
 
+    @Test(arguments: [PurchaseError.blocked as any Error, Product.PurchaseError.purchaseNotAllowed])
+    func blockedPurchasesAreExplained(refusal: any Error) async throws {
+        purchaseStore.refusal = refusal
+        let appState = try await makeAppState()
+        #expect(await !appState.purchases.buy(.trial))
+        #expect(appState.purchases.errorMessage == PurchaseError.blocked.errorDescription)
+
+        purchaseStore.refusal = nil
+        #expect(await appState.purchases.buy(.trial))
+        #expect(appState.purchases.errorMessage == nil)
+    }
+
     @Test
     func playingRightAfterLaunchWaitsForEarlierPurchases() async throws {
         purchaseStore.bought = [.trial: .distantPast]
@@ -129,6 +142,7 @@ private final class TestPurchaseStore: PurchaseStore {
     var bought: [StoreItem: Date] = [:]
     var accepts = true
     var isReachable = true
+    var refusal: (any Error)?
     private let announcements = AsyncStream<Void>.makeStream()
 
     var changes: AsyncStream<Void> { announcements.stream }
@@ -143,6 +157,7 @@ private final class TestPurchaseStore: PurchaseStore {
 
     func buy(_ item: StoreItem) async throws -> Bool {
         guard isReachable else { throw PurchaseError.unavailable }
+        if let refusal { throw refusal }
         if accepts { bought[item] = .now }
         return accepts
     }
