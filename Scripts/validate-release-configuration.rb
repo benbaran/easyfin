@@ -126,10 +126,12 @@ end
   entry = assets.find { |item| item["idiom"] == "tv" && item["role"] == role && item["size"] == size }
   check(entry, "Missing #{size} Apple TV #{role}.")
   imageset = File.join(tv, entry.fetch("filename"))
-  picture = JSON.parse(File.read(File.join(imageset, "Contents.json"))).fetch("images").find do |item|
-    item["idiom"] == "tv" && item["scale"] == "1x"
+  images = JSON.parse(File.read(File.join(imageset, "Contents.json"))).fetch("images")
+  [1, 2].each do |scale|
+    picture = images.find { |item| item["idiom"] == "tv" && item["scale"] == "#{scale}x" }
+    check(picture, "Missing #{scale}x Apple TV #{role}.")
+    width, height = size.split("x").map { |dimension| dimension.to_i * scale }
+    image(File.join(imageset, picture.fetch("filename")), width, height, opaque: true)
   end
-  check(picture, "Missing 1x Apple TV #{role}.")
-  image(File.join(imageset, picture.fetch("filename")), *size.split("x").map(&:to_i), opaque: true)
 end
 puts "Release signing configuration, shared App Groups, and icon assets passed (not signed export)."
