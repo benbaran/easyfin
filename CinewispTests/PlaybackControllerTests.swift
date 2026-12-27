@@ -60,9 +60,10 @@ struct PlaybackControllerTests {
     @Test
     func closingWhileTheSoundChangesNeverStartsTheVideoAgain() async throws {
         let media = mediaServer()
+        let isClosed = DispatchSemaphore(value: 0)
         let server = StubServer { request in
             if request.url?.path == "/Sessions/Playing/Stopped" {
-                Thread.sleep(forTimeInterval: 0.3)
+                _ = isClosed.wait(timeout: .now() + 20)
             }
             return media.reply(request)
         }
@@ -72,6 +73,9 @@ struct PlaybackControllerTests {
         let change = Task { await controller.chooseAudio(track) }
         #expect(await eventually { server.requestedPaths.contains("/Sessions/Playing/Stopped") })
         controller.stop()
+        // Closing also reports where the video stopped, so both answers may leave now.
+        isClosed.signal()
+        isClosed.signal()
         await change.value
         #expect(controller.player == nil)
         #expect(server.requestedPaths.filter { $0.hasSuffix("PlaybackInfo") }.count == 1)

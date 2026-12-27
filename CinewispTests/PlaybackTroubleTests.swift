@@ -177,8 +177,7 @@ struct PlaybackTroubleTests {
         (Situation("missing parts, even converted", .parts) { Self.isLate($0) ? .status(404) : .none }, .partMissing, "stopped")
     ])
     func saysWhatWentWrong(situation: Situation, problem: PlaybackProblem, title: String) async throws {
-        // At double speed, the system sometimes reports a missing part as a failure instead of an early end.
-        let theater = try await Theater(situation, canConvert: false, speed: problem == .partMissing ? 1 : 2)
+        let theater = try await Theater(situation, canConvert: false)
         #expect(await theater.eventuallyWithinAMinute { theater.controller.errorMessage != nil })
         #expect(theater.controller.problem == problem)
         #expect(theater.controller.errorMessage == problem.errorDescription)
@@ -250,7 +249,10 @@ struct PlaybackTroubleTests {
         let theater = try await Theater(
             Situation("playlist", .parts) { Self.isLate($0) ? .status(404) : .none }, canConvert: false, hasNextInPlaylist: true
         )
-        #expect(await theater.eventuallyWithinAMinute { theater.controller.problem == .partMissing })
+        #expect(
+            await theater.eventuallyWithinAMinute { theater.controller.problem == .partMissing },
+            theater.situationNow
+        )
         #expect(theater.controller.item.id == "movie")
         theater.close()
     }
@@ -386,7 +388,6 @@ private final class Theater {
         canConvert: Bool = true,
         answersOtherQuestions: Bool = true,
         isOffline: Bool = false,
-        speed: Float = 2,
         hasPreviews: Bool = false,
         isWarmUp: Bool = false,
         hasNextInPlaylist: Bool = false
@@ -437,7 +438,7 @@ private final class Theater {
         )
         let movie = Self.movie("movie", seconds: video.seconds)
         // Nothing here depends on how fast the video goes, and everything waits for it.
-        preferences.update { $0.playbackSpeed = speed }
+        preferences.update { $0.playbackSpeed = 2 }
         controller = PlaybackController(
             client: library.client(for: StubServer.session(user: "ana")),
             item: movie,
@@ -512,7 +513,7 @@ private final class Theater {
     }
 
     func eventuallyWithinAMinute(_ condition: () -> Bool) async -> Bool {
-        for _ in 0..<6 where await eventually(condition) { return true }
+        for _ in 0..<2 where await eventually(condition) { return true }
         return false
     }
 

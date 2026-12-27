@@ -270,6 +270,9 @@ final class ProfileUITests: UITestCase {
         let field = app.searchFields.firstMatch
         XCTAssertTrue(field.appears(within: 10))
         typeText("Demo", into: field, app: app)
+        // The keyboard covers the tabs.
+        field.typeText("\n")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
         openProfile(in: app)
         app.buttons["profile-ui-test-kids-user"].tap()
         XCTAssertTrue(app.buttons["continue-watching-demo-movie"].appears(within: 10))

@@ -526,6 +526,12 @@ final class PlaybackController {
         event.errorDomain == "CoreMediaErrorDomain" && [-12_660, -12_938, -16_847].contains(event.errorStatusCode)
     }
 
+    /// Whether the library says that the next part of the video doesn't exist, instead of having trouble making it.
+    private var isPartNotFound: Bool {
+        guard let event = player?.currentItem?.errorLog()?.events.last(where: Self.isRefusal) else { return false }
+        return event.errorStatusCode == -12_938
+    }
+
     /// What to tell the viewer about the current wait.
     var shownWait: PlaybackWait? { waiting.wait ?? AppState.samples?.playbackWait }
 
@@ -584,8 +590,12 @@ final class PlaybackController {
         // Nobody misses anything once the video is over.
         guard finishedItemID != item.id else { return }
         Diagnostics.record("Playback", in: .playback, error: error)
-        let problem = error as? PlaybackProblem
+        var problem = error as? PlaybackProblem
             ?? error.flatMap { PlaybackProblem(systemError: $0, isConverted: isConverted) }
+        // The system may call the same gap an early end or a failure. Either way, skipping ahead helps.
+        if problem == .conversionFailed, hasPlayed, isPartNotFound {
+            problem = .partMissing
+        }
         // Converting the same thing again rarely helps, but a lost connection may take more than one try.
         let limit = problem != nil && isConverted ? 1 : 2
         guard AppState.samples == nil, !isLocal, reconnections < limit else {

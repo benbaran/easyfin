@@ -126,7 +126,8 @@ final class MemoryCredentials: CredentialDataStoring, @unchecked Sendable {
 /// GitHub's machines can take several seconds over what is instant elsewhere, so this allows at least ten.
 @MainActor
 func eventually(_ condition: () -> Bool) async -> Bool {
-    for _ in 0..<1_000 {
+    // Only a test that fails takes this long. GitHub's simulators can stall for many seconds.
+    for _ in 0..<3_000 {
         if condition() { return true }
         try? await Task.sleep(for: .milliseconds(10))
     }
