@@ -46,6 +46,22 @@ final class OfferUITests: UITestCase {
     }
 
     @MainActor
+    func testATrialThatDoesNotStartIsExplained() {
+        continueAfterFailure = false
+        let app = launchApp(signedIn: true, extraArguments: ["-ui-testing-trial-new", "-ui-testing-purchases-unfinished"])
+        let movie = app.buttons["continue-watching-demo-movie"]
+        XCTAssertTrue(movie.appears(within: 10))
+        movie.tap()
+        let start = app.buttons["startTrialButton"]
+        XCTAssertTrue(start.appears(within: 5))
+        start.tap()
+        let message = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "The free trial hasn't started."))
+        XCTAssertTrue(message.firstMatch.appears(within: 5))
+        XCTAssertTrue(start.isEnabled)
+        attachScreenshot(of: app, named: "offer-unfinished")
+    }
+
+    @MainActor
     func testAfterTheTrialTheAppCanBeBought() {
         continueAfterFailure = false
         let app = launchApp(signedIn: true, extraArguments: [

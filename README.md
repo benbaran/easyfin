@@ -153,7 +153,7 @@ The app is free to download. The first time someone plays something, it offers a
 
 Apple asks for this setup, including the name of the trial, in [App Review Guideline 3.1.1](https://developer.apple.com/app-store/review/guidelines/#in-app-purchase). The app shows the price from the App Store. While either product is missing, or the App Store can't be reached, the trial isn't offered and everything plays.
 
-Demo Mode shows the last days of a trial without an Apple Account. To preview the other offers, start a debug build with `-ui-testing -ui-testing-signed-in` and `-ui-testing-trial-new` or `-ui-testing-trial-ended`. Add `-ui-testing-purchases-blocked` to see what someone reads when purchases are turned off on their device. Real purchases can only be checked with a Sandbox Apple Account or a TestFlight build, where they cost nothing.
+Demo Mode shows the last days of a trial without an Apple Account. To preview the other offers, start a debug build with `-ui-testing -ui-testing-signed-in` and `-ui-testing-trial-new` or `-ui-testing-trial-ended`. Add `-ui-testing-purchases-blocked` to see what someone reads when purchases are turned off on their device, or `-ui-testing-purchases-unfinished` for a trial that doesn't start. Real purchases can only be checked with a Sandbox Apple Account or a TestFlight build, where they cost nothing.
 
 ### TestFlight uploads
 

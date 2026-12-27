@@ -15,14 +15,15 @@ struct PurchasesTests {
         #expect(appState.isOfferPresented)
         #expect(appState.playback == nil)
 
-        // Changing one's mind in Apple's question leaves the offer open.
+        // Changing one's mind in Apple's question leaves the offer open. A turned down sign-in looks the same to the app.
         purchaseStore.accepts = false
         #expect(await !appState.purchases.buy(.trial))
-        #expect(appState.purchases.errorMessage == nil)
+        #expect(appState.purchases.errorMessage == PurchaseError.unfinishedTrial.errorDescription)
         #expect(appState.isOfferPresented)
 
         purchaseStore.accepts = true
         #expect(await appState.purchases.buy(.trial))
+        #expect(appState.purchases.errorMessage == nil)
         appState.continueAfterOffer()
         #expect(!appState.isOfferPresented)
         #expect(appState.playback?.item.id == "film")
@@ -81,6 +82,18 @@ struct PurchasesTests {
         purchaseStore.refusal = nil
         #expect(await appState.purchases.buy(.trial))
         #expect(appState.purchases.errorMessage == nil)
+    }
+
+    @Test
+    func anUnfinishedPurchaseOrRestoreIsExplained() async throws {
+        purchaseStore.bought = [.trial: Self.daysFromNow(-31)]
+        purchaseStore.accepts = false
+        let appState = try await makeAppState()
+        #expect(await !appState.purchases.buy(.fullApp))
+        #expect(appState.purchases.errorMessage == PurchaseError.unfinishedPurchase.errorDescription)
+        #expect(await !appState.purchases.restore())
+        #expect(appState.purchases.errorMessage == PurchaseError.unfinishedRestore.errorDescription)
+        #expect(appState.purchases.access == .ended)
     }
 
     @Test
@@ -162,5 +175,7 @@ private final class TestPurchaseStore: PurchaseStore {
         return accepts
     }
 
-    func restore() async throws {}
+    func restore() async throws {
+        if !accepts { throw StoreKitError.userCancelled }
+    }
 }

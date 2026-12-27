@@ -407,6 +407,7 @@ Work through these groups in order; mark items complete only after verification.
   - [x] Mention the last three days on Home, and offer the purchase and Restore My Purchase in Profile.
   - [x] Keep playing when the App Store can't be reached and the trial hasn't started, so nobody is locked out by mistake.
   - [x] Say so when purchases are turned off on the device, and where to turn them on, instead of blaming the connection.
+  - [x] Say so when the trial, the purchase, or a restore doesn't finish. The App Store can turn down a correct password without telling anyone.
   - [ ] Create both purchases in App Store Connect, and test them with a TestFlight build. Until they exist, the app stays free.
 
 ### 3. Prepare release builds

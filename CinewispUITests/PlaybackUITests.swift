@@ -249,11 +249,16 @@ final class PlaybackUITests: UITestCase {
         XCTAssertFalse(app.buttons["Playback Speed"].waitForNonExistence(timeout: 6))
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
         XCTAssertTrue(app.buttons["Playback Speed"].waitForNonExistence(timeout: 5))
-        if !playPause.exists {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
+        // A tap that lands just as the controls leave only brings them back, so on a slow machine it can take another.
+        let paused = app.buttons.matching(NSPredicate(format: "identifier == 'playPauseButton' AND label == 'Play'")).firstMatch
+        for _ in 0..<3 where !paused.exists {
+            if !playPause.exists {
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
+            }
+            XCTAssertTrue(playPause.appears(within: 3))
+            playPause.tap()
+            _ = paused.waitForExistence(timeout: 2)
         }
-        XCTAssertTrue(playPause.appears(within: 3))
-        playPause.tap()
         // Paused, the controls stay.
         XCTAssertFalse(playPause.waitForNonExistence(timeout: 6))
         XCTAssertEqual(playPause.label, "Play")
