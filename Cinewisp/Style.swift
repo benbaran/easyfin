@@ -808,19 +808,36 @@ final class TopPictures {
 private struct TopPicture: ViewModifier {
     /// Far enough for the words on a picture to stay clear of the time.
     private nonisolated static let scrollLimit: CGFloat = 40
+    private static let shadeHeight: CGFloat = 140
 
     @Environment(TopPictures.self) private var topPictures: TopPictures?
     @State private var id = UUID()
     @State private var isAtTop = true
+    @State private var isBesideSidebar = false
 
     func body(content: Content) -> some View {
         content
+            .overlay(alignment: .top) {
+                if needsShade {
+                    LinearGradient(colors: [.black.opacity(0.6), .clear], startPoint: .top, endPoint: .bottom)
+                        .frame(height: Self.shadeHeight)
+                        .allowsHitTesting(false)
+                }
+            }
+            .onGeometryChange(for: Bool.self) { $0.frame(in: .global).minX > 0 } action: { isBesideSidebar = $0 }
             .onGeometryChange(for: Bool.self) { $0.frame(in: .global).minY > -Self.scrollLimit } action: {
                 isAtTop = $0
                 topPictures?.update(id, isAtTop: $0)
             }
             .onAppear { topPictures?.update(id, isAtTop: isAtTop) }
             .onDisappear { topPictures?.update(id, isAtTop: false) }
+    }
+
+    /// Dark enough for the system to show the time in white, whatever the picture. Next to a sidebar, the time isn't
+    /// on the picture. Older systems have the frosted strip instead.
+    private var needsShade: Bool {
+        if #available(iOS 26.0, *) { return !isBesideSidebar }
+        return false
     }
 }
 
@@ -853,7 +870,7 @@ private struct StatusBarShade: ViewModifier {
     }
 
     private var isNeeded: Bool {
-        // Newer systems turn the time white over a dark picture by themselves.
+        // Newer systems turn the time white over a dark picture, and every large picture is dark at its top.
         if #available(iOS 26.0, *) { return topPictures.isEmpty }
         return true
     }

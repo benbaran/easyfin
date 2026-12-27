@@ -398,7 +398,7 @@ Work through these groups in order; mark items complete only after verification.
   - [x] Line up the rows in Profile, and open Sign In Another Device as a page like the rows next to it.
   - [x] Keep lists clear of the iPad sidebar, and the whole sign-in code on an Apple TV screen.
   - [x] Open titles from every list. After a genre, or Recently Added on Home, choosing a title or a person did nothing.
-  - [x] Keep pictures at the top of a page clear behind the time, instead of under a frosted strip.
+  - [x] Keep pictures at the top of a page clear behind the time, instead of under a frosted strip, and the time white on them.
 - [ ] Review Dynamic Type, touch targets, VoiceOver, and Apple TV remote navigation across core workflows.
 - [x] Let people try everything free for 30 days, starting with the first thing they play, and then buy the app once.
   - [x] Explain the length, what stops, and the price before the trial starts, as App Review Guideline 3.1.1 asks.
