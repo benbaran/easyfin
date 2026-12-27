@@ -131,7 +131,7 @@ Open Dependabot pull requests are automatically configured for squash auto-merge
 
 ## App Store preparation
 
-The iOS app, Apple TV app, widget, and Top Shelf extension include privacy manifests for their required-reason API use. `CA92.1` covers app-only UserDefaults settings, saved servers, filters, and device identification. They also declare `1C8F.1`, because each app shares what to watch next with its extension through an App Group. The iOS app declares `E174.1`, because it checks for free space before a download. `make validate` verifies that the built bundles contain the expected manifests, and that every required-reason API in the source is declared.
+The iOS app, Apple TV app, widget, and Top Shelf extension include privacy manifests for their required-reason API use. `CA92.1` covers app-only UserDefaults settings, saved servers, filters, and device identification. They also declare `1C8F.1`, because each app shares what to watch next with its extension through an App Group. The iOS app declares `E174.1`, because it checks for free space before a download, and all four `C617.1`, because the shared picture cache removes its oldest files first. `make validate` verifies that the built bundles contain the expected manifests, and that every required-reason API in the source is declared.
 
 These API declarations do not complete App Store privacy disclosures. Before submission, review data sent to the user's media server and complete App Store Connect's privacy questions. Distribution signing, physical-device testing, store assets, and working App Review access are still required. See [Apple's privacy manifest guidance](https://developer.apple.com/documentation/bundleresources/privacy-manifest-files).
 
