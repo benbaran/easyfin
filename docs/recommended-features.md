@@ -116,6 +116,7 @@ use standard controls and symbols, one prominent primary action, consistent acti
 - [x] Tap twice beside the picture to skip on iPhone and iPad
 - [x] Trailers and extras from the library on the title page
 - [x] Home Screen widget with Continue Watching (iPhone and iPad)
+- [x] Try everything free for 30 days, then buy the app once
 
 ## Offline and resilience
 

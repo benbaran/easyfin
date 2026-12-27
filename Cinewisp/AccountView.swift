@@ -110,6 +110,8 @@ struct AccountView: View {
                     Text("Video Quality: \(videoQuality.explanation)").foregroundStyle(Style.detail)
                 }
 
+                PurchaseSection()
+
                 Section(titled: "Help") {
 #if os(iOS)
                     HelpAndPrivacyLinks()

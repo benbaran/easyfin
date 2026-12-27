@@ -141,6 +141,19 @@ The version is set once, as `MARKETING_VERSION` in the project's build settings,
 
 After a build is uploaded, `Scripts/publish-release.sh VERSION BUILD` tags its commit (for example, `v1.0-120`) and publishes a GitHub prerelease listing the pull requests since the previous one. Dependency updates are left out of the notes.
 
+### Free trial and purchase
+
+The app is free to download. The first time someone plays something, it offers a 30-day trial, and afterwards a single purchase. Both are in-app purchases on the shared App Store Connect record, so they work on iPhone, iPad, and Apple TV:
+
+| Reference name | Product ID | Type | Price | Family Sharing |
+| --- | --- | --- | --- | --- |
+| 30-day Trial | `io.github.benbaran.easyfin.trial` | Non-Consumable | Free | Off |
+| Full App | `io.github.benbaran.easyfin.full` | Non-Consumable | $1.99 | On |
+
+Apple asks for this setup, including the name of the trial, in [App Review Guideline 3.1.1](https://developer.apple.com/app-store/review/guidelines/#in-app-purchase). The app shows the price from the App Store. While either product is missing, or the App Store can't be reached, the trial isn't offered and everything plays.
+
+Demo Mode shows the last days of a trial without an Apple Account. To preview the other offers, start a debug build with `-ui-testing -ui-testing-signed-in` and `-ui-testing-trial-new` or `-ui-testing-trial-ended`. Real purchases can only be checked with a Sandbox Apple Account or a TestFlight build, where they cost nothing.
+
 ### TestFlight uploads
 
 The **TestFlight** workflow, started by hand from the Actions tab, builds `main` for iPhone, iPad, and Apple TV, confirms that the exported apps are signed for the App Store with the right profiles and App Groups, uploads them, and publishes release notes. It needs this one-time setup:

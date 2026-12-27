@@ -9,6 +9,10 @@ struct CinewispApp: App {
         let appState = AppState()
         _appState = State(initialValue: appState)
         AppDependencyManager.shared.add(dependency: appState)
+        if !Self.isRunningUnitTests {
+            // A widget or Siri can ask to play something before the first screen is ready.
+            appState.purchases.start()
+        }
         // The first reading takes a moment, so start before anything plays.
         _ = NetworkConditions.shared
     }

@@ -390,6 +390,12 @@ Work through these groups in order; mark items complete only after verification.
   - [x] Show the music controls without scrolling with an iPhone on its side, and put them above the queue on an upright iPad.
   - [x] Leave out Live TV and book libraries, which had nothing to open.
 - [ ] Review Dynamic Type, touch targets, VoiceOver, and Apple TV remote navigation across core workflows.
+- [x] Let people try everything free for 30 days, starting with the first thing they play, and then buy the app once.
+  - [x] Explain the length, what stops, and the price before the trial starts, as App Review Guideline 3.1.1 asks.
+  - [x] Ask before anything plays, wherever it was started from, and never interrupt something that's playing.
+  - [x] Mention the last three days on Home, and offer the purchase and Restore My Purchase in Profile.
+  - [x] Keep playing when the App Store can't be reached and the trial hasn't started, so nobody is locked out by mistake.
+  - [ ] Create both purchases in App Store Connect, and test them with a TestFlight build. Until they exist, the app stays free.
 
 ### 3. Prepare release builds
 

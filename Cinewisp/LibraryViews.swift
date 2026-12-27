@@ -117,6 +117,16 @@ struct HomeView: View {
                                 }
                                 .padding(.horizontal, Style.margin)
                             }
+                            if let days = appState.purchases.access.daysToMention, appState.purchases.isOffered {
+                                Button {
+                                    appState.showOffer()
+                                } label: {
+                                    Label(TrialText.remaining(days), systemImage: "clock")
+                                }
+                                .quietButton()
+                                .padding(.horizontal, Style.margin)
+                                .accessibilityIdentifier("trial-reminder")
+                            }
                             if !remainingResumeItems.isEmpty {
                                 CardRow(title: "Continue Watching") {
                                     ForEach(remainingResumeItems) { item in

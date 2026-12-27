@@ -127,10 +127,12 @@ struct ContentView: View {
         }
 #endif
         .fullScreenCover(isPresented: Binding(
-            get: { appState.isPlayerPresented },
-            set: { if !$0 { appState.closePlayer() } }
+            get: { appState.isPlayerPresented || appState.isOfferPresented },
+            set: { if !$0 { appState.closeCover() } }
         )) {
-            if let playback = appState.playback {
+            if appState.isOfferPresented {
+                OfferView()
+            } else if let playback = appState.playback {
                 PlayerView(controller: playback)
             }
         }

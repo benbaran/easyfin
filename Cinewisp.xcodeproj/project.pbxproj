@@ -24,6 +24,8 @@
 		100000000000000000005059 /* Cinewisp/InvitationsModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000505A /* Cinewisp/InvitationsModel.swift */; };
 		100000000000000000000058 /* Cinewisp/PersonView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000059 /* Cinewisp/PersonView.swift */; };
 		100000000000000000003058 /* Cinewisp/ProfileChooserView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000003059 /* Cinewisp/ProfileChooserView.swift */; };
+		100000000000000000005058 /* Cinewisp/OfferView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000005059 /* Cinewisp/OfferView.swift */; };
+		100000000000000000004058 /* Cinewisp/PurchasesModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000004059 /* Cinewisp/PurchasesModel.swift */; };
 		100000000000000000002058 /* Cinewisp/HomeHeroView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000002059 /* Cinewisp/HomeHeroView.swift */; };
 		100000000000000000001058 /* Cinewisp/TitleArtwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000001059 /* Cinewisp/TitleArtwork.swift */; };
 		100000000000000000000057 /* Cinewisp/ItemActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000058 /* Cinewisp/ItemActions.swift */; };
@@ -59,6 +61,7 @@
 		10000000000000000000000C /* Sources/CinewispCore/CredentialStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000000C /* Sources/CinewispCore/CredentialStore.swift */; };
 		1000000000000000000000B4 /* Sources/CinewispCore/SubtitlePlaylist.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000B4 /* Sources/CinewispCore/SubtitlePlaylist.swift */; };
 		1000000000000000000000B6 /* Sources/CinewispCore/SubtitleMatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000B6 /* Sources/CinewispCore/SubtitleMatch.swift */; };
+		1000000000000000000020B6 /* Sources/CinewispCore/AppAccess.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000020B6 /* Sources/CinewispCore/AppAccess.swift */; };
 		1000000000000000000010B6 /* Sources/CinewispCore/ExpectedLanguages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000010B6 /* Sources/CinewispCore/ExpectedLanguages.swift */; };
 		1000000000000000000000C4 /* Sources/CinewispCore/DeviceProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000C4 /* Sources/CinewispCore/DeviceProfile.swift */; };
 		1000000000000000000000BB /* Sources/CinewispCore/Downloads.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000BB /* Sources/CinewispCore/Downloads.swift */; };
@@ -111,6 +114,8 @@
 		110000000000000000005059 /* Cinewisp/InvitationsModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000505A /* Cinewisp/InvitationsModel.swift */; };
 		110000000000000000000058 /* Cinewisp/PersonView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000059 /* Cinewisp/PersonView.swift */; };
 		110000000000000000003058 /* Cinewisp/ProfileChooserView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000003059 /* Cinewisp/ProfileChooserView.swift */; };
+		110000000000000000005058 /* Cinewisp/OfferView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000005059 /* Cinewisp/OfferView.swift */; };
+		110000000000000000004058 /* Cinewisp/PurchasesModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000004059 /* Cinewisp/PurchasesModel.swift */; };
 		110000000000000000002058 /* Cinewisp/HomeHeroView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000002059 /* Cinewisp/HomeHeroView.swift */; };
 		110000000000000000001058 /* Cinewisp/TitleArtwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000001059 /* Cinewisp/TitleArtwork.swift */; };
 		110000000000000000000057 /* Cinewisp/ItemActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000058 /* Cinewisp/ItemActions.swift */; };
@@ -146,6 +151,7 @@
 		11000000000000000000000C /* Sources/CinewispCore/CredentialStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000000C /* Sources/CinewispCore/CredentialStore.swift */; };
 		1100000000000000000000B4 /* Sources/CinewispCore/SubtitlePlaylist.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000B4 /* Sources/CinewispCore/SubtitlePlaylist.swift */; };
 		1100000000000000000000B6 /* Sources/CinewispCore/SubtitleMatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000B6 /* Sources/CinewispCore/SubtitleMatch.swift */; };
+		1100000000000000000020B6 /* Sources/CinewispCore/AppAccess.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000020B6 /* Sources/CinewispCore/AppAccess.swift */; };
 		1100000000000000000010B6 /* Sources/CinewispCore/ExpectedLanguages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000010B6 /* Sources/CinewispCore/ExpectedLanguages.swift */; };
 		1100000000000000000000C4 /* Sources/CinewispCore/DeviceProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000C4 /* Sources/CinewispCore/DeviceProfile.swift */; };
 		1100000000000000000000BB /* Sources/CinewispCore/Downloads.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000BB /* Sources/CinewispCore/Downloads.swift */; };
@@ -184,6 +190,7 @@
 		120000000000000000000001 /* CinewispUITests/ConnectionUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000016 /* CinewispUITests/ConnectionUITests.swift */; };
 		120000000000000000000013 /* CinewispUITests/UITestCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000033 /* CinewispUITests/UITestCase.swift */; };
 		120000000000000000000012 /* CinewispUITests/ProfileUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000032 /* CinewispUITests/ProfileUITests.swift */; };
+		120000000000000000001012 /* CinewispUITests/OfferUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000001032 /* CinewispUITests/OfferUITests.swift */; };
 		120000000000000000000011 /* CinewispUITests/PlaybackUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000031 /* CinewispUITests/PlaybackUITests.swift */; };
 		120000000000000000000010 /* CinewispUITests/LibraryUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000030 /* CinewispUITests/LibraryUITests.swift */; };
 		120000000000000000000002 /* CinewispTVUITests/NavigationUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000025 /* CinewispTVUITests/NavigationUITests.swift */; };
@@ -209,6 +216,7 @@
 		140000000000000000000064 /* CinewispTests/PlaybackControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000064 /* CinewispTests/PlaybackControllerTests.swift */; };
 		140000000000000000000065 /* CinewispTests/PlaylistsModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000065 /* CinewispTests/PlaylistsModelTests.swift */; };
 		140000000000000000001065 /* CinewispTests/InvitationsModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000001065 /* CinewispTests/InvitationsModelTests.swift */; };
+		140000000000000000002065 /* CinewispTests/PurchasesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000002065 /* CinewispTests/PurchasesTests.swift */; };
 		1400000000000000000000C2 /* CinewispTests/DownloadsModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000C2 /* CinewispTests/DownloadsModelTests.swift */; };
 		140000000000000000000066 /* CinewispTests/ServerFinderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000066 /* CinewispTests/ServerFinderTests.swift */; };
 		1700000000000000000000C5 /* CinewispWidget/ContinueWatchingWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000C5 /* CinewispWidget/ContinueWatchingWidget.swift */; };
@@ -274,6 +282,8 @@
 		20000000000000000000505A /* Cinewisp/InvitationsModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/InvitationsModel.swift; sourceTree = SOURCE_ROOT; };
 		200000000000000000000059 /* Cinewisp/PersonView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/PersonView.swift; sourceTree = SOURCE_ROOT; };
 		200000000000000000003059 /* Cinewisp/ProfileChooserView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/ProfileChooserView.swift; sourceTree = SOURCE_ROOT; };
+		200000000000000000005059 /* Cinewisp/OfferView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/OfferView.swift; sourceTree = SOURCE_ROOT; };
+		200000000000000000004059 /* Cinewisp/PurchasesModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/PurchasesModel.swift; sourceTree = SOURCE_ROOT; };
 		200000000000000000002059 /* Cinewisp/HomeHeroView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/HomeHeroView.swift; sourceTree = SOURCE_ROOT; };
 		200000000000000000001059 /* Cinewisp/TitleArtwork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/TitleArtwork.swift; sourceTree = SOURCE_ROOT; };
 		200000000000000000000058 /* Cinewisp/ItemActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cinewisp/ItemActions.swift; sourceTree = SOURCE_ROOT; };
@@ -310,6 +320,7 @@
 		20000000000000000000000C /* Sources/CinewispCore/CredentialStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CinewispCore/CredentialStore.swift; sourceTree = SOURCE_ROOT; };
 		2000000000000000000000B4 /* Sources/CinewispCore/SubtitlePlaylist.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CinewispCore/SubtitlePlaylist.swift; sourceTree = SOURCE_ROOT; };
 		2000000000000000000000B6 /* Sources/CinewispCore/SubtitleMatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CinewispCore/SubtitleMatch.swift; sourceTree = SOURCE_ROOT; };
+		2000000000000000000020B6 /* Sources/CinewispCore/AppAccess.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CinewispCore/AppAccess.swift; sourceTree = SOURCE_ROOT; };
 		2000000000000000000010B6 /* Sources/CinewispCore/ExpectedLanguages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CinewispCore/ExpectedLanguages.swift; sourceTree = SOURCE_ROOT; };
 		2000000000000000000000C4 /* Sources/CinewispCore/DeviceProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CinewispCore/DeviceProfile.swift; sourceTree = SOURCE_ROOT; };
 		2000000000000000000000BB /* Sources/CinewispCore/Downloads.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CinewispCore/Downloads.swift; sourceTree = SOURCE_ROOT; };
@@ -331,6 +342,7 @@
 		200000000000000000000016 /* CinewispUITests/ConnectionUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CinewispUITests/ConnectionUITests.swift; sourceTree = SOURCE_ROOT; };
 		200000000000000000000033 /* CinewispUITests/UITestCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CinewispUITests/UITestCase.swift; sourceTree = SOURCE_ROOT; };
 		200000000000000000000032 /* CinewispUITests/ProfileUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CinewispUITests/ProfileUITests.swift; sourceTree = SOURCE_ROOT; };
+		200000000000000000001032 /* CinewispUITests/OfferUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CinewispUITests/OfferUITests.swift; sourceTree = SOURCE_ROOT; };
 		200000000000000000000031 /* CinewispUITests/PlaybackUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CinewispUITests/PlaybackUITests.swift; sourceTree = SOURCE_ROOT; };
 		200000000000000000000030 /* CinewispUITests/LibraryUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CinewispUITests/LibraryUITests.swift; sourceTree = SOURCE_ROOT; };
 		200000000000000000000017 /* CinewispUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CinewispUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -375,6 +387,7 @@
 		200000000000000000000064 /* CinewispTests/PlaybackControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CinewispTests/PlaybackControllerTests.swift; sourceTree = SOURCE_ROOT; };
 		200000000000000000000065 /* CinewispTests/PlaylistsModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CinewispTests/PlaylistsModelTests.swift; sourceTree = SOURCE_ROOT; };
 		200000000000000000001065 /* CinewispTests/InvitationsModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CinewispTests/InvitationsModelTests.swift; sourceTree = SOURCE_ROOT; };
+		200000000000000000002065 /* CinewispTests/PurchasesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CinewispTests/PurchasesTests.swift; sourceTree = SOURCE_ROOT; };
 		2000000000000000000000C2 /* CinewispTests/DownloadsModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CinewispTests/DownloadsModelTests.swift; sourceTree = SOURCE_ROOT; };
 		200000000000000000000066 /* CinewispTests/ServerFinderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CinewispTests/ServerFinderTests.swift; sourceTree = SOURCE_ROOT; };
 		2000000000000000000000C5 /* CinewispWidget/ContinueWatchingWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CinewispWidget/ContinueWatchingWidget.swift; sourceTree = SOURCE_ROOT; };
@@ -474,6 +487,8 @@
 				20000000000000000000505A /* Cinewisp/InvitationsModel.swift */,
 				200000000000000000000059 /* Cinewisp/PersonView.swift */,
 				200000000000000000003059 /* Cinewisp/ProfileChooserView.swift */,
+				200000000000000000005059 /* Cinewisp/OfferView.swift */,
+				200000000000000000004059 /* Cinewisp/PurchasesModel.swift */,
 				200000000000000000002059 /* Cinewisp/HomeHeroView.swift */,
 				200000000000000000001059 /* Cinewisp/TitleArtwork.swift */,
 				200000000000000000000058 /* Cinewisp/ItemActions.swift */,
@@ -522,6 +537,7 @@
 				20000000000000000000000C /* Sources/CinewispCore/CredentialStore.swift */,
 				2000000000000000000000B4 /* Sources/CinewispCore/SubtitlePlaylist.swift */,
 				2000000000000000000000B6 /* Sources/CinewispCore/SubtitleMatch.swift */,
+				2000000000000000000020B6 /* Sources/CinewispCore/AppAccess.swift */,
 				2000000000000000000010B6 /* Sources/CinewispCore/ExpectedLanguages.swift */,
 				2000000000000000000000C4 /* Sources/CinewispCore/DeviceProfile.swift */,
 				2000000000000000000000BB /* Sources/CinewispCore/Downloads.swift */,
@@ -577,6 +593,7 @@
 				200000000000000000000016 /* CinewispUITests/ConnectionUITests.swift */,
 				200000000000000000000033 /* CinewispUITests/UITestCase.swift */,
 				200000000000000000000032 /* CinewispUITests/ProfileUITests.swift */,
+				200000000000000000001032 /* CinewispUITests/OfferUITests.swift */,
 				200000000000000000000031 /* CinewispUITests/PlaybackUITests.swift */,
 				200000000000000000000030 /* CinewispUITests/LibraryUITests.swift */,
 			);
@@ -589,6 +606,7 @@
 				200000000000000000000066 /* CinewispTests/ServerFinderTests.swift */,
 				200000000000000000000065 /* CinewispTests/PlaylistsModelTests.swift */,
 				200000000000000000001065 /* CinewispTests/InvitationsModelTests.swift */,
+				200000000000000000002065 /* CinewispTests/PurchasesTests.swift */,
 				2000000000000000000000C2 /* CinewispTests/DownloadsModelTests.swift */,
 				200000000000000000000064 /* CinewispTests/PlaybackControllerTests.swift */,
 				200000000000000000000063 /* CinewispTests/SearchModelTests.swift */,
@@ -874,6 +892,8 @@
 				100000000000000000005059 /* Cinewisp/InvitationsModel.swift in Sources */,
 				100000000000000000000058 /* Cinewisp/PersonView.swift in Sources */,
 				100000000000000000003058 /* Cinewisp/ProfileChooserView.swift in Sources */,
+				100000000000000000005058 /* Cinewisp/OfferView.swift in Sources */,
+				100000000000000000004058 /* Cinewisp/PurchasesModel.swift in Sources */,
 				100000000000000000002058 /* Cinewisp/HomeHeroView.swift in Sources */,
 				100000000000000000001058 /* Cinewisp/TitleArtwork.swift in Sources */,
 				100000000000000000000057 /* Cinewisp/ItemActions.swift in Sources */,
@@ -910,6 +930,7 @@
 				10000000000000000000000C /* Sources/CinewispCore/CredentialStore.swift in Sources */,
 				1000000000000000000000B4 /* Sources/CinewispCore/SubtitlePlaylist.swift in Sources */,
 				1000000000000000000000B6 /* Sources/CinewispCore/SubtitleMatch.swift in Sources */,
+				1000000000000000000020B6 /* Sources/CinewispCore/AppAccess.swift in Sources */,
 				1000000000000000000010B6 /* Sources/CinewispCore/ExpectedLanguages.swift in Sources */,
 				1000000000000000000000C4 /* Sources/CinewispCore/DeviceProfile.swift in Sources */,
 				1000000000000000000000BB /* Sources/CinewispCore/Downloads.swift in Sources */,
@@ -968,6 +989,8 @@
 				110000000000000000005059 /* Cinewisp/InvitationsModel.swift in Sources */,
 				110000000000000000000058 /* Cinewisp/PersonView.swift in Sources */,
 				110000000000000000003058 /* Cinewisp/ProfileChooserView.swift in Sources */,
+				110000000000000000005058 /* Cinewisp/OfferView.swift in Sources */,
+				110000000000000000004058 /* Cinewisp/PurchasesModel.swift in Sources */,
 				110000000000000000002058 /* Cinewisp/HomeHeroView.swift in Sources */,
 				110000000000000000001058 /* Cinewisp/TitleArtwork.swift in Sources */,
 				110000000000000000000057 /* Cinewisp/ItemActions.swift in Sources */,
@@ -1004,6 +1027,7 @@
 				11000000000000000000000C /* Sources/CinewispCore/CredentialStore.swift in Sources */,
 				1100000000000000000000B4 /* Sources/CinewispCore/SubtitlePlaylist.swift in Sources */,
 				1100000000000000000000B6 /* Sources/CinewispCore/SubtitleMatch.swift in Sources */,
+				1100000000000000000020B6 /* Sources/CinewispCore/AppAccess.swift in Sources */,
 				1100000000000000000010B6 /* Sources/CinewispCore/ExpectedLanguages.swift in Sources */,
 				1100000000000000000000C4 /* Sources/CinewispCore/DeviceProfile.swift in Sources */,
 				1100000000000000000000BB /* Sources/CinewispCore/Downloads.swift in Sources */,
@@ -1048,6 +1072,7 @@
 				120000000000000000000001 /* CinewispUITests/ConnectionUITests.swift in Sources */,
 				120000000000000000000013 /* CinewispUITests/UITestCase.swift in Sources */,
 				120000000000000000000012 /* CinewispUITests/ProfileUITests.swift in Sources */,
+				120000000000000000001012 /* CinewispUITests/OfferUITests.swift in Sources */,
 				120000000000000000000011 /* CinewispUITests/PlaybackUITests.swift in Sources */,
 				120000000000000000000010 /* CinewispUITests/LibraryUITests.swift in Sources */,
 			);
@@ -1060,6 +1085,7 @@
 				140000000000000000000066 /* CinewispTests/ServerFinderTests.swift in Sources */,
 				140000000000000000000065 /* CinewispTests/PlaylistsModelTests.swift in Sources */,
 				140000000000000000001065 /* CinewispTests/InvitationsModelTests.swift in Sources */,
+				140000000000000000002065 /* CinewispTests/PurchasesTests.swift in Sources */,
 				1400000000000000000000C2 /* CinewispTests/DownloadsModelTests.swift in Sources */,
 				140000000000000000000064 /* CinewispTests/PlaybackControllerTests.swift in Sources */,
 				140000000000000000000063 /* CinewispTests/SearchModelTests.swift in Sources */,

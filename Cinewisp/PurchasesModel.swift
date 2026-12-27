@@ -1,0 +1,215 @@
+import Foundation
+import Observation
+import StoreKit
+
+/// What the App Store sells for this app. Both are bought once and belong to someone's Apple Account.
+enum StoreItem: String, CaseIterable, Sendable {
+    /// Costs nothing. Apple asks for trials of apps without a subscription to work this way.
+    case trial = "io.github.benbaran.easyfin.trial"
+    case fullApp = "io.github.benbaran.easyfin.full"
+}
+
+/// The App Store, or a stand-in for it in Demo Mode and tests.
+@MainActor
+protocol PurchaseStore: AnyObject {
+    /// What each item costs, written the way people in this country write it.
+    func prices() async throws -> [StoreItem: String]
+    /// When each item was first bought, on any device. Works without a connection.
+    func purchases() async -> [StoreItem: Date]
+    /// - Returns: `false` when someone changed their mind.
+    func buy(_ item: StoreItem) async throws -> Bool
+    func restore() async throws
+    /// Purchases from elsewhere, such as another device or a parent's approval.
+    var changes: AsyncStream<Void> { get }
+}
+
+enum PurchaseError: LocalizedError {
+    case unavailable, needsApproval, nothingToRestore
+
+    var errorDescription: String? {
+        switch self {
+        case .unavailable: "The App Store isn't answering. Check your internet connection, then try again."
+        case .needsApproval: "Your family organizer needs to approve this first. You can keep browsing until then."
+        case .nothingToRestore: "There's no earlier purchase on this Apple Account."
+        }
+    }
+}
+
+/// Knows whether someone is trying the app, bought it, or still has to decide.
+@MainActor
+@Observable
+final class PurchasesModel {
+    private(set) var isWorking = false
+    private(set) var errorMessage: String?
+    private(set) var prices: [StoreItem: String] = [:]
+    private var purchases: [StoreItem: Date] = [:]
+    /// Reads what was bought before. Playing waits for this right after launch.
+    private(set) var opening: Task<Void, Never>?
+    private var watcher: Task<Void, Never>?
+    private let purchaseStore: any PurchaseStore
+    /// Tests move the clock forward.
+    var now: () -> Date = { .now }
+
+    init(purchaseStore: any PurchaseStore) {
+        self.purchaseStore = purchaseStore
+    }
+
+    var access: AppAccess {
+        AppAccess(isBought: purchases[.fullApp] != nil, trialStart: purchases[.trial], now: now())
+    }
+
+    /// Whether the App Store has everything the offer talks about.
+    var isOffered: Bool { prices.count == StoreItem.allCases.count }
+    var price: String? { prices[.fullApp] }
+
+    /// Whether someone has to decide before anything plays.
+    var needsDecision: Bool {
+        switch access {
+        case .bought, .trial: false
+        case .ended: true
+        // Nobody should be kept from watching because the App Store can't be reached.
+        case .notStarted: isOffered
+        }
+    }
+
+    func start() {
+        guard watcher == nil else { return }
+        opening = Task {
+            purchases = await purchaseStore.purchases()
+            opening = nil
+        }
+        watcher = Task { [weak self, purchaseStore] in
+            await self?.loadPrices()
+            for await _ in purchaseStore.changes {
+                await self?.refresh()
+            }
+        }
+    }
+
+    func loadPrices() async {
+        guard !isOffered, let prices = try? await purchaseStore.prices() else { return }
+        self.prices = prices
+    }
+
+    /// - Returns: Whether it worked.
+    func buy(_ item: StoreItem) async -> Bool {
+        await perform { try await self.purchaseStore.buy(item) }
+    }
+
+    func restore() async -> Bool {
+        await perform {
+            try await self.purchaseStore.restore()
+            await self.refresh()
+            guard self.access != .notStarted, self.access != .ended else { throw PurchaseError.nothingToRestore }
+            return true
+        }
+    }
+
+    func clearError() {
+        errorMessage = nil
+    }
+
+    private func refresh() async {
+        purchases = await purchaseStore.purchases()
+    }
+
+    private func perform(_ action: () async throws -> Bool) async -> Bool {
+        guard !isWorking else { return false }
+        isWorking = true
+        errorMessage = nil
+        defer { isWorking = false }
+        do {
+            let isDone = try await action()
+            await refresh()
+            return isDone
+        } catch let error as PurchaseError {
+            errorMessage = error.errorDescription
+        } catch StoreKitError.userCancelled {
+            // Closing Apple's sign-in isn't a problem to explain.
+        } catch {
+            errorMessage = PurchaseError.unavailable.errorDescription
+        }
+        return false
+    }
+}
+
+final class ApplePurchaseStore: PurchaseStore {
+    func prices() async throws -> [StoreItem: String] {
+        let products = try await Product.products(for: StoreItem.allCases.map(\.rawValue))
+        return Dictionary(uniqueKeysWithValues: products.compactMap { product in
+            StoreItem(rawValue: product.id).map { ($0, product.displayPrice) }
+        })
+    }
+
+    func purchases() async -> [StoreItem: Date] {
+        var purchases: [StoreItem: Date] = [:]
+        for await result in Transaction.currentEntitlements {
+            guard case .verified(let transaction) = result, let item = StoreItem(rawValue: transaction.productID) else { continue }
+            // Someone can have an item twice: their own, and one that their family shares.
+            purchases[item] = min(purchases[item] ?? .distantFuture, transaction.originalPurchaseDate)
+        }
+        return purchases
+    }
+
+    func buy(_ item: StoreItem) async throws -> Bool {
+        guard let product = try await Product.products(for: [item.rawValue]).first else { throw PurchaseError.unavailable }
+        switch try await product.purchase() {
+        case .success(.verified(let transaction)):
+            await transaction.finish()
+            return true
+        case .success(.unverified): throw PurchaseError.unavailable
+        case .pending: throw PurchaseError.needsApproval
+        case .userCancelled: return false
+        @unknown default: return false
+        }
+    }
+
+    func restore() async throws {
+        try await AppStore.sync()
+    }
+
+    var changes: AsyncStream<Void> {
+        AsyncStream { continuation in
+            let updates = Task {
+                for await result in Transaction.updates {
+                    if case .verified(let transaction) = result {
+                        await transaction.finish()
+                    }
+                    continuation.yield()
+                }
+                continuation.finish()
+            }
+            continuation.onTermination = { _ in updates.cancel() }
+        }
+    }
+}
+
+#if DEBUG
+/// Sells nothing. Demo Mode shows the last days of a trial, and most tests never see an offer.
+final class SamplePurchaseStore: PurchaseStore {
+    private var bought: [StoreItem: Date]
+
+    init(arguments: [String] = ProcessInfo.processInfo.arguments) {
+        bought = if arguments.contains("-ui-testing-trial-new") {
+            [:]
+        } else if arguments.contains("-ui-testing-trial-ended") {
+            [.trial: .now.addingTimeInterval(-40 * 86_400)]
+        } else if arguments.contains("-demo-mode") || arguments.contains("-ui-testing-trial-ending") {
+            [.trial: .now.addingTimeInterval(-27.5 * 86_400)]
+        } else {
+            [.fullApp: .now]
+        }
+    }
+
+    func prices() async throws -> [StoreItem: String] { [.trial: "$0.00", .fullApp: "$1.99"] }
+    func purchases() async -> [StoreItem: Date] { bought }
+
+    func buy(_ item: StoreItem) async throws -> Bool {
+        bought[item] = .now
+        return true
+    }
+
+    func restore() async throws {}
+    let changes = AsyncStream<Void> { $0.finish() }
+}
+#endif

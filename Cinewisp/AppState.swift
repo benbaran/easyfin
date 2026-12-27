@@ -14,6 +14,13 @@ final class AppState {
         nil
 #endif
     }()
+    static var defaultPurchaseStore: any PurchaseStore {
+#if DEBUG
+        if samples != nil { return SamplePurchaseStore() }
+#endif
+        return ApplePurchaseStore()
+    }
+
     static let itemPageSize = samples?.itemPageSize ?? ItemPages.defaultPageSize
 
     let servers: ServerFinder
@@ -22,6 +29,7 @@ final class AppState {
     let home: HomeModel
     let pictures: PicturePreparer
     let actions: ItemActions
+    let purchases: PurchasesModel
 #if os(iOS)
     let downloads: DownloadsModel
     let invitations: InvitationsModel
@@ -30,14 +38,20 @@ final class AppState {
     private(set) var playback: PlaybackController?
     private(set) var isPlayerPresented = false
     private var homeLoad: Task<Void, Never>?
+    /// Shown instead of a player: the free trial, or the purchase after it.
+    private(set) var isOfferPresented = false
+    /// What someone wanted to play when the offer came up.
+    private var playAfterOffer: (() -> Void)?
 
     /// The parameters let tests supply their own storage and server.
     init(
         credentialStore: CredentialStore = CredentialStore(),
         defaults: UserDefaults = .standard,
         locator: ServerLocator = ServerLocator(),
+        purchaseStore: any PurchaseStore = AppState.defaultPurchaseStore,
         makeClient: @escaping @MainActor (JellyfinSession) -> JellyfinClient = { JellyfinClient(session: $0) }
     ) {
+        purchases = PurchasesModel(purchaseStore: purchaseStore)
         servers = ServerFinder(defaults: defaults, locator: locator)
         account = AccountModel(
             credentialStore: credentialStore,
@@ -97,6 +111,7 @@ final class AppState {
 
     /// The device joined another network, or the app came back. The server may answer somewhere else now.
     func connectionMayHaveChanged() async {
+        await purchases.loadPrices()
         // Sample content never moves, and tests decide when to try again.
         guard Self.samples == nil else { return }
         account.restoreIfNeeded()
@@ -270,6 +285,19 @@ final class AppState {
         isShuffled: Bool = false
     ) {
         guard let client else { return }
+        if let opening = purchases.opening {
+            Task {
+                await opening.value
+                play(item, queue: queue, fromBeginning: fromBeginning, isShuffled: isShuffled)
+            }
+            return
+        }
+        guard !purchases.needsDecision else {
+            showOffer { [weak self] in
+                self?.play(item, queue: queue, fromBeginning: fromBeginning, isShuffled: isShuffled)
+            }
+            return
+        }
         playback?.stop()
         playback = PlaybackController(
             client: client,
@@ -285,6 +313,38 @@ final class AppState {
             presentableMessage: { [weak self] in self?.account.presentableMessage(for: $0) }
         )
         isPlayerPresented = true
+    }
+
+    // MARK: Free trial
+
+    func showOffer(then action: (() -> Void)? = nil) {
+        // The offer takes the player's place, so nothing may keep playing behind it.
+        if action != nil { stopPlayback() }
+        purchases.clearError()
+        playAfterOffer = action
+        isOfferPresented = true
+    }
+
+    func closeOffer() {
+        isOfferPresented = false
+        playAfterOffer = nil
+    }
+
+    /// Closes whatever covers the whole screen.
+    func closeCover() {
+        if isOfferPresented {
+            closeOffer()
+        } else {
+            closePlayer()
+        }
+    }
+
+    /// Someone started the trial or bought the app, so what they asked for can play.
+    func continueAfterOffer() {
+        guard isOfferPresented else { return }
+        let action = playAfterOffer
+        closeOffer()
+        action?()
     }
 
     /// Starts a title without opening its page. A show starts with the episode someone would watch next.
