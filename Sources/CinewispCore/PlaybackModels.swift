@@ -1,19 +1,20 @@
 import Foundation
 
 public struct PlaybackPreparationGeneration: Sendable, Equatable {
-    private var value: UInt64
+    /// The latest preparation, to compare with after a wait.
+    public private(set) var current: UInt64
 
     public init() {
-        value = 0
+        current = 0
     }
 
     public mutating func begin() -> UInt64 {
-        value &+= 1
-        return value
+        current &+= 1
+        return current
     }
 
     public func isCurrent(_ generation: UInt64) -> Bool {
-        value == generation
+        current == generation
     }
 }
 

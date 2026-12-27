@@ -50,7 +50,7 @@ The app, Xcode project, targets, schemes, and `CinewispCore` module use Cinewisp
 
 Open [Cinewisp.xcodeproj](Cinewisp.xcodeproj) in Xcode, select either `Cinewisp` or `CinewispTV`, choose a simulator or device, and run.
 
-The connection screen searches for a server each time it opens and remembers servers it finds, even before sign-in. A temporarily unavailable server stays saved for another try but is not automatically selected. You can enter details instead while the search continues. Manual entry accepts a hostname, IP address with port, or full URL. Scheme-less addresses use HTTP so local Jellyfin servers work without extra configuration. HTTPS is recommended when connecting over the internet.
+The connection screen searches for a server each time it opens and remembers servers it finds, even before sign-in. A temporarily unavailable server stays saved for another try but is not automatically selected. You can enter details instead while the search continues. Manual entry accepts a hostname, IP address with port, or full URL. Without `http://` or `https://`, a domain name is tried securely first, and a local name or IP address with HTTP. Apple allows HTTP only for IP addresses, `.local` names, and names without a dot, so a domain name needs HTTPS.
 
 ## Verify
 
@@ -162,7 +162,7 @@ Then delete the exported `.p12` file. Never put these files in the repository. T
 
 ### Signing and icons
 
-The Cinewisp App Store Connect record includes iOS and tvOS under `io.github.benbaran.easyfin`. Both app targets use that identifier for one listing; the embedded Top Shelf extension uses `io.github.benbaran.easyfin.topshelf`, and the widget `io.github.benbaran.easyfin.widget`. Apple requires the extension identifier to add exactly one component to its parent; the former `.tv.topshelf` suffix cannot install under the shared app identifier. The corrected extension is registered and its existing App Group association has been verified. A usable Apple Distribution identity and local App Store exports for both platforms have been verified, including the signed Apple TV app and Top Shelf App Group entitlements and their provisioning profiles. Upload, App Store Connect validation, and physical-device testing remain unverified.
+The Cinewisp App Store Connect record includes iOS and tvOS under `io.github.benbaran.easyfin`. Both app targets use that identifier for one listing; the embedded Top Shelf extension uses `io.github.benbaran.easyfin.topshelf`, and the widget `io.github.benbaran.easyfin.widget`. Apple requires the extension identifier to add exactly one component to its parent; the former `.tv.topshelf` suffix cannot install under the shared app identifier. The corrected extension is registered and its existing App Group association has been verified. A usable Apple Distribution identity and local App Store exports for both platforms have been verified, including the signed Apple TV app and Top Shelf App Group entitlements and their provisioning profiles. App Store Connect accepts uploads of both apps. Testing on a physical iPad and Apple TV remains.
 
 All four shipping targets use automatic signing with the same configured team. The apps, the widget, and the Top Shelf extension share `group.io.github.benbaran.easyfin`, matching the shared snapshot storage. The asset catalog includes an opaque 1024×1024 iPhone/iPad store icon, the existing 400×240 Apple TV home icon with 1x/2x layers, a 1280×768 Apple TV store icon, and 1920×720 and 2320×720 Top Shelf pictures using the same artwork. Apple TV shows a Top Shelf picture when there is nothing to continue watching. App Store Connect rejects the Apple TV app without the wide picture, or if the Top Shelf extension doesn't require `arm64`, so the release check covers both.
 
@@ -204,4 +204,4 @@ The static support and privacy website lives in `docs/`. Publish it with GitHub 
 
 ## Scope
 
-This release negotiates direct play, direct stream, remux, and HLS transcoding with Jellyfin. Music browsing includes artists, albums, songs, and a simple playback queue, verified with Jellyfin 10.11.6 on iOS and tvOS simulators. Sign-in and server requests use the standard Jellyfin `Authorization` header, verified against Jellyfin 10.11.6 and 12.4.0. Offline downloads and Live TV are not yet implemented.
+This release negotiates direct play, direct stream, remux, and HLS transcoding with Jellyfin. Music browsing includes artists, albums, songs, and a simple playback queue, verified with Jellyfin 10.11.6 on iOS and tvOS simulators. Sign-in and server requests use the standard Jellyfin `Authorization` header, verified against Jellyfin 10.11.6 and 12.4.0. Videos can be downloaded on iPhone and iPad. Live TV isn't implemented, so those libraries aren't shown.

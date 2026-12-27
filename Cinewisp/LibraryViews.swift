@@ -192,11 +192,7 @@ struct HomeView: View {
             appState.titleToShow = nil
         }
         .task {
-            let home = appState.home
-            if !home.isLoading, home.libraries.isEmpty || home.resumeItems.isEmpty ||
-                home.nextUpItems.isEmpty || home.recentlyAdded.isEmpty {
-                await appState.home.load()
-            }
+            await appState.home.loadIfNeeded()
         }
     }
 

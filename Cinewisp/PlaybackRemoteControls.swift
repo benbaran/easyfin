@@ -5,6 +5,7 @@ import UIKit
 /// Connects playback to the lock screen, Control Center, and headphones.
 @MainActor
 final class PlaybackRemoteControls {
+    private var artworkLoad: Task<Void, Never>?
     private var commandTargets: [(MPRemoteCommand, Any)] = []
     private weak var player: AVPlayer?
     private var duration: Double?
@@ -43,6 +44,7 @@ final class PlaybackRemoteControls {
             info[MPMediaItemPropertyPlaybackDuration] = duration
         }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+        artworkLoad?.cancel()
         loadArtwork(client: client, item: item)
     }
 
@@ -68,6 +70,8 @@ final class PlaybackRemoteControls {
     }
 
     func stop() {
+        artworkLoad?.cancel()
+        artworkLoad = nil
         for (command, target) in commandTargets {
             command.removeTarget(target)
         }
@@ -173,7 +177,7 @@ final class PlaybackRemoteControls {
     }
 
     private func loadArtwork(client: JellyfinClient, item: JellyfinItem) {
-        Task {
+        artworkLoad = Task {
             let image: UIImage?
             if AppState.samples != nil {
                 image = UIImage(systemName: "play.rectangle.fill")
@@ -182,7 +186,8 @@ final class PlaybackRemoteControls {
             } else {
                 return
             }
-            guard let image else {
+            // Something else may be playing by now, or nothing.
+            guard let image, !Task.isCancelled else {
                 return
             }
             let artwork = MPMediaItemArtwork(boundsSize: image.size) { @Sendable _ in image }

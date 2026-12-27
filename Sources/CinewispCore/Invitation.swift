@@ -93,6 +93,7 @@ public enum InvitationError: LocalizedError, Equatable, Sendable {
     case nameTaken
     case nameNotAllowed
     case alreadyUsed
+    case alreadyJoined(String)
     case noAnswer(worksAnywhere: Bool)
 
     public var errorDescription: String? {
@@ -103,6 +104,8 @@ public enum InvitationError: LocalizedError, Equatable, Sendable {
             "That name can't be used. Try only letters, numbers, and spaces."
         case .alreadyUsed:
             "This invitation was already used or replaced. Ask for a new one."
+        case .alreadyJoined(let name):
+            "\(name) has already joined, so a new link isn't needed."
         case .noAnswer(worksAnywhere: true):
             "The library isn't answering. Check your connection, or try again later."
         case .noAnswer(worksAnywhere: false):

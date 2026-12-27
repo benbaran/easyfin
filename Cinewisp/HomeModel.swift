@@ -74,6 +74,12 @@ final class HomeModel {
         await updateTopShelf(generation)
     }
 
+    /// Loads whatever is missing. It finishes even when the screen that asked is gone, because other screens wait for it.
+    func loadIfNeeded() async {
+        guard !isLoading, libraries.isEmpty || resumeItems.isEmpty || nextUpItems.isEmpty || recentlyAdded.isEmpty else { return }
+        await Task { await load() }.value
+    }
+
     private func loadRows(_ generation: UInt64) async {
         guard loadGeneration.isCurrent(generation) else { return }
         noticeMessage = nil

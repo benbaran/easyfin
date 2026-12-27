@@ -2,6 +2,27 @@ import XCTest
 
 /// Shared helpers for the iPhone and iPad UI tests.
 class UITestCase: XCTestCase {
+    override func tearDown() async throws {
+        // A test that fails halfway must not leave the device on its side for the next one.
+        await MainActor.run {
+            if XCUIDevice.shared.orientation != .portrait {
+                XCUIDevice.shared.orientation = .portrait
+            }
+        }
+        try await super.tearDown()
+    }
+
+    /// Turns the device on its side, and waits until the app has turned too.
+    @MainActor
+    func turnOnItsSide(_ app: XCUIApplication) {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let turned = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in app.windows.firstMatch.frame.width > app.windows.firstMatch.frame.height },
+            object: nil
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [turned], timeout: 10), .completed)
+    }
+
     @MainActor
     func signInWithQuickConnect(_ app: XCUIApplication) {
         let server = app.buttons["confirmDiscoveredServerButton"]

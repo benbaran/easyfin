@@ -370,6 +370,16 @@ Work through these groups in order; mark items complete only after verification.
   - A real-library iPhone simulator test reproduced a playback artwork crash: the system requested the image on a background queue while the callback was main-actor isolated. A sendable callback restored picture and sound in the simulator. The user subsequently confirmed video playback on the physical iPhone in TestFlight build 3; other physical-device workflows remain open.
   - Demo Mode supplies playback artwork so UI tests exercise the system's background artwork requests rather than skipping this integration.
   - Physical-iPhone diagnostics showed audio-session setup failing before playback because the playback category was explicitly given incompatible routing options. The user confirmed video works in TestFlight build 3 using implicit audio routing; music and external audio still need physical-device verification.
+- [x] Fix what a second review before release found:
+  - [x] Keep a video closed when it's closed while its sound, subtitles, or quality change, and stay on a playlist's video when it breaks off.
+  - [x] Save the place in a downloaded video while it plays, because the system can end the app at any time.
+  - [x] Let music start after its screen closes, and show the right cover on the Lock Screen after a quick change of song.
+  - [x] Close one person's pages and search results when someone else chooses their profile, and let the other people go on when one sign-in ends.
+  - [x] Keep waiting downloads waiting without a connection, and keep a sign-in code valid through a short interruption.
+  - [x] Say when a server's security certificate is out of date or not trusted, instead of suggesting a wrong address.
+  - [x] Never replace the password of someone who already joined, and only call someone a guest when the server says so.
+  - [x] Show the music controls without scrolling with an iPhone on its side, and put them above the queue on an upright iPad.
+  - [x] Leave out Live TV and book libraries, which had nothing to open.
 - [ ] Review Dynamic Type, touch targets, VoiceOver, and Apple TV remote navigation across core workflows.
 
 ### 3. Prepare release builds
@@ -380,6 +390,7 @@ Work through these groups in order; mark items complete only after verification.
   - [x] Use Cinewisp names for the project, targets, schemes, core module, source folders, Demo Mode simulator, and validation tooling while preserving Apple identifiers and saved-storage keys.
   - [x] Configure automatic signing with a consistent team for iOS, Apple TV, and Top Shelf, and check the app/extension App Groups against shared storage.
   - [x] Supply and check the opaque 1024×1024 iOS store icon, 400×240 Apple TV home-icon layers at 1x/2x, and 1280×768 Apple TV store-icon layers.
+  - [x] Give the Apple TV icon separate glow, ring, and play layers, so it moves in depth when it's highlighted. The release check refuses identical layers.
   - [x] Supply and check the Top Shelf pictures and the extension's required `arm64` capability, which App Store Connect validation rejected as missing; signed builds of both apps then passed Apple's validation.
   - [x] Verify the shared app identifier and one Cinewisp App Store Connect record with iOS and tvOS.
   - [x] Register `io.github.benbaran.easyfin.topshelf` and verify its saved shared App Group association; leave the unused old `.tv.topshelf` identifier unchanged.

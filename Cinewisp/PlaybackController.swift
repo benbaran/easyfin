@@ -976,10 +976,13 @@ final class PlaybackController {
         guard let plan = playbackPlan, let player else { return }
         unattendedEpisodes = 0
         let currentTicks = Int64(viewerPosition(in: player) * 10_000_000)
+        let generation = preparationGeneration.current
         if AppState.samples == nil {
             await startReport?.value
             try? await client.reportPlaybackStopped(plan, positionTicks: currentTicks)
         }
+        // The viewer may have closed the video, or moved on to another one, before the server answered.
+        guard preparationGeneration.isCurrent(generation) else { return }
         selectedAudioIndex = audioIndex
         selectedSubtitleIndex = subtitleIndex
         playbackPlan = nil
@@ -996,9 +999,9 @@ final class PlaybackController {
         progressObserver = player.addPeriodicTimeObserver(
             forInterval: CMTime(seconds: 10, preferredTimescale: 1),
             queue: .main
-        ) { [weak self] time in
+        ) { [weak self, weak player] time in
             Task { @MainActor in
-                guard let self, player === self.player else { return }
+                guard let self, let player, player === self.player else { return }
                 self.remoteControls.update(player: player)
                 self.reportProgress(of: player, at: time.seconds, plan: plan)
             }
@@ -1006,8 +1009,9 @@ final class PlaybackController {
         positionObserver = player.addPeriodicTimeObserver(
             forInterval: CMTime(seconds: 1, preferredTimescale: 1),
             queue: .main
-        ) { [weak self] time in
+        ) { [weak self, weak player] time in
             Task { @MainActor in
+                guard let player else { return }
                 await self?.updatePosition(seconds: time.seconds, player: player)
             }
         }
@@ -1017,10 +1021,26 @@ final class PlaybackController {
         // While moving, the player still says where it was.
         guard pendingSeeks == 0 else { return }
         let isPaused = player.timeControlStatus == .paused
-        Task { [client, startReport] in
+        let progress = saveLocalPlace(at: seconds)
+        Task { [client, startReport, weak localVideos] in
             await startReport?.value
-            try? await client.reportPlaybackProgress(plan, positionTicks: Int64(seconds * 10_000_000), isPaused: isPaused)
+            do {
+                try await client.reportPlaybackProgress(plan, positionTicks: Int64(seconds * 10_000_000), isPaused: isPaused)
+                // The server only marks a video as watched once it stops.
+                if let progress, !progress.isPlayed {
+                    localVideos?.serverKnows(progress)
+                }
+            } catch {
+                // A download's place is sent later. Another video reports again in a moment.
+            }
         }
+    }
+
+    /// The system can end the app at any time, and nobody but this device may know where a download was.
+    @discardableResult
+    private func saveLocalPlace(at seconds: Double) -> OfflineProgress? {
+        guard isLocal, hasPlayed, let playbackPlan else { return nil }
+        return localVideos?.stopped(itemID: playbackPlan.itemID, at: seconds)
     }
 
     private func updatePosition(seconds: Double, player: AVPlayer) async {
@@ -1043,7 +1063,7 @@ final class PlaybackController {
         if !isMusic, sleepTimer != .endOfItem, lastItemBeforeSleepID == nil,
            let duration = player.currentItem?.duration.seconds,
            duration.isFinite,
-           seconds >= max(0, duration - 0.25) {
+           seconds >= max(0, duration - 0.25), !endedTooEarly {
             await advancePlaylistIfNeeded()
         }
     }
@@ -1145,9 +1165,9 @@ final class PlaybackController {
                 forName: .AVPlayerItemDidPlayToEndTime,
                 object: player.currentItem,
                 queue: .main
-            ) { [weak self] _ in
+            ) { [weak self, weak player] _ in
                 Task { @MainActor in
-                    guard let self, self.player === player else { return }
+                    guard let self, let player, self.player === player else { return }
                     await self.playbackEnded()
                 }
             },
@@ -1156,10 +1176,10 @@ final class PlaybackController {
                 forName: .AVPlayerItemFailedToPlayToEndTime,
                 object: player.currentItem,
                 queue: .main
-            ) { [weak self] notification in
+            ) { [weak self, weak player] notification in
                 let error = notification.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error
                 Task { @MainActor in
-                    guard let self, self.player === player else { return }
+                    guard let self, let player, self.player === player else { return }
                     self.handlePlaybackFailure(error)
                 }
             }
@@ -1177,6 +1197,9 @@ final class PlaybackController {
                    self.finishedItemID == nil, !self.isNearEnd {
                     // Someone paused with the system's own controls. A video that fails stops by itself.
                     self.unattendedEpisodes = 0
+                    if self.pendingSeeks == 0 {
+                        self.saveLocalPlace(at: observed.currentTime().seconds)
+                    }
                 }
                 self.isBuffering = observed.timeControlStatus == .waitingToPlayAtSpecifiedRate
                 self.keepSubtitlesOn()

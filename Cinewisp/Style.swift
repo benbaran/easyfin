@@ -325,6 +325,8 @@ struct MediaCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Style.captionSpacing) {
             artwork
+                // However many lines very large words need, the picture keeps its size.
+                .layoutPriority(1)
             ZStack(alignment: .topLeading) {
                 if isInRow {
                     // A long name in a row would otherwise shrink its own picture to make room.

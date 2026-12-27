@@ -199,8 +199,10 @@ struct AccountView: View {
 #if os(iOS)
             .popup(isPresented: $isApprovingDevice) { ApproveDeviceView() }
             .task(id: appState.account.revision) {
-                canInvite = await appState.invitations.isAllowed()
-                isGuest = !canInvite
+                let isAllowed = await appState.invitations.isAllowed()
+                canInvite = isAllowed == true
+                // Without an answer, this may well be the person who looks after the library.
+                isGuest = isAllowed == false
             }
 #endif
             .fullScreenCover(isPresented: $isAddingProfile) {

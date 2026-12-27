@@ -129,14 +129,63 @@ struct AppStateTests {
     }
 
     @Test
-    func aRejectedSignInReturnsToSignInAndForgetsOnlyThatProfile() async throws {
+    func aRejectedSignInIsForgottenAndTheOtherPeopleCanGoOn() async throws {
         try store.save(StubServer.session(user: "ana"))
         try store.save(StubServer.session(user: "ben"))
         let appState = try makeAppState(server: StubServer { _ in .init(status: 401) })
         await appState.home.load()
-        #expect(await eventually { appState.account.session == nil })
-        #expect(appState.account.savedProfiles.map(\.session.userID) == ["ana"])
+        #expect(await eventually { appState.account.savedProfiles.map(\.session.userID) == ["ana"] })
+        #expect(appState.account.isChoosingProfile)
+        #expect(appState.account.session?.userID == "ana")
         #expect(appState.account.errorMessage == AccountModel.sessionExpiredMessage)
+
+        let ana = try #require(appState.account.savedProfiles.first)
+        try await appState.chooseProfile(ana)
+        #expect(!appState.account.isChoosingProfile)
+        #expect(appState.account.errorMessage == nil)
+    }
+
+    @Test
+    func aRejectedSignInReturnsToSignInWhenNobodyElseIsHere() async throws {
+        try store.save(StubServer.session(user: "ana"))
+        let appState = try makeAppState(server: StubServer { _ in .init(status: 401) })
+        await appState.home.load()
+        #expect(await eventually { appState.account.session == nil })
+        #expect(appState.account.savedProfiles.isEmpty)
+        #expect(appState.account.errorMessage == AccountModel.sessionExpiredMessage)
+    }
+
+    @Test
+    func leavingHomeWhileItLoadsStillFillsTheOtherScreens() async throws {
+        try store.save(StubServer.session(user: "ana"))
+        let library = homeServer()
+        let server = StubServer { request in
+            Thread.sleep(forTimeInterval: 0.2)
+            return library.reply(request)
+        }
+        let appState = try makeAppState(server: server)
+        let screen = Task { await appState.home.loadIfNeeded() }
+        #expect(await eventually { !server.requestedPaths.isEmpty })
+        screen.cancel()
+        #expect(await eventually { appState.home.hasLoadedLibraries && !appState.home.isLoading })
+        #expect(appState.home.libraries.map(\.name) == ["Movies"])
+        #expect(appState.home.librariesErrorMessage == nil)
+    }
+
+    @Test
+    func aLostConnectionWhileApprovingACodeDoesNotEndTheSignIn() async throws {
+        let isBack = Flag()
+        let server = StubServer { request in
+            let path = request.url?.path ?? ""
+            if path.hasSuffix("QuickConnect/Connect") {
+                defer { isBack.set() }
+                return isBack.isSet ? .init(json: #"{"Authenticated":true,"Secret":"secret","Code":"123456"}"#) : .init(failure: URLError(.networkConnectionLost))
+            }
+            return .init(json: #"{"Id":"server","ServerName":"Home","Version":"12.4.0"}"#)
+        }
+        let appState = try makeAppState(server: server)
+        #expect(try await !appState.account.isApproved("secret", at: StubServer.session(user: "ana").serverURL, with: server.urlSession))
+        #expect(try await appState.account.isApproved("secret", at: StubServer.session(user: "ana").serverURL, with: server.urlSession))
     }
 
     @Test

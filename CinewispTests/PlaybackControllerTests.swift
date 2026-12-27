@@ -58,6 +58,26 @@ struct PlaybackControllerTests {
     }
 
     @Test
+    func closingWhileTheSoundChangesNeverStartsTheVideoAgain() async throws {
+        let media = mediaServer()
+        let server = StubServer { request in
+            if request.url?.path == "/Sessions/Playing/Stopped" {
+                Thread.sleep(forTimeInterval: 0.3)
+            }
+            return media.reply(request)
+        }
+        let controller = makeController(server: server, queue: [Self.episode(1)])
+        await controller.prepare()
+        let track = try #require(controller.playbackPlan?.audioTracks.first)
+        let change = Task { await controller.chooseAudio(track) }
+        #expect(await eventually { server.requestedPaths.contains("/Sessions/Playing/Stopped") })
+        controller.stop()
+        await change.value
+        #expect(controller.player == nil)
+        #expect(server.requestedPaths.filter { $0.hasSuffix("PlaybackInfo") }.count == 1)
+    }
+
+    @Test
     func closingBeforeTheVideoArrivesKeepsTheViewersPlace() async {
         let positions = StoppedPositions()
         let media = mediaServer()
@@ -111,7 +131,7 @@ struct PlaybackControllerTests {
             }]}
             """)
         }
-        let controller = makeController(server: server, queue: [Self.episode(1)], second: .milliseconds(50))
+        let controller = makeController(server: server, queue: [Self.episode(1)], second: .milliseconds(200))
         await controller.prepare()
         #expect((controller.player?.currentItem?.asset as? AVURLAsset)?.url.scheme == "cinewisp-http")
         #expect(await eventually { controller.errorMessage != nil })
@@ -240,7 +260,7 @@ struct PlaybackControllerTests {
             request.url?.path.hasSuffix("UserData") == true ? .init(isSilent: true) : media.reply(request)
         }
         let item = Self.episode(1).copy(userData: UserData(playbackPositionTicks: 100_000_000, played: false))
-        let controller = makeController(server: server, queue: [item], second: .milliseconds(10))
+        let controller = makeController(server: server, queue: [item], second: .milliseconds(100))
         await controller.prepare()
         #expect(controller.errorMessage == nil)
         #expect(controller.playbackPlan?.startTimeTicks == 100_000_000)

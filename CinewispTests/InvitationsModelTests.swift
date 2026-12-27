@@ -25,7 +25,7 @@ struct InvitationsModelTests {
         let appState = try makeAppState()
         await appState.account.locateServer()
         let invitations = appState.invitations
-        #expect(await invitations.isAllowed())
+        #expect(await invitations.isAllowed() == true)
 
         let invitation = try await invitations.invite(" Sam ")
         #expect(invitation.username == "Sam")
@@ -81,7 +81,32 @@ struct InvitationsModelTests {
     @Test
     func onlyPeopleWhoManageTheLibraryCanInvite() async throws {
         library.isManager = false
-        #expect(try await !makeAppState().invitations.isAllowed())
+        #expect(try await makeAppState().invitations.isAllowed() == false)
+
+        // Without an answer, nobody may be told that they're only a guest.
+        library.unreachableHost = "library.test"
+        #expect(try await makeAppState().invitations.isAllowed() == nil)
+    }
+
+    @Test
+    func aNewLinkNeverReplacesThePasswordOfSomeoneWhoJoined() async throws {
+        let appState = try makeAppState()
+        await appState.account.locateServer()
+        let invitations = appState.invitations
+        let first = try await invitations.invite("Sam")
+        let sam = try #require(invitations.waiting.first)
+
+        // Sam joined just before, while the list still showed them as waiting.
+        library.signIn("Sam")
+        await #expect(throws: InvitationError.alreadyJoined("Sam")) { try await invitations.inviteAgain(sam) }
+        #expect(library.passwords["Sam"] == first.temporaryPassword)
+        #expect(invitations.joined.map(\.name) == ["Sam"])
+
+        // The list belongs to this person and this library.
+        try store.save(StubServer.session(user: "ben"))
+        let ben = try #require(try store.loadProfiles().first { $0.session.userID == "ben" })
+        try await appState.chooseProfile(ben)
+        #expect(invitations.joined.isEmpty)
     }
 
     @Test

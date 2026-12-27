@@ -227,19 +227,20 @@ final class DownloadsModel {
                 startSample(record)
                 return
             }
-            await start(record)
+            guard await start(record) else { return }
         }
     }
 
-    private func start(_ record: DownloadRecord) async {
-        guard let client = account.client else { return }
+    /// - Returns: Whether to go on with the next one.
+    private func start(_ record: DownloadRecord) async -> Bool {
+        guard let client = account.client else { return false }
         do {
             let resumeURL = store.resumeURL(for: record.id)
             if let data = try? Data(contentsOf: resumeURL) {
                 store.discardResumeData(for: record.id)
                 if record.address == client.session.address {
                     begin(session.downloadTask(withResumeData: data), for: record.id)
-                    return
+                    return true
                 }
             }
             let preferences = preferencesStore.load()
@@ -254,7 +255,7 @@ final class DownloadsModel {
             }
             await saveExtras(for: record, plan: plan, client: client)
             // It may have been removed or paused meanwhile.
-            guard records.first(where: { $0.id == record.id })?.state == .waiting else { return }
+            guard records.first(where: { $0.id == record.id })?.state == .waiting else { return true }
             var request = plan.request
             request.allowsExpensiveNetworkAccess = usesCellular
             request.allowsConstrainedNetworkAccess = usesCellular
@@ -266,11 +267,16 @@ final class DownloadsModel {
                 $0.address = client.session.address
             }
             begin(session.downloadTask(with: request), for: record.id)
+        } catch JellyfinClientError.notConnected, JellyfinClientError.transport {
+            // It keeps waiting, and starts when the app opens again or the connection comes back.
+            save()
+            return false
         } catch {
             update(record.id) { $0.state = .failed }
             save()
             errorMessage = (error as? DownloadProblem)?.errorDescription ?? account.presentableMessage(for: error)
         }
+        return true
     }
 
     private func begin(_ transfer: URLSessionDownloadTask, for id: String) {

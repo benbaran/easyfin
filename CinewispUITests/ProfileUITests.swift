@@ -206,6 +206,8 @@ final class ProfileUITests: UITestCase {
         let current = app.buttons["profile-ui-test-kids-user"]
         XCTAssertTrue(current.appears(within: 10))
         current.tap()
+        // Home opens for the person who was chosen.
+        openProfile(in: app)
         XCTAssertFalse(current.isEnabled)
 
         let addProfile = app.buttons["add-profile"]
@@ -239,6 +241,8 @@ final class ProfileUITests: UITestCase {
         let current = app.buttons["profile-ui-test-kids-user"]
         XCTAssertTrue(current.appears(within: 10))
         current.tap()
+        // Home opens for the person who was chosen.
+        openProfile(in: app)
         XCTAssertFalse(current.isEnabled)
 
         app.buttons["add-profile"].tap()
@@ -259,6 +263,22 @@ final class ProfileUITests: UITestCase {
     }
 
     @MainActor
+    func testSwitchingProfilesClosesThePreviousPersonsPages() {
+        continueAfterFailure = false
+        let app = launchApp(signedIn: true)
+        app.tabBars.buttons["Search"].tap()
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.appears(within: 10))
+        typeText("Demo", into: field, app: app)
+        openProfile(in: app)
+        app.buttons["profile-ui-test-kids-user"].tap()
+        XCTAssertTrue(app.buttons["continue-watching-demo-movie"].appears(within: 10))
+        app.tabBars.buttons["Search"].tap()
+        XCTAssertTrue(field.appears(within: 10))
+        XCTAssertFalse((field.value as? String ?? "").contains("Demo"))
+    }
+
+    @MainActor
     func testIPadProfileSwitch() throws {
         guard UIDevice.current.userInterfaceIdiom == .pad else {
             throw XCTSkip("This test verifies iPad profile switching.")
@@ -269,6 +289,7 @@ final class ProfileUITests: UITestCase {
         let kidsProfile = app.buttons["profile-ui-test-kids-user"]
         XCTAssertTrue(kidsProfile.appears(within: 5))
         kidsProfile.tap()
+        openProfile(in: app)
         XCTAssertTrue(kidsProfile.staticTexts["Current"].appears(within: 5))
     }
 

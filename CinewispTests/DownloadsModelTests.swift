@@ -67,6 +67,26 @@ struct DownloadsModelTests {
     }
 
     @Test
+    func waitingDownloadsKeepWaitingWithoutAConnection() async throws {
+        let isAway = Switch()
+        let working = library()
+        let server = StubServer { request in
+            // Offline between the question about what's allowed and the download itself.
+            isAway.isOn && request.url?.path.hasSuffix("PlaybackInfo") == true
+                ? .init(failure: URLError(.notConnectedToInternet)) : working.reply(request)
+        }
+        let downloads = try makeDownloads(server)
+        isAway.isOn = true
+        await downloads.add([Self.episode("one", 1), Self.episode("two", 2)])
+        #expect(downloads.visible.map(\.state) == [.waiting, .waiting])
+        #expect(downloads.errorMessage == nil)
+
+        isAway.isOn = false
+        await downloads.restore()
+        #expect(await eventually { downloads.finished.count == 2 })
+    }
+
+    @Test
     func aListThatCannotBeReadYetKeepsEveryDownload() async throws {
         let server = library()
         let first = try makeDownloads(server)

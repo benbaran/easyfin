@@ -26,10 +26,17 @@ final class InvitationsModel {
         invitedIDs = Set(defaults.stringArray(forKey: Self.key) ?? [])
     }
 
-    func isAllowed() async -> Bool {
-        guard let client = account.client else { return false }
+    /// - Returns: `nil` when the library doesn't say.
+    func isAllowed() async -> Bool? {
+        guard let client = account.client else { return nil }
         if let samples = AppState.samples { return samples.managesLibrary }
-        return (try? await client.canInvite()) ?? false
+        return try? await client.canInvite()
+    }
+
+    /// Forgets the lists, because they belong to another library or another person.
+    func clear() {
+        waiting = []
+        joined = []
     }
 
     /// Whether the library has an address that works outside the home.
@@ -66,6 +73,9 @@ final class InvitationsModel {
     func inviteAgain(_ member: LibraryMember) async throws -> Invitation {
         let password = Invitation.makeTemporaryPassword()
         if AppState.samples == nil {
+            // They may have joined since the list was loaded, and then the password is their own.
+            try await load()
+            guard waiting.contains(where: { $0.id == member.id }) else { throw InvitationError.alreadyJoined(member.name) }
             try await account.client?.resetPassword(ofMember: member.id, to: password)
         }
         return try invitation(for: member, password: password)

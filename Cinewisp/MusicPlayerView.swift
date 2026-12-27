@@ -8,11 +8,15 @@ struct MusicPlayerView: View {
 #endif
 #if os(iOS)
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
 #endif
     let controller: PlaybackController
 
     var body: some View {
-        content
+        GeometryReader { screen in
+            content(isUpright: screen.size.height > screen.size.width)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
 #if os(tvOS)
             // White text would disappear on a highlighted button, which is white too.
             .defaultFocus($isPlayFocused, true)
@@ -22,8 +26,8 @@ struct MusicPlayerView: View {
     }
 
     @ViewBuilder
-    private var content: some View {
-        if isWide {
+    private func content(isUpright: Bool) -> some View {
+        if isWide, !isUpright {
             HStack(spacing: Style.sectionSpacing * 2) {
                 nowPlaying
                     .frame(maxWidth: .infinity)
@@ -52,33 +56,13 @@ struct MusicPlayerView: View {
 #if os(tvOS)
         true
 #else
-        horizontalSizeClass == .regular && !dynamicTypeSize.isAccessibilitySize
+        !dynamicTypeSize.isAccessibilitySize
 #endif
     }
 
     private var nowPlaying: some View {
         VStack(spacing: Style.sectionSpacing) {
-            AuthenticatedArtworkImage(client: controller.client, item: controller.item, maxWidth: 800)
-                .frame(width: artworkSize, height: artworkSize)
-                .background(Style.artworkBackground)
-                .clipShape(RoundedRectangle(cornerRadius: Style.cornerRadius * 1.6))
-                .accessibilityHidden(true)
-            VStack(spacing: Style.tightSpacing) {
-                Text(controller.item.name)
-                    .font(.title2.bold())
-                    .accessibilityIdentifier("music-now-playing")
-                if let artists = controller.item.artists, !artists.isEmpty {
-                    Text(artists.joined(separator: ", "))
-                }
-                if let album = controller.item.album {
-                    Text(album)
-                        .foregroundStyle(Style.detail)
-                }
-                if AppState.samples != nil {
-                    Text("Demo playback")
-                        .foregroundStyle(Style.detail)
-                }
-            }
+            song
             HStack(spacing: Style.sectionSpacing) {
                 Button {
                     Task { await controller.playPrevious() }
@@ -119,6 +103,43 @@ struct MusicPlayerView: View {
         .focusSection()
 #endif
         .multilineTextAlignment(.center)
+    }
+
+    private var song: some View {
+        let layout = isShort
+            ? AnyLayout(HStackLayout(spacing: Style.sectionSpacing)) : AnyLayout(VStackLayout(spacing: Style.sectionSpacing))
+        return layout {
+            AuthenticatedArtworkImage(client: controller.client, item: controller.item, maxWidth: 800)
+                .frame(width: artworkSize, height: artworkSize)
+                .background(Style.artworkBackground)
+                .clipShape(RoundedRectangle(cornerRadius: Style.cornerRadius * 1.6))
+                .accessibilityHidden(true)
+            VStack(spacing: Style.tightSpacing) {
+                Text(controller.item.name)
+                    .font(.title2.bold())
+                    .accessibilityIdentifier("music-now-playing")
+                if let artists = controller.item.artists, !artists.isEmpty {
+                    Text(artists.joined(separator: ", "))
+                }
+                if let album = controller.item.album {
+                    Text(album)
+                        .foregroundStyle(Style.detail)
+                }
+                if AppState.samples != nil {
+                    Text("Demo playback")
+                        .foregroundStyle(Style.detail)
+                }
+            }
+        }
+    }
+
+    /// Whether an iPhone lies on its side, which leaves no room for a cover above the controls.
+    private var isShort: Bool {
+#if os(iOS)
+        verticalSizeClass == .compact && !dynamicTypeSize.isAccessibilitySize
+#else
+        false
+#endif
     }
 
     private var queue: some View {
@@ -218,7 +239,13 @@ struct MusicPlayerView: View {
 
     /// Leaves room for the controls when text is very large.
     private var artworkSize: CGFloat {
-        dynamicTypeSize.isAccessibilitySize ? 160 : isWide ? 360 : 240
+#if os(iOS)
+        if dynamicTypeSize.isAccessibilitySize { return 160 }
+        if isShort { return 100 }
+        return horizontalSizeClass == .regular ? 360 : 240
+#else
+        dynamicTypeSize.isAccessibilitySize ? 160 : 360
+#endif
     }
 }
 

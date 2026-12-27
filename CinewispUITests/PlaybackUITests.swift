@@ -37,6 +37,40 @@ final class PlaybackUITests: UITestCase {
     }
 
     @MainActor
+    func testMusicControlsStayInViewWithTheDeviceOnItsSide() {
+        continueAfterFailure = false
+        let app = launchApp(signedIn: true)
+        let browse = app.buttons["Browse"].firstMatch
+        XCTAssertTrue(browse.appears(within: 10))
+        browse.tap()
+        app.buttons["browse-library-demo-music-library"].tap()
+        app.buttons["music-artists"].tap()
+        app.buttons["music-artist-demo-artist"].tap()
+        app.buttons["music-album-demo-album"].tap()
+        app.buttons["music-song-demo-song-1"].tap()
+        let toggle = app.buttons["music-play-pause"]
+        XCTAssertTrue(toggle.appears(within: 5))
+        let upright = XCTAttachment(screenshot: app.screenshot())
+        upright.name = "music-upright"
+        upright.lifetime = .keepAlways
+        add(upright)
+        turnOnItsSide(app)
+        let next = app.buttons["music-queue-1"]
+        XCTAssertTrue(next.appears(within: 5))
+        waitUntilStill(toggle)
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "music-landscape"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+        // Everything someone needs shows without scrolling, with the queue beside the song.
+        for control in [toggle, app.buttons["music-next"], app.buttons["music-shuffle"], next] {
+            XCTAssertTrue(control.isHittable, control.identifier)
+            XCTAssertTrue(app.frame.contains(control.frame), control.identifier)
+        }
+        XCTAssertGreaterThan(next.frame.minX, toggle.frame.maxX)
+    }
+
+    @MainActor
     private func verifyMusicBrowsingAndQueue(largestText: Bool) {
         continueAfterFailure = false
         let app = launchApp(signedIn: true, extraArguments: largestText ? [

@@ -58,6 +58,9 @@ final class AppState {
             home.clear()
             playlists.clear()
             actions.clear()
+#if os(iOS)
+            invitations.clear()
+#endif
             // However someone new became the current profile, Home and the widget are theirs now.
             homeLoad = account.session == nil ? nil : Task { await self.home.load() }
         }

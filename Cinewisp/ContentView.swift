@@ -71,6 +71,10 @@ struct ContentView: View {
     }
 #endif
 
+    private var profileID: String? {
+        appState.account.session.map { SavedProfile.identifier(for: $0) }
+    }
+
     private var appTabs: some View {
         TabView(selection: $selectedTab) {
                 HomeView()
@@ -99,6 +103,11 @@ struct ContentView: View {
                     .tabItem { Label("Profile", systemImage: "person.crop.circle") }
                     .tag(MainTab.profile)
 #endif
+        }
+        // Pages and search results belong to the person who opened them.
+        .id(profileID)
+        .onChange(of: profileID) {
+            selectedTab = .home
         }
         .onChange(of: appState.titleToShow) { _, title in
             if title != nil {

@@ -21,6 +21,8 @@ public enum JellyfinClientError: LocalizedError, Equatable, Sendable {
     case notConnected
     /// The system refuses unencrypted connections beyond the home network.
     case insecureAddress
+    /// The server's certificate is out of date, or one that this device doesn't trust.
+    case untrustedCertificate
     /// The library's version doesn't answer what this app asks.
     case serverTooOld
     case transport(String)
@@ -55,6 +57,8 @@ public enum JellyfinClientError: LocalizedError, Equatable, Sendable {
             return "This device isn't connected to a network."
         case .insecureAddress:
             return "The server doesn't offer an encrypted connection at this address."
+        case .untrustedCertificate:
+            return "The server's certificate isn't trusted by this device."
         case .serverTooOld:
             return "The server is older than version \(DiscoveredServer.oldestSupportedVersion)."
         case .transport(let message):
@@ -339,7 +343,8 @@ public final class JellyfinClient: @unchecked Sendable {
             path: "UserViews",
             query: ["userId": session.userID, "includeExternalContent": "false"]
         )
-        return result.items
+        // The app has nothing to show in these, so they would only lead nowhere.
+        return result.items.filter { !["livetv", "books"].contains($0.collectionType ?? "") }
     }
 
     public func resumeItems(limit: Int = 20) async throws -> [JellyfinItem] {
@@ -1170,9 +1175,14 @@ public final class JellyfinClient: @unchecked Sendable {
     }
 
     /// The picture someone chose for their profile.
+    ///
+    /// Servers show these before anyone signs in. Asking without the saved sign-in keeps it from another server that
+    /// happens to have the same address on this network.
     public func profilePictureData() async throws -> Data {
-        try await Self.validatedData(
-            for: authenticatedRequest(path: "UserImage", query: ["userId": session.userID]),
+        var request = authenticatedRequest(path: "UserImage", query: ["userId": session.userID])
+        request.setValue(nil, forHTTPHeaderField: Self.authorizationHeaderName)
+        return try await Self.validatedData(
+            for: request,
             with: urlSession
         )
     }
@@ -1360,6 +1370,9 @@ public final class JellyfinClient: @unchecked Sendable {
             switch (error as? URLError)?.code {
             case .notConnectedToInternet: throw JellyfinClientError.notConnected
             case .appTransportSecurityRequiresSecureConnection: throw JellyfinClientError.insecureAddress
+            case .serverCertificateUntrusted, .serverCertificateHasBadDate, .serverCertificateHasUnknownRoot,
+                 .serverCertificateNotYetValid:
+                throw JellyfinClientError.untrustedCertificate
             default: break
             }
             throw JellyfinClientError.transport(error.localizedDescription)

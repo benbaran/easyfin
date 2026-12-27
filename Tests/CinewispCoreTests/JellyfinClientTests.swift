@@ -726,10 +726,29 @@ struct JellyfinClientTests {
     }
 
     @Test
+    func leavesOutLibrariesTheAppCannotShow() async throws {
+        URLProtocolStub.handler = { request in
+            response(to: request, json: """
+            {"Items":[
+              {"Id":"movies","Name":"Movies","CollectionType":"movies"},
+              {"Id":"tv","Name":"Live TV","CollectionType":"livetv"},
+              {"Id":"books","Name":"Books","CollectionType":"books"},
+              {"Id":"mixed","Name":"Everything"}
+            ],"TotalRecordCount":4}
+            """)
+        }
+        defer { URLProtocolStub.handler = nil }
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+        #expect(try await client.libraries().map(\.id) == ["movies", "mixed"])
+    }
+
+    @Test
     func loadsAProfilesPicture() async throws {
         URLProtocolStub.handler = { request in
             #expect(request.url?.path == "/UserImage")
             #expect(request.url?.query()?.contains("userId=") == true)
+            // Another profile's server may not be the one that answers here.
+            #expect(request.value(forHTTPHeaderField: "Authorization") == nil)
             return response(to: request, json: "picture")
         }
         defer { URLProtocolStub.handler = nil }
