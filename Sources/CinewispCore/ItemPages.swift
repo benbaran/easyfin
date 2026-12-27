@@ -10,6 +10,7 @@ public struct ItemPages: Equatable, Sendable {
     /// Where the next page begins on the server, which can differ from the number of unique items.
     public private(set) var nextIndex = 0
     public private(set) var hasMore = true
+    private var totalCount = 0
 
     public init() {}
 
@@ -17,7 +18,17 @@ public struct ItemPages: Equatable, Sendable {
         let knownIDs = Set(items.map(\.id))
         items += page.items.filter { !knownIDs.contains($0.id) }
         nextIndex += page.items.count
+        totalCount = page.totalRecordCount
         hasMore = !page.items.isEmpty && nextIndex < page.totalRecordCount
+    }
+
+    /// The same list with its beginning brought up to date, or `nil` when it now holds other titles.
+    public func refreshed(with beginning: ItemsResponse) -> ItemPages? {
+        guard beginning.totalRecordCount == totalCount,
+              items.prefix(beginning.items.count).map(\.id) == beginning.items.map(\.id) else { return nil }
+        var pages = self
+        pages.items.replaceSubrange(0..<beginning.items.count, with: beginning.items)
+        return pages
     }
 
     public mutating func apply(_ change: ItemChange) {

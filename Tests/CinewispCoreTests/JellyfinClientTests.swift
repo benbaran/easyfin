@@ -52,9 +52,14 @@ struct JellyfinClientTests {
             "https://jellyfin.example:8920"
         ])
 
-        #expect(JellyfinURL.serverCandidates(from: "http://jellyfin.example:9000") == [
-            try #require(URL(string: "http://jellyfin.example:9000"))
-        ])
+        // The system refuses unencrypted connections beyond the home, so the encrypted ones come first.
+        func candidates(_ value: String) -> [String] { JellyfinURL.serverCandidates(from: value).map(\.absoluteString) }
+        #expect(candidates("http://jellyfin.example:9000") == ["https://jellyfin.example:9000", "http://jellyfin.example:9000"])
+        #expect(candidates("jellyfin.example") == ["https://jellyfin.example", "https://jellyfin.example:8920", "http://jellyfin.example"])
+        #expect(candidates("8.8.8.8:8096") == ["https://8.8.8.8:8096", "http://8.8.8.8:8096"])
+        #expect(candidates("nas.lan:8096") == ["https://nas.lan:8096", "http://nas.lan:8096"])
+        #expect(candidates("nas.local") == ["http://nas.local", "http://nas.local:8096"])
+        #expect(candidates("nas") == ["http://nas", "http://nas:8096"])
         #expect(JellyfinURL.serverCandidates(from: "https://jellyfin.example/base") == [
             try #require(URL(string: "https://jellyfin.example/base"))
         ])

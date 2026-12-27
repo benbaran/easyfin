@@ -60,6 +60,19 @@ public struct PlaybackQueue: Equatable, Sendable {
         index = items.count - 1
     }
 
+    /// Adds what's still arriving from a long list. While shuffled, each one lands somewhere after the current item.
+    public mutating func append(_ more: [JellyfinItem]) {
+        for item in more {
+            originalPositions?.append(items.count)
+            items.append(item)
+            if originalPositions != nil {
+                let place = Int.random(in: (index + 1)...(items.count - 1))
+                items.swapAt(place, items.count - 1)
+                originalPositions?.swapAt(place, items.count - 1)
+            }
+        }
+    }
+
     public mutating func shuffle() {
         var generator = SystemRandomNumberGenerator()
         shuffle(using: &generator)

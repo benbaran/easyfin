@@ -36,7 +36,7 @@ struct InvitationsModelTests {
 
         // Accounts made elsewhere aren't these invitations' to change.
         library.add("Kim")
-        try await invitations.loadWaiting()
+        try await invitations.load()
         #expect(invitations.waiting.map(\.name) == ["Sam"])
 
         let member = try #require(invitations.waiting.first)
@@ -45,8 +45,16 @@ struct InvitationsModelTests {
         #expect(library.passwords["Sam"] == again.temporaryPassword)
 
         library.signIn("Sam")
-        try await invitations.loadWaiting()
+        try await invitations.load()
         #expect(invitations.waiting.isEmpty)
+        #expect(invitations.joined.map(\.name) == ["Sam"])
+
+        // Whoever invited someone can delete their account, but nobody else's.
+        try await invitations.remove(LibraryMember(id: "id-Kim", name: "Kim", hasJoined: false))
+        #expect(library.passwords["Kim"] != nil)
+        try await invitations.remove(try #require(invitations.joined.first))
+        #expect(library.passwords["Sam"] == nil)
+        #expect(invitations.joined.isEmpty)
     }
 
     @Test
@@ -106,10 +114,16 @@ struct InvitationsModelTests {
         let invitation = Invitation(
             libraryName: "Home", serverID: "server", addresses: [home, away], username: "Sam", temporaryPassword: "temporary"
         )
+        await appState.home.load()
+        #expect(appState.home.librariesErrorMessage != nil)
         try await appState.account.join(invitation, choosing: "my own password")
         #expect(appState.account.session?.username == "Sam")
         #expect(appState.account.session?.serverURL == home)
         #expect(appState.account.server?.awayAddress == away)
+        #expect(appState.account.session?.serverID == "server")
+        // Someone was signed in already, so Home has to change to the guest's.
+        #expect(appState.home.librariesErrorMessage == nil)
+        #expect(await eventually { appState.home.librariesErrorMessage != nil })
         #expect(library.passwords["Sam"] == "my own password")
     }
 }

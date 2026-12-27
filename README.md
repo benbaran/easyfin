@@ -9,7 +9,7 @@ The app, Xcode project, targets, schemes, and `CinewispCore` module use Cinewisp
 - Configurable Jellyfin server address
 - Automatic local Jellyfin server discovery when connecting, including a bounded IPv4 port-8096 fallback, and remembered servers
 - Server validation and Quick Connect
-- Username/password sign-in
+- Username/password sign-in, also for accounts without a password (Jellyfin 10.9 or later)
 - Keychain-backed profiles with fast switching between users and servers
 - Cancel adding another profile without signing out of the current one
 - Library and media browsing
@@ -30,7 +30,7 @@ The app, Xcode project, targets, schemes, and `CinewispCore` module use Cinewisp
 - Downloads on iPhone and iPad: movies, episodes, or whole seasons to watch without a connection, with the watched position sent home afterwards
 - Several copies of a movie: the best one plays by itself, and a Version button offers the others in plain words
 - Set up a new Apple TV by scanning a code with an iPhone or iPad that's already signed in
-- Invite someone to your library from Profile: one link shows them how to get the app and lets them choose their own password
+- Invite someone to your library from Profile: one link shows them how to get the app and lets them choose their own password. You can delete their account there too
 - A sleep timer, an "Are you still watching?" question after several episodes, and shuffle and repeat for music
 - Shared implementation with platform-specific iOS and tvOS presentation
 
@@ -125,7 +125,7 @@ Open Dependabot pull requests are automatically configured for squash auto-merge
 
 ## App Store preparation
 
-The iOS app, Apple TV app, widget, and Top Shelf extension include privacy manifests for their required-reason API use. `CA92.1` covers app-only UserDefaults settings, saved servers, filters, and device identification. They also declare `1C8F.1`, because each app shares what to watch next with its extension through an App Group. `make validate` verifies that the built bundles contain the expected manifests.
+The iOS app, Apple TV app, widget, and Top Shelf extension include privacy manifests for their required-reason API use. `CA92.1` covers app-only UserDefaults settings, saved servers, filters, and device identification. They also declare `1C8F.1`, because each app shares what to watch next with its extension through an App Group. The iOS app declares `E174.1`, because it checks for free space before a download. `make validate` verifies that the built bundles contain the expected manifests, and that every required-reason API in the source is declared.
 
 These API declarations do not complete App Store privacy disclosures. Before submission, review data sent to the user's media server and complete App Store Connect's privacy questions. Distribution signing, physical-device testing, store assets, and working App Review access are still required. See [Apple's privacy manifest guidance](https://developer.apple.com/documentation/bundleresources/privacy-manifest-files).
 

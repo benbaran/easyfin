@@ -19,6 +19,10 @@ public enum JellyfinClientError: LocalizedError, Equatable, Sendable {
     case decodingFailed
     /// This device has no connection, or isn't allowed to use the local network.
     case notConnected
+    /// The system refuses unencrypted connections beyond the home network.
+    case insecureAddress
+    /// The library's version doesn't answer what this app asks.
+    case serverTooOld
     case transport(String)
 
     public var errorDescription: String? {
@@ -49,6 +53,10 @@ public enum JellyfinClientError: LocalizedError, Equatable, Sendable {
             return "The server response could not be read."
         case .notConnected:
             return "This device isn't connected to a network."
+        case .insecureAddress:
+            return "The server doesn't offer an encrypted connection at this address."
+        case .serverTooOld:
+            return "The server is older than version \(DiscoveredServer.oldestSupportedVersion)."
         case .transport(let message):
             return message
         }
@@ -97,14 +105,27 @@ public enum JellyfinURL {
         return parts.count == 1 || ["local", "lan", "home", "internal", "arpa"].contains(parts.last)
     }
 
+    /// Names such as "nas.lan" stay in the home, but the system doesn't know that and wants encryption for them too.
+    private static func canBeUnencrypted(_ url: URL) -> Bool {
+        let ending = url.host?.lowercased().split(separator: ".").last ?? ""
+        return isHomeOnly(url) && !["lan", "home", "internal", "arpa"].contains(ending)
+    }
+
+    /// What someone may mean by the address they typed, most likely first.
+    ///
+    /// Encrypted addresses come first even if someone typed "http" wherever the system refuses all others.
     public static func serverCandidates(from value: String) -> [URL] {
-        guard let normalized = normalizedServerURL(from: value) else { return [] }
-        guard normalized.port == nil, normalized.path.isEmpty else { return [normalized] }
-        let base = normalized.absoluteString
-        let defaultPortURL = normalized.scheme == "https"
-            ? URL(string: "\(base):8920")
-            : URL(string: "\(base):8096")
-        return [normalized, defaultPortURL].compactMap { $0 }
+        guard let typed = normalizedServerURL(from: value) else { return [] }
+        guard typed.scheme == "http", !canBeUnencrypted(typed) else { return withUsualPort(typed) }
+        var encrypted = URLComponents(url: typed, resolvingAgainstBaseURL: false)
+        encrypted?.scheme = "https"
+        return (encrypted?.url).map(withUsualPort).map { $0 + [typed] } ?? [typed]
+    }
+
+    private static func withUsualPort(_ address: URL) -> [URL] {
+        guard address.port == nil, address.path.isEmpty else { return [address] }
+        let port = address.scheme == "https" ? 8920 : 8096
+        return [address, URL(string: "\(address.absoluteString):\(port)")].compactMap { $0 }
     }
 }
 
@@ -418,7 +439,7 @@ public final class JellyfinClient: @unchecked Sendable {
         return candidates.first { $0.seriesName == seriesName && $0.id != item.id }
     }
 
-    public func playlists(limit: Int = 50) async throws -> [JellyfinItem] {
+    public func playlists(limit: Int = 1_000) async throws -> [JellyfinItem] {
         let result: ItemsResponse = try await request(
             path: "Items",
             query: [
@@ -623,15 +644,17 @@ public final class JellyfinClient: @unchecked Sendable {
     public func musicSongPage(
         albumID: String? = nil,
         startIndex: Int = 0,
-        limit: Int = ItemPages.defaultPageSize
+        limit: Int = ItemPages.defaultPageSize,
+        isRandom: Bool = false
     ) async throws -> ItemsResponse {
+        let order = albumID == nil ? "SortName" : "ParentIndexNumber,IndexNumber,SortName"
         var query = [
             "startIndex": String(startIndex),
             "limit": String(limit),
             "userId": session.userID,
             "includeItemTypes": "Audio",
             "recursive": "true",
-            "sortBy": albumID == nil ? "SortName" : "ParentIndexNumber,IndexNumber,SortName",
+            "sortBy": isRandom ? "Random" : order,
             "sortOrder": "Ascending"
         ]
         if let albumID {
@@ -688,6 +711,12 @@ public final class JellyfinClient: @unchecked Sendable {
         let studios = try await studioResponse.items.map(\.name)
         let years = try await yearResponse.items.compactMap { Int($0.name) }
         return LibraryFilterOptions(genres: genres, studios: studios, years: years)
+    }
+
+    /// Where someone stopped, on whichever device they watched last.
+    public func position(of itemID: String) async throws -> Int64? {
+        let userData: UserData = try await request(path: "UserItems/\(itemID)/UserData", query: ["userId": session.userID])
+        return userData.playbackPositionTicks
     }
 
     public func item(id: String) async throws -> JellyfinItem {
@@ -1178,6 +1207,9 @@ public final class JellyfinClient: @unchecked Sendable {
             resolvingAgainstBaseURL: false
         )
         components?.queryItems = query.map(URLQueryItem.init)
+        // Servers read a plus sign as a space, as in "Disney+".
+        let encodedQuery = components?.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+        components?.percentEncodedQuery = encodedQuery
         guard let url = components?.url else {
             preconditionFailure("A validated Jellyfin session must contain a valid server URL.")
         }
@@ -1325,8 +1357,10 @@ public final class JellyfinClient: @unchecked Sendable {
             if let error = error as? JellyfinClientError {
                 throw error
             }
-            if (error as? URLError)?.code == .notConnectedToInternet {
-                throw JellyfinClientError.notConnected
+            switch (error as? URLError)?.code {
+            case .notConnectedToInternet: throw JellyfinClientError.notConnected
+            case .appTransportSecurityRequiresSecureConnection: throw JellyfinClientError.insecureAddress
+            default: break
             }
             throw JellyfinClientError.transport(error.localizedDescription)
         }

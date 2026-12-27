@@ -220,6 +220,46 @@ struct PlaybackControllerTests {
     }
 
     @Test
+    func continuesWhereSomeoneStoppedOnAnotherDevice() async {
+        let media = mediaServer()
+        let server = StubServer { request in
+            request.url?.path == "/UserItems/episode-1/UserData"
+                ? .init(json: #"{"PlaybackPositionTicks":200000000}"#) : media.reply(request)
+        }
+        let item = Self.episode(1).copy(userData: UserData(playbackPositionTicks: 100_000_000, played: false))
+        let controller = makeController(server: server, queue: [item])
+        await controller.prepare()
+        #expect(controller.currentPlaybackSeconds == 20)
+        controller.stop()
+    }
+
+    @Test
+    func aServerThatDoesNotSayWhereSomeoneStoppedHardlyDelaysTheVideo() async {
+        let media = mediaServer()
+        let server = StubServer { request in
+            request.url?.path.hasSuffix("UserData") == true ? .init(isSilent: true) : media.reply(request)
+        }
+        let item = Self.episode(1).copy(userData: UserData(playbackPositionTicks: 100_000_000, played: false))
+        let controller = makeController(server: server, queue: [item], second: .milliseconds(10))
+        await controller.prepare()
+        #expect(controller.errorMessage == nil)
+        #expect(controller.playbackPlan?.startTimeTicks == 100_000_000)
+        controller.stop()
+    }
+
+    @Test
+    func songsAddedWhileMusicPlaysComeNext() async {
+        let songs = (1...3).map { Self.item("song-\($0)", type: "Audio") }
+        let controller = makeController(server: mediaServer(), queue: [songs[0]])
+        await controller.prepare()
+        #expect(!controller.canPlayNext)
+        controller.addToQueue(Array(songs.dropFirst()))
+        #expect(controller.canPlayNext)
+        #expect(controller.playlist == songs)
+        controller.stop()
+    }
+
+    @Test
     func startingOverIgnoresTheSavedPosition() async {
         let item = Self.episode(1).copy(userData: UserData(playbackPositionTicks: 100_000_000, played: false))
         let controller = makeController(server: mediaServer(), queue: [item], fromBeginning: true)

@@ -217,9 +217,7 @@ final class PlaybackController {
         await preparePlayback(
             audioStreamIndex: selectedAudioIndex,
             subtitleStreamIndex: selectedSubtitleIndex,
-            startTimeTicks: startingFromCurrentItem
-                ? item.userData?.playbackPositionTicks
-                : retryPositionTicks,
+            startTimeTicks: startingFromCurrentItem ? nil : retryPositionTicks,
             mediaSourceID: startingFromCurrentItem ? nil : retryMediaSourceID
         )
     }
@@ -297,6 +295,20 @@ final class PlaybackController {
         }
     }
 
+    /// Someone may have watched further on another device since this list was loaded. Starting at the old place would
+    /// also save it over the new one.
+    private func latestPosition() async -> Int64? {
+        guard !isMusic, localVideos?.video(for: item) == nil else { return nil }
+        let question = Task { [client, item] in try? await client.position(of: item.id) }
+        // The place from the list is better than a long wait.
+        let limit = Task { [second] in
+            try await Task.sleep(for: second * 2)
+            question.cancel()
+        }
+        defer { limit.cancel() }
+        return await question.value
+    }
+
     private func requestPlan(
         audioStreamIndex: Int?,
         subtitleStreamIndex: Int?,
@@ -318,9 +330,10 @@ final class PlaybackController {
                 selectedSubtitleIndex: subtitleStreamIndex ?? preferences.languages.subtitleIndex(in: local.subtitles)
             )
         }
+        let latestPosition = startTimeTicks == nil ? await latestPosition() : nil
         return try await client.playbackPlan(
             for: item,
-            startTimeTicks: startTimeTicks,
+            startTimeTicks: startTimeTicks ?? latestPosition,
             audioStreamIndex: audioStreamIndex,
             subtitleStreamIndex: subtitleStreamIndex,
             mediaSourceID: mediaSourceID,
@@ -1063,6 +1076,12 @@ final class PlaybackController {
         } else {
             queue.restoreOrder()
         }
+        updateTrackControls()
+    }
+
+    /// Adds the rest of a long list, which arrives while its first song already plays.
+    func addToQueue(_ songs: [JellyfinItem]) {
+        queue.append(songs)
         updateTrackControls()
     }
 

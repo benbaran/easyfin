@@ -63,11 +63,6 @@ public struct UserFacingError: Equatable, Sendable {
                 title: "Check the address",
                 message: "Enter the address your media setup person gave you, then try again."
             )
-        case .startupWizardIncomplete:
-            return UserFacingError(
-                title: "This library isn't ready yet",
-                message: "The person who manages this library needs to finish its initial setup. Ask them to complete it, then try again."
-            )
         case .unauthorized:
             return UserFacingError(
                 title: "We couldn't sign you in",
@@ -94,6 +89,8 @@ public struct UserFacingError: Equatable, Sendable {
                 message: "Connect this device to Wi-Fi, then try again. If it's already connected, open Settings and let "
                     + "\(ClientIdentity.applicationName) use the local network."
             )
+        case .startupWizardIncomplete, .insecureAddress, .serverTooOld:
+            return setupPresentation(for: error)
         case .transport:
             return UserFacingError(
                 title: "Library unavailable",
@@ -101,6 +98,29 @@ public struct UserFacingError: Equatable, Sendable {
             )
         default:
             return playbackPresentation(for: error)
+        }
+    }
+
+    /// Problems that only the person who manages the library can solve.
+    private static func setupPresentation(for error: JellyfinClientError) -> UserFacingError {
+        switch error {
+        case .insecureAddress:
+            return UserFacingError(
+                title: "Check the address",
+                message: "Your library doesn't have a secure connection at this address. Check the spelling, or ask the person who "
+                    + "set it up for an address that starts with https."
+            )
+        case .serverTooOld:
+            return UserFacingError(
+                title: "This library needs an update",
+                message: "\(ClientIdentity.applicationName) can't open this library because it's an older version. Ask the person who "
+                    + "manages it to update it."
+            )
+        default:
+            return UserFacingError(
+                title: "This library isn't ready yet",
+                message: "The person who manages this library needs to finish its initial setup. Ask them to complete it, then try again."
+            )
         }
     }
 

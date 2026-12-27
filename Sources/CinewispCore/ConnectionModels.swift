@@ -44,6 +44,13 @@ public struct DiscoveredServer: Equatable, Hashable, Identifiable, Sendable {
         self.address = address
         self.version = version
     }
+
+    /// Older versions don't answer several of the app's questions, such as what to continue watching.
+    static let oldestSupportedVersion = "10.9"
+
+    public var isTooOld: Bool {
+        version.map { $0.compare(Self.oldestSupportedVersion, options: .numeric) == .orderedAscending } ?? false
+    }
 }
 
 public struct QuickConnectRequest: Equatable, Sendable {

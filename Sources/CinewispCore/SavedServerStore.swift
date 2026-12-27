@@ -28,18 +28,23 @@ public final class SavedServerStore: @unchecked Sendable {
 
     private func save(_ server: DiscoveredServer, connected: Bool) {
         var servers = load()
-        let previous = servers.first { $0.id == server.id || $0.address == server.address }
+        let previous = servers.first { $0.id == server.id }
         let saved = SavedServer(
             id: server.id,
             name: server.name,
             address: server.address,
             lastConnected: connected ? .now : (previous?.lastConnected ?? .distantPast),
-            previousAddresses: previous.flatMap { $0.id == server.id ? earlierAddresses(of: $0, now: server.address) : nil },
-            awayAddress: previous.flatMap { $0.id == server.id ? $0.awayAddress : nil }
+            previousAddresses: previous.flatMap { earlierAddresses(of: $0, now: server.address) },
+            awayAddress: previous?.awayAddress
         )
-        servers.removeAll { $0.id == saved.id || $0.address == saved.address }
+        // Another server can have the same address in another home, so only this one is replaced.
+        servers.removeAll { $0.id == saved.id }
         servers.insert(saved, at: 0)
         save(servers)
+    }
+
+    public func server(withID id: String) -> SavedServer? {
+        load().first { $0.id == id }
     }
 
     /// The server someone signed in to at an address, even if it answers somewhere else now.

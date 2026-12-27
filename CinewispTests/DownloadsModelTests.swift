@@ -67,6 +67,85 @@ struct DownloadsModelTests {
     }
 
     @Test
+    func aListThatCannotBeReadYetKeepsEveryDownload() async throws {
+        let server = library()
+        let first = try makeDownloads(server)
+        await first.add([Self.episode("one", 1)])
+        #expect(await eventually { first.finished.count == 1 })
+
+        // Like an iPhone that nobody has unlocked since it started.
+        let list = store.root.appending(path: "downloads.json")
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: list.path)
+        let downloads = try makeDownloads(server)
+        #expect(downloads.visible.isEmpty)
+        downloads.removeAll(exceptFor: ["ben"])
+        await downloads.restore()
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: list.path)
+        await downloads.restore()
+        #expect(downloads.finished.map(\.item.id) == ["one"])
+        #expect(downloads.video(for: Self.episode("one", 1)) != nil)
+    }
+
+    @Test
+    func aConversionThatEndsEarlyCanBeTriedAgain() async throws {
+        let working = library()
+        let server = StubServer { request in
+            let path = request.url?.path ?? ""
+            if path.contains("converted") { return .init(data: Data("video".utf8)) }
+            guard path.hasSuffix("PlaybackInfo") else { return working.reply(request) }
+            return .init(json: """
+            {"MediaSources":[{"Id":"source","Container":"mkv","SupportsDirectPlay":false,"SupportsTranscoding":true,
+              "TranscodingUrl":"/videos/converted.mp4","RunTimeTicks":36000000000}]}
+            """)
+        }
+        let length = VideoLength(1_200)
+        let downloads = DownloadsModel(
+            account: try makeAccount(server), defaults: defaults, store: store, configuration: server.configuration,
+            videoLength: { _ in length.seconds }
+        )
+        await downloads.add([Self.episode("one", 1)])
+        #expect(await eventually { downloads.record(for: "one")?.state == .failed })
+        #expect(downloads.video(for: Self.episode("one", 1)) == nil)
+
+        length.seconds = 3_595
+        await downloads.resume(try #require(downloads.record(for: "one")))
+        #expect(await eventually { downloads.record(for: "one")?.state == .finished })
+    }
+
+    @Test
+    func aDeletedTitleDoesNotKeepTheOthersFromUpdating() async throws {
+        let isLater = Switch()
+        let working = library()
+        let server = StubServer { request in
+            guard isLater.isOn, request.httpMethod == "GET" else { return working.reply(request) }
+            return request.url?.path == "/Items/two"
+                ? .init(json: #"{"Id":"two","Name":"Episode 2","Type":"Episode","UserData":{"Played":true}}"#) : .init(status: 404)
+        }
+        let downloads = try makeDownloads(server)
+        await downloads.add([Self.episode("one", 1), Self.episode("two", 2)])
+        #expect(await eventually { downloads.finished.count == 2 })
+        isLater.isOn = true
+        await downloads.sync()
+        #expect(downloads.watched.map(\.item.id) == ["two"])
+        #expect(downloads.finished.count == 2)
+    }
+
+    @Test
+    func aNewChoiceAboutMobileDataAppliesToPausedDownloadsToo() async throws {
+        let downloads = try makeDownloads(library())
+        await downloads.add([Self.episode("one", 1)])
+        #expect(await eventually { downloads.finished.count == 1 })
+        var record = DownloadRecord(item: Self.episode("two", 2), userID: "ben")
+        record.state = .paused
+        store.save([record])
+        store.write(Data("halfway".utf8), to: store.resumeURL(for: record.id))
+        let reopened = try makeDownloads(library())
+        await reopened.setUsesCellular(true)
+        #expect(!FileManager.default.fileExists(atPath: store.resumeURL(for: record.id).path))
+        #expect(reopened.record(for: "two")?.state == .paused)
+    }
+
+    @Test
     func aLibraryThatForbidsDownloadsSaysSo() async throws {
         let downloads = try makeDownloads(StubServer { _ in
             .init(json: #"{"Policy":{"EnableContentDownloading":false}}"#)
@@ -157,6 +236,18 @@ struct DownloadsModelTests {
             }
             return .init(json: #"{"Id":"one","Name":"Episode 1","Type":"Episode"}"#)
         }
+    }
+}
+
+private final class VideoLength: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value: Double
+
+    init(_ value: Double) { self.value = value }
+
+    var seconds: Double {
+        get { lock.withLock { value } }
+        set { lock.withLock { value = newValue } }
     }
 }
 

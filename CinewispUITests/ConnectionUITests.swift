@@ -308,4 +308,28 @@ final class ConnectionUITests: UITestCase {
         let focused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: username)
         XCTAssertEqual(XCTWaiter.wait(for: [focused], timeout: 5), .completed)
     }
+
+    @MainActor
+    func testSomeoneWithoutAPasswordCanSignIn() {
+        let app = launchApp()
+        XCTAssertTrue(app.buttons["confirmDiscoveredServerButton"].appears(within: 10))
+        app.buttons["confirmDiscoveredServerButton"].tap()
+        let username = app.textFields["usernameField"]
+        XCTAssertTrue(username.appears(within: 5))
+        typeText("Sam", into: username, app: app)
+        app.buttons["signInButton"].tap()
+        XCTAssertTrue(app.buttons["profileButton"].appears(within: 10))
+    }
+
+    @MainActor
+    func testAPasswordIsAskedForWhenItIsNeeded() {
+        let app = launchApp(failingLogin: true)
+        XCTAssertTrue(app.buttons["confirmDiscoveredServerButton"].appears(within: 10))
+        app.buttons["confirmDiscoveredServerButton"].tap()
+        let username = app.textFields["usernameField"]
+        XCTAssertTrue(username.appears(within: 5))
+        typeText("Sam", into: username, app: app)
+        app.buttons["signInButton"].tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'type the password'")).firstMatch.appears(within: 5))
+    }
 }

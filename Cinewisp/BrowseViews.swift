@@ -56,7 +56,7 @@ struct BrowseView: View {
             .defaultFocus($focusedLibraryID, appState.home.libraries.first?.id)
 #endif
             .task {
-                if appState.home.libraries.isEmpty {
+                if appState.home.libraries.isEmpty, !appState.home.isLoading {
                     await appState.home.loadLibraries()
                 }
                 await loadGenres()
@@ -138,7 +138,6 @@ struct MusicListView: View {
     let title: String
     let category: MusicCategory
     @State private var pager = ItemPager(startsLoading: true)
-    @State private var isPreparingQueue = false
 
     var body: some View {
         Group {
@@ -169,23 +168,19 @@ struct MusicListView: View {
         List {
             Section {
                 Button {
-                    playAll()
-                } label: {
-                    if isPreparingQueue {
-                        ProgressView("Getting your songs ready…")
-                    } else {
-                        Label("Play All", systemImage: "play.fill")
+                    if let first = pager.items.first {
+                        play(first)
                     }
+                } label: {
+                    Label("Play All", systemImage: "play.fill")
                 }
-                .disabled(isPreparingQueue)
                 .accessibilityIdentifier("music-play-all")
                 if pager.items.count > 1 {
                     Button {
-                        playAll(isShuffled: true)
+                        Task { await shuffleAll() }
                     } label: {
                         Label("Shuffle", systemImage: "shuffle")
                     }
-                    .disabled(isPreparingQueue)
                     .accessibilityIdentifier("music-shuffle-all")
                 }
             }
@@ -258,27 +253,31 @@ struct MusicListView: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func play(_ item: JellyfinItem) {
-        prepareQueue { appState.play(item, queue: $0) }
-    }
-
-    private func playAll(isShuffled: Bool = false) {
-        prepareQueue { songs in
-            // A shuffle that always began with the same song wouldn't feel like one.
-            guard let first = isShuffled ? songs.randomElement() : songs.first else { return }
-            appState.play(first, queue: songs, isShuffled: isShuffled)
-        }
-    }
-
-    /// Loads the rest of a long list first, so the queue includes every song.
-    private func prepareQueue(_ start: @escaping @MainActor ([JellyfinItem]) -> Void) {
-        guard !isPreparingQueue else { return }
-        isPreparingQueue = true
+    /// Starts right away. The rest of a long list joins the queue while the first song plays.
+    private func play(_ item: JellyfinItem, queue: [JellyfinItem]? = nil, isShuffled: Bool = false) {
+        appState.play(item, queue: queue ?? pager.items, isShuffled: isShuffled)
+        guard let playback = appState.playback else { return }
         Task {
-            await pager.loadAll(appState: appState)
-            isPreparingQueue = false
-            start(pager.items)
+            await pager.eachRemainingPage { songs in
+                guard appState.playback === playback else { return false }
+                playback.addToQueue(songs.filter { $0.id != item.id })
+                return true
+            }
         }
+    }
+
+    /// A shuffle that always began with the same song, or one from the top of the list, wouldn't feel like one.
+    private func shuffleAll() async {
+        guard var first = pager.items.randomElement() else { return }
+        var songs = pager.items
+        if pager.pages.hasMore, case .songs(let albumID) = category,
+           let song = try? await appState.client?.musicSongPage(albumID: albumID, limit: 1, isRandom: true).items.first {
+            first = song
+            if !songs.contains(where: { $0.id == song.id }) {
+                songs.insert(song, at: 0)
+            }
+        }
+        play(first, queue: songs, isShuffled: true)
     }
 
     private func load() async {

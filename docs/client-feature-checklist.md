@@ -11,7 +11,10 @@ This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, a
 - [x] Validate discovered and manually entered server addresses before authentication.
 - [x] Remember recently connected server addresses.
 - [x] Remember validated discovered servers before sign-in; keep temporarily unavailable servers saved for later retry without automatically connecting to them.
-- [x] Sign in with a username and password.
+- [x] Sign in with a username and password, or with only a name when the account has no password.
+- [x] Try the encrypted address first when someone types a name such as `media.example.com`. The system refuses unencrypted connections beyond the home network, and names such as `nas.lan` count as beyond it.
+- [x] Ask for an update when a server is older than Jellyfin 10.9, which doesn't answer several of the app's requests.
+- [x] Remember which server a sign-in belongs to, so another home's server at the same address never sees it, and never signs anyone out.
 - [x] Sign in with Quick Connect.
 - [x] Store the current session securely in Keychain.
 - [x] Browse top-level libraries and nested items.
@@ -68,7 +71,9 @@ This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, a
 
 ## Phase 3: Complete home and library experience
 
-- [x] Add Continue Watching with progress, remaining time, one-tap resume, and refresh after playback.
+- [x] Add Continue Watching with progress, remaining time, one-tap resume, and refresh after playback and whenever the app comes back.
+  - [x] Ask where someone stopped just before playing, so a place from another device is never lost to an older one.
+  - [x] Load Home and clear the widget after every change of profile, including removing one and joining a library.
 - [x] Add Next Up with one-tap episode playback and refresh after playback.
 - [x] Add Latest and recommended content.
 - [x] Open Recently Added shows to their seasons and episodes, while keeping direct playback for playable titles.
@@ -126,6 +131,7 @@ This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, a
 - [x] Invite someone from Profile on iPhone and iPad, for people who manage the library. The app creates an ordinary account with a temporary password and makes a link to send. The link opens a web page that explains how to get the app, then opens the app, where the guest chooses their own password. That ends the temporary one, so the link stops working.
   - [x] Keep the details after the link's `#`, which browsers never send to the website, and check in tests that the page and the app read the same link.
   - [x] List who hasn't joined yet, with a new link or a cancellation for each. Only accounts these invitations created can be changed or removed.
+  - [x] List who joined, and delete someone's account there after asking. Accounts made elsewhere aren't listed. Guests can choose Ask to Delete My Account in Profile, which writes the message for them.
   - [x] Say when an invitation only works on the home Wi-Fi, and offer to set up watching away from home first.
   - [ ] Put the public TestFlight or App Store link in `docs/invite.html`. Until then, the page asks guests to have the person who invited them add them as a tester.
   - [ ] Choose which libraries a guest sees when inviting them. New accounts see everything, and a server's own dashboard can limit that.
@@ -219,6 +225,7 @@ Apple TV's remote-friendly controls rather than copying iPhone toolbar layouts.
 - [x] Add background transfers, progress, pausing, retry, and cleanup.
 - [ ] Define offline-safe image and metadata caching.
 - [x] Support offline playback for the person who downloaded, and resume synchronization.
+- [x] Keep the list of downloads when it can't be read yet, such as before the first unlock, and offer another try when a converted video ends early.
 - [ ] Check downloads on a physical iPhone: a locked screen, and moving from Wi-Fi to cellular.
 - [ ] Add low-bandwidth and metered-network controls.
 - [ ] Add large-library image and response caching.
@@ -301,6 +308,8 @@ before changing behavior. Work already planned in other phases is not repeated h
 ### Performance
 
 - [x] Load library, music, and search results in pages instead of all at once; keep the viewer's place when returning to a list.
+  - [x] Returning to a long list checks only its beginning, unless titles were added or removed.
+  - [x] Music starts right away, and the rest of a long list joins the queue while the first song plays.
 - [x] Cache artwork in memory and on disk, separated by profile and cleared at sign-out.
 - [x] Allow HEVC in the streaming profile to avoid unnecessary H.264 conversion, with or without subtitles. Jellyfin 12.4.0 times its text subtitles for TS streams, so Cinewisp corrects the subtitle playlists of MP4 streams itself; verified against that server. Over AirPlay, and after a playback problem, it asks for H.264 TS streams instead. HDR behavior remains part of Phase 4.
 

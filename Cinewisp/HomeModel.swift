@@ -26,6 +26,7 @@ final class HomeModel {
     private(set) var recentlyAdded: [RecentlyAdded] = []
     private(set) var recommendedItems: [JellyfinItem] = []
     private(set) var featuredCollections: [JellyfinItem] = []
+    private(set) var isLoading = false
 
     private let account: AccountModel
     private let playlists: PlaylistsModel
@@ -53,6 +54,12 @@ final class HomeModel {
 
     func load() async {
         let generation = loadGeneration.begin()
+        isLoading = true
+        defer {
+            if loadGeneration.isCurrent(generation) {
+                isLoading = false
+            }
+        }
         await account.locateServer()
         await loadRows(generation)
         // The server may have a new address on this network.
@@ -92,9 +99,15 @@ final class HomeModel {
 
     /// Updates the rows that change after watching something.
     func loadProgress() async {
+        // Starting something shorter would end a full load, and leave its rows empty.
+        guard !isLoading else {
+            await load()
+            return
+        }
         let generation = loadGeneration.begin()
         await loadResumeItems(generation)
         await loadNextUpItems(generation)
+        await updateTopShelf(generation)
     }
 
     /// Shows something that was just marked, without waiting for the server's lists.
@@ -109,6 +122,7 @@ final class HomeModel {
     /// Forgets everything shown, including anything still loading.
     func clear() {
         _ = loadGeneration.begin()
+        isLoading = false
         libraries = []
         hasLoadedLibraries = false
         librariesErrorMessage = nil
@@ -121,9 +135,7 @@ final class HomeModel {
         if AppState.samples == nil {
             SystemSearch.offer([])
         }
-        if account.session == nil {
-            topShelfStore.clear()
-        }
+        topShelfStore.clear()
     }
 
     private func loadLibrariesAndLatestItems(_ generation: UInt64) async {

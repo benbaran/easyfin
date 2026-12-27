@@ -20,8 +20,10 @@ final class ServerFinder {
 
     private let store: SavedServerStore
     private let discovery = ServerDiscovery()
+    private let locator: ServerLocator
 
-    init(defaults: UserDefaults) {
+    init(defaults: UserDefaults, locator: ServerLocator = ServerLocator()) {
+        self.locator = locator
         store = SavedServerStore(defaults: AppState.samples?.savedServerDefaults ?? defaults)
         if let samples = AppState.samples {
             discovered = [samples.server]
@@ -74,17 +76,10 @@ final class ServerFinder {
         guard !candidates.isEmpty else {
             throw JellyfinClientError.invalidServerURL
         }
-        var lastError: Error = JellyfinClientError.invalidServerURL
-        for candidate in candidates {
-            do {
-                let server = try await JellyfinClient.validateServer(at: candidate)
-                discovered = merge([server], into: discovered)
-                return server
-            } catch {
-                lastError = error
-            }
-        }
-        throw lastError
+        let server = try await locator.identify(anyOf: candidates)
+        guard !server.isTooOld else { throw JellyfinClientError.serverTooOld }
+        discovered = merge([server], into: discovered)
+        return server
     }
 
     func remember(_ server: DiscoveredServer) {
@@ -94,7 +89,8 @@ final class ServerFinder {
 
     /// What's known about the server someone signed in to.
     func server(for session: JellyfinSession) -> SavedServer? {
-        store.server(at: session.serverURL)
+        guard let identifier = session.serverID else { return store.server(at: session.serverURL) }
+        return store.server(withID: identifier)
     }
 
     /// Remembers where a server answers without counting it as a sign-in.

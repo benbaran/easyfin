@@ -904,9 +904,10 @@ extension View {
     }
 
     /// The label of a full-size button.
-    func actionLabel() -> some View {
+    /// - Parameter fillsRow: Makes the button as wide as the fields above it in a list.
+    func actionLabel(fillsRow: Bool = false) -> some View {
         font(.headline)
-            .frame(maxWidth: Style.actionWidth, minHeight: Style.buttonHeight)
+            .frame(maxWidth: fillsRow ? .infinity : Style.actionWidth, minHeight: Style.buttonHeight)
     }
 
 #if os(iOS)

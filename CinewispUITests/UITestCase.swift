@@ -59,6 +59,11 @@ class UITestCase: XCTestCase {
         }
         XCTAssertTrue(element.appears(within: 5))
         // While the screen is still gliding, a tap would only stop it.
+        waitUntilStill(element)
+    }
+
+    @MainActor
+    func waitUntilStill(_ element: XCUIElement) {
         var frame = CGRect.null
         for _ in 0..<10 where element.frame != frame {
             frame = element.frame

@@ -9,6 +9,8 @@ struct AccountView: View {
 #if os(iOS)
     @State private var isApprovingDevice = false
     @State private var canInvite = false
+    /// Whether someone else looks after the library, and so after this person's account.
+    @State private var isGuest = false
 #endif
     @State private var showsProfileDetails = false
     @State private var autoplaysNextEpisode = true
@@ -143,6 +145,11 @@ struct AccountView: View {
                             Label("Sign Out of All Profiles", systemImage: "rectangle.portrait.and.arrow.right")
                         }
                     }
+#if os(iOS)
+                    if isGuest {
+                        accountDeletion(session)
+                    }
+#endif
                 }
             }
             .alignedRows()
@@ -193,6 +200,7 @@ struct AccountView: View {
             .popup(isPresented: $isApprovingDevice) { ApproveDeviceView() }
             .task(id: appState.account.revision) {
                 canInvite = await appState.invitations.isAllowed()
+                isGuest = !canInvite
             }
 #endif
             .fullScreenCover(isPresented: $isAddingProfile) {
@@ -208,6 +216,23 @@ struct AccountView: View {
     }
 
 #if os(iOS)
+    /// Only the person who looks after a library can delete accounts there.
+    private func accountDeletion(_ session: JellyfinSession) -> some View {
+        Section {
+            ShareLink(
+                item: "Please delete my account, \(session.username), and everything saved about me from "
+                    + "\(currentProfile?.serverName ?? "your library"). If you invited me with \(ClientIdentity.applicationName), "
+                    + "open Profile there, choose Invite Someone, and then my name."
+            ) {
+                Label("Ask to Delete My Account", systemImage: "person.crop.circle.badge.xmark")
+            }
+            .accessibilityIdentifier("ask-to-delete-account")
+        } footer: {
+            Text("The person who looks after your library can delete your account. This writes the message for you.")
+                .foregroundStyle(Style.detail)
+        }
+    }
+
     private static let signOutWarning = "Everyone will need to sign in again on this device, and all downloads are removed from it."
     private static let removalWarning = "You can add this profile again later. Its downloads are removed from this device."
 #else
