@@ -15,10 +15,10 @@ struct DownloadsView: View {
         let downloads = appState.downloads
         List {
             if downloads.visible.isEmpty {
-                ContentUnavailableView(
+                MessageView(
                     "No downloads yet",
                     systemImage: "arrow.down.circle",
-                    description: Text("Open a movie or an episode and choose Download. You can then watch it anywhere, even without a connection.")
+                    message: "Open a movie or an episode and choose Download. You can then watch it anywhere, even without a connection."
                 )
                 .listRowBackground(Color.clear)
             } else {

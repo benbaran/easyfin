@@ -119,6 +119,7 @@ final class LibraryUITests: UITestCase {
         XCTAssertTrue(app.buttons["playButton"].appears(within: 5))
         let season = app.staticTexts["Season 2"]
         scrollTo(season, in: app)
+        XCTAssertTrue(app.buttons["4. A New Beginning, 45m"].exists, "The episodes are on the show's own page")
         season.tap()
         XCTAssertTrue(app.navigationBars["Season 2"].appears(within: 5))
         let episode = app.buttons["4. A New Beginning, 45m"]
@@ -145,6 +146,10 @@ final class LibraryUITests: UITestCase {
         XCTAssertTrue(app.buttons["The Great Story, S2 E5 · The Road Ahead"].exists)
         heading.tap()
         XCTAssertTrue(app.navigationBars["Recently Added in Shows"].appears(within: 5))
+        let show = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'The Great Story'")).firstMatch
+        XCTAssertTrue(show.appears(within: 5))
+        show.tap()
+        XCTAssertTrue(app.buttons["playButton"].appears(within: 5), "Titles on the page open too")
     }
 
     @MainActor
@@ -354,6 +359,54 @@ final class LibraryUITests: UITestCase {
         XCTAssertTrue(app.navigationBars["Season 2"].appears(within: 5))
     }
 
+    /// A page that opens can also open the next one, wherever someone starts.
+    @MainActor
+    func testPagesOpenFromFavoritesAndGenres() {
+        continueAfterFailure = false
+        let app = launchApp(signedIn: true)
+        for (tab, link) in [("My Lists", "favorites-list"), ("Browse", "genre-Adventure")] {
+            app.tabBars.buttons[tab].tap()
+            let list = app.buttons[link]
+            XCTAssertTrue(list.appears(within: 5))
+            list.tap()
+            let movie = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'The Great Adventure'")).firstMatch
+            XCTAssertTrue(movie.appears(within: 5))
+            movie.tap()
+            XCTAssertTrue(app.buttons["playButton"].appears(within: 5), "From \(tab)")
+            let actor = app.buttons["Avery Stone, Sam"]
+            scrollTo(actor, in: app)
+            actor.tap()
+            XCTAssertTrue(app.navigationBars["Avery Stone"].appears(within: 5), "From \(tab)")
+        }
+    }
+
+    @MainActor
+    func testAPlaylistTitlePlaysAndItsMenuOpensItsPage() {
+        continueAfterFailure = false
+        let app = launchApp(signedIn: true)
+        app.buttons["My Lists"].firstMatch.tap()
+        let playlist = app.buttons["playlist-demo-playlist"]
+        XCTAssertTrue(playlist.appears(within: 5))
+        playlist.tap()
+        let menu = app.buttons["More options for The Great Adventure"]
+        XCTAssertTrue(menu.appears(within: 5))
+        menu.tap()
+        XCTAssertTrue(app.buttons["Show Details"].appears(within: 5))
+        app.buttons["Show Details"].tap()
+        XCTAssertTrue(app.buttons["playButton"].appears(within: 5))
+        let actor = app.buttons["Avery Stone, Sam"]
+        scrollTo(actor, in: app)
+        actor.tap()
+        XCTAssertTrue(app.navigationBars["Avery Stone"].appears(within: 5), "Pages open from here as well")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(actor.appears(within: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        let play = app.buttons["Play The Great Adventure"]
+        XCTAssertTrue(play.appears(within: 5))
+        play.tap()
+        XCTAssertTrue(app.staticTexts["Demo playback"].appears(within: 10))
+    }
+
     @MainActor
     func testAddingTitlesFromInsideANewPlaylist() {
         continueAfterFailure = false
@@ -535,10 +588,7 @@ final class LibraryUITests: UITestCase {
 
         if largestText {
             XCTAssertGreaterThan(play.frame.height, 50)
-            let itemLink = app.buttons.matching(
-                NSPredicate(format: "label BEGINSWITH 'The Great Adventure'")
-            ).firstMatch
-            XCTAssertGreaterThan(itemLink.frame.width, 200)
+            XCTAssertGreaterThan(play.frame.width, 200)
         }
         let itemMenu = app.buttons["More options for The Great Adventure"]
         XCTAssertTrue(itemMenu.exists)

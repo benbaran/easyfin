@@ -2,6 +2,7 @@ import SwiftUI
 
 struct PlaylistView: View {
     @Environment(AppState.self) private var appState
+    @Environment(\.navigationPath) private var navigationPath
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric private var textScale: CGFloat = 1
@@ -30,11 +31,11 @@ struct PlaylistView: View {
                     Task { await load() }
                 }
             } else if items.isEmpty {
-                ContentUnavailableView {
-                    Label("This playlist is empty", systemImage: "rectangle.stack.badge.plus")
-                } description: {
-                    Text("Add movies, shows, or music to watch or listen to in order.")
-                } actions: {
+                MessageView(
+                    "This playlist is empty",
+                    systemImage: Style.playlistSymbol,
+                    message: "Add movies, shows, or music to watch or listen to in order."
+                ) {
                     Button {
                         isAddingTitles = true
                     } label: {
@@ -44,48 +45,21 @@ struct PlaylistView: View {
                     .prominentButton()
                     .accessibilityIdentifier("add-titles")
                 }
-                .centeredMessage()
             } else {
                 List {
-                    Section {
-                        Button {
-                            appState.play(items[0], queue: items)
-                        } label: {
-                            Label("Play All", systemImage: "play.fill")
-                        }
-                        .accessibilityIdentifier("play-all-playlist")
-                        // The player can only turn shuffle off again for music.
-                        if items.count > 1, items.allSatisfy({ $0.type == "Audio" }), let first = items.randomElement() {
-                            Button {
-                                appState.play(first, queue: items, isShuffled: true)
-                            } label: {
-                                Label("Shuffle", systemImage: "shuffle")
-                            }
-                            .accessibilityIdentifier("shuffle-playlist")
-                        }
-                        Button {
-                            isAddingTitles = true
-                        } label: {
-                            Label("Add Titles", systemImage: "plus")
-                        }
-                        .accessibilityIdentifier("add-titles")
-                    }
+                    ListActions(actions: listActions)
 
                     Section {
                         ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                             Group {
                                 if dynamicTypeSize.isAccessibilitySize {
                                     VStack(alignment: .leading, spacing: Style.tightSpacing) {
-                                        itemLink(item)
-                                        HStack(spacing: Style.rowSpacing) {
-                                            playButton(item)
-                                            itemMenu(item, index: index)
-                                        }
+                                        playButton(item)
+                                        itemMenu(item, index: index)
                                     }
                                 } else {
                                     HStack(spacing: Style.rowSpacing) {
                                         playButton(item)
-                                        itemLink(item)
                                         itemMenu(item, index: index)
                                     }
                                 }
@@ -158,45 +132,76 @@ struct PlaylistView: View {
         }
     }
 
+    private var listActions: [ListAction] {
+        var actions = [ListAction("Play All", systemImage: "play.fill", identifier: "play-all-playlist") {
+            appState.play(items[0], queue: items)
+        }]
+        // The player can only turn shuffle off again for music.
+        if items.count > 1, items.allSatisfy({ $0.type == "Audio" }), let first = items.randomElement() {
+            actions.append(ListAction("Shuffle", systemImage: "shuffle", identifier: "shuffle-playlist") {
+                appState.play(first, queue: items, isShuffled: true)
+            })
+        }
+        actions.append(ListAction("Add Titles", systemImage: "plus", identifier: "add-titles") {
+            isAddingTitles = true
+        })
+        return actions
+    }
+
+    /// The whole row plays, like a song or a download. Its page is in the menu.
     private func playButton(_ item: JellyfinItem) -> some View {
         Button {
             appState.play(item, queue: items)
         } label: {
-            // Grows a little with large text, so it stays easy to see and touch.
-            let height = Style.thumbnailSize * min(textScale, 1.5)
-            AuthenticatedArtworkImage(client: appState.client, item: item, type: item.type == "Audio" ? "Primary" : "Wide", maxWidth: 400)
-                .frame(
-                    width: item.type == "Audio" ? height : height * 16 / 9,
-                    height: height
-                )
-                .background(Style.artworkBackground)
-                .overlay {
-                    Image(systemName: "play.circle.fill")
-                        .font(.title3)
-                        .symbolRenderingMode(.palette)
-                        .foregroundStyle(.white, .black.opacity(0.5))
+            let layout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Style.tightSpacing))
+                : AnyLayout(HStackLayout(spacing: Style.rowSpacing))
+            layout {
+                picture(of: item)
+                VStack(alignment: .leading, spacing: Style.tightSpacing) {
+                    Text(item.name)
+                        .foregroundStyle(.primary)
+                    if let details = item.episodeLabel ?? item.duration {
+                        Text(details)
+                            .font(.subheadline)
+                            .foregroundStyle(Style.detail)
+                    }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: Style.cornerRadius / 2))
-                .contentShape([.interaction, .accessibility], Rectangle())
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .contentShape([.interaction, .accessibility], Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Play \(item.name)")
     }
 
-    private func itemLink(_ item: JellyfinItem) -> some View {
-        NavigationLink(value: item) {
-            VStack(alignment: .leading, spacing: Style.tightSpacing) {
-                Text(item.name)
-                    .font(.headline)
-                Text(item.episodeLabel ?? item.duration ?? "Media")
-                    .font(.subheadline)
-                    .foregroundStyle(Style.detail)
-            }
+    private func picture(of item: JellyfinItem) -> some View {
+        // Grows a little with large text, so it stays easy to see.
+        let height = Style.thumbnailSize * min(textScale, 1.5)
+        return AuthenticatedArtworkImage(
+            client: appState.client, item: item, type: item.type == "Audio" ? "Primary" : "Wide", maxWidth: 400
+        )
+        .frame(width: item.type == "Audio" ? height : height * 16 / 9, height: height)
+        .background(Style.artworkBackground)
+        .overlay {
+            Image(systemName: "play.circle.fill")
+                .font(.title3)
+                .symbolRenderingMode(.palette)
+                .foregroundStyle(.white, .black.opacity(0.5))
         }
+        .clipShape(RoundedRectangle(cornerRadius: Style.cornerRadius / 2))
     }
 
     private func itemMenu(_ item: JellyfinItem, index: Int) -> some View {
         Menu {
+            if let navigationPath, item.hasDetails, item.type != "Audio" {
+                Button {
+                    navigationPath.wrappedValue.append(item)
+                } label: {
+                    Label("Show Details", systemImage: "info.circle")
+                }
+            }
             if index > 0 {
                 Button {
                     Task { await move(item, to: index - 1) }
@@ -217,8 +222,8 @@ struct PlaylistView: View {
                 Label("Remove from Playlist", systemImage: "minus.circle")
             }
         } label: {
-            Image(systemName: "ellipsis.circle")
-                .foregroundStyle(Style.accent)
+            Image(systemName: "ellipsis")
+                .foregroundStyle(Style.detail)
                 .frame(minWidth: Style.iconButtonSize, minHeight: Style.iconButtonSize)
                 .contentShape([.interaction, .accessibility], Rectangle())
         }
@@ -382,7 +387,7 @@ struct PlaylistPickerView: View {
                             Task { await add(to: playlist) }
                         } label: {
                             HStack {
-                                Label(playlist.name, systemImage: "music.note.list")
+                                Label(playlist.name, systemImage: Style.playlistSymbol)
                                 Spacer(minLength: 0)
                                 if addedPlaylistID == playlist.id {
                                     Image(systemName: "checkmark.circle.fill")

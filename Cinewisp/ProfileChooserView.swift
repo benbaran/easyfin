@@ -75,6 +75,7 @@ struct ProfileChooserView: View {
 }
 
 private struct ProfileCard: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let profile: SavedProfile
 
     var body: some View {
@@ -87,7 +88,7 @@ private struct ProfileCard: View {
             Text(profile.session.username)
                 .font(.headline)
                 .foregroundStyle(.primary)
-                .lineLimit(2)
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
                 .multilineTextAlignment(.center)
         }
         .contentShape(Rectangle())

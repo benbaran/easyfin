@@ -7,7 +7,6 @@ struct AccountView: View {
     @State private var isConfirmingProfileRemoval = false
     @State private var isAddingProfile = false
 #if os(iOS)
-    @State private var isApprovingDevice = false
     @State private var canInvite = false
     /// Whether someone else looks after the library, and so after this person's account.
     @State private var isGuest = false
@@ -53,8 +52,8 @@ struct AccountView: View {
                         .accessibilityIdentifier("add-profile")
 #if os(iOS)
                         if appState.account.session != nil {
-                            Button {
-                                isApprovingDevice = true
+                            NavigationLink {
+                                ApproveDeviceForm()
                             } label: {
                                 Label("Sign In Another Device", systemImage: "appletv")
                             }
@@ -100,7 +99,7 @@ struct AccountView: View {
                         NavigationLink {
                             AwayAddressView()
                         } label: {
-                            Label("Watch Away From Home", systemImage: "house.and.flag")
+                            Label("Watch Away From Home", systemImage: "suitcase")
                         }
                         .accessibilityIdentifier("away-address")
                     }
@@ -199,7 +198,6 @@ struct AccountView: View {
                 Text(Self.removalWarning)
             }
 #if os(iOS)
-            .popup(isPresented: $isApprovingDevice) { ApproveDeviceView() }
             .task(id: appState.account.revision) {
                 let isAllowed = await appState.invitations.isAllowed()
                 canInvite = isAllowed == true
@@ -269,39 +267,31 @@ private struct ProfileRow: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        let isLargeText = dynamicTypeSize.isAccessibilitySize
-        let layout = isLargeText
+        let layout = dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: Style.tightSpacing))
             : AnyLayout(HStackLayout(spacing: Style.spacing))
         layout {
-            Image(systemName: "person.crop.circle.fill")
-                .font(.title)
-                .foregroundStyle(isCurrent ? Style.accent : Style.detail)
-
-            VStack(alignment: .leading, spacing: 0) {
-                Text(profile.session.username)
-                    .font(.headline)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(profile.serverName)
-                    .font(.subheadline)
-                    .foregroundStyle(Style.detail)
-                    .fixedSize(horizontal: false, vertical: true)
+            // A label like in every other row, so the names line up.
+            Label {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(profile.session.username)
+                        .foregroundStyle(.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(profile.serverName)
+                        .font(.subheadline)
+                        .foregroundStyle(Style.detail)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            } icon: {
+                Image(systemName: isCurrent ? "person.crop.circle.fill" : "person.crop.circle")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
             if isCurrent {
-                Label("Current", systemImage: "checkmark.circle.fill")
-                    .font(.subheadline)
-                    .labelStyle(.titleAndIcon)
-#if os(iOS)
-                    .foregroundStyle(Style.accent)
-#endif
-            } else if !isLargeText {
-                Image(systemName: "chevron.forward")
+                Text("Current")
                     .foregroundStyle(Style.detail)
             }
         }
-        .frame(minHeight: Style.iconButtonSize)
         .contentShape(Rectangle())
     }
 }

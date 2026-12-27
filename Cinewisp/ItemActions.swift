@@ -175,7 +175,7 @@ private struct ItemMenu: ViewModifier {
             Button {
                 appState.actions.playlistItem = item
             } label: {
-                Label("Add to Playlist", systemImage: "music.note.list")
+                Label("Add to Playlist", systemImage: "text.badge.plus")
             }
         }
 #if os(iOS)

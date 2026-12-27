@@ -28,7 +28,9 @@ enum Style {
     static let buttonHeight: CGFloat = 40
     static let iconButtonSize: CGFloat = 66
     static let logoSize: CGFloat = 96
-    static let actionWidth: CGFloat = 520
+    /// As wide as the fields in a panel.
+    static let actionWidth: CGFloat = 696
+    static let messageButtonWidth: CGFloat = 400
     static let panelPadding: CGFloat = 32
     static let portraitSize: CGFloat = 217
     static let listWidth: CGFloat = 1_120
@@ -64,6 +66,7 @@ enum Style {
     static let iconButtonSize: CGFloat = 44
     static let logoSize: CGFloat = 56
     static let actionWidth: CGFloat = 448
+    static let messageButtonWidth: CGFloat = 240
     static let panelPadding: CGFloat = 16
     static let portraitSize: CGFloat = 92
     /// Rows stretched across an iPad are hard to follow from one side to the other.
@@ -79,6 +82,9 @@ enum Style {
     static let shortestHero: CGFloat = 260
     static let overviewWidth: CGFloat = 700
     static let playButtonSize: CGFloat = 72
+    static let albumCoverSize: CGFloat = 200
+    /// Room for two digits, so the names of songs line up.
+    static let numberWidth: CGFloat = 24
     /// Short lines are easier to read at a glance.
     static let waitWidth: CGFloat = 400
     static let wideWaitWidth: CGFloat = 640
@@ -86,6 +92,9 @@ enum Style {
     /// Lifts a message above the play button.
     static let playerCenterClearance: CGFloat = 140
 #endif
+
+    /// Playlists can hold movies, shows, and music, so their symbol doesn't favor one.
+    static let playlistSymbol = "list.and.film"
 
     /// Black, or white in dark mode, so the color on a screen comes from its pictures.
     static let accent = Color.primary
@@ -148,14 +157,12 @@ struct SectionTitle: View {
 }
 
 /// A heading that opens everything in its row.
-struct SectionLink<Destination: View>: View {
+struct SectionLink<Value: Hashable>: View {
     let title: String
-    @ViewBuilder let destination: Destination
+    let value: Value
 
     var body: some View {
-        NavigationLink {
-            destination
-        } label: {
+        NavigationLink(value: value) {
             HStack(spacing: Style.tightSpacing * 2) {
                 SectionTitle(title)
                 Image(systemName: "chevron.forward")
@@ -177,6 +184,8 @@ struct SectionLink<Destination: View>: View {
 
 /// A heading with a row of cards that scrolls sideways.
 struct CardRow<Heading: View, Cards: View>: View {
+    /// A short row that measures every card, so it's exactly as tall as its longest name needs.
+    var fitsTallestCard = false
     @ViewBuilder let heading: Heading
     @ViewBuilder let cards: Cards
 
@@ -185,8 +194,12 @@ struct CardRow<Heading: View, Cards: View>: View {
             heading
                 .padding(.horizontal, Style.margin)
             ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .top, spacing: Style.cardSpacing) {
-                    cards
+                Group {
+                    if fitsTallestCard {
+                        HStack(alignment: .top, spacing: Style.cardSpacing) { cards }
+                    } else {
+                        LazyHStack(alignment: .top, spacing: Style.cardSpacing) { cards }
+                    }
                 }
                 .padding(.horizontal, Style.margin)
             }
@@ -200,8 +213,8 @@ struct CardRow<Heading: View, Cards: View>: View {
 }
 
 extension CardRow where Heading == SectionTitle {
-    init(title: String, @ViewBuilder cards: () -> Cards) {
-        self.init(heading: { SectionTitle(title) }, cards: cards)
+    init(title: String, fitsTallestCard: Bool = false, @ViewBuilder cards: () -> Cards) {
+        self.init(fitsTallestCard: fitsTallestCard, heading: { SectionTitle(title) }, cards: cards)
     }
 }
 
@@ -315,14 +328,12 @@ struct PagedCardGrid<Card: View>: View {
 /// A title's picture, name, and one line of details. Used wherever a title appears as a card.
 struct MediaCard: View {
     enum Shape {
-        /// A wide picture, for titles that start playing.
+        /// A wide picture, for titles that start playing. Every other card opens a page.
         case wide
-        /// A tall poster, for titles that open.
+        /// A tall poster.
         case poster
-        /// A poster for something new. Titles that play start right away; new episodes show their show's poster.
+        /// A poster for something new. New episodes show their show's poster.
         case recent
-        /// A small wide picture with only a name, for libraries.
-        case library
         /// A wide picture with the episode's number, for a season.
         case episode
     }
@@ -345,16 +356,8 @@ struct MediaCard: View {
             artwork
                 // However many lines very large words need, the picture keeps its size.
                 .layoutPriority(1)
-            ZStack(alignment: .topLeading) {
-                if isInRow {
-                    // A long name in a row would otherwise shrink its own picture to make room.
-                    caption(name: "\n", details: " ")
-                        .hidden()
-                }
-                caption(name: name, details: details)
-            }
+            caption
         }
-        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
         .multilineTextAlignment(.leading)
         .frame(width: fillsWidth ? nil : cardWidth, alignment: .leading)
         .contentShape(Rectangle())
@@ -362,23 +365,18 @@ struct MediaCard: View {
         .accessibilityLabel(accessibilitySummary)
     }
 
-    private var isInRow: Bool {
-        !fillsWidth && shape != .library && !dynamicTypeSize.isAccessibilitySize
-    }
-
-    private func caption(name: String, details: String) -> some View {
+    private var caption: some View {
         VStack(alignment: .leading, spacing: Style.tightSpacing) {
             Text(name)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.primary)
-            if shape != .library {
-                // An empty line keeps every card in a grid the same height.
-                Text(details.isEmpty ? " " : details)
-                    .font(.caption)
-                    .foregroundStyle(Style.detail)
-                    .lineLimit(isInRow ? 1 : nil)
-            }
+            // An empty line keeps every card in a grid the same height.
+            Text(details.isEmpty ? " " : details)
+                .font(.caption)
+                .foregroundStyle(Style.detail)
         }
+        // One line each in a row, so every row is the same height and the gaps between rows match.
+        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : fillsWidth ? 2 : 1)
     }
 
     private var artwork: some View {
@@ -395,7 +393,7 @@ struct MediaCard: View {
             }
             .background(Style.artworkBackground)
             .overlay(alignment: .bottomTrailing) {
-                if shape == .wide || shape == .recent, item.isPlayable {
+                if shape == .wide, item.isPlayable {
                     Image(systemName: "play.circle.fill")
                         .font(.title2)
                         .symbolRenderingMode(.palette)
@@ -463,7 +461,7 @@ struct MediaCard: View {
     private var isWide: Bool { shape.isWide }
 
     private var cardWidth: CGFloat {
-        let widths: [Shape: CGFloat] = [.wide: Style.wideCardWidth, .episode: Style.wideCardWidth, .library: Style.libraryWidth]
+        let widths: [Shape: CGFloat] = [.wide: Style.wideCardWidth, .episode: Style.wideCardWidth]
         let width = Style.cardWidth(
             widths[shape] ?? Style.posterWidth,
             isLargeText: dynamicTypeSize.isAccessibilitySize
@@ -482,7 +480,6 @@ struct MediaCard: View {
     }
 
     private var detailParts: [String] {
-        if shape == .library { return [] }
         if item.type == "MusicAlbum", let artists = item.artists, !artists.isEmpty { return [artists.joined(separator: ", ")] }
         if shape == .episode { return [showsProgress ? item.remainingDuration : item.duration].compactMap { $0 } }
         if shape == .recent, item.type == "Episode" { return [item.numberedName].compactMap { $0 } }
@@ -495,6 +492,65 @@ struct MediaCard: View {
 
     private var accessibilitySummary: String {
         ([name] + detailParts).joined(separator: ", ")
+    }
+}
+
+/// A library, with its name over a scene from the newest title in it.
+struct LibraryCard: View {
+    @Environment(AppState.self) private var appState
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+#if os(iOS)
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+#endif
+    let library: JellyfinItem
+    /// Grids choose the width themselves.
+    var fillsWidth = false
+
+    var body: some View {
+        Color.clear
+            .aspectRatio(16 / 9, contentMode: .fit)
+            .overlay {
+                if let newest = appState.home.newestItem(in: library) {
+                    AuthenticatedArtworkImage(
+                        client: appState.client,
+                        item: newest,
+                        type: PicturePreparer.libraryPictureType,
+                        maxWidth: PicturePreparer.libraryPictureWidth
+                    )
+                } else {
+                    Image(systemName: library.placeholderSymbol)
+                        .font(.title)
+                        .foregroundStyle(.white.opacity(0.7))
+                }
+            }
+            .background(Style.artworkBackground)
+            .overlay { PictureShade() }
+            .overlay(alignment: .bottomLeading) {
+                Text(library.name)
+                    .font(.headline)
+                    .foregroundStyle(.white)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.7)
+                    .multilineTextAlignment(.leading)
+                    .padding(Style.spacing)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: Style.cornerRadius))
+#if os(tvOS)
+            .hoverEffect(.highlight)
+#endif
+            .frame(width: fillsWidth ? nil : cardWidth)
+            .contentShape(Rectangle())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(library.name)
+    }
+
+    private var cardWidth: CGFloat {
+        let width = Style.cardWidth(Style.libraryWidth, isLargeText: dynamicTypeSize.isAccessibilitySize)
+#if os(iOS)
+        return horizontalSizeClass == .regular ? width * Style.roomyCardScale : width
+#else
+        return width
+#endif
     }
 }
 
@@ -547,6 +603,139 @@ struct WatchedBar: View {
     }
 }
 
+/// A message in the middle of an otherwise empty screen, with what someone can do about it.
+struct MessageView<Actions: View>: View {
+    private let title: String
+    private let systemImage: String
+    private let message: String?
+    private let actions: Actions
+
+    init(_ title: String, systemImage: String, message: String? = nil, @ViewBuilder actions: () -> Actions = { EmptyView() }) {
+        self.title = title
+        self.systemImage = systemImage
+        self.message = message
+        self.actions = actions()
+    }
+
+    var body: some View {
+        ContentUnavailableView {
+            Label(title, systemImage: systemImage)
+        } description: {
+            if let message {
+                Text(message)
+                    .foregroundStyle(Style.detail)
+            }
+        } actions: {
+            VStack(spacing: Style.rowSpacing) {
+                actions
+            }
+            // Buttons below each other are all as wide.
+            .frame(idealWidth: Style.messageButtonWidth)
+            .padding(.top, Style.tightSpacing)
+        }
+        .centeredMessage()
+    }
+}
+
+/// The app's mark on the screens that introduce it.
+struct AppMark: View {
+    var body: some View {
+        Image(systemName: "play.circle.fill")
+            .font(.system(size: Style.logoSize))
+            .foregroundStyle(Style.accent)
+            .accessibilityHidden(true)
+    }
+}
+
+/// The main button below the fields of a form.
+struct FormButton: View {
+    let title: String
+    let isWorking: Bool
+    let action: () -> Void
+
+    init(_ title: String, isWorking: Bool, action: @escaping () -> Void) {
+        self.title = title
+        self.isWorking = isWorking
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            if isWorking {
+                ProgressView().actionLabel(fillsRow: true)
+            } else {
+                Text(title).actionLabel(fillsRow: true)
+            }
+        }
+#if os(iOS)
+        .prominentButton()
+        .listRowBackground(Color.clear)
+        .listRowInsets(EdgeInsets())
+#endif
+    }
+}
+
+/// Something to do with a whole list.
+struct ListAction: Identifiable {
+    let title: String
+    let systemImage: String
+    let id: String
+    let perform: () -> Void
+
+    init(_ title: String, systemImage: String, identifier: String, perform: @escaping () -> Void) {
+        self.title = title
+        self.systemImage = systemImage
+        id = identifier
+        self.perform = perform
+    }
+}
+
+/// The buttons above a list, with the main one first. Apple TV shows them as rows, which are easier to reach there.
+struct ListActions: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    let actions: [ListAction]
+
+    var body: some View {
+        Section {
+#if os(tvOS)
+            ForEach(actions) { action in
+                Button(action: action.perform) {
+                    Label(action.title, systemImage: action.systemImage)
+                }
+                .accessibilityIdentifier(action.id)
+            }
+#else
+            let layout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(spacing: Style.rowSpacing))
+                : AnyLayout(HStackLayout(spacing: Style.rowSpacing))
+            layout {
+                ForEach(actions) { action in
+                    if action.id == actions.first?.id {
+                        button(action).prominentButton()
+                    } else {
+                        button(action).quietButton()
+                    }
+                }
+            }
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets())
+#endif
+        }
+    }
+
+#if os(iOS)
+    private func button(_ action: ListAction) -> some View {
+        Button(action: action.perform) {
+            Label(action.title, systemImage: action.systemImage)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .actionLabel(fillsRow: true)
+        }
+        .accessibilityIdentifier(action.id)
+    }
+#endif
+}
+
 /// A short note about something that went wrong, without taking over the screen.
 struct MessageLabel: View {
     let message: String
@@ -587,14 +776,114 @@ private struct ProfileButton: ViewModifier {
 #endif
 
 #if os(iOS)
-private struct ReadableRows: ViewModifier {
-    @State private var width: CGFloat = 0
+private struct ProminentButton: ViewModifier {
+    @Environment(\.isEnabled) private var isEnabled
 
     func body(content: Content) -> some View {
         content
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-            // The system's own margins are right for anything narrower.
-            .contentMargins(.horizontal, width > Style.listWidth ? (width - Style.listWidth) / 2 : nil, for: .scrollContent)
+            .buttonStyle(.borderedProminent)
+            .tint(Style.accent)
+            // White words would disappear on the pale button that can't be used yet.
+            .foregroundStyle(isEnabled ? Style.onAccent : Style.detail)
+    }
+}
+
+/// Notes which large pictures reach the top of the screen, so the time can sit right on them.
+@MainActor
+@Observable
+final class TopPictures {
+    private var shown: Set<UUID> = []
+
+    var isEmpty: Bool { shown.isEmpty }
+
+    func update(_ id: UUID, isAtTop: Bool) {
+        if isAtTop, !shown.contains(id) {
+            shown.insert(id)
+        } else if !isAtTop, shown.contains(id) {
+            shown.remove(id)
+        }
+    }
+}
+
+private struct TopPicture: ViewModifier {
+    /// Far enough for the words on a picture to stay clear of the time.
+    private nonisolated static let scrollLimit: CGFloat = 40
+
+    @Environment(TopPictures.self) private var topPictures: TopPictures?
+    @State private var id = UUID()
+    @State private var isAtTop = true
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: Bool.self) { $0.frame(in: .global).minY > -Self.scrollLimit } action: {
+                isAtTop = $0
+                topPictures?.update(id, isAtTop: $0)
+            }
+            .onAppear { topPictures?.update(id, isAtTop: isAtTop) }
+            .onDisappear { topPictures?.update(id, isAtTop: false) }
+    }
+}
+
+private struct StatusBarShade: ViewModifier {
+    @State private var topPictures = TopPictures()
+
+    func body(content: Content) -> some View {
+        content
+            .environment(topPictures)
+            .overlay {
+                GeometryReader { screen in
+                    let height = screen.safeAreaInsets.top
+                    Rectangle()
+                        .fill(.ultraThinMaterial)
+                        .mask {
+                            LinearGradient(
+                                stops: [.init(color: .black, location: 0.75), .init(color: .clear, location: 1)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        }
+                        .frame(height: height)
+                        .offset(y: -height)
+                        .opacity(isNeeded ? 1 : 0)
+                        .animation(.default, value: isNeeded)
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+    }
+
+    private var isNeeded: Bool {
+        // Newer systems turn the time white over a dark picture by themselves.
+        if #available(iOS 26.0, *) { return topPictures.isEmpty }
+        return true
+    }
+}
+#endif
+
+#if os(iOS)
+private struct ReadableRows: ViewModifier {
+    @State private var room = Room()
+
+    /// What the list can use, next to a sidebar if there is one.
+    private struct Room: Equatable {
+        var width: CGFloat = 0
+        var leadingInset: CGFloat = 0
+        var trailingInset: CGFloat = 0
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: Room.self) {
+                Room(width: $0.size.width, leadingInset: $0.safeAreaInsets.leading, trailingInset: $0.safeAreaInsets.trailing)
+            } action: { room = $0 }
+            // Margins count from the edge of the screen, so they include the part under a sidebar.
+            .contentMargins(.leading, margin(besides: room.leadingInset), for: .scrollContent)
+            .contentMargins(.trailing, margin(besides: room.trailingInset), for: .scrollContent)
+    }
+
+    /// The system's own margins are right for anything narrower.
+    private func margin(besides inset: CGFloat) -> CGFloat? {
+        room.width > Style.listWidth ? inset + (room.width - Style.listWidth) / 2 : nil
     }
 }
 #endif
@@ -723,24 +1012,17 @@ extension View {
     @ViewBuilder
     func keepsStatusBarClear() -> some View {
 #if os(iOS)
-        overlay {
-            GeometryReader { screen in
-                let height = screen.safeAreaInsets.top
-                Rectangle()
-                    .fill(.ultraThinMaterial)
-                    .mask {
-                        LinearGradient(
-                            stops: [.init(color: .black, location: 0.75), .init(color: .clear, location: 1)],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    }
-                    .frame(height: height)
-                    .offset(y: -height)
-            }
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-        }
+        modifier(StatusBarShade())
+#else
+        self
+#endif
+    }
+
+    /// Belongs on a large picture that starts at the very top of the screen.
+    @ViewBuilder
+    func reachesTopOfScreen() -> some View {
+#if os(iOS)
+        modifier(TopPicture())
 #else
         self
 #endif
@@ -859,9 +1141,7 @@ extension View {
         buttonStyle(.bordered)
             .tint(.white)
 #else
-        buttonStyle(.borderedProminent)
-            .tint(Style.accent)
-            .foregroundStyle(Style.onAccent)
+        modifier(ProminentButton())
 #endif
     }
 

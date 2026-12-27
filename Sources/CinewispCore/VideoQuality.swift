@@ -26,11 +26,19 @@ public enum VideoQuality: String, Codable, CaseIterable, Identifiable, Sendable 
     public var explanation: String {
         switch self {
         case .automatic:
+#if os(tvOS)
+            return "Best picture your connection allows."
+#else
             return "Best picture on Wi-Fi, less data on cellular or in Low Data Mode."
+#endif
         case .saveData:
             return "Uses less data everywhere. The picture may be less sharp."
         case .best:
+#if os(tvOS)
+            return "Best picture always. Playback may pause on a slow connection."
+#else
             return "Best picture everywhere. This can use a lot of cellular data."
+#endif
         }
     }
 

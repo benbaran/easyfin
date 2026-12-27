@@ -93,11 +93,7 @@ struct SearchView: View {
                 } else if model.searchedTerm.isEmpty {
                     suggestions
                 } else {
-                    ContentUnavailableView(
-                        "No results",
-                        systemImage: "magnifyingglass",
-                        description: Text("Check the spelling or try fewer words.")
-                    )
+                    MessageView("No results", systemImage: "magnifyingglass", message: "Check the spelling or try fewer words.")
                 }
             }
             .mainTitle("Search")
@@ -146,7 +142,7 @@ struct SearchView: View {
         let home = appState.home
         let items = home.recommendedItems.isEmpty ? home.latestItems : home.recommendedItems
         if items.isEmpty && recentSearches.isEmpty {
-            ContentUnavailableView("Find something to watch", systemImage: "magnifyingglass")
+            MessageView("Find something to watch", systemImage: "magnifyingglass")
         } else {
             ScrollView {
                 VStack(alignment: .leading, spacing: Style.sectionSpacing) {

@@ -591,6 +591,30 @@ struct JellyfinClientTests {
     }
 
     @Test
+    func seasonsWithoutAPosterUseTheirShows() throws {
+        func season(_ more: String) throws -> JellyfinItem {
+            try JSONDecoder().decode(JellyfinItem.self, from: Data("""
+            {"Id":"season-id","Name":"Season 1","Type":"Season","SeriesId":"series-id"\(more)}
+            """.utf8))
+        }
+        let withoutPoster = try season(#","SeriesPrimaryImageTag":"poster""#)
+        #expect(withoutPoster.artworkSource.id == "series-id")
+        #expect(withoutPoster.artworkSource.imageTags == ["Primary": "poster"])
+        let withPoster = try season(#","SeriesPrimaryImageTag":"poster","ImageTags":{"Primary":"own"}"#)
+        #expect(withPoster.artworkSource == withPoster)
+        let withNeither = try season("")
+        #expect(withNeither.artworkSource == withNeither)
+    }
+
+    @Test(arguments: [("movies", "film"), ("tvshows", "tv"), ("music", "music.note"), ("homevideos", "rectangle.stack")])
+    func librariesWithoutAPictureShowWhatIsInThem(collectionType: String, symbol: String) throws {
+        let library = try JSONDecoder().decode(JellyfinItem.self, from: Data("""
+        {"Id":"library-id","Name":"Library","Type":"CollectionFolder","CollectionType":"\(collectionType)"}
+        """.utf8))
+        #expect(library.placeholderSymbol == symbol)
+    }
+
+    @Test
     func songsUseTheirAlbumCover() async throws {
         let song = try JSONDecoder().decode(JellyfinItem.self, from: Data("""
         {"Id":"song-id","Name":"First Light","Type":"Audio","AlbumId":"album-id","AlbumPrimaryImageTag":"cover"}
@@ -733,8 +757,9 @@ struct JellyfinClientTests {
               {"Id":"movies","Name":"Movies","CollectionType":"movies"},
               {"Id":"tv","Name":"Live TV","CollectionType":"livetv"},
               {"Id":"books","Name":"Books","CollectionType":"books"},
+              {"Id":"playlists","Name":"Playlists","CollectionType":"playlists"},
               {"Id":"mixed","Name":"Everything"}
-            ],"TotalRecordCount":4}
+            ],"TotalRecordCount":5}
             """)
         }
         defer { URLProtocolStub.handler = nil }

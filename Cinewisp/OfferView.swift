@@ -25,10 +25,7 @@ struct OfferView: View {
 
     private var content: some View {
         VStack(spacing: Style.groupSpacing) {
-            Image(systemName: "play.circle")
-                .font(.system(size: Style.logoSize))
-                .foregroundStyle(Style.detail)
-                .accessibilityHidden(true)
+            AppMark()
             Text(title)
                 .font(.title2.bold())
                 .accessibilityAddTraits(.isHeader)
@@ -55,8 +52,6 @@ struct OfferView: View {
                 BuyButton { appState.continueAfterOffer() }
                     .prominentButton()
             }
-            action("Restore My Purchase", identifier: "restorePurchaseButton") { await purchases.restore() }
-                .quietButton()
             Button {
                 appState.closeOffer()
             } label: {
@@ -64,6 +59,15 @@ struct OfferView: View {
             }
             .quietButton()
             .accessibilityIdentifier("closeOfferButton")
+            // Few people need this one, so it stays small.
+            Button {
+                Task {
+                    if await purchases.restore() { appState.continueAfterOffer() }
+                }
+            } label: {
+                Text("Restore My Purchase").tapTarget()
+            }
+            .accessibilityIdentifier("restorePurchaseButton")
         }
         .padding(.top, Style.spacing)
     }
