@@ -19,7 +19,7 @@ struct FindSubtitlesView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            PageList {
                 if let errorMessage {
                     Section {
                         MessageLabel(message: errorMessage)

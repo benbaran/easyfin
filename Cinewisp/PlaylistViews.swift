@@ -46,7 +46,7 @@ struct PlaylistView: View {
                     .accessibilityIdentifier("add-titles")
                 }
             } else {
-                List {
+                PageList {
                     ListActions(actions: listActions)
 
                     Section {
@@ -371,7 +371,7 @@ struct PlaylistPickerView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            PageList {
                 if let errorMessage {
                     MessageLabel(message: errorMessage)
                 }

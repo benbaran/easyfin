@@ -9,7 +9,7 @@ struct AwayAddressView: View {
     @State private var isSaving = false
 
     var body: some View {
-        List {
+        PageList {
             if let savedAddress {
                 Section {
                     Label("Ready to use away from home", systemImage: "checkmark.circle.fill")

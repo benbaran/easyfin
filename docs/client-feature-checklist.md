@@ -400,6 +400,12 @@ Work through these groups in order; mark items complete only after verification.
   - [x] Keep lists clear of the iPad sidebar, and the whole sign-in code on an Apple TV screen.
   - [x] Open titles from every list. After a genre, or Recently Added on Home, choosing a title or a person did nothing.
   - [x] Keep pictures at the top of a page clear behind the time, instead of under a frosted strip, and the time white on them.
+- [x] Fix what looked out of place on every screen of iPhone, iPad, and Apple TV:
+  - [x] Fade everything that scrolls up before it reaches the time, the buttons, or the iPad tab bar, and show a title's name there once its picture is gone.
+  - [x] Use one page color in light mode, with gray rows and boxes on it, instead of switching between white and gray.
+  - [x] Say "Looking…" on the button that searches for a library, in words that stay readable on a button that can't be used yet.
+  - [x] Line up the next episode with its heading, without a sliver of the one before.
+  - [x] Keep the Apple TV Home background with the large title for as long as that title shows, and move the name below a highlighted picture out of its way.
 - [ ] Review Dynamic Type, touch targets, VoiceOver, and Apple TV remote navigation across core workflows.
 - [x] Let people try everything free for 30 days, starting with the first thing they play, and then buy the app once.
   - [x] Explain the length, what stops, and the price before the trial starts, as App Review Guideline 3.1.1 asks.

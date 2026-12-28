@@ -14,6 +14,10 @@ enum Style {
     static let sectionSpacing: CGFloat = 60
     static let headingSpacing: CGFloat = 28
     static let captionSpacing: CGFloat = 20
+    /// Moves the name below a highlighted picture out of the way as that grows.
+    static let highlightedCaptionShift: CGFloat = 16
+    /// Between a name on a picture and the edges, which would otherwise look cramped from the sofa.
+    static let labelInset: CGFloat = 24
     /// Between the parts of one group, such as a title's buttons and its description.
     static let groupSpacing: CGFloat = 32
     static let cardSpacing: CGFloat = 40
@@ -52,6 +56,7 @@ enum Style {
     static let sectionSpacing: CGFloat = 24
     static let headingSpacing: CGFloat = 12
     static let captionSpacing: CGFloat = 6
+    static let labelInset: CGFloat = 12
     static let groupSpacing: CGFloat = 16
     static let cardSpacing: CGFloat = 12
     static let rowSpacing: CGFloat = 12
@@ -106,6 +111,12 @@ enum Style {
 
     /// For less important text. The system's secondary color is too faint for small text.
     static let detail = Color.primary.opacity(0.7)
+
+#if os(iOS)
+    /// Behind every page, and behind every row or group on one.
+    static let page = Color(.systemBackground)
+    static let row = Color(.secondarySystemBackground)
+#endif
 
     static let artworkBackground = LinearGradient(
         colors: [Color(white: 0.36), Color(white: 0.12)],
@@ -186,6 +197,7 @@ struct SectionLink<Value: Hashable>: View {
 struct CardRow<Heading: View, Cards: View>: View {
     /// A short row that measures every card, so it's exactly as tall as its longest name needs.
     var fitsTallestCard = false
+    var spacing = Style.cardSpacing
     @ViewBuilder let heading: Heading
     @ViewBuilder let cards: Cards
 
@@ -196,13 +208,14 @@ struct CardRow<Heading: View, Cards: View>: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 Group {
                     if fitsTallestCard {
-                        HStack(alignment: .top, spacing: Style.cardSpacing) { cards }
+                        HStack(alignment: .top, spacing: spacing) { cards }
                     } else {
-                        LazyHStack(alignment: .top, spacing: Style.cardSpacing) { cards }
+                        LazyHStack(alignment: .top, spacing: spacing) { cards }
                     }
                 }
-                .padding(.horizontal, Style.margin)
             }
+            // A margin instead of padding, so a card that's scrolled into view lines up with the heading.
+            .contentMargins(.horizontal, Style.margin, for: .scrollContent)
             // Lets the highlighted card grow past the edge of its row.
             .scrollClipDisabled()
         }
@@ -357,6 +370,7 @@ struct MediaCard: View {
                 // However many lines very large words need, the picture keeps its size.
                 .layoutPriority(1)
             caption
+                .clearsHighlight()
         }
         .multilineTextAlignment(.leading)
         .frame(width: fillsWidth ? nil : cardWidth, alignment: .leading)
@@ -532,7 +546,7 @@ struct LibraryCard: View {
                     .lineLimit(2)
                     .minimumScaleFactor(0.7)
                     .multilineTextAlignment(.leading)
-                    .padding(Style.spacing)
+                    .padding(Style.labelInset)
             }
             .clipShape(RoundedRectangle(cornerRadius: Style.cornerRadius))
 #if os(tvOS)
@@ -550,6 +564,23 @@ struct LibraryCard: View {
         return horizontalSizeClass == .regular ? width * Style.roomyCardScale : width
 #else
         return width
+#endif
+    }
+}
+
+/// A list in the colors of every other page. The system's own would turn the page gray and the rows white.
+struct PageList<Rows: View>: View {
+    @ViewBuilder let rows: Rows
+
+    var body: some View {
+#if os(tvOS)
+        List { rows }
+#else
+        List {
+            Group { rows }
+                .listRowBackground(Style.row)
+        }
+        .scrollContentBackground(.hidden)
 #endif
     }
 }
@@ -776,33 +807,40 @@ private struct ProfileButton: ViewModifier {
 #endif
 
 #if os(iOS)
-private struct ProminentButton: ViewModifier {
-    @Environment(\.isEnabled) private var isEnabled
+/// A style instead of a modifier, so it knows about a button that's turned off before it gets its style too.
+private struct ProminentButtonStyle: PrimitiveButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        ProminentButton(configuration: configuration)
+    }
 
-    func body(content: Content) -> some View {
-        content
-            .buttonStyle(.borderedProminent)
-            .tint(Style.accent)
-            // White words would disappear on the pale button that can't be used yet.
-            .foregroundStyle(isEnabled ? Style.onAccent : Style.detail)
+    private struct ProminentButton: View {
+        @Environment(\.isEnabled) private var isEnabled
+        let configuration: Configuration
+
+        var body: some View {
+            Button(configuration)
+                .buttonStyle(.borderedProminent)
+                .tint(Style.accent)
+                // White words would disappear on the pale button that can't be used yet.
+                .foregroundStyle(isEnabled ? Style.onAccent : Style.detail)
+        }
     }
 }
 
-/// Notes which large pictures reach the top of the screen, so the time can sit right on them.
+/// Where the large picture at the start of a page is, so the top of the screen can match what's behind it.
 @MainActor
 @Observable
-final class TopPictures {
-    private var shown: Set<UUID> = []
-
-    var isEmpty: Bool { shown.isEmpty }
-
-    func update(_ id: UUID, isAtTop: Bool) {
-        if isAtTop, !shown.contains(id) {
-            shown.insert(id)
-        } else if !isAtTop, shown.contains(id) {
-            shown.remove(id)
-        }
+final class TopOfPage {
+    enum Position {
+        /// Nothing has moved, and the picture brings its own shade.
+        case atRest
+        case behindBar
+        case scrolledAway
     }
+
+    fileprivate(set) var position = Position.atRest
+    /// How far down the time and the buttons reach.
+    fileprivate(set) var barHeight: CGFloat = 0
 }
 
 private struct TopPicture: ViewModifier {
@@ -810,12 +848,11 @@ private struct TopPicture: ViewModifier {
     private nonisolated static let scrollLimit: CGFloat = 40
     private static let shadeHeight: CGFloat = 140
 
-    @Environment(TopPictures.self) private var topPictures: TopPictures?
-    @State private var id = UUID()
-    @State private var isAtTop = true
+    @Environment(TopOfPage.self) private var top: TopOfPage?
     @State private var isBesideSidebar = false
 
     func body(content: Content) -> some View {
+        let barHeight = top?.barHeight ?? 0
         content
             .overlay(alignment: .top) {
                 if needsShade {
@@ -825,12 +862,11 @@ private struct TopPicture: ViewModifier {
                 }
             }
             .onGeometryChange(for: Bool.self) { $0.frame(in: .global).minX > 0 } action: { isBesideSidebar = $0 }
-            .onGeometryChange(for: Bool.self) { $0.frame(in: .global).minY > -Self.scrollLimit } action: {
-                isAtTop = $0
-                topPictures?.update(id, isAtTop: $0)
-            }
-            .onAppear { topPictures?.update(id, isAtTop: isAtTop) }
-            .onDisappear { topPictures?.update(id, isAtTop: false) }
+            .onGeometryChange(for: TopOfPage.Position.self) { picture in
+                let frame = picture.frame(in: .global)
+                if frame.maxY < barHeight { return .scrolledAway }
+                return frame.minY > -Self.scrollLimit ? .atRest : .behindBar
+            } action: { top?.position = $0 }
     }
 
     /// Dark enough for the system to show the time in white, whatever the picture. Next to a sidebar, the time isn't
@@ -841,12 +877,97 @@ private struct TopPicture: ViewModifier {
     }
 }
 
-private struct StatusBarShade: ViewModifier {
-    @State private var topPictures = TopPictures()
+/// Fades from the page's color, so whatever scrolls up is gone before it reaches the time and the buttons.
+private struct BarShade: View {
+    var color = Style.page
+    /// The part from the top that nothing shows through.
+    var solidPart: CGFloat = 0.75
+
+    var body: some View {
+        LinearGradient(
+            stops: [.init(color: color, location: solidPart), .init(color: color.opacity(0), location: 1)],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+}
+
+/// Keeps the name and the buttons at the top readable while pictures and rows move past them.
+private struct ClearTopBar: ViewModifier {
+    let isOn: Bool
 
     func body(content: Content) -> some View {
         content
-            .environment(topPictures)
+            .overlay {
+                GeometryReader { page in
+                    let height = page.safeAreaInsets.top
+                    BarShade()
+                        // Ends above the first row, so it doesn't show until something moves.
+                        .frame(height: height + Style.spacing)
+                        .offset(y: -height)
+                }
+                .ignoresSafeArea(edges: .horizontal)
+                .opacity(isOn ? 1 : 0)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+            .background(Style.page)
+    }
+}
+
+/// Fades a page that starts with a large picture behind the time and the buttons, and shows its name between them
+/// once the picture is gone.
+private struct TopFade: ViewModifier {
+    let title: String?
+    @State private var top = TopOfPage()
+
+    func body(content: Content) -> some View {
+        content
+            .environment(top)
+            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { top.barHeight = $0 }
+            .overlay {
+                GeometryReader { page in
+                    let height = page.safeAreaInsets.top
+                    ZStack {
+                        BarShade(color: .black.opacity(0.7), solidPart: 0.4)
+                            .opacity(top.position == .behindBar ? 1 : 0)
+                        BarShade()
+                            .opacity(showsTitle ? 1 : 0)
+                    }
+                    .frame(height: height + Style.sectionSpacing)
+                    .offset(y: -height)
+                }
+                .ignoresSafeArea(edges: .horizontal)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+            .toolbar {
+                if let title {
+                    ToolbarItem(placement: .principal) {
+                        // Without anything here, the system would show the name all the time.
+                        ZStack {
+                            Color.clear.accessibilityHidden(true)
+                            if showsTitle {
+                                Text(title)
+                                    .font(.headline)
+                                    .lineLimit(1)
+                                    .transition(.opacity)
+                                    .accessibilityIdentifier("name-at-top")
+                            }
+                        }
+                    }
+                }
+            }
+            .animation(.easeInOut(duration: 0.2), value: top.position)
+    }
+
+    private var showsTitle: Bool { top.position == .scrolledAway }
+}
+
+/// Newer systems fade every page by themselves.
+private struct StatusBarShade: ViewModifier {
+    func body(content: Content) -> some View {
+        content
             .overlay {
                 GeometryReader { screen in
                     let height = screen.safeAreaInsets.top
@@ -861,18 +982,10 @@ private struct StatusBarShade: ViewModifier {
                         }
                         .frame(height: height)
                         .offset(y: -height)
-                        .opacity(isNeeded ? 1 : 0)
-                        .animation(.default, value: isNeeded)
                 }
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
             }
-    }
-
-    private var isNeeded: Bool {
-        // Newer systems turn the time white over a dark picture, and every large picture is dark at its top.
-        if #available(iOS 26.0, *) { return topPictures.isEmpty }
-        return true
     }
 }
 #endif
@@ -941,6 +1054,16 @@ private struct TVScreenTitle<Button: View>: ViewModifier {
         } else {
             content
         }
+    }
+}
+
+private struct HighlightClearance: ViewModifier {
+    @Environment(\.isFocused) private var isFocused
+
+    func body(content: Content) -> some View {
+        content
+            .offset(y: isFocused ? Style.highlightedCaptionShift : 0)
+            .animation(.easeOut(duration: 0.2), value: isFocused)
     }
 }
 
@@ -1029,11 +1152,34 @@ extension View {
     @ViewBuilder
     func keepsStatusBarClear() -> some View {
 #if os(iOS)
+#if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            // The other choice of the system is a hard line across posters and names.
+            scrollEdgeEffectStyle(.soft, for: .top)
+        } else {
+            modifier(StatusBarShade())
+        }
+#else
         modifier(StatusBarShade())
+#endif
 #else
         self
 #endif
     }
+
+#if os(iOS)
+    /// Belongs on a page that starts with a large picture behind the buttons at the top.
+    func fadesBehindTopBar() -> some View {
+        modifier(TopFade(title: nil))
+    }
+
+    /// Names a page that starts with a large picture. The name shows once the picture is gone.
+    func pictureTitle(_ title: String) -> some View {
+        navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .modifier(TopFade(title: title))
+    }
+#endif
 
     /// Belongs on a large picture that starts at the very top of the screen.
     @ViewBuilder
@@ -1047,8 +1193,9 @@ extension View {
 
     /// Names a main screen for its Back button and VoiceOver, and adds the Profile button. The tab bar already
     /// shows the name, so it isn't repeated at the top.
+    /// - Parameter hasTopPicture: Whether a large picture takes care of the top of the screen.
     @ViewBuilder
-    func mainTitle(_ title: String) -> some View {
+    func mainTitle(_ title: String, hasTopPicture: Bool = false) -> some View {
 #if os(tvOS)
         toolbar(.hidden, for: .navigationBar)
 #else
@@ -1056,6 +1203,7 @@ extension View {
             .toolbarTitleDisplayMode(.inline)
             .hidesTitle()
             .modifier(ProfileButton())
+            .modifier(ClearTopBar(isOn: !hasTopPicture))
 #endif
     }
 
@@ -1125,6 +1273,7 @@ extension View {
                     ToolbarItem(placement: .primaryAction, content: button)
                 }
             }
+            .modifier(ClearTopBar(isOn: true))
 #endif
     }
 
@@ -1133,7 +1282,7 @@ extension View {
     func shortSheet() -> some View {
 #if os(iOS)
         presentationDetents([.medium, .large])
-            .presentationBackground(Color(.systemGroupedBackground))
+            .presentationBackground(Style.page)
 #else
         self
 #endif
@@ -1150,6 +1299,16 @@ extension View {
 #endif
     }
 
+    /// Keeps the words below a picture clear of it while it's highlighted.
+    @ViewBuilder
+    func clearsHighlight() -> some View {
+#if os(tvOS)
+        modifier(HighlightClearance())
+#else
+        self
+#endif
+    }
+
     /// The main action on a screen. Apple TV highlights it in white, like every other button there.
     @ViewBuilder
     func prominentButton() -> some View {
@@ -1158,7 +1317,7 @@ extension View {
         buttonStyle(.bordered)
             .tint(.white)
 #else
-        modifier(ProminentButton())
+        buttonStyle(ProminentButtonStyle())
 #endif
     }
 
@@ -1273,9 +1432,15 @@ extension View {
     }
 
     /// A box that groups a few related controls.
-    func panel(_ material: Material = .thinMaterial) -> some View {
-        padding(Style.panelPadding)
+    func panel() -> some View {
+#if os(tvOS)
+        let fill = Material.thinMaterial
+#else
+        // Solid, because the system fades buttons that can't be used yet almost completely on glass.
+        let fill = Style.row
+#endif
+        return padding(Style.panelPadding)
             .frame(maxWidth: Style.readableWidth)
-            .background(material, in: RoundedRectangle(cornerRadius: Style.cornerRadius * 1.6))
+            .background(fill, in: RoundedRectangle(cornerRadius: Style.cornerRadius * 1.6))
     }
 }

@@ -84,6 +84,18 @@ final class ConnectionUITests: UITestCase {
     }
 
     @MainActor
+    func testLookingForALibrarySaysSo() {
+        let app = launchApp(extraArguments: ["-ui-testing-endless-discovery"])
+        let manual = app.buttons["manualDuringDiscoveryButton"]
+        XCTAssertTrue(manual.appears(within: 5))
+        manual.tap()
+        let find = app.buttons["findServerButton"]
+        XCTAssertTrue(find.appears(within: 5))
+        XCTAssertEqual(find.label, "Looking…")
+        XCTAssertFalse(find.isEnabled)
+    }
+
+    @MainActor
     func testDiscoveredServerIsRememberedAndRetriedAfterBeingUnavailable() {
         let app = launchApp()
         XCTAssertTrue(app.buttons["confirmDiscoveredServerButton"].appears(within: 10))
