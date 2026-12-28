@@ -213,4 +213,6 @@ in order and update it as work is verified.
   - [x] Upload iOS and Apple TV 1.0 (136) with the shared compact style and design review
   - [x] Upload iOS and Apple TV 1.0 (139) with the new Home and video players
   - iPad and Apple TV physical-device testing remain incomplete
-- [ ] Complete privacy disclosures, store metadata, and App Review access
+- [x] Complete privacy disclosures, store metadata, and App Review access
+- [x] Publish iPhone and iPad version 1.0 in the App Store
+- [ ] Publish the Apple TV version, which Apple is still reviewing
