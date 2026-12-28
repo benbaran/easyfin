@@ -7,8 +7,6 @@ struct HomeHeroView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 #endif
     let item: JellyfinItem
-    /// Why it's here, such as "Continue Watching".
-    let reason: String
     let identifier: String
     let showDetails: () -> Void
 #if os(tvOS)
@@ -84,9 +82,6 @@ struct HomeHeroView: View {
 
     @ViewBuilder
     private var words: some View {
-        Text(reason)
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(.white.opacity(0.85))
         TitleLogo(item: item, client: appState.client)
             .foregroundStyle(.white)
         if !details.isEmpty {

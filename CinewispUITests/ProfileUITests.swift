@@ -324,7 +324,7 @@ final class ProfileUITests: UITestCase {
         XCTAssertFalse(app.tabBars.buttons["Home"].exists)
 
         signInWithQuickConnect(app)
-        XCTAssertTrue(app.staticTexts["Continue Watching"].appears(within: 10))
+        XCTAssertTrue(app.buttons["continue-watching-demo-movie"].appears(within: 10))
     }
 
     @MainActor
@@ -336,7 +336,7 @@ final class ProfileUITests: UITestCase {
         app.buttons["Sign Out of All Profiles"].tap()
         app.alerts.buttons["Sign Out"].tap()
         signInWithQuickConnect(app)
-        XCTAssertTrue(app.staticTexts["Continue Watching"].appears(within: 10))
+        XCTAssertTrue(app.buttons["continue-watching-demo-movie"].appears(within: 10))
     }
 
     @MainActor

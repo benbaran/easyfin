@@ -436,7 +436,7 @@ struct ItemDetailView: View {
         if let season, !others.isEmpty {
             ScrollViewReader { row in
                 // As far apart as the margin, so nothing is left of the one before when a later episode comes first.
-                CardRow(spacing: max(Style.margin, Style.cardSpacing)) {
+                CardRow(items: others, shape: .episode, spacing: max(Style.margin, Style.cardSpacing)) {
                     SectionLink(title: season.name, value: season)
                         .accessibilityIdentifier("season-\(season.id)")
                 } cards: {
@@ -487,7 +487,7 @@ struct ItemDetailView: View {
     @ViewBuilder
     private var extrasSection: some View {
         if !extras.isEmpty {
-            CardRow(title: "Trailers & Extras") {
+            CardRow(title: "Trailers & Extras", items: extras, shape: .wide) {
                 ForEach(extras) { extra in
                     Button {
                         appState.play(extra)
@@ -504,7 +504,7 @@ struct ItemDetailView: View {
     @ViewBuilder
     private func cardRow(_ title: String, _ items: [JellyfinItem]) -> some View {
         if !items.isEmpty {
-            CardRow(title: title) {
+            CardRow(title: title, items: items) {
                 ForEach(items) { item in
                     NavigationLink(value: item) {
                         MediaCard(item: item, client: appState.client)

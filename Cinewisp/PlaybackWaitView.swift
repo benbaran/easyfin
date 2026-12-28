@@ -9,6 +9,12 @@ struct PlaybackWaitView: View {
 
     var body: some View {
         layout {
+#if os(iOS)
+            // As wide as the button on the other side, so the words stay below the spinner.
+            if isShort, title != nil, controller.offersLowerQuality {
+                LowerQualityButton(controller: controller).hidden()
+            }
+#endif
             if let title {
                 VStack(spacing: Style.tightSpacing) {
                     Text(title)

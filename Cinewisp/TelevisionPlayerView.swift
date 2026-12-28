@@ -46,7 +46,8 @@ struct TelevisionPlayerView: UIViewControllerRepresentable {
             speed: controller.playbackSpeed,
             quality: controller.videoQuality,
             sleepTimer: controller.sleepTimer,
-            skipSegment: controller.activeSkipSegment,
+            // While the video waits, there's nothing to skip yet.
+            skipSegment: controller.shownWait == nil ? controller.activeSkipSegment : nil,
             nextEpisode: offersNextEpisode ? controller.nextEpisode : nil,
             offersLowerQuality: controller.offersLowerQuality
         )

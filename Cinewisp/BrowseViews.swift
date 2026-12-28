@@ -46,7 +46,8 @@ struct BrowseView: View {
                             genreChoices
                         }
                         .padding(.horizontal, Style.margin)
-                        .padding(.vertical)
+                        .padding(.top, Style.topSpacing)
+                        .padding(.bottom)
                     }
                 }
             }
@@ -104,24 +105,100 @@ enum MusicCategory {
     case songs(albumID: String?)
 }
 
+/// The newest look at someone's music: its albums and artists, with everything one step further.
 struct MusicHomeView: View {
+    /// Enough to choose from without waiting for a whole collection.
+    private static let previewCount = 20
+
+    @Environment(AppState.self) private var appState
+    @State private var albums = ItemPager(startsLoading: true)
+    @State private var artists = ItemPager(startsLoading: true)
+
     var body: some View {
-        PageList {
-            NavigationLink(value: CinewispPage.artists) {
-                Label("Artists", systemImage: "person.2")
+        Group {
+            if !albums.items.isEmpty || !artists.items.isEmpty {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Style.sectionSpacing) {
+                        row("Albums", page: .albums, pager: albums)
+                        row("Artists", page: .artists, pager: artists)
+                        NavigationLink(value: CinewispPage.songs) {
+                            Label("All Songs", systemImage: "music.note.list")
+                                .actionLabel()
+                        }
+                        .quietButton()
+                        .padding(.horizontal, Style.margin)
+                        .accessibilityIdentifier("music-songs")
+                    }
+                    .padding(.top, Style.topSpacing)
+                    .padding(.bottom)
+                }
+                .screenTitle("Music")
+            } else if albums.isLoading || artists.isLoading {
+                LoadingStateView("Loading music…")
+                    .screenTitle("Music")
+            } else if let message = albums.errorMessage ?? artists.errorMessage {
+                PrimaryErrorView(title: "Couldn't load your music", message: message) {
+                    Task { await load() }
+                }
+                .screenTitle("Music")
+            } else {
+                // Songs without an album or an artist still play, and without any songs, this says so.
+                MusicListView(title: "Music", category: .songs(albumID: nil))
             }
-            .accessibilityIdentifier("music-artists")
-            NavigationLink(value: CinewispPage.albums) {
-                Label("Albums", systemImage: "square.stack")
-            }
-            .accessibilityIdentifier("music-albums")
-            NavigationLink(value: CinewispPage.songs) {
-                Label("Songs", systemImage: "music.note.list")
-            }
-            .accessibilityIdentifier("music-songs")
         }
-        .alignedRows()
-        .screenTitle("Music")
+        .task { await load() }
+        .updates(albums, from: appState.actions)
+        .updates(artists, from: appState.actions)
+    }
+
+    @ViewBuilder
+    private func row(_ title: String, page: CinewispPage, pager: ItemPager) -> some View {
+        let items = Array(pager.items.prefix(Self.previewCount))
+        if !items.isEmpty {
+            CardRow(items: items) {
+                SectionLink(title: title, value: page)
+                    .accessibilityIdentifier("music-\(title.lowercased())")
+            } cards: {
+                ForEach(items) { item in
+                    NavigationLink(value: item) {
+                        MediaCard(item: item, client: appState.client)
+                    }
+                    .cardButton(isRound: item.type == "MusicArtist")
+                    .itemMenu(item)
+                    .accessibilityIdentifier("music-home-\(item.id)")
+                }
+            }
+        }
+    }
+
+    private func load() async {
+        async let albumLoad: Void = albums.load(.albums(artistID: nil), appState: appState)
+        async let artistLoad: Void = artists.load(.artists, appState: appState)
+        _ = await (albumLoad, artistLoad)
+    }
+}
+
+private extension ItemPager {
+    func load(_ category: MusicCategory, appState: AppState) async {
+        // Songs show small covers, which are quick to load.
+        var cards: MediaCard.Shape? = .poster
+        if case .songs = category { cards = nil }
+        await load(appState: appState, cards: cards) { startIndex, limit in
+            if let samples = AppState.samples {
+                return samples.musicPage(category, startIndex: startIndex, limit: limit)
+            }
+            guard let client = appState.client else {
+                throw JellyfinClientError.unauthorized
+            }
+            switch category {
+            case .artists:
+                return try await client.musicArtistPage(startIndex: startIndex, limit: limit)
+            case .albums(let artistID):
+                return try await client.musicAlbumPage(artistID: artistID, startIndex: startIndex, limit: limit)
+            case .songs(let albumID):
+                return try await client.musicSongPage(albumID: albumID, startIndex: startIndex, limit: limit)
+            }
+        }
     }
 }
 
@@ -257,12 +334,6 @@ struct MusicListView: View {
         return false
     }
 
-    /// Songs show small covers, which are quick to load.
-    private var cards: MediaCard.Shape? {
-        if case .songs = category { return nil }
-        return .poster
-    }
-
     private func songCover(_ item: JellyfinItem) -> some View {
         AuthenticatedArtworkImage(client: appState.client, item: item, maxWidth: 200)
             .frame(width: Style.thumbnailSize, height: Style.thumbnailSize)
@@ -326,22 +397,7 @@ struct MusicListView: View {
     }
 
     private func load() async {
-        await pager.load(appState: appState, cards: cards) { startIndex, limit in
-            if let samples = AppState.samples {
-                return samples.musicPage(category, startIndex: startIndex, limit: limit)
-            }
-            guard let client = appState.client else {
-                throw JellyfinClientError.unauthorized
-            }
-            switch category {
-            case .artists:
-                return try await client.musicArtistPage(startIndex: startIndex, limit: limit)
-            case .albums(let artistID):
-                return try await client.musicAlbumPage(artistID: artistID, startIndex: startIndex, limit: limit)
-            case .songs(let albumID):
-                return try await client.musicSongPage(albumID: albumID, startIndex: startIndex, limit: limit)
-            }
-        }
+        await pager.load(category, appState: appState)
     }
 }
 
