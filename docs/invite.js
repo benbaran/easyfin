@@ -52,10 +52,6 @@ function show() {
   element("username").textContent = invitation.username;
   element("password").textContent = invitation.password;
 
-  const isAvailable = element("install").getAttribute("href") !== "";
-  element("get").hidden = !isAvailable;
-  element("get-note").hidden = !isAvailable;
-  element("get-later").hidden = isAvailable;
   element("home-only").hidden = !invitation.addresses.every(isHomeOnly);
   // An iPad says it's a Mac, but no Mac has a touchscreen.
   const isAppleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent)

@@ -122,6 +122,20 @@ struct InvitationTests {
         #expect(page.call("readInvitation", unsafe)?.isNull == true)
     }
 #endif
+
+    @Test("The website sends guests to the App Store, and has everything its script looks for")
+    func websiteLinksToTheAppStore() throws {
+        let docs = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../docs")
+        let page = try String(contentsOf: docs.appending(path: "invite.html"), encoding: .utf8)
+        let script = try String(contentsOf: docs.appending(path: "invite.js"), encoding: .utf8)
+
+        #expect(page.contains("href=\"https://apps.apple.com/app/id6851402314\""))
+        let identifiers = script.matches(of: /element\("([a-z-]+)"\)/).map { String($0.output.1) }
+        #expect(!identifiers.isEmpty)
+        for identifier in identifiers {
+            #expect(page.contains("id=\"\(identifier)\""), "The page needs \(identifier)")
+        }
+    }
 }
 
 #if canImport(JavaScriptCore)

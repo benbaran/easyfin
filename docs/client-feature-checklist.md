@@ -134,7 +134,7 @@ This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, a
   - [x] List who hasn't joined yet, with a new link or a cancellation for each. Only accounts these invitations created can be changed or removed.
   - [x] List who joined, and delete someone's account there after asking. Accounts made elsewhere aren't listed. Guests can choose Ask to Delete My Account in Profile, which writes the message for them.
   - [x] Say when an invitation only works on the home Wi-Fi, and offer to set up watching away from home first.
-  - [ ] Put the public TestFlight or App Store link in `docs/invite.html`. Until then, the page asks guests to have the person who invited them add them as a tester.
+  - [x] Link the page to Cinewisp in the App Store.
   - [ ] Choose which libraries a guest sees when inviting them. New accounts see everything, and a server's own dashboard can limit that.
 - [ ] Scan the Apple TV's picture with a physical iPhone's camera.
 - [ ] Open each Apple TV user's own profile automatically. Apple doesn't say whether existing sign-ins survive when an app starts keeping users apart, so this needs a physical Apple TV with two users before it ships.
@@ -421,7 +421,8 @@ Work through these groups in order; mark items complete only after verification.
   - [x] Keep playing when the App Store can't be reached and the trial hasn't started, so nobody is locked out by mistake.
   - [x] Say so when purchases are turned off on the device, and where to turn them on, instead of blaming the connection.
   - [x] Say so when the trial, the purchase, or a restore doesn't finish. The App Store can turn down a correct password without telling anyone.
-  - [ ] Create both purchases in App Store Connect, and test them with a TestFlight build. Until they exist, the app stays free.
+  - [x] Create both purchases in App Store Connect. Apple approved them with iPhone and iPad version 1.0.
+  - [ ] Confirm the trial and the purchase with the App Store version.
 
 ### 3. Prepare release builds
 
@@ -446,15 +447,17 @@ Work through these groups in order; mark items complete only after verification.
   - [x] Upload iOS and Apple TV 1.0 (136) with the shared compact style and design review. Apple validated and accepted both, after the full UI suites passed on iPhone, iPad, and Apple TV simulators.
   - [x] Upload iOS and Apple TV 1.0 (139) with the new Home and video players. Apple accepted both uploads, after the iPhone and Apple TV UI suites passed on simulators.
   - [x] Upload iOS and Apple TV 1.0 (141) with the everyday conveniences. Apple accepted both uploads, after the iPhone and Apple TV UI suites passed in CI.
+  - [x] Publish iPhone and iPad version 1.0 (160) in the App Store on 2026-12-28.
+  - [ ] Publish the Apple TV version, which Apple is still reviewing.
   - Physical iPad and Apple TV testing remain open.
 - [ ] Test release builds on physical iPhone, iPad, and Apple TV devices through TestFlight.
 
 ### 4. Prepare the submission
 
 - [x] Bundle approved UserDefaults API reasons in iOS, tvOS, and Top Shelf, with automated build-output verification.
-- [ ] Review data sent to media servers and complete App Store privacy disclosures.
-- [ ] Prepare screenshots, descriptions, and other required store metadata.
-- [ ] Prepare authorized review media and working App Review access.
+- [x] Review data sent to media servers and complete App Store privacy disclosures.
+- [x] Prepare screenshots, descriptions, and other required store metadata.
+- [x] Prepare authorized review media and working App Review access.
 
 ## Verified Jellyfin references
 
