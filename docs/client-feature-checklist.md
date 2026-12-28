@@ -419,7 +419,7 @@ Work through these groups in order; mark items complete only after verification.
   - [x] Configure automatic signing with a consistent team for iOS, Apple TV, and Top Shelf, and check the app/extension App Groups against shared storage.
   - [x] Supply and check the opaque 1024×1024 iOS store icon, 400×240 Apple TV home-icon layers at 1x/2x, and 1280×768 Apple TV store-icon layers.
   - [x] Give the Apple TV icon separate glow, ring, and play layers, so it moves in depth when it's highlighted. The release check refuses identical layers.
-  - [x] Supply and check the Top Shelf pictures and the extension's required `arm64` capability, which App Store Connect validation rejected as missing; signed builds of both apps then passed Apple's validation.
+  - [x] Supply and check the Top Shelf pictures and the extension's required `arm64` capability, which App Store Connect validation rejected as missing; signed builds of both apps then passed Apple's validation. Both pictures come in 4K size too, after App Store Connect noted the missing wide one (ITMS-90471).
   - [x] Verify the shared app identifier and one Cinewisp App Store Connect record with iOS and tvOS.
   - [x] Register `io.github.benbaran.easyfin.topshelf` and verify its saved shared App Group association; leave the unused old `.tv.topshelf` identifier unchanged.
   - [x] Verify a usable Apple Distribution identity and local signed App Store exports for iOS and tvOS, including the Apple TV app and Top Shelf signatures, identities, profiles, and shared App Group entitlements.
