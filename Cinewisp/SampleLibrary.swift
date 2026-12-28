@@ -106,6 +106,9 @@ final class SampleLibrary: SampleContent {
             _ = await events.next()
             try Task.checkCancellation()
         }
+        if Self.isTesting("endless-discovery") {
+            try await Task.sleep(for: .seconds(600))
+        }
         if Self.isTesting("discovery-failure") {
             throw JellyfinClientError.transport("Sample discovery failure")
         }

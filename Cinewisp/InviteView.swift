@@ -15,7 +15,7 @@ struct InviteView: View {
     private var libraryName: String { appState.account.server?.name ?? "your library" }
 
     var body: some View {
-        List {
+        PageList {
             if let ready {
                 readyInvitation(ready)
             } else {
@@ -221,7 +221,7 @@ struct AcceptInvitationView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            PageList {
                 Section {
                     SecureField("Choose a password", text: $password)
                         .textContentType(.newPassword)

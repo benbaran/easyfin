@@ -87,6 +87,8 @@ struct HomeView: View {
 #if os(tvOS)
     @FocusState private var focusedCardID: String?
     @State private var lastHighlightedItem: JellyfinItem?
+    /// Whether the large title is on the screen, which should match the picture behind it.
+    @State private var showsHeroTitle = true
 #endif
 
     var body: some View {
@@ -172,10 +174,11 @@ struct HomeView: View {
 #if os(iOS)
                     // The picture reaches the top of the screen, behind the time and the Profile button.
                     .ignoresSafeArea(edges: hero == nil ? [] : .top)
+                    .fadesBehindTopBar()
 #endif
                 }
             }
-            .mainTitle("Home")
+            .mainTitle("Home", hasTopPicture: hero != nil)
 #if os(tvOS)
             .overScene {
                 // A message about a problem needs a calm background.
@@ -239,6 +242,9 @@ struct HomeView: View {
         HomeHeroView(item: hero.item, reason: hero.reason, identifier: hero.identifier, showDetails: {
             path.append(hero.item)
         }, focus: $focusedCardID)
+        .onGeometryChange(for: Bool.self) {
+            $0.frame(in: .global).minY > -(Style.heroTopSpace + Style.titleLogoHeight)
+        } action: { showsHeroTitle = $0 }
 #else
         HomeHeroView(item: hero.item, reason: hero.reason, identifier: hero.identifier) {
             path.append(hero.item)
@@ -248,7 +254,8 @@ struct HomeView: View {
 
 #if os(tvOS)
     private var highlightedItem: JellyfinItem? {
-        lastHighlightedItem ?? hero?.item ?? appState.home.latestItems.first
+        if showsHeroTitle, let hero { return hero.item }
+        return lastHighlightedItem ?? hero?.item ?? appState.home.latestItems.first
     }
 
     /// The title behind a highlighted card. Libraries keep the picture that's already there.

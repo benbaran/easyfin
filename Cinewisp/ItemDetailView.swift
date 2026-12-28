@@ -92,6 +92,7 @@ struct ItemDetailView: View {
         }
 #if os(iOS)
         .ignoresSafeArea(edges: .top)
+        .pictureTitle(displayedItem.name)
 #endif
         .overScene {
 #if os(tvOS)
@@ -434,7 +435,8 @@ struct ItemDetailView: View {
         let others = episodes.filter { $0.id != displayedItem.id }
         if let season, !others.isEmpty {
             ScrollViewReader { row in
-                CardRow {
+                // As far apart as the margin, so nothing is left of the one before when a later episode comes first.
+                CardRow(spacing: max(Style.margin, Style.cardSpacing)) {
                     SectionLink(title: season.name, value: season)
                         .accessibilityIdentifier("season-\(season.id)")
                 } cards: {
@@ -454,8 +456,7 @@ struct ItemDetailView: View {
                 }
                 .onChange(of: nextEpisodeID, initial: true) { _, next in
                     guard let next else { return }
-                    // Leaves part of the one before in view, so it's clear that there's more on that side.
-                    row.scrollTo(next, anchor: UnitPoint(x: 0.1, y: 0))
+                    row.scrollTo(next, anchor: .topLeading)
                 }
             }
         }

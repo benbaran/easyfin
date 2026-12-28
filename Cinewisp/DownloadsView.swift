@@ -13,7 +13,7 @@ struct DownloadsView: View {
 
     var body: some View {
         let downloads = appState.downloads
-        List {
+        PageList {
             if downloads.visible.isEmpty {
                 MessageView(
                     "No downloads yet",

@@ -60,7 +60,7 @@ struct ApproveDeviceForm: View {
     }
 
     private var form: some View {
-        List {
+        PageList {
             Section {
                 TextField("Code", text: $code)
                     .font(.title.bold())

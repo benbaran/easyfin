@@ -106,6 +106,7 @@ struct PersonCard: View {
                     .font(.caption)
                     .foregroundStyle(Style.detail)
             }
+            .clearsHighlight()
         }
         .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
         .multilineTextAlignment(.center)

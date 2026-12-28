@@ -18,7 +18,7 @@ struct AccountView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            PageList {
                 if let message = appState.account.errorMessage {
                     Section(titled: "Notice") {
                         MessageLabel(message: message)

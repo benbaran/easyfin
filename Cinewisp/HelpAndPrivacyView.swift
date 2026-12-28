@@ -91,7 +91,7 @@ private struct HelpAndPrivacyView: View {
     var body: some View {
 #if os(iOS)
         NavigationStack {
-            List {
+            PageList {
                 HelpAndPrivacyLinks()
             }
             .alignedRows()

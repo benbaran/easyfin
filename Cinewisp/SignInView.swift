@@ -306,8 +306,11 @@ struct SignInView: View {
         Button {
             Task { await appState.searchForServers() }
         } label: {
-            Label("Find My Library", systemImage: "dot.radiowaves.left.and.right")
-                .actionLabel()
+            Label(
+                appState.servers.isSearching ? "Looking…" : "Find My Library",
+                systemImage: "dot.radiowaves.left.and.right"
+            )
+            .actionLabel()
         }
         .disabled(appState.servers.isSearching)
         .accessibilityIdentifier("findServerButton")

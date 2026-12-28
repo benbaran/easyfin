@@ -109,6 +109,23 @@ final class LibraryUITests: UITestCase {
     }
 
     @MainActor
+    func testATitlesNameMovesToTheTopWhileScrolling() {
+        let app = launchApp(signedIn: true)
+        app.tabBars.buttons["Browse"].tap()
+        let library = app.buttons["browse-library-demo-library"]
+        XCTAssertTrue(library.appears(within: 5))
+        library.tap()
+        let movie = app.staticTexts["The Great Adventure"].firstMatch
+        XCTAssertTrue(movie.appears(within: 5))
+        movie.tap()
+        XCTAssertTrue(app.buttons["playButton"].appears(within: 5))
+        let name = app.staticTexts["name-at-top"]
+        XCTAssertFalse(name.exists, "The picture already shows the name")
+        app.swipeUp()
+        XCTAssertTrue(name.appears(within: 5))
+    }
+
+    @MainActor
     func testRecentlyAddedShowOpensItsEpisodes() {
         let app = launchApp(signedIn: true)
 

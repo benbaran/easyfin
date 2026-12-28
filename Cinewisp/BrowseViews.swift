@@ -106,7 +106,7 @@ enum MusicCategory {
 
 struct MusicHomeView: View {
     var body: some View {
-        List {
+        PageList {
             NavigationLink(value: CinewispPage.artists) {
                 Label("Artists", systemImage: "person.2")
             }
@@ -157,7 +157,7 @@ struct MusicListView: View {
     }
 
     private var songs: some View {
-        List {
+        PageList {
 #if os(iOS)
             if isAlbum, let song = pager.items.first {
                 albumHeading(song)
@@ -355,7 +355,7 @@ struct MyListsView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            List {
+            PageList {
                 Section {
                     NavigationLink(value: CinewispPage.favorites) {
                         Label("Favorites", systemImage: "heart.fill")
