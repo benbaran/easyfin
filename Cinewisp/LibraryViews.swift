@@ -132,7 +132,7 @@ struct HomeView: View {
                                 .accessibilityIdentifier("trial-reminder")
                             }
                             if !remainingResumeItems.isEmpty {
-                                CardRow(title: "Continue Watching") {
+                                CardRow(title: "Continue Watching", items: remainingResumeItems, shape: .wide) {
                                     ForEach(remainingResumeItems) { item in
                                         playCard(
                                             item,
@@ -143,7 +143,7 @@ struct HomeView: View {
                                 }
                             }
                             if !remainingNextUpItems.isEmpty {
-                                CardRow(title: "Next Up") {
+                                CardRow(title: "Next Up", items: remainingNextUpItems, shape: .wide) {
                                     ForEach(remainingNextUpItems) { item in
                                         playCard(item, identifier: "next-up-\(item.id)")
                                     }
@@ -154,7 +154,7 @@ struct HomeView: View {
                                 recentlyAddedRow(row)
                             }
                             if !appState.home.recommendedItems.isEmpty {
-                                CardRow(title: "Recommended for You") {
+                                CardRow(title: "Recommended for You", items: appState.home.recommendedItems, shape: .recent) {
                                     ForEach(appState.home.recommendedItems) { item in
                                         pageCard(item, identifier: "recommended-\(item.id)")
                                     }
@@ -214,7 +214,6 @@ struct HomeView: View {
 
     private struct Hero {
         let item: JellyfinItem
-        let reason: String
         let identifier: String
     }
 
@@ -222,10 +221,10 @@ struct HomeView: View {
     private var hero: Hero? {
         guard !dynamicTypeSize.isAccessibilitySize else { return nil }
         if let item = appState.home.resumeItems.first {
-            return Hero(item: item, reason: "Continue Watching", identifier: "continue-watching-\(item.id)")
+            return Hero(item: item, identifier: "continue-watching-\(item.id)")
         }
         return appState.home.nextUpItems.first.map {
-            Hero(item: $0, reason: "Next Up", identifier: "next-up-\($0.id)")
+            Hero(item: $0, identifier: "next-up-\($0.id)")
         }
     }
 
@@ -239,14 +238,14 @@ struct HomeView: View {
 
     private func heroView(_ hero: Hero) -> some View {
 #if os(tvOS)
-        HomeHeroView(item: hero.item, reason: hero.reason, identifier: hero.identifier, showDetails: {
+        HomeHeroView(item: hero.item, identifier: hero.identifier, showDetails: {
             path.append(hero.item)
         }, focus: $focusedCardID)
         .onGeometryChange(for: Bool.self) {
             $0.frame(in: .global).minY > -(Style.heroTopSpace + Style.titleLogoHeight)
         } action: { showsHeroTitle = $0 }
 #else
-        HomeHeroView(item: hero.item, reason: hero.reason, identifier: hero.identifier) {
+        HomeHeroView(item: hero.item, identifier: hero.identifier) {
             path.append(hero.item)
         }
 #endif
@@ -289,7 +288,7 @@ struct HomeView: View {
     }
 
     private func recentlyAddedRow(_ row: RecentlyAdded) -> some View {
-        CardRow {
+        CardRow(items: row.items, shape: .recent) {
             SectionLink(title: row.title, value: CinewispPage.recentlyAdded(title: row.title, libraryID: row.library.id))
                 .accessibilityIdentifier("see-all-recent-\(row.id)")
 #if os(tvOS)

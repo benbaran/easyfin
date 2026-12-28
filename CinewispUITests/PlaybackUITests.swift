@@ -85,7 +85,10 @@ final class PlaybackUITests: UITestCase {
         XCTAssertTrue(browse.appears(within: 10))
         browse.tap()
         app.buttons["browse-library-demo-music-library"].tap()
-        app.buttons["music-artists"].tap()
+        XCTAssertTrue(app.buttons["music-home-demo-album"].appears(within: 5), "Music starts with its albums")
+        let artists = app.buttons["music-artists"]
+        scrollTo(artists, in: app)
+        artists.tap()
         let artist = app.buttons["music-artist-demo-artist"]
         XCTAssertTrue(artist.appears(within: 5))
         artist.tap()

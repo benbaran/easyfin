@@ -9,6 +9,8 @@ enum Style {
     // Apple's guide for Apple TV sets these: 80-point sides, which the system already adds, 40 points between cards,
     // and widths that fit whole cards in a row. A highlighted card grows, so the space around it is wider too.
     static let margin: CGFloat = 0
+    /// The part above a page that holds its name and its button.
+    static let titleRowHeight: CGFloat = 88
     /// Above the first row of cards, which grow when they're highlighted.
     static let topSpacing: CGFloat = 40
     static let sectionSpacing: CGFloat = 60
@@ -52,7 +54,8 @@ enum Style {
     static let wideWaitWidth: CGFloat = 900
 #else
     static let margin: CGFloat = 16
-    static let topSpacing: CGFloat = 16
+    /// Above the first row. With the space below the buttons there, it's as wide as the margin.
+    static let topSpacing: CGFloat = 4
     static let sectionSpacing: CGFloat = 24
     static let headingSpacing: CGFloat = 12
     static let captionSpacing: CGFloat = 6
@@ -92,7 +95,7 @@ enum Style {
     static let numberWidth: CGFloat = 24
     /// Short lines are easier to read at a glance.
     static let waitWidth: CGFloat = 400
-    static let wideWaitWidth: CGFloat = 640
+    static let wideWaitWidth: CGFloat = 760
     static let previewWidth: CGFloat = 176
     /// Lifts a message above the play button.
     static let playerCenterClearance: CGFloat = 140
@@ -197,6 +200,9 @@ struct SectionLink<Value: Hashable>: View {
 struct CardRow<Heading: View, Cards: View>: View {
     /// A short row that measures every card, so it's exactly as tall as its longest name needs.
     var fitsTallestCard = false
+    /// The titles in a longer row, which only creates the cards on the screen. It makes room for the longest of their names.
+    var items: [JellyfinItem] = []
+    var shape = MediaCard.Shape.poster
     var spacing = Style.cardSpacing
     @ViewBuilder let heading: Heading
     @ViewBuilder let cards: Cards
@@ -210,7 +216,10 @@ struct CardRow<Heading: View, Cards: View>: View {
                     if fitsTallestCard {
                         HStack(alignment: .top, spacing: spacing) { cards }
                     } else {
-                        LazyHStack(alignment: .top, spacing: spacing) { cards }
+                        HStack(alignment: .top, spacing: 0) {
+                            LazyHStack(alignment: .top, spacing: spacing) { cards }
+                            tallestCard
+                        }
                     }
                 }
             }
@@ -223,11 +232,29 @@ struct CardRow<Heading: View, Cards: View>: View {
         .focusSection()
 #endif
     }
+
+    /// Every card on top of each other, invisible and without its picture.
+    private var tallestCard: some View {
+        ZStack(alignment: .top) {
+            ForEach(items) { MediaCard(item: $0, client: nil, shape: shape, isMeasuring: true) }
+        }
+        .fixedSize()
+        .frame(width: 0)
+        .hidden()
+    }
 }
 
 extension CardRow where Heading == SectionTitle {
-    init(title: String, fitsTallestCard: Bool = false, @ViewBuilder cards: () -> Cards) {
-        self.init(fitsTallestCard: fitsTallestCard, heading: { SectionTitle(title) }, cards: cards)
+    init(
+        title: String,
+        fitsTallestCard: Bool = false,
+        items: [JellyfinItem] = [],
+        shape: MediaCard.Shape = .poster,
+        @ViewBuilder cards: () -> Cards
+    ) {
+        self.init(
+            fitsTallestCard: fitsTallestCard, items: items, shape: shape, heading: { SectionTitle(title) }, cards: cards
+        )
     }
 }
 
@@ -363,6 +390,8 @@ struct MediaCard: View {
     var fillsWidth = false
     /// While choosing titles for a playlist: whether this one is already in it.
     var addedState: Bool?
+    /// Takes the same room without loading a picture.
+    var isMeasuring = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: Style.captionSpacing) {
@@ -389,21 +418,18 @@ struct MediaCard: View {
                 .font(.caption)
                 .foregroundStyle(Style.detail)
         }
-        // One line each in a row, so every row is the same height and the gaps between rows match.
-        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : fillsWidth ? 2 : 1)
+        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
+        // A row that only creates the cards on the screen can offer less height than the name needs.
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private var artwork: some View {
         Color.clear
             .aspectRatio(pictureShape, contentMode: .fit)
             .overlay {
-                AuthenticatedArtworkImage(
-                    client: client,
-                    item: shape.pictured(item),
-                    type: shape.pictureType,
-                    maxWidth: shape.pictureWidth,
-                    contentMode: isWide ? .fill : .fit(pictureShape)
-                )
+                if !isMeasuring {
+                    picture
+                }
             }
             .background(Style.artworkBackground)
             .overlay(alignment: .bottomTrailing) {
@@ -435,9 +461,21 @@ struct MediaCard: View {
                 }
             }
             .clipShape(outline)
+            .pictureEdge(outline)
 #if os(tvOS)
             .hoverEffect(.highlight)
 #endif
+    }
+
+    private var picture: some View {
+        AuthenticatedArtworkImage(
+            client: client,
+            item: shape.pictured(item),
+            type: shape.pictureType,
+            maxWidth: shape.pictureWidth,
+            // Album covers are cropped here like everywhere else.
+            contentMode: isWide || pictureShape == 1 ? .fill : .fit(pictureShape)
+        )
     }
 
     @ViewBuilder
@@ -494,6 +532,8 @@ struct MediaCard: View {
     }
 
     private var detailParts: [String] {
+        // An artist's year and length say nothing useful.
+        if item.type == "MusicArtist" { return [] }
         if item.type == "MusicAlbum", let artists = item.artists, !artists.isEmpty { return [artists.joined(separator: ", ")] }
         if shape == .episode { return [showsProgress ? item.remainingDuration : item.duration].compactMap { $0 } }
         if shape == .recent, item.type == "Episode" { return [item.numberedName].compactMap { $0 } }
@@ -624,8 +664,9 @@ struct WatchedBar: View {
                 }
         }
         .frame(height: Style.tightSpacing)
-        // Keeps it visible over a bright picture.
-        .shadow(color: .black.opacity(0.6), radius: 3)
+        // Keeps both parts visible on a white picture.
+        .padding(Style.tightSpacing / 2)
+        .background(.black.opacity(0.55), in: Capsule())
         .accessibilityHidden(true)
     }
 
@@ -721,6 +762,17 @@ struct ListAction: Identifiable {
     }
 }
 
+#if os(iOS)
+private struct ButtonLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: Style.tightSpacing * 2) {
+            configuration.icon
+            configuration.title
+        }
+    }
+}
+#endif
+
 /// The buttons above a list, with the main one first. Apple TV shows them as rows, which are easier to reach there.
 struct ListActions: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -758,6 +810,8 @@ struct ListActions: View {
     private func button(_ action: ListAction) -> some View {
         Button(action: action.perform) {
             Label(action.title, systemImage: action.systemImage)
+                // A list would leave more room after the symbol than other buttons do.
+                .labelStyle(ButtonLabelStyle())
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 .actionLabel(fillsRow: true)
@@ -903,7 +957,7 @@ private struct ClearTopBar: ViewModifier {
                     let height = page.safeAreaInsets.top
                     BarShade()
                         // Ends above the first row, so it doesn't show until something moves.
-                        .frame(height: height + Style.spacing)
+                        .frame(height: height)
                         .offset(y: -height)
                 }
                 .ignoresSafeArea(edges: .horizontal)
@@ -1019,21 +1073,42 @@ private struct ReadableRows: ViewModifier {
 #endif
 
 #if os(tvOS)
+/// Tells a page that its rows sit in the middle of the screen.
+private struct CenteredRowsKey: PreferenceKey {
+    static let defaultValue = false
+
+    static func reduce(value: inout Bool, nextValue: () -> Bool) {
+        value = value || nextValue()
+    }
+}
+
 /// The system's own title is too faint to read on Apple TV, and stays in place while covers move past it.
+/// This one lines up with what's below it: covers start on the left, and lists sit in the middle.
 private struct TVScreenTitle<Button: View>: ViewModifier {
     let title: String
     let showsButton: Bool
     let button: Button
     @State private var isScrolled = false
+    @State private var hasCenteredRows = false
 
     func body(content: Content) -> some View {
         trackingScroll(content)
+            .onPreferenceChange(CenteredRowsKey.self) { hasCenteredRows = $0 }
+            .overlay {
+                if !hasCenteredRows {
+                    // Up here, the system makes a name on the left look like a button.
+                    GeometryReader { page in
+                        name
+                            .frame(height: Style.titleRowHeight)
+                            .offset(y: -Style.titleRowHeight)
+                            .frame(width: page.size.width, alignment: .leading)
+                    }
+                }
+            }
             .toolbar {
                 ToolbarItem(placement: .principal) {
-                    Text(title)
-                        .font(.title3.bold())
-                        .accessibilityAddTraits(.isHeader)
-                        .opacity(isScrolled ? 0 : 1)
+                    // Keeps the room for the name when it's drawn on the left.
+                    if hasCenteredRows { name } else { name.hidden() }
                 }
                 // The system ignores how see-through a button up here is, so it goes away instead.
                 if showsButton, !isScrolled {
@@ -1041,6 +1116,14 @@ private struct TVScreenTitle<Button: View>: ViewModifier {
                 }
             }
             .animation(.default, value: isScrolled)
+    }
+
+    private var name: some View {
+        Text(title)
+            .font(.title3.bold())
+            .lineLimit(1)
+            .accessibilityAddTraits(.isHeader)
+            .opacity(isScrolled ? 0 : 1)
     }
 
     @ViewBuilder
@@ -1245,8 +1328,9 @@ extension View {
             .contentMargins(.top, Style.groupSpacing, for: .scrollContent)
             .frame(maxWidth: Style.listWidth)
             .frame(maxWidth: .infinity)
+            .preference(key: CenteredRowsKey.self, value: true)
 #else
-        contentMargins(.top, Style.spacing, for: .scrollContent)
+        contentMargins(.top, Style.topSpacing, for: .scrollContent)
             .listSectionSpacing(Style.groupSpacing)
             .modifier(ReadableRows())
 #endif
@@ -1296,6 +1380,16 @@ extension View {
             .buttonBorderShape(isRound ? .circle : .roundedRectangle(radius: Style.cornerRadius))
 #else
         buttonStyle(.plain)
+#endif
+    }
+
+    /// A thin line that shows where a white picture ends on a white page.
+    @ViewBuilder
+    func pictureEdge(_ outline: some Shape) -> some View {
+#if os(iOS)
+        overlay { outline.stroke(Color.primary.opacity(0.15), lineWidth: 1).clipShape(outline) }
+#else
+        self
 #endif
     }
 

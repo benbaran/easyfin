@@ -127,12 +127,19 @@ struct AccountView: View {
                             Label("Details", systemImage: "info.circle")
                         }
                         if showsProfileDetails {
-                            LabeledContent("Name", value: session.username)
-                            LabeledContent("Server") {
+                            // With symbols like the other rows, so the names line up.
+                            LabeledContent {
+                                Text(session.username)
+                            } label: {
+                                Label("Name", systemImage: "person")
+                            }
+                            LabeledContent {
                                 Text(session.address.absoluteString)
 #if os(iOS)
                                     .textSelection(.enabled)
 #endif
+                            } label: {
+                                Label("Server", systemImage: "externaldrive.connected.to.line.below")
                             }
                         }
                         Button(role: .removalRow) {

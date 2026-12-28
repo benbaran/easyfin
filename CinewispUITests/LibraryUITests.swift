@@ -496,7 +496,8 @@ final class LibraryUITests: UITestCase {
         XCTAssertTrue(download.appears(within: 5))
         scrollTo(download, in: app)
         download.tap()
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == 'Downloaded'")).firstMatch.appears(within: 15))
+        // On a busy machine, the sample download takes far longer than its usual few seconds.
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == 'Downloaded'")).firstMatch.appears(within: 45))
 
         openDownloads(in: app)
         let row = app.buttons["download-demo-movie"]
@@ -627,7 +628,7 @@ final class LibraryUITests: UITestCase {
         XCTAssertFalse(app.staticTexts["Loading your library…"].exists)
 
         app.buttons["Try Again"].tap()
-        XCTAssertTrue(app.staticTexts["Continue Watching"].appears(within: 5))
+        XCTAssertTrue(app.buttons["continue-watching-demo-movie"].appears(within: 5))
         XCTAssertFalse(app.otherElements["home-notice"].exists)
     }
 

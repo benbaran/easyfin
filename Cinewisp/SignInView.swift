@@ -118,11 +118,16 @@ struct SignInView: View {
 #endif
 
 #if os(tvOS)
+    /// Whether someone chooses from several libraries or types an address.
+    private var showsServerOptions: Bool {
+        isShowingServerOptions || (!appState.servers.isSearching && appState.servers.suggestion == nil)
+    }
+
     private var tvOSBody: some View {
         ScrollView {
             VStack(spacing: Style.sectionSpacing) {
-                // Makes room for the code and its buttons once a library is chosen.
-                if resolvedServer == nil {
+                // Makes room for the code, or for the address and its buttons.
+                if resolvedServer == nil, !showsServerOptions {
                     branding
                 }
                 if let message = localError ?? appState.account.errorMessage {
@@ -131,14 +136,13 @@ struct SignInView: View {
                 if let resolvedServer {
                     selectedServer(resolvedServer)
                     authenticationOptions
-                } else if appState.servers.isSearching, !isShowingServerOptions {
-                    initialDiscoveryProgress
-                } else if let discoveredServer = appState.servers.suggestion,
-                          !isShowingServerOptions {
-                    automaticDiscoveryConfirmation(discoveredServer)
-                } else {
+                } else if showsServerOptions {
                     discoveryOptions
                     manualServerEntry
+                } else if let discoveredServer = appState.servers.suggestion, !appState.servers.isSearching {
+                    automaticDiscoveryConfirmation(discoveredServer)
+                } else {
+                    initialDiscoveryProgress
                 }
                 if onCancel != nil {
                     cancelProfileSetupButton
@@ -356,20 +360,18 @@ struct SignInView: View {
     }
 
     private func selectedServer(_ candidate: DiscoveredServer) -> some View {
-        HStack(spacing: Style.spacing) {
+        HStack(spacing: Style.cardSpacing) {
             Label(candidate.name, systemImage: "checkmark.circle.fill")
                 .font(.headline)
                 .accessibilityIdentifier("selectedServerRow")
-            Button("Change") {
-                cancelQuickConnect()
-                resolvedServer = nil
-#if os(iOS)
-                if !setupPath.isEmpty {
-                    setupPath.removeLast()
+            // The remote would land here once a code shows, where one press would throw the code away.
+            if quickConnectCode == nil {
+                Button("Change") {
+                    cancelQuickConnect()
+                    resolvedServer = nil
                 }
-#endif
+                .accessibilityIdentifier("changeServerButton")
             }
-            .accessibilityIdentifier("changeServerButton")
         }
     }
 

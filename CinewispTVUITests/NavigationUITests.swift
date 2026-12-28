@@ -404,6 +404,31 @@ final class NavigationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["profile-ui-test-user"].isEnabled)
     }
 
+    /// One press on "Change" would throw away a code that someone is typing on their phone.
+    @MainActor
+    func testTheSignInCodeHidesTheChangeButton() {
+        continueAfterFailure = false
+        let app = launchSignedInApp(extraArguments: ["-ui-testing-slow-profile-authentication"])
+        focusHomeTab(in: app)
+        for _ in 0..<4 { XCUIRemote.shared.press(.right) }
+        assertFocused(app.buttons["Profile"])
+        moveDownUntilFocused(app.cells.containing(.button, identifier: "add-profile").firstMatch)
+        XCUIRemote.shared.press(.select)
+        let server = app.buttons["confirmDiscoveredServerButton"]
+        XCTAssertTrue(server.appears(within: 10))
+        assertFocused(server)
+        XCUIRemote.shared.press(.select)
+        let code = app.buttons["quickConnectButton"]
+        XCTAssertTrue(code.appears(within: 5))
+        XCTAssertTrue(app.buttons["changeServerButton"].exists)
+        assertFocused(code)
+        XCUIRemote.shared.press(.select)
+        let back = app.buttons["Back to sign-in"]
+        XCTAssertTrue(back.appears(within: 5))
+        XCTAssertFalse(app.buttons["changeServerButton"].exists)
+        assertFocused(back)
+    }
+
     @MainActor
     func testMusicBrowsingAndQueueWithRemote() {
         continueAfterFailure = false
@@ -422,7 +447,8 @@ final class NavigationUITests: XCTestCase {
         XCUIRemote.shared.press(.select)
         let artists = app.buttons["music-artists"]
         XCTAssertTrue(artists.appears(within: 5))
-        assertFocused(app.cells.containing(.button, identifier: "music-artists").firstMatch)
+        assertFocused(app.buttons["music-albums"])
+        moveDownUntilFocused(artists)
         XCUIRemote.shared.press(.select)
         let artist = app.buttons["music-artist-demo-artist"]
         XCTAssertTrue(artist.appears(within: 5))
@@ -527,7 +553,7 @@ final class NavigationUITests: XCTestCase {
     }
 
     @MainActor
-    func testMusicMenuOpensTheHighlightedRow() {
+    func testMusicOpensAllSongs() {
         let app = launchSignedInApp()
         XCTAssertTrue(app.buttons["continue-watching-demo-movie"].appears(within: 10))
         focusHomeTab(in: app)
@@ -537,12 +563,9 @@ final class NavigationUITests: XCTestCase {
         XCUIRemote.shared.press(.right)
         assertFocused(app.buttons["browse-library-demo-music-library"])
         XCUIRemote.shared.press(.select)
-        let artists = app.cells.containing(.button, identifier: "music-artists").firstMatch
-        XCTAssertTrue(artists.appears(within: 5))
-        assertFocused(artists)
-        XCUIRemote.shared.press(.down)
-        XCUIRemote.shared.press(.down)
-        assertFocused(app.cells.containing(.button, identifier: "music-songs").firstMatch)
+        let songs = app.buttons["music-songs"]
+        XCTAssertTrue(app.buttons["music-home-demo-album"].appears(within: 5))
+        moveDownUntilFocused(songs)
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(app.staticTexts["First Light"].appears(within: 5))
     }
