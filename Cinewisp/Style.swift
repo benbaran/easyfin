@@ -1516,9 +1516,9 @@ extension View {
 #endif
 
     /// Makes a small label easy to tap without making it look bigger.
-    func tapTarget() -> some View {
+    func tapTarget(alignment: Alignment = .center) -> some View {
 #if os(iOS)
-        frame(minWidth: Style.iconButtonSize, minHeight: Style.iconButtonSize)
+        frame(minWidth: Style.iconButtonSize, minHeight: Style.iconButtonSize, alignment: alignment)
             .contentShape([.interaction, .accessibility], Rectangle())
 #else
         self

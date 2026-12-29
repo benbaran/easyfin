@@ -197,6 +197,8 @@ struct AccountView: View {
                 } label: {
                     Label("About \(profile.session.username)", systemImage: "info.circle")
                         .labelStyle(.iconOnly)
+                        // In line with the arrows of the other rows.
+                        .tapTarget(alignment: .trailing)
                 }
                 .accessibilityIdentifier("about-profile-\(profile.session.userID)")
             }
