@@ -12,6 +12,7 @@ struct ProfileView: View {
     @State private var errorMessage: String?
 #if os(iOS)
     @State private var photo: PhotosPickerItem?
+    @State private var isChoosingPhoto = false
     @State private var isSavingPhoto = false
 #endif
     let profileID: String
@@ -123,7 +124,9 @@ struct ProfileView: View {
 
 #if os(iOS)
     private func pictureChooser(_ profile: SavedProfile) -> some View {
-        PhotosPicker(selection: $photo, matching: .images, preferredItemEncoding: .compatible) {
+        Button {
+            isChoosingPhoto = true
+        } label: {
             HStack {
                 Label("Change Picture", systemImage: "photo")
                 if isSavingPhoto {
@@ -134,6 +137,7 @@ struct ProfileView: View {
         }
         .disabled(isSavingPhoto)
         .accessibilityIdentifier("change-picture")
+        .photosPicker(isPresented: $isChoosingPhoto, selection: $photo, matching: .images, preferredItemEncoding: .compatible)
         .onChange(of: photo) { _, chosen in
             guard let chosen else { return }
             save(chosen, for: profile)
