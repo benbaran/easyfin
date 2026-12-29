@@ -146,6 +146,10 @@ final class SampleLibrary: SampleContent {
         return session(username: "Quick Connect User", at: address)
     }
 
+    func changePassword(from current: String) throws {
+        if current == "wrong" { throw ProfileChangeError.wrongPassword }
+    }
+
     func profiles(_ profiles: [SavedProfile], afterSigningInTo session: JellyfinSession) -> [SavedProfile] {
         let current = SavedProfile(serverName: server.name, session: session)
         let others = profiles.filter { $0.id != current.id }

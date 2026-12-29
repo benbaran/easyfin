@@ -51,6 +51,24 @@ struct CredentialStoreTests {
     }
 
     @Test
+    func aNewAddressKeepsTheSameProfiles() throws {
+        let store = CredentialStore(dataStore: MemoryCredentialDataStore())
+        let old = try #require(URL(string: "https://old.example"))
+        let new = try #require(URL(string: "https://new.example"))
+        for user in ["ana", "ben", "cam"] {
+            try store.save(JellyfinSession(serverURL: old, accessToken: user, userID: user, username: user), serverName: "Home")
+        }
+        let before = try store.loadProfiles()
+        try store.setAddress(new, forProfiles: [before[0].id, before[2].id])
+
+        let after = try store.loadProfiles()
+        #expect(after.map(\.id) == before.map(\.id))
+        #expect(after.map(\.lastUsed) == before.map(\.lastUsed))
+        #expect(after.map(\.session.address) == [new, old, new])
+        #expect(try store.load()?.address == new)
+    }
+
+    @Test
     func migratesLegacySessionToProfileVault() throws {
         let session = JellyfinSession(
             serverURL: try #require(URL(string: "https://jellyfin.example")),

@@ -781,6 +781,43 @@ struct JellyfinClientTests {
         #expect(try await client.profilePictureData() == Data("picture".utf8))
     }
 
+    /// Jellyfin doesn't check the current password of someone who manages the library unless the request names the account.
+    @Test
+    func changingAPasswordNamesTheAccountAndExplainsARefusal() async throws {
+        let userID = session().userID
+        URLProtocolStub.handler = { request in
+            #expect(request.httpMethod == "POST")
+            #expect(request.url?.path == "/Users/Password")
+            #expect(request.url?.query() == "userId=\(userID)")
+            let body = try #require(request.bodyData().flatMap { try JSONSerialization.jsonObject(with: $0) as? [String: String] })
+            #expect(body["NewPw"] == "new")
+            return response(to: request, status: body["CurrentPw"] == "old" ? 204 : 403, json: "")
+        }
+        defer { URLProtocolStub.handler = nil }
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+        try await client.changePassword(from: "old", to: "new")
+        await #expect(throws: ProfileChangeError.wrongPassword) {
+            try await client.changePassword(from: "wrong", to: "new")
+        }
+    }
+
+    @Test
+    func aProfilesPictureIsSentTheWayServersReadIt() async throws {
+        URLProtocolStub.handler = { request in
+            #expect(request.httpMethod == "POST")
+            #expect(request.url?.path == "/UserImage")
+            #expect(request.value(forHTTPHeaderField: "Content-Type") == "image/jpeg")
+            let picture = request.bodyData().flatMap { Data(base64Encoded: $0) }
+            return response(to: request, status: picture == Data("picture".utf8) ? 204 : 403, json: "")
+        }
+        defer { URLProtocolStub.handler = nil }
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+        try await client.setProfilePicture(Data("picture".utf8))
+        await #expect(throws: ProfileChangeError.notAllowed) {
+            try await client.setProfilePicture(Data("other".utf8))
+        }
+    }
+
     @Test
     func newEpisodesUseTheirShowsPoster() throws {
         let episode = try JSONDecoder().decode(JellyfinItem.self, from: Data("""

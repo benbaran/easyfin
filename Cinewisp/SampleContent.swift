@@ -22,6 +22,7 @@ protocol SampleContent: AnyObject {
     var managesLibrary: Bool { get }
     func signIn(username: String, isAddingProfile: Bool) async throws -> JellyfinSession
     func quickConnect(at address: URL, isAddingProfile: Bool) async throws -> JellyfinSession
+    func changePassword(from current: String) throws
     func profiles(_ profiles: [SavedProfile], afterSigningInTo session: JellyfinSession) -> [SavedProfile]
 
     // Browsing

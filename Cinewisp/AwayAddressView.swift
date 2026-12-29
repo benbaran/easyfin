@@ -3,10 +3,7 @@ import SwiftUI
 /// Saves a second address, so the same library works at home and elsewhere without changing anything.
 struct AwayAddressView: View {
     @Environment(AppState.self) private var appState
-    @State private var address = ""
     @State private var savedAddress: URL?
-    @State private var errorMessage: String?
-    @State private var isSaving = false
 
     var body: some View {
         PageList {
@@ -20,48 +17,18 @@ struct AwayAddressView: View {
                     }
                 }
             } else {
-                Section {
-                    TextField("Library address", text: $address)
-                        .textContentType(.URL)
-#if os(iOS)
-                        .keyboardType(.URL)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-#endif
-                        .onSubmit(save)
-                        .accessibilityIdentifier("away-address-field")
-                    if let errorMessage {
-                        MessageLabel(message: errorMessage)
-                    }
-                } footer: {
-                    Text("Ask the person who set up your library for the address to use outside your home. "
-                        + "\(ClientIdentity.applicationName) then switches by itself.")
-                        .foregroundStyle(Style.detail)
-                }
-                Section {
-                    FormButton("Save", isWorking: isSaving, action: save)
-                        .disabled(address.isEmpty || isSaving)
-                        .accessibilityIdentifier("away-address-save")
+                AddressForm(
+                    hint: "Ask the person who set up your library for the address to use outside your home. "
+                        + "\(ClientIdentity.applicationName) then switches by itself.",
+                    identifier: "away-address"
+                ) { address in
+                    try await appState.account.setAwayAddress(address)
+                    savedAddress = appState.account.server?.awayAddress
                 }
             }
         }
         .alignedRows()
         .screenTitle("Watch Away From Home")
         .onAppear { savedAddress = appState.account.server?.awayAddress }
-    }
-
-    private func save() {
-        guard !isSaving else { return }
-        isSaving = true
-        errorMessage = nil
-        Task {
-            defer { isSaving = false }
-            do {
-                try await appState.account.setAwayAddress(address)
-                savedAddress = appState.account.server?.awayAddress
-            } catch {
-                errorMessage = (error as? AwayAddressError)?.errorDescription ?? UserFacingError.message(for: error)
-            }
-        }
     }
 }

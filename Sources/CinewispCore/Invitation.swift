@@ -5,7 +5,6 @@ import Foundation
 /// The link opens a web page that explains how to get the app. The details come after the `#`,
 /// which browsers never send to the website.
 public struct Invitation: Codable, Equatable, Identifiable, Sendable {
-    public static let minimumPasswordLength = 8
     private static let page = "https://benbaran.github.io/easyfin/invite.html"
 
     public let libraryName: String
@@ -171,11 +170,6 @@ public extension JellyfinClient {
     func removeMember(_ memberID: String) async throws {
         try await delete(path: "Users/\(memberID)")
     }
-
-    /// Changes this person's own password, which signs them out everywhere else.
-    func changePassword(from current: String, to new: String) async throws {
-        try await performMutation(path: "Users/Password", body: ["CurrentPw": current, "NewPw": new])
-    }
 }
 
 public extension ServerLocator {
@@ -207,7 +201,8 @@ public extension ServerLocator {
                 try await client.changePassword(from: invitation.temporaryPassword, to: password)
             } catch {
                 try? await client.signOut()
-                throw error
+                // The current password was just accepted, so the library doesn't allow new ones.
+                throw error as? ProfileChangeError == .wrongPassword ? JellyfinClientError.requestFailed(403) : error
             }
             return (session, server)
         } catch JellyfinClientError.unauthorized {

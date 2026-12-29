@@ -90,6 +90,10 @@ This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, a
 - [ ] Add sort, pagination, and loading-state improvements.
 - [x] Add Quick Connect, especially for tvOS sign-in.
 - [x] Add multiple users, servers, and fast profile switching.
+- [x] Give every profile a page: its picture and library, Change Picture (iPhone and iPad), Change Password, and Remove This Profile, also for profiles that aren't in use. Addresses stay behind Details.
+  - [x] Change a library's address after checking that the same library answers there. Everyone on the device who uses it moves along, and keeps their downloads and searches.
+  - [x] Always have Jellyfin check the current password. Without the account's ID in the request, 12.4.0 skips that for people who manage the library; verified against that server.
+  - [ ] Change a profile's name. It's also the sign-in name, so check first who may change it.
 - [x] Allow profile setup to be cancelled without changing the current profile, including during sign-in.
 - [x] Add clear empty, offline, unauthorized, and unavailable states.
 - [x] Keep people signed in: confirm a rejected sign-in with the server before ending it, and read saved sign-ins again if the device wasn't unlocked yet when the app started.
