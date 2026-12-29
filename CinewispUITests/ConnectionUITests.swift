@@ -236,7 +236,7 @@ final class ConnectionUITests: UITestCase {
         XCTAssertFalse(app.staticTexts["http://jellyfin.test:8096"].exists)
         app.buttons["profile-ui-test-kids-user"].tap()
         openProfile(in: app)
-        XCTAssertFalse(app.buttons["profile-ui-test-kids-user"].isEnabled)
+        XCTAssertTrue(app.buttons["profile-ui-test-kids-user"].label.contains("Current"))
         app.buttons["add-profile"].tap()
         XCTAssertTrue(app.buttons["confirmDiscoveredServerButton"].appears(within: 5))
     }
