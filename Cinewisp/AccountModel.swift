@@ -89,12 +89,7 @@ final class AccountModel {
     func locateServer(searchesNearby: Bool = false) async -> Bool {
         guard AppState.samples == nil, let session else { return false }
         guard let server = await knownServer(for: session) else { return false }
-        var addresses: [URL] = []
-        for address in [session.address, session.serverURL] + server.addresses where !addresses.contains(address) {
-            if address == server.awayAddress || ServerLocator.canSwitch(from: session.serverURL, to: address) {
-                addresses.append(address)
-            }
-        }
+        let addresses = Self.addresses(of: server, for: session)
         if addresses.count > 1 || searchesNearby,
            let address = await locator.firstReachable(addresses, serverID: server.id) {
             return use(address, for: session)
@@ -111,6 +106,18 @@ final class AccountModel {
             self.isElsewhere = isElsewhere
         }
         return false
+    }
+
+    /// Everywhere to look for a profile's server. Someone typed the address that a profile uses, so it always counts.
+    private static func addresses(of server: SavedServer, for session: JellyfinSession) -> [URL] {
+        var addresses: [URL] = []
+        for address in [session.address, session.serverURL] + server.addresses where !addresses.contains(address) {
+            if address == session.address || address == server.awayAddress
+                || ServerLocator.canSwitch(from: session.serverURL, to: address) {
+                addresses.append(address)
+            }
+        }
+        return addresses
     }
 
     private func isCurrent(_ other: JellyfinSession) -> Bool {
@@ -157,6 +164,98 @@ final class AccountModel {
         guard let server else { return }
         servers.setAwayAddress(nil, for: server)
         session = session.map { $0.using($0.serverURL) }
+    }
+
+    // MARK: Changing a profile
+
+    /// Pictures that were chosen just now, by profile.
+    private(set) var newPictures: [String: Data] = [:]
+
+    /// The saved server behind a profile, even if someone else is watching.
+    func server(of profile: SavedProfile) -> SavedServer? {
+        servers.server(for: profile.session)
+    }
+
+    /// Where a profile's server answers, as far as anyone knows.
+    func address(of profile: SavedProfile) -> URL {
+        if let session, isCurrent(profile.session) { return session.address }
+        return server(of: profile)?.address ?? profile.session.address
+    }
+
+    func changePassword(of profile: SavedProfile, from current: String, to new: String) async throws {
+        if let samples = AppState.samples {
+            try samples.changePassword(from: current)
+            return
+        }
+        try await client(for: profile).changePassword(from: current, to: new)
+    }
+
+    /// - Parameter photo: A photo as it was taken, in any size.
+    func setPicture(_ photo: Data, of profile: SavedProfile) async throws {
+        guard let picture = await Task.detached(operation: { ProfilePhoto.prepare(photo) }).value else {
+            throw ProfileChangeError.unreadablePicture
+        }
+        if AppState.samples == nil {
+            try await client(for: profile).setProfilePicture(picture)
+        }
+        newPictures[profile.id] = picture
+    }
+
+    /// Says where a profile's library is now, after checking that it's the same one.
+    /// Everyone here who uses that library moves along.
+    func setAddress(_ value: String, for profile: SavedProfile) async throws {
+        let candidates = JellyfinURL.serverCandidates(from: value)
+        guard !candidates.isEmpty else { throw JellyfinClientError.invalidServerURL }
+        guard let server = await knownServer(for: profile.session) else { throw ProfileChangeError.unknownLibrary }
+        guard AppState.samples == nil else {
+            try move(server, to: candidates[0])
+            return
+        }
+        if let address = await locator.preferredReachable(candidates, serverID: server.id) {
+            try move(server, to: address)
+            return
+        }
+        try Task.checkCancellation()
+        let other = try? await locator.identify(anyOf: candidates)
+        throw other == nil ? ProfileChangeError.noAnswer : ProfileChangeError.anotherLibrary
+    }
+
+    private func move(_ server: SavedServer, to address: URL) throws {
+        let moved = savedProfiles.filter { servers.server(for: $0.session)?.id == server.id }
+        if AppState.samples == nil {
+            try credentialStore.setAddress(address, forProfiles: Set(moved.map(\.id)))
+            savedProfiles = try credentialStore.loadProfiles()
+        }
+        servers.noticed(DiscoveredServer(id: server.id, name: server.name, address: address, version: nil))
+        if let session, moved.contains(where: { isCurrent($0.session) }) {
+            self.session = session.using(address)
+            isElsewhere = false
+        }
+    }
+
+    /// Someone else's profile may have been saved at an address where another server answers by now.
+    private func client(for profile: SavedProfile) async throws -> JellyfinClient {
+        if isCurrent(profile.session), let client { return client }
+        guard let server = await knownServer(for: profile.session),
+              let address = await locator.firstReachable(
+                Self.addresses(of: server, for: profile.session), serverID: server.id
+              ) else {
+            try Task.checkCancellation()
+            throw JellyfinClientError.transport("The profile's server didn't answer.")
+        }
+        return makeClient(profile.session.using(address))
+    }
+
+    /// Returns text to show when a profile couldn't be changed, or `nil` when nothing should be shown.
+    func presentableMessage(for error: Error, changing profile: SavedProfile) -> String? {
+        if let error = error as? ProfileChangeError {
+            return error.errorDescription
+        }
+        // The usual answer would end the sign-in of whoever is watching.
+        if error as? JellyfinClientError == .unauthorized, !isCurrent(profile.session) {
+            return ProfileChangeError.signInEnded.errorDescription
+        }
+        return presentableMessage(for: error)
     }
 
     var client: JellyfinClient? {
@@ -332,19 +431,27 @@ final class AccountModel {
     }
 
     func removeProfile(_ profile: SavedProfile) throws {
+        let wasCurrent = isCurrent(profile.session)
         if AppState.samples != nil {
             savedProfiles.removeAll { $0.id == profile.id }
-            if profile.id == SavedProfile.identifier(for: session ?? profile.session) {
+            if wasCurrent {
                 session = savedProfiles.first?.session
             }
         } else {
-            session = try credentialStore.remove(profile.id)
+            let next = try credentialStore.remove(profile.id)
+            if wasCurrent {
+                session = next
+            }
             endOnServer([profile.session])
             Task { await ArtworkCache.shared.removePictures(forProfile: profile.id) }
             savedProfiles = try credentialStore.loadProfiles()
         }
         recentSearches.removeSearches(forProfile: profile.id)
-        didChange()
+        newPictures[profile.id] = nil
+        // Whoever is watching goes on when someone else's profile is removed.
+        if wasCurrent {
+            didChange()
+        }
     }
 
     func signOut() {

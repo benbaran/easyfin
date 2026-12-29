@@ -4,14 +4,13 @@ struct AccountView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.dismiss) private var dismiss
     @State private var isConfirmingSignOut = false
-    @State private var isConfirmingProfileRemoval = false
     @State private var isAddingProfile = false
+    @State private var openProfileID: String?
 #if os(iOS)
     @State private var canInvite = false
     /// Whether someone else looks after the library, and so after this person's account.
     @State private var isGuest = false
 #endif
-    @State private var showsProfileDetails = false
     @State private var autoplaysNextEpisode = true
     @State private var videoQuality: VideoQuality = .automatic
     private let preferencesStore = PlaybackPreferencesStore()
@@ -28,21 +27,7 @@ struct AccountView: View {
                 if !appState.account.savedProfiles.isEmpty {
                     Section(titled: "Profiles") {
                         ForEach(appState.account.savedProfiles) { profile in
-                            Button {
-                                guard !isCurrent(profile) else { return }
-                                Task {
-                                    do {
-                                        try await appState.switchProfile(profile)
-                                    } catch {
-                                        appState.account.errorMessage = UserFacingError.message(for: error)
-                                    }
-                                }
-                            } label: {
-                                ProfileRow(profile: profile, isCurrent: isCurrent(profile))
-                            }
-                            .buttonStyle(ProfileRowStyle())
-                            .accessibilityIdentifier("profile-\(profile.session.userID)")
-                            .disabled(isCurrent(profile))
+                            profileRow(profile)
                         }
                         Button {
                             isAddingProfile = true
@@ -121,32 +106,6 @@ struct AccountView: View {
 
                 if let session = appState.account.session {
                     Section(titled: "Account") {
-                        Button {
-                            showsProfileDetails.toggle()
-                        } label: {
-                            Label("Details", systemImage: "info.circle")
-                        }
-                        if showsProfileDetails {
-                            // With symbols like the other rows, so the names line up.
-                            LabeledContent {
-                                Text(session.username)
-                            } label: {
-                                Label("Name", systemImage: "person")
-                            }
-                            LabeledContent {
-                                Text(session.address.absoluteString)
-#if os(iOS)
-                                    .textSelection(.enabled)
-#endif
-                            } label: {
-                                Label("Server", systemImage: "externaldrive.connected.to.line.below")
-                            }
-                        }
-                        Button(role: .removalRow) {
-                            isConfirmingProfileRemoval = true
-                        } label: {
-                            Label("Remove This Profile", systemImage: "person.badge.minus")
-                        }
                         Button(role: .removalRow) {
                             isConfirmingSignOut = true
                         } label: {
@@ -161,6 +120,7 @@ struct AccountView: View {
                 }
             }
             .alignedRows()
+            .navigationDestination(item: $openProfileID) { ProfileView(profileID: $0) }
 #if os(tvOS)
             .mainTitle("Profile")
 #else
@@ -188,22 +148,6 @@ struct AccountView: View {
             } message: {
                 Text(Self.signOutWarning)
             }
-            .alert(
-                "Remove \(appState.account.session?.username ?? "this profile")?",
-                isPresented: $isConfirmingProfileRemoval
-            ) {
-                Button("Cancel", role: .cancel) {}
-                Button("Remove", role: .destructive) {
-                    guard let profile = currentProfile else { return }
-                    do {
-                        try appState.removeProfile(profile)
-                    } catch {
-                        appState.account.errorMessage = UserFacingError.message(for: error)
-                    }
-                }
-            } message: {
-                Text(Self.removalWarning)
-            }
 #if os(iOS)
             .task(id: appState.account.revision) {
                 let isAllowed = await appState.invitations.isAllowed()
@@ -221,6 +165,46 @@ struct AccountView: View {
             .onChange(of: appState.account.revision) { _, _ in
                 isAddingProfile = false
             }
+        }
+    }
+
+    /// The current profile opens its page. The others switch with one press, and have a button for theirs.
+    @ViewBuilder
+    private func profileRow(_ profile: SavedProfile) -> some View {
+        if isCurrent(profile) {
+            NavigationLink {
+                ProfileView(profileID: profile.id)
+            } label: {
+                ProfileRow(profile: profile, isCurrent: true)
+            }
+            .accessibilityIdentifier("profile-\(profile.session.userID)")
+        } else {
+            HStack(spacing: Style.cardSpacing) {
+                Button {
+                    Task {
+                        do {
+                            try await appState.switchProfile(profile)
+                        } catch {
+                            appState.account.errorMessage = UserFacingError.message(for: error)
+                        }
+                    }
+                } label: {
+                    ProfileRow(profile: profile, isCurrent: false)
+                }
+                .accessibilityIdentifier("profile-\(profile.session.userID)")
+                Button {
+                    openProfileID = profile.id
+                } label: {
+                    Label("About \(profile.session.username)", systemImage: "info.circle")
+                        .labelStyle(.iconOnly)
+                }
+                .accessibilityIdentifier("about-profile-\(profile.session.userID)")
+            }
+#if os(tvOS)
+            .buttonStyle(RowPartStyle())
+#else
+            .buttonStyle(.borderless)
+#endif
         }
     }
 
@@ -243,10 +227,8 @@ struct AccountView: View {
     }
 
     private static let signOutWarning = "Everyone will need to sign in again on this device, and all downloads are removed from it."
-    private static let removalWarning = "You can add this profile again later. Its downloads are removed from this device."
 #else
     private static let signOutWarning = "Everyone will need to sign in again on this device."
-    private static let removalWarning = "You can add this profile again later."
 #endif
 
     private var currentProfile: SavedProfile? {
@@ -260,13 +242,36 @@ struct AccountView: View {
     }
 }
 
-/// Keeps the current profile easy to read, though there's nothing to choose.
-private struct ProfileRowStyle: ButtonStyle {
+#if os(tvOS)
+/// Highlights one part of a row like a list highlights a whole row. The system would only highlight the icon.
+private struct RowPartStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .opacity(configuration.isPressed ? 0.6 : 1)
+        RowPart(configuration: configuration)
+    }
+
+    private struct RowPart: View {
+        @Environment(\.isFocused) private var isFocused
+        let configuration: Configuration
+
+        var body: some View {
+            configuration.label
+                .foregroundStyle(.primary)
+                .padding(.vertical, Style.tightSpacing)
+                .background {
+                    if isFocused {
+                        RoundedRectangle(cornerRadius: Style.cornerRadius * 2)
+                            .fill(.white)
+                            .padding(.horizontal, -Style.spacing)
+                            .padding(.vertical, -Style.tightSpacing)
+                    }
+                }
+                // Dark words on the white highlight.
+                .environment(\.colorScheme, isFocused ? .light : .dark)
+                .opacity(configuration.isPressed ? 0.8 : 1)
+        }
     }
 }
+#endif
 
 private struct ProfileRow: View {
     let profile: SavedProfile

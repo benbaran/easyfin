@@ -80,7 +80,7 @@ private struct ProfileCard: View {
 
     var body: some View {
         VStack(spacing: Style.captionSpacing) {
-            ProfilePicture(session: profile.session)
+            ProfilePicture(profile: profile)
                 .frame(width: Style.profilePictureSize, height: Style.profilePictureSize)
 #if os(tvOS)
                 .hoverEffect(.highlight)
@@ -98,20 +98,21 @@ private struct ProfileCard: View {
 
 /// The picture someone chose for their profile, or their first letter.
 struct ProfilePicture: View {
-    let session: JellyfinSession
+    @Environment(AppState.self) private var appState
+    let profile: SavedProfile
     @State private var picture: UIImage?
 
     var body: some View {
         Circle()
             .fill(Style.artworkBackground)
             .overlay {
-                if let picture {
+                if let picture = newPicture ?? picture {
                     Image(uiImage: picture)
                         .resizable()
                         .scaledToFill()
                 } else {
                     GeometryReader { geometry in
-                        Text(session.username.prefix(1).uppercased())
+                        Text(profile.session.username.prefix(1).uppercased())
                             .font(.system(size: geometry.size.width * 0.45, weight: .semibold))
                             .foregroundStyle(.white)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -120,9 +121,14 @@ struct ProfilePicture: View {
             }
             .clipShape(Circle())
             .accessibilityHidden(true)
-            .task(id: session.userID) {
+            .task(id: profile.id) {
                 guard AppState.samples == nil else { return }
+                let session = profile.session.using(appState.account.address(of: profile))
                 picture = (try? await JellyfinClient(session: session).profilePictureData()).flatMap(UIImage.init(data:))
             }
+    }
+    /// Chosen a moment ago, so it shows before the library sends it back.
+    private var newPicture: UIImage? {
+        appState.account.newPictures[profile.id].flatMap(UIImage.init(data:))
     }
 }

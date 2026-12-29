@@ -52,6 +52,7 @@ This document is the short, prioritized product roadmap for Cinewisp. For detail
 - [x] Genre/studio browsing, collections, cast, and similar-title details
 - [x] Sort and watched/favorite/genre/studio/year filters
 - [x] Multi-user and multi-server switching
+- [x] A page for every profile, to see it, change its picture, password, or address, and remove it
 - [x] Cancel profile setup without changing the current profile
 
 ## Apple TV polish

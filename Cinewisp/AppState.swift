@@ -164,6 +164,12 @@ final class AppState {
 #endif
     }
 
+    /// Says where a profile's library is now. Home may have been waiting for it.
+    func setAddress(_ value: String, for profile: SavedProfile) async throws {
+        try await account.setAddress(value, for: profile)
+        Task { await connectionMayHaveChanged() }
+    }
+
     func removeProfile(_ profile: SavedProfile) throws {
         try account.removeProfile(profile)
 #if os(iOS)

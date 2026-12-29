@@ -1253,6 +1253,14 @@ public final class JellyfinClient: @unchecked Sendable {
         try await Self.performRequest(request, with: urlSession)
     }
 
+    func upload(_ data: Data, as contentType: String, path: String, query: [String: String]) async throws {
+        var request = authenticatedRequest(path: path, query: query)
+        request.httpMethod = "POST"
+        request.setValue(contentType, forHTTPHeaderField: "Content-Type")
+        request.httpBody = data
+        try await Self.performRequest(request, with: urlSession)
+    }
+
     func authenticatedRequest(path: String, query: [String: String]) -> URLRequest {
         var components = URLComponents(
             url: session.address.appendingPathComponent(path),

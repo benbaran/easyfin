@@ -208,7 +208,7 @@ final class ProfileUITests: UITestCase {
         current.tap()
         // Home opens for the person who was chosen.
         openProfile(in: app)
-        XCTAssertFalse(current.isEnabled)
+        XCTAssertTrue(current.label.contains("Current"))
 
         let addProfile = app.buttons["add-profile"]
         addProfile.tap()
@@ -216,7 +216,7 @@ final class ProfileUITests: UITestCase {
         XCTAssertTrue(cancel.appears(within: 5))
         cancel.tap()
         XCTAssertTrue(addProfile.appears(within: 5))
-        XCTAssertFalse(current.isEnabled)
+        XCTAssertTrue(current.label.contains("Current"))
 
         addProfile.tap()
         let server = app.buttons["confirmDiscoveredServerButton"]
@@ -228,10 +228,10 @@ final class ProfileUITests: UITestCase {
         XCTAssertTrue(app.staticTexts["Enter this code on another device"].appears(within: 5))
         cancel.tap()
         XCTAssertTrue(addProfile.appears(within: 5))
-        let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: current)
+        let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "NOT label CONTAINS 'Current'"), object: current)
         changed.isInverted = true
         XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 14), .completed)
-        XCTAssertFalse(current.isEnabled)
+        XCTAssertTrue(current.label.contains("Current"))
     }
 
     @MainActor
@@ -243,7 +243,7 @@ final class ProfileUITests: UITestCase {
         current.tap()
         // Home opens for the person who was chosen.
         openProfile(in: app)
-        XCTAssertFalse(current.isEnabled)
+        XCTAssertTrue(current.label.contains("Current"))
 
         app.buttons["add-profile"].tap()
         let server = app.buttons["confirmDiscoveredServerButton"]
@@ -256,10 +256,10 @@ final class ProfileUITests: UITestCase {
         app.buttons["signInButton"].tap()
         app.buttons["cancelProfileSetupButton"].tap()
         XCTAssertTrue(app.buttons["add-profile"].appears(within: 5))
-        let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: current)
+        let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "NOT label CONTAINS 'Current'"), object: current)
         changed.isInverted = true
         XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 14), .completed)
-        XCTAssertFalse(current.isEnabled)
+        XCTAssertTrue(current.label.contains("Current"))
     }
 
     @MainActor
@@ -349,7 +349,75 @@ final class ProfileUITests: UITestCase {
         kids.tap()
         XCTAssertTrue(app.buttons["continue-watching-demo-movie"].appears(within: 10))
         openProfile(in: app)
-        XCTAssertTrue(app.buttons["profile-ui-test-kids-user"].appears(within: 5))
-        XCTAssertFalse(app.buttons["profile-ui-test-kids-user"].isEnabled)
+        let current = app.buttons["profile-ui-test-kids-user"]
+        XCTAssertTrue(current.appears(within: 5))
+        XCTAssertTrue(current.label.contains("Current"))
+    }
+
+    @MainActor
+    func testChangingAPassword() {
+        continueAfterFailure = false
+        let app = launchApp(signedIn: true)
+        openProfile(in: app)
+        app.buttons["profile-ui-test-user"].tap()
+        let change = app.buttons["change-password"]
+        XCTAssertTrue(change.appears(within: 5))
+        XCTAssertTrue(app.buttons["change-picture"].exists)
+        change.tap()
+        let save = app.buttons["save-password"]
+        XCTAssertTrue(save.appears(within: 5))
+        XCTAssertFalse(save.isEnabled)
+        enter("wrong", new: "long enough", repeated: "long enough", in: app)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Your current password'"))
+            .firstMatch.appears(within: 5))
+        let current = app.secureTextFields["current-password-field"]
+        current.tap()
+        // Tapping a password again selects nothing, but typing replaces what's hidden there.
+        current.typeText("right\n")
+        app.secureTextFields["new-password-field"].typeText("\n")
+        app.secureTextFields["repeat-password-field"].typeText("\n")
+        XCTAssertTrue(app.staticTexts["Your password is changed"].appears(within: 5))
+    }
+
+    @MainActor
+    private func enter(_ current: String, new: String, repeated: String, in app: XCUIApplication) {
+        let field = app.secureTextFields["current-password-field"]
+        field.tap()
+        field.typeText("\(current)\n")
+        app.secureTextFields["new-password-field"].typeText("\(new)\n")
+        app.secureTextFields["repeat-password-field"].typeText("\(repeated)\n")
+    }
+
+    @MainActor
+    func testSomeoneElsesProfileCanBeSeenMovedAndRemoved() {
+        continueAfterFailure = false
+        let app = launchApp(signedIn: true)
+        openProfile(in: app)
+        app.buttons["about-profile-ui-test-kids-user"].tap()
+        let details = app.buttons["profile-details"]
+        XCTAssertTrue(details.appears(within: 5))
+        XCTAssertTrue(app.navigationBars["Kids"].exists)
+        // Addresses only show for people who ask.
+        XCTAssertFalse(app.buttons["change-address"].exists)
+        details.tap()
+        let change = app.buttons["change-address"]
+        scrollTo(change, in: app)
+        change.tap()
+        let field = app.textFields["new-address-field"]
+        XCTAssertTrue(field.appears(within: 5))
+        typeText("moved.example.com", into: field, app: app)
+        let save = app.buttons["new-address-save"]
+        // On iPad, the window moves up when the keyboard appears.
+        waitUntilStill(save)
+        save.tap()
+        XCTAssertTrue(app.staticTexts["https://moved.example.com"].appears(within: 5))
+
+        let remove = app.buttons["remove-profile"]
+        scrollTo(remove, in: app)
+        remove.tap()
+        app.alerts.buttons["Remove"].tap()
+        XCTAssertTrue(app.buttons["add-profile"].appears(within: 5))
+        XCTAssertFalse(app.buttons["profile-ui-test-kids-user"].exists)
+        XCTAssertTrue(app.buttons["profile-ui-test-user"].label.contains("Current"))
     }
 }

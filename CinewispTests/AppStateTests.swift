@@ -1,6 +1,7 @@
 @testable import Cinewisp
 import Foundation
 import Testing
+import UIKit
 
 @MainActor
 struct AppStateTests {
@@ -318,6 +319,133 @@ struct AppStateTests {
     }
 
     @Test
+    func removingSomeoneElsesProfileChangesNothingForWhoeverIsWatching() async throws {
+        try store.save(StubServer.session(user: "ana"))
+        try store.save(StubServer.session(user: "ben"))
+        let appState = try makeAppState(server: homeServer())
+        await appState.home.load()
+        let revision = appState.account.revision
+        let ana = try #require(appState.account.savedProfiles.first { $0.session.userID == "ana" })
+        try appState.removeProfile(ana)
+        #expect(appState.account.savedProfiles.map(\.session.userID) == ["ben"])
+        #expect(appState.account.session?.userID == "ben")
+        #expect(appState.account.revision == revision)
+        #expect(!appState.home.libraries.isEmpty)
+    }
+
+    @Test
+    func aLibraryThatMovedIsCheckedBeforeEveryoneThereMovesAlong() async throws {
+        let old = "https://old.test"
+        let server = StubServer { request in
+            switch request.url?.host() {
+            case "new.test":
+                return request.url?.path == "/System/Info/Public"
+                    ? .init(json: #"{"Id":"server","ServerName":"Home"}"#)
+                    : .init(json: StubServer.items(["Movies"], type: "CollectionFolder"))
+            case "neighbor.test":
+                return .init(json: #"{"Id":"other","ServerName":"Neighbor"}"#)
+            default:
+                return .init(status: 503)
+            }
+        }
+        let defaults = try newDefaults()
+        let home = DiscoveredServer(id: "server", name: "Home", address: try #require(URL(string: old)), version: nil)
+        SavedServerStore(defaults: defaults).remember(home)
+        for user in ["ana", "ben"] {
+            try store.save(StubServer.session(user: user, address: old).at(home))
+        }
+        func open() -> AppState {
+            AppState(
+                credentialStore: store, defaults: defaults,
+                locator: ServerLocator(urlSession: server.urlSession, nearby: { [] })
+            ) { server.client(for: $0) }
+        }
+        let appState = open()
+        await appState.home.load()
+        #expect(appState.home.librariesErrorMessage != nil)
+        let ana = try #require(appState.account.savedProfiles.first { $0.session.userID == "ana" })
+        let identifiers = Set(appState.account.savedProfiles.map(\.id))
+
+        await #expect(throws: ProfileChangeError.anotherLibrary) { try await appState.setAddress("neighbor.test", for: ana) }
+        await #expect(throws: ProfileChangeError.noAnswer) { try await appState.setAddress("nowhere.test", for: ana) }
+        #expect(appState.account.session?.address.absoluteString == old)
+
+        try await appState.setAddress("new.test", for: ana)
+        #expect(appState.account.session?.address.absoluteString == "https://new.test")
+        #expect(appState.account.savedProfiles.allSatisfy { appState.account.address(of: $0).host() == "new.test" })
+        #expect(await eventually { !appState.home.libraries.isEmpty })
+
+        // The next launch goes straight there, with the same profiles.
+        let reopened = open()
+        #expect(reopened.account.session?.address.absoluteString == "https://new.test")
+        #expect(Set(reopened.account.savedProfiles.map(\.id)) == identifiers)
+    }
+
+    @Test
+    func changingSomeoneElsesProfileUsesTheirSignInOnlyOnTheirServer() async throws {
+        let isAway = Flag()
+        let used = Uses()
+        let server = StubServer { request in
+            if request.url?.path == "/System/Info/Public" {
+                return .init(json: #"{"Id":"\#(isAway.isSet ? "other" : "server")","ServerName":"Home"}"#)
+            }
+            if request.url?.path == "/Users/Password" {
+                used.add(request.value(forHTTPHeaderField: "Authorization") ?? "")
+                return .init(status: request.jsonBody?["CurrentPw"] as? String == "old" ? 204 : 401)
+            }
+            return .init(json: StubServer.items([]))
+        }
+        for user in ["ana", "ben"] { try store.save(StubServer.session(user: user, address: "http://192.0.2.1:8096")) }
+        let appState = try makeAppState(server: server)
+        let ana = try #require(appState.account.savedProfiles.first { $0.session.userID == "ana" })
+        try await appState.account.changePassword(of: ana, from: "old", to: "new")
+        #expect(used.all.count == 1)
+        #expect(used.all.first?.contains("token-ana") == true)
+
+        // Someone else's ended sign-in doesn't sign out whoever is watching.
+        do {
+            try await appState.account.changePassword(of: ana, from: "ended", to: "new")
+            Issue.record("The library refused this.")
+        } catch {
+            #expect(appState.account.presentableMessage(for: error, changing: ana)
+                == ProfileChangeError.signInEnded.errorDescription)
+        }
+        #expect(appState.account.session?.userID == "ben")
+
+        isAway.set()
+        await #expect(throws: JellyfinClientError.self) {
+            try await appState.account.changePassword(of: ana, from: "old", to: "new")
+        }
+        #expect(used.all.count == 2)
+    }
+
+    @Test
+    func aNewPictureIsSentSmallAndShowsRightAway() async throws {
+        let sent = Uses()
+        let server = StubServer { request in
+            if request.url?.path == "/UserImage" {
+                sent.add(request.value(forHTTPHeaderField: "Content-Type") ?? "")
+                return .init(status: 204)
+            }
+            return .init(json: StubServer.items([]))
+        }
+        try store.save(StubServer.session(user: "ana"))
+        let appState = try makeAppState(server: server)
+        let ana = try #require(appState.account.savedProfiles.first)
+        await #expect(throws: ProfileChangeError.unreadablePicture) {
+            try await appState.account.setPicture(Data("text".utf8), of: ana)
+        }
+        #expect(sent.all.isEmpty)
+        let photo = UIGraphicsImageRenderer(size: CGSize(width: 800, height: 600)).pngData { context in
+            context.fill(CGRect(x: 0, y: 0, width: 800, height: 600))
+        }
+        try await appState.account.setPicture(photo, of: ana)
+        #expect(sent.all == ["image/jpeg"])
+        let picture = try #require(appState.account.newPictures[ana.id].flatMap(UIImage.init(data:)))
+        #expect(picture.size.width == picture.size.height)
+    }
+
+    @Test
     func comingBackShowsWhatWasWatchedElsewhere() async throws {
         try store.save(StubServer.session(user: "ana"))
         let hasWatchedMore = Flag()
@@ -585,6 +713,14 @@ struct AppStateTests {
             locator: ServerLocator(urlSession: server.urlSession, nearby: { [] })
         ) { server.client(for: $0) }
     }
+}
+
+private final class Uses: @unchecked Sendable {
+    private let lock = NSLock()
+    private var values: [String] = []
+
+    var all: [String] { lock.withLock { values } }
+    func add(_ value: String) { lock.withLock { values.append(value) } }
 }
 
 private final class Flag: @unchecked Sendable {

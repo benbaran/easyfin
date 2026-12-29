@@ -51,6 +51,20 @@ public struct CredentialStore: Sendable {
         return profile.session
     }
 
+    /// Remembers where the server of these profiles answers now. They stay the same profiles, with everything saved for them.
+    public func setAddress(_ address: URL, forProfiles profileIDs: Set<String>) throws {
+        var vault = try loadVault()
+        vault.profiles = vault.profiles.map { profile in
+            guard profileIDs.contains(profile.id) else { return profile }
+            return SavedProfile(
+                serverName: profile.serverName,
+                session: profile.session.using(address),
+                lastUsed: profile.lastUsed
+            )
+        }
+        try save(vault)
+    }
+
     public func remove(_ profileID: String) throws -> JellyfinSession? {
         var vault = try loadVault()
         let wasActive = vault.activeID == profileID
