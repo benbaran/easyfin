@@ -245,6 +245,14 @@ final class LibraryUITests: UITestCase {
     }
 
     @MainActor
+    func testIPadItemDetailsAtLargestTextSize() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else {
+            throw XCTSkip("Wide screens have room for buttons of different widths.")
+        }
+        testItemDetailsAtLargestTextSize()
+    }
+
+    @MainActor
     func testItemDetailsAtLargestTextSize() {
         continueAfterFailure = false
         let app = launchApp(signedIn: true, extraArguments: [
