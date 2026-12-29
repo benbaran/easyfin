@@ -1,11 +1,15 @@
 import Foundation
 
-/// Corrects the timing of a server's text subtitles in MP4 streams.
+/// Corrects a server's playlists for MP4 streams: when subtitles show, and what's asked first when a video is resumed.
 ///
 /// The server times its subtitles for TS streams, which start 10 seconds into their own clock. MP4 streams start at
 /// zero, so the same subtitles would appear at the wrong moment. The server can leave that offset out, but it never
 /// offers to in its playlists, so the app reads the playlists itself and asks for it. Video still comes straight from
 /// the server.
+///
+/// MP4 streams also have an opening that every player needs before any part. The server can only make it by converting,
+/// and starts at the beginning of the video to do so, even when someone resumes in the middle. Once a part exists, so
+/// does the opening. So the app asks for the part where someone resumes, and only then for the opening.
 public enum SubtitlePlaylist {
     private static let schemePrefix = "cinewisp-"
 
@@ -24,22 +28,58 @@ public enum SubtitlePlaylist {
     /// - Parameters:
     ///   - url: Where the playlist came from. Its relative addresses are completed with it.
     ///   - delay: How many seconds later to show the subtitles, or earlier if it's negative.
-    public static func corrected(_ playlist: String, from url: URL, delay: Double = 0) -> String {
+    ///   - holdsOpening: Whether the player asks the app, not the server, for the opening of the video.
+    public static func corrected(
+        _ playlist: String,
+        from url: URL,
+        delay: Double = 0,
+        holdsOpening: Bool = false
+    ) -> String {
         let lines = playlist.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
         if delay != 0, let moved = moved(lines, from: url, by: delay) {
             return moved
         }
-        return lines
-            .map { line in
+        return lines.indices
+            .map { index in
+                let line = lines[index]
+                if holdsOpening, line.hasPrefix("#EXT-X-MAP:") {
+                    return routedThroughApp(String(line), from: url)
+                }
                 if line.hasPrefix("#EXT-X-MEDIA:"), line.contains("TYPE=SUBTITLES") {
                     return routedThroughApp(String(line), from: url)
                 }
                 guard !line.hasPrefix("#"), !line.allSatisfy(\.isWhitespace) else { return String(line) }
                 let address = line.trimmingCharacters(in: .whitespaces)
                     .replacingOccurrences(of: "AddVttTimeMap=true", with: "AddVttTimeMap=false", options: .caseInsensitive)
-                return URL(string: address, relativeTo: url)?.absoluteString ?? address
+                guard let complete = URL(string: address, relativeTo: url)?.absoluteURL else { return address }
+                let isList = index > 0 && lines[index - 1].hasPrefix("#EXT-X-STREAM-INF:")
+                return (holdsOpening && isList ? appURL(for: complete) : nil)?.absoluteString ?? complete.absoluteString
             }
             .joined(separator: "\n")
+    }
+
+    /// The opening of a video, and the part that contains a moment.
+    /// - Returns: `nil` if this isn't a list of parts with an opening.
+    public static func opening(
+        of playlist: String,
+        from url: URL,
+        resumingAt seconds: Double
+    ) -> (address: URL, part: URL)? {
+        let lines = playlist.split(whereSeparator: \.isNewline)
+        guard let map = lines.first(where: { $0.hasPrefix("#EXT-X-MAP:") }),
+              let address = Self.address(in: String(map), from: url) else { return nil }
+        var end = 0.0
+        var part: Substring?
+        for line in lines {
+            if line.hasPrefix("#EXTINF:") {
+                end += Double(line.dropFirst("#EXTINF:".count).prefix { $0 != "," }) ?? 0
+            } else if !line.hasPrefix("#") {
+                part = line
+                if seconds < end { break }
+            }
+        }
+        guard let part, let partAddress = URL(string: String(part), relativeTo: url)?.absoluteURL else { return nil }
+        return (address, partAddress)
     }
 
     /// The server can count time from any moment, so counting from a different one moves every line. That only works for
@@ -74,12 +114,20 @@ public enum SubtitlePlaylist {
 
     /// Subtitle lists are playlists too, and hold the addresses that need correcting.
     private static func routedThroughApp(_ line: String, from url: URL) -> String {
-        guard let start = line.range(of: "URI=\""),
-              let end = line.range(of: "\"", range: start.upperBound..<line.endIndex),
-              let list = URL(string: String(line[start.upperBound..<end.lowerBound]), relativeTo: url),
-              let address = appURL(for: list.absoluteURL) else {
+        guard let range = addressRange(in: line),
+              let address = Self.address(in: line, from: url).flatMap(appURL) else {
             return line
         }
-        return line.replacingCharacters(in: start.upperBound..<end.lowerBound, with: address.absoluteString)
+        return line.replacingCharacters(in: range, with: address.absoluteString)
+    }
+
+    private static func address(in line: String, from url: URL) -> URL? {
+        addressRange(in: line).flatMap { URL(string: String(line[$0]), relativeTo: url)?.absoluteURL }
+    }
+
+    private static func addressRange(in line: String) -> Range<String.Index>? {
+        guard let start = line.range(of: "URI=\""),
+              let end = line.range(of: "\"", range: start.upperBound..<line.endIndex) else { return nil }
+        return start.upperBound..<end.lowerBound
     }
 }
