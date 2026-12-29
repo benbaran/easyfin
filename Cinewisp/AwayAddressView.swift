@@ -28,7 +28,7 @@ struct AwayAddressView: View {
             }
         }
         .alignedRows()
-        .screenTitle("Watch Away From Home")
+        .screenTitle("Watch Away from Home")
         .onAppear { savedAddress = appState.account.server?.awayAddress }
     }
 }

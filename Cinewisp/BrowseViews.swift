@@ -235,11 +235,9 @@ struct MusicListView: View {
 
     private var songs: some View {
         PageList {
-#if os(iOS)
             if isAlbum, let song = pager.items.first {
                 albumHeading(song)
             }
-#endif
             ListActions(actions: listActions)
             Section {
                 ForEach(pager.items) { item in
@@ -277,7 +275,6 @@ struct MusicListView: View {
         return false
     }
 
-#if os(iOS)
     /// The cover once and large, instead of small beside every song.
     private func albumHeading(_ song: JellyfinItem) -> some View {
         Section {
@@ -298,9 +295,11 @@ struct MusicListView: View {
             .frame(maxWidth: .infinity)
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets())
+#if os(tvOS)
+            .padding(.bottom, Style.groupSpacing)
+#endif
         }
     }
-#endif
 
     /// Whoever made every song in the list, or nobody when they differ.
     private var albumArtist: String? {
@@ -344,18 +343,19 @@ struct MusicListView: View {
 
     private func songLabel(_ item: JellyfinItem) -> some View {
         HStack(spacing: Style.rowSpacing) {
-#if os(iOS)
             if isAlbum {
                 Text(item.indexNumber.map(String.init) ?? "")
                     .monospacedDigit()
                     .foregroundStyle(Style.detail)
+#if os(iOS)
                     .frame(minWidth: Style.numberWidth, minHeight: Style.buttonHeight, alignment: .leading)
+#else
+                    // Below the symbols of the buttons.
+                    .frame(width: Style.thumbnailSize)
+#endif
             } else {
                 songCover(item)
             }
-#else
-            songCover(item)
-#endif
             VStack(alignment: .leading) {
                 Text(item.name)
                     .foregroundStyle(Color.primary)
@@ -414,17 +414,17 @@ struct MyListsView: View {
             PageList {
                 Section {
                     NavigationLink(value: CinewispPage.favorites) {
-                        Label("Favorites", systemImage: "heart.fill")
+                        Label("Favorites", systemImage: "heart")
                     }
                     .accessibilityIdentifier("favorites-list")
 
                     NavigationLink(value: CinewispPage.collections) {
-                        Label("Collections", systemImage: "rectangle.stack.fill")
+                        Label("Collections", systemImage: "rectangle.stack")
                     }
                     .accessibilityIdentifier("collections-list")
 #if os(iOS)
                     NavigationLink(value: CinewispPage.downloads) {
-                        Label("Downloads", systemImage: "arrow.down.circle.fill")
+                        Label("Downloads", systemImage: "arrow.down.circle")
                     }
                     .accessibilityIdentifier("downloads-list")
 #endif

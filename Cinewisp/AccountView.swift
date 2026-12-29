@@ -84,7 +84,7 @@ struct AccountView: View {
                         NavigationLink {
                             AwayAddressView()
                         } label: {
-                            Label("Watch Away From Home", systemImage: "suitcase")
+                            Label("Watch Away from Home", systemImage: "suitcase")
                         }
                         .accessibilityIdentifier("away-address")
                     }

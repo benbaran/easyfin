@@ -255,9 +255,11 @@ final class ConnectionUITests: UITestCase {
         let username = app.textFields["usernameField"]
         XCTAssertTrue(username.appears(within: 5))
         typeText("Viewer", into: username, app: app)
+        // The keyboard's own button goes on to the password, and then signs in.
+        username.typeText("\n")
         let password = app.secureTextFields["passwordField"]
         typeText("wrong-password", into: password, app: app)
-        app.buttons["signInButton"].tap()
+        password.typeText("\n")
 
         XCTAssertTrue(app.staticTexts["We couldn't sign you in"].appears(within: 5))
         XCTAssertTrue(app.staticTexts.matching(

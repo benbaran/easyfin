@@ -48,7 +48,8 @@ struct PersonView: View {
                     }
                 }
             }
-            .padding(.vertical)
+            .padding(.top, Style.topSpacing)
+            .padding(.bottom)
         }
     }
 

@@ -14,7 +14,7 @@ enum Style {
     /// Above the first row of cards, which grow when they're highlighted.
     static let topSpacing: CGFloat = 40
     static let sectionSpacing: CGFloat = 60
-    static let headingSpacing: CGFloat = 28
+    static let headingSpacing: CGFloat = 36
     static let captionSpacing: CGFloat = 20
     /// Moves the name below a highlighted picture out of the way as that grows.
     static let highlightedCaptionShift: CGFloat = 16
@@ -42,6 +42,7 @@ enum Style {
     static let listWidth: CGFloat = 1_120
     static let queueSpacing: CGFloat = 16
     static let profilePictureSize: CGFloat = 240
+    static let albumCoverSize: CGFloat = 240
     static let titleLogoWidth: CGFloat = 640
     static let titleLogoHeight: CGFloat = 200
     static let heroTopSpace: CGFloat = 260
@@ -1206,7 +1207,7 @@ extension View {
             content().opaqueScreen()
         }
 #else
-        sheet(isPresented: isPresented, onDismiss: onDismiss, content: content)
+        sheet(isPresented: isPresented, onDismiss: onDismiss) { content().fadesAtTop() }
 #endif
     }
 
@@ -1226,9 +1227,26 @@ extension View {
             content($0).opaqueScreen()
         }
 #else
-        sheet(item: item, content: content)
+        sheet(item: item) { content($0).fadesAtTop() }
 #endif
     }
+
+#if os(iOS)
+    /// What scrolls up fades below the title. The other choice of the system is a hard line across posters and names.
+    /// Popups need their own, because they don't take over the choice of the screen behind.
+    @ViewBuilder
+    func fadesAtTop() -> some View {
+#if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            scrollEdgeEffectStyle(.soft, for: .top)
+        } else {
+            self
+        }
+#else
+        self
+#endif
+    }
+#endif
 
     /// Pictures and lists fade out below the time, the battery, and the Dynamic Island instead of running into them.
     /// Belongs on the outermost view, where the safe area is only what the device itself takes.
@@ -1237,8 +1255,7 @@ extension View {
 #if os(iOS)
 #if compiler(>=6.2)
         if #available(iOS 26.0, *) {
-            // The other choice of the system is a hard line across posters and names.
-            scrollEdgeEffectStyle(.soft, for: .top)
+            fadesAtTop()
         } else {
             modifier(StatusBarShade())
         }

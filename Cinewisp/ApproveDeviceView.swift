@@ -76,17 +76,17 @@ struct ApproveDeviceForm: View {
                 if let errorMessage {
                     MessageLabel(message: errorMessage)
                 }
-            }
-            Section {
-                FormButton("Sign In as \(username)", isWorking: isApproving, action: approve)
-                    .disabled(code.count < DeviceApproval.codeLength || isApproving)
-                    .accessibilityIdentifier("approveDeviceButton")
             } footer: {
                 Text(wasScanned
                     ? "The device showing this code will open your library. Only continue if it's yours."
                     : "On the other device, open \(ClientIdentity.applicationName) and choose Show a Code. "
                         + "Only enter codes from your own devices.")
                     .foregroundStyle(Style.detail)
+            }
+            Section {
+                FormButton("Sign In as \(username)", isWorking: isApproving, action: approve)
+                    .disabled(code.count < DeviceApproval.codeLength || isApproving)
+                    .accessibilityIdentifier("approveDeviceButton")
             }
         }
         .alignedRows()

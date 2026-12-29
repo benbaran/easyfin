@@ -47,8 +47,17 @@ struct ProfileView: View {
                     Button {
                         showsDetails.toggle()
                     } label: {
-                        Label("Details", systemImage: "info.circle")
+                        HStack {
+                            Label("Details", systemImage: "info.circle")
+                            Spacer()
+                            Image(systemName: showsDetails ? "chevron.up" : "chevron.down")
+                                .font(.subheadline.bold())
+                                .foregroundStyle(Style.detail)
+                                .accessibilityHidden(true)
+                        }
+                        .contentShape(Rectangle())
                     }
+                    .accessibilityValue(showsDetails ? "Open" : "Closed")
                     .accessibilityIdentifier("profile-details")
                     if showsDetails {
                         details(profile)
@@ -104,7 +113,7 @@ struct ProfileView: View {
             LabeledContent {
                 address(away)
             } label: {
-                Label("Away From Home", systemImage: "suitcase")
+                Label("Away from Home", systemImage: "suitcase")
             }
         }
         NavigationLink {

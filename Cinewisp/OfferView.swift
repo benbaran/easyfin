@@ -29,7 +29,12 @@ struct OfferView: View {
         VStack(spacing: Style.groupSpacing) {
             AppMark()
             Text(title)
+#if os(tvOS)
+                // Fits on one line.
+                .font(.title3.bold())
+#else
                 .font(.title2.bold())
+#endif
                 .accessibilityAddTraits(.isHeader)
             Text(explanation)
                 .foregroundStyle(Style.detail)
