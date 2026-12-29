@@ -65,6 +65,15 @@ public struct PlaybackPlan: Equatable, Sendable {
         self.isConverted = isConverted
         self.duration = duration
     }
+
+    /// Whether the server could start at the beginning first, only to make the opening of an MP4 stream.
+    /// See `SubtitlePlaylist`.
+    public var resumesMP4Stream: Bool {
+        guard startTimeTicks > 0, url.path.lowercased().hasSuffix(".m3u8") else { return false }
+        return URLComponents(url: url, resolvingAgainstBaseURL: true)?.queryItems?.contains {
+            $0.name.lowercased() == "segmentcontainer" && $0.value?.lowercased() == "mp4"
+        } == true
+    }
 }
 
 public struct PlaybackTrack: Equatable, Hashable, Identifiable, Sendable {

@@ -144,6 +144,55 @@ struct PlaybackTroubleTests {
         theater.close()
     }
 
+    /// Asked for the opening first, a real library converts the beginning of the video, only to throw it away.
+    @Test
+    func aResumedConversionStartsOnceAtItsPlace() async throws {
+        let start = OSAllocatedUnfairLock<ContinuousClock.Instant?>(initialState: nil)
+        let theater = try await Theater(Situation("resumed", .converted) { path in
+            guard path.hasPrefix("/part") else { return .none }
+            let isFirst = start.withLock { start in
+                defer { start = start ?? .now }
+                return start == nil
+            }
+            return isFirst ? .delay(0.5) : .none
+        }, resumesAt: 4)
+        #expect(await theater.playsToTheEnd())
+        #expect(theater.conversions == 0)
+        let asked = theater.media.requestedPaths.filter { $0 != VideoServer.playlistPath }
+        #expect(asked.first == "/part4.m4s")
+        let opening = try #require(asked.firstIndex(of: "/opening.mp4"))
+        #expect(asked[..<opening].allSatisfy { $0 == "/part4.m4s" })
+        #expect(!asked.contains("/part0.m4s"))
+        theater.close()
+    }
+
+    @Test
+    func closingAResumedConversionAsksForNothingMore() async throws {
+        let theater = try await Theater(
+            Situation("resumed and closed", .converted) { $0.hasPrefix("/part") ? .delay(0.5) : .none }, resumesAt: 4
+        )
+        #expect(await eventually { theater.media.requestedPaths.contains("/part4.m4s") })
+        theater.controller.stop()
+        try await Task.sleep(for: .seconds(1))
+        #expect(!theater.media.requestedPaths.contains("/opening.mp4"))
+        theater.close()
+    }
+
+    /// The screen can hold on to the player for a moment. A library would start converting again for nobody.
+    @Test
+    func aClosedVideoStopsLoadingAtOnce() async throws {
+        let theater = try await Theater(Situation("closed", .converted) { $0.hasPrefix("/part") ? .delay(0.3) : .none }, speed: 1)
+        #expect(await theater.eventuallyWithinAMinute { theater.controller.hasPlayed })
+        let player = theater.controller.player
+        theater.controller.stop()
+        try await Task.sleep(for: .milliseconds(100))
+        let requests = theater.media.requestedPaths.count
+        try await Task.sleep(for: .seconds(1))
+        #expect(theater.media.requestedPaths.count == requests)
+        #expect(player?.currentItem == nil)
+        theater.close()
+    }
+
     @Test
     func picturesForDraggingAreReadyOnceTheVideoIs() async throws {
         // Pictures load one after another while the video plays, so it has to last long enough.
@@ -190,6 +239,21 @@ struct PlaybackTroubleTests {
         theater.media.change { _ in .none }
         await theater.controller.prepare()
         #expect(theater.controller.errorMessage == nil)
+        #expect(await theater.playsToTheEnd())
+        theater.close()
+    }
+
+    @Test
+    func aResumedConversionThatFailsIsExplained() async throws {
+        let theater = try await Theater(
+            Situation("resumed failure", .converted) { $0.hasPrefix("/part") ? .status(500) : .none }, canConvert: false, resumesAt: 4
+        )
+        #expect(await theater.eventuallyWithinAMinute { theater.controller.errorMessage != nil }, theater.situationNow)
+        #expect(theater.controller.problem == .conversionFailed)
+        #expect(!theater.sawUnexplainedPause)
+        theater.media.change { _ in .none }
+        await theater.controller.prepare()
+        #expect(theater.controller.playbackPlan?.startTimeTicks == 40_000_000)
         #expect(await theater.playsToTheEnd())
         theater.close()
     }
@@ -393,6 +457,7 @@ private final class Theater {
         answersOtherQuestions: Bool = true,
         isOffline: Bool = false,
         speed: Float = 2,
+        resumesAt: Int = 0,
         hasPreviews: Bool = false,
         isWarmUp: Bool = false,
         hasNextInPlaylist: Bool = false
@@ -433,7 +498,7 @@ private final class Theater {
             {"PlaySessionId":"play","MediaSources":[{
               "Id":"source","Container":"mkv","SupportsTranscoding":true,"MediaStreams":[],
               "RunTimeTicks":\(video.seconds)0000000,
-              "TranscodingUrl":"\(address)?TranscodeReasons=\(isConverted ? "VideoCodecNotSupported" : "ContainerNotSupported")"
+              "TranscodingUrl":"\(address)?SegmentContainer=mp4&TranscodeReasons=\(isConverted ? "VideoCodecNotSupported" : "ContainerNotSupported")"
             }]}
             """)
         }
@@ -441,7 +506,7 @@ private final class Theater {
         preferences = PlaybackPreferencesStore(
             defaults: UserDefaults(suiteName: "CinewispTests.\(UUID().uuidString)") ?? .standard
         )
-        let movie = Self.movie("movie", seconds: video.seconds)
+        let movie = Self.movie("movie", seconds: video.seconds, stoppedAt: resumesAt)
         // Nothing here depends on how fast the video goes, and everything waits for it.
         preferences.update { $0.playbackSpeed = speed }
         controller = PlaybackController(
@@ -464,10 +529,11 @@ private final class Theater {
         await controller.prepare()
     }
 
-    static func movie(_ id: String, seconds: Int) -> JellyfinItem {
+    static func movie(_ id: String, seconds: Int, stoppedAt: Int = 0) -> JellyfinItem {
         JellyfinItem(
             id: id, name: "Movie", type: "Movie", overview: nil, productionYear: nil, seriesID: nil,
-            runTimeTicks: Int64(seconds) * 10_000_000, imageTags: nil, backdropImageTags: nil, userData: nil
+            runTimeTicks: Int64(seconds) * 10_000_000, imageTags: nil, backdropImageTags: nil,
+            userData: UserData(playbackPositionTicks: Int64(stoppedAt) * 10_000_000, played: false)
         )
     }
 

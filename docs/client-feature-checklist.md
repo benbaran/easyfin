@@ -347,6 +347,8 @@ before changing behavior. Work already planned in other phases is not repeated h
 - [x] Explain the problem when a resumed video can't be reached after the server prepared it, and when a playing video stops arriving. Both could wait forever; both now offer Try Again, which also looks for the server again.
 - [x] Show subtitles from the first line on Apple TV. Its player often turned them off just after a video was ready; checked with real video in eight fresh starts.
 - [x] Start videos sooner: the picture no longer waits for the start report or the subtitle list, and HEVC videos with subtitles start without conversion (0.4 instead of 1.6 seconds with a small test video on a one-core server).
+- [x] Resume a converted video with one conversion. The server often converted the beginning first, only to throw it away and start again at the right place; the picture now shows after about 0.5 to 1 second instead of 2.4 with a small test video. Over AirPlay, the other screen asks the server itself, so the server can still start twice there.
+- [x] Let go of a video as soon as it's closed. It kept loading for a moment, which made the server convert again for nobody.
 - [x] Land within a second when skipping or resuming. The player could land at the nearest keyframe, 8 seconds away in the test video.
 - [x] Keep Dolby Digital surround sound when a video is only repackaged.
 - [ ] On physical devices, check that a video with subtitles keeps playing in time when it moves to AirPlay and back, and that surround sound reaches a receiver.

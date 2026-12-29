@@ -133,7 +133,11 @@ struct AppStateTests {
     func aRejectedSignInIsForgottenAndTheOtherPeopleCanGoOn() async throws {
         try store.save(StubServer.session(user: "ana"))
         try store.save(StubServer.session(user: "ben"))
-        let appState = try makeAppState(server: StubServer { _ in .init(status: 401) })
+        let library = homeServer()
+        let appState = try makeAppState(server: StubServer { request in
+            let isRejected = request.value(forHTTPHeaderField: "Authorization")?.contains("token-ben") == true
+            return isRejected ? .init(status: 401) : library.reply(request)
+        })
         await appState.home.load()
         #expect(await eventually { appState.account.savedProfiles.map(\.session.userID) == ["ana"] })
         #expect(appState.account.isChoosingProfile)
@@ -471,7 +475,12 @@ struct AppStateTests {
     @Test
     func refreshingProgressNeverCutsAFullLoadShort() async throws {
         try store.save(StubServer.session(user: "ana"))
-        let appState = try makeAppState(server: homeServer())
+        let library = homeServer()
+        // Slow enough to be seen loading.
+        let appState = try makeAppState(server: StubServer { request in
+            Thread.sleep(forTimeInterval: 0.2)
+            return library.reply(request)
+        })
         let load = Task { await appState.home.load() }
         #expect(await eventually { appState.home.isLoading })
         await appState.home.loadProgress()

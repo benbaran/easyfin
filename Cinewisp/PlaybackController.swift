@@ -99,7 +99,7 @@ final class PlaybackController {
     private var playerStatusObserver: NSKeyValueObservation?
     private var screenObserver: NSKeyValueObservation?
     private var subtitlePlaylistLoader: SubtitlePlaylistLoader?
-    /// Whether subtitles must work without `SubtitlePlaylist`, because of AirPlay or an earlier problem.
+    /// Whether the video must play without `SubtitlePlaylist`, because of AirPlay or an earlier problem.
     private var usesServerSubtitlePlaylists = false
     private var preparationGeneration = PlaybackPreparationGeneration()
     private let remoteControls = PlaybackRemoteControls()
@@ -448,16 +448,20 @@ final class PlaybackController {
 
     /// The player starts loading right away. Nothing here waits, because every wait delays the picture.
     private func makePlayer(for plan: PlaybackPlan) -> AVPlayer {
-        let appPlaylist = plan.needsSubtitleCorrection ? SubtitlePlaylist.appURL(for: plan.url) : nil
-        let asset = AVURLAsset(
-            url: appPlaylist ?? plan.url,
-            options: [
-                "AVURLAssetHTTPHeaderFieldsKey": client.mediaRequestHeaders
-            ]
-        )
+        let holdsOpening = plan.resumesMP4Stream && !isMusic && !usesServerSubtitlePlaylists
+        let appPlaylist = plan.needsSubtitleCorrection || holdsOpening ? SubtitlePlaylist.appURL(for: plan.url) : nil
+        var options: [String: Any] = ["AVURLAssetHTTPHeaderFieldsKey": client.mediaRequestHeaders]
+        if appPlaylist != nil {
+            options[AVURLAssetHTTPUserAgentKey] = SubtitlePlaylistLoader.userAgent
+        }
+        let asset = AVURLAsset(url: appPlaylist ?? plan.url, options: options)
         if appPlaylist != nil {
             // The asset doesn't keep its delegate.
-            subtitlePlaylistLoader = SubtitlePlaylistLoader(headers: client.mediaRequestHeaders, delay: subtitleDelay)
+            subtitlePlaylistLoader = SubtitlePlaylistLoader(
+                headers: client.mediaRequestHeaders,
+                delay: subtitleDelay,
+                resumeSeconds: holdsOpening ? Double(plan.startTimeTicks) / 10_000_000 : 0
+            )
             asset.resourceLoader.setDelegate(subtitlePlaylistLoader, queue: SubtitlePlaylistLoader.queue)
         }
         let playerItem = AVPlayerItem(asset: asset)
@@ -606,7 +610,7 @@ final class PlaybackController {
         if !isMusic, problem != nil || reconnections == limit {
             // The file itself may be the problem, or how the app corrects its subtitles.
             convertsVideo = true
-            usesServerSubtitlePlaylists = usesServerSubtitlePlaylists || playbackPlan?.needsSubtitleCorrection == true
+            usesServerSubtitlePlaylists = usesServerSubtitlePlaylists || subtitlePlaylistLoader != nil
         }
         searchesForServer = problem == nil
         reconnect(after: reconnections == 1 ? .zero : second * 2)
@@ -652,7 +656,7 @@ final class PlaybackController {
         retryPositionTicks = Int64(currentPlaybackSeconds * 10_000_000)
         retryMediaSourceID = playbackPlan?.mediaSourceID ?? retryMediaSourceID
         // Trying the same thing again may fail again.
-        usesServerSubtitlePlaylists = usesServerSubtitlePlaylists || playbackPlan?.needsSubtitleCorrection == true
+        usesServerSubtitlePlaylists = usesServerSubtitlePlaylists || subtitlePlaylistLoader != nil
         problem = isLocal ? .brokenDownload : error as? PlaybackProblem
         errorMessage = (problem ?? error).map(Self.message) ?? "Playback was interrupted. Try again."
     }
@@ -1297,7 +1301,7 @@ final class PlaybackController {
     /// AirPlay sends the other screen straight to the server, so it can't use playlists that this app corrected.
     private func movedToAnotherScreen(_ isOnAnotherScreen: Bool) async {
         usesServerSubtitlePlaylists = isOnAnotherScreen
-        if isOnAnotherScreen, playbackPlan?.needsSubtitleCorrection == true {
+        if isOnAnotherScreen, subtitlePlaylistLoader != nil {
             await switchTracks(audioIndex: selectedAudioIndex, subtitleIndex: selectedSubtitleIndex)
         }
     }
@@ -1463,6 +1467,8 @@ final class PlaybackController {
         pausedAt = nil
         secondsWithoutPicture = 0
         shownSubtitles = nil
+        subtitlePlaylistLoader?.stop()
+        subtitlePlaylistLoader = nil
         isBuffering = false
         let positionTicks = Int64((player.map(viewerPosition) ?? 0) * 10_000_000)
         pendingSeeks = 0
@@ -1483,11 +1489,13 @@ final class PlaybackController {
         subtitleCues = nil
         // Throwing away a video that still waits for an answer freezes the app until the answer comes.
         (player?.currentItem?.asset as? AVURLAsset)?.cancelLoading()
+        let hasFailed = player?.currentItem?.status == .failed
+        // The screen can keep the player for a moment, and the server would convert again for whatever it still asks.
+        player?.replaceCurrentItem(with: nil)
         guard let playbackPlan else {
             player = nil
             return
         }
-        let hasFailed = player?.currentItem?.status == .failed
         if AppState.samples == nil {
             let progress = isLocal && !hasFailed ? localVideos?.stopped(itemID: playbackPlan.itemID, at: Double(positionTicks) / 10_000_000) : nil
             stopReport = Task { [client, startReport, weak localVideos] in
