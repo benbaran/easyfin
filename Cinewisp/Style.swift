@@ -852,6 +852,8 @@ struct DetailedLabel: View {
                 // The names of subtitles can be very long.
                 .lineLimit(2)
         }
+        // A button would otherwise center them.
+        .multilineTextAlignment(.leading)
         .fixedSize(horizontal: false, vertical: true)
     }
 }
