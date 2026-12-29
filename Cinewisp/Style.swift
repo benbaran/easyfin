@@ -822,6 +822,40 @@ struct ListActions: View {
 #endif
 }
 
+/// A row with a symbol, a name, and more about it below.
+struct DetailedLabel: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    let title: String
+    let detail: String
+    let systemImage: String
+
+    var body: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            // A list would wrap very large words around the symbol and cut off the second line.
+            HStack(alignment: .firstTextBaseline, spacing: Style.spacing) {
+                Image(systemName: systemImage)
+                    .accessibilityHidden(true)
+                words
+            }
+        } else {
+            Label { words } icon: { Image(systemName: systemImage) }
+        }
+    }
+
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title)
+                .foregroundStyle(.primary)
+            Text(detail)
+                .font(.subheadline)
+                .foregroundStyle(Style.detail)
+                // The names of subtitles can be very long.
+                .lineLimit(2)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 /// A short note about something that went wrong, without taking over the screen.
 struct MessageLabel: View {
     let message: String

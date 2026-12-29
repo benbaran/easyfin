@@ -95,6 +95,7 @@ This document is the short, prioritized product roadmap for Cinewisp. For detail
 - [x] One minimal, compact style shared by every iPhone, iPad, and Apple TV screen (`Cinewisp/Style.swift`), with readable secondary text and plain setup wording
 - [x] Review every screen against Apple's design and accessibility guidance: full-size tap areas, readable accent contrast, names on player buttons, whole titles on cards, and layouts that hold together at the largest text size
 - [x] Check page consistency automatically: lint rules reject spacing, fonts, colors, and button styles outside the shared style, and UI tests audit tap areas and spoken names on the main screens
+- [x] Second walk through every screen: soft fades in popups, hints below their fields, one symbol style in lists, album covers and song numbers on Apple TV, and signing in from the keyboard
 - [ ] Review remaining compact-layout inconsistencies: long genre/studio and music-queue rows, and sheet behavior with unsaved edits
 - [x] Scroll Home to the Recently Added movie in its UI journey instead of assuming it's already visible
 
