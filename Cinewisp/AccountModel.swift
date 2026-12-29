@@ -8,7 +8,7 @@ final class AccountModel {
     static let sessionExpiredMessage = "For your security, you've been signed out. Sign in again to keep watching."
 
     static let elsewhereMessage = "Your library isn't on this Wi-Fi. It works again on your home Wi-Fi. "
-        + "To watch from other places too, set up Watch Away From Home in Profile."
+        + "To watch from other places too, set up Watch Away from Home in Profile."
 
     private(set) var session: JellyfinSession?
     private(set) var savedProfiles: [SavedProfile] = []

@@ -84,7 +84,7 @@ struct AccountView: View {
                         NavigationLink {
                             AwayAddressView()
                         } label: {
-                            Label("Watch Away From Home", systemImage: "suitcase")
+                            Label("Watch Away from Home", systemImage: "suitcase")
                         }
                         .accessibilityIdentifier("away-address")
                     }
@@ -286,19 +286,11 @@ private struct ProfileRow: View {
             : AnyLayout(HStackLayout(spacing: Style.spacing))
         layout {
             // A label like in every other row, so the names line up.
-            Label {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(profile.session.username)
-                        .foregroundStyle(.primary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(profile.serverName)
-                        .font(.subheadline)
-                        .foregroundStyle(Style.detail)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            } icon: {
-                Image(systemName: isCurrent ? "person.crop.circle.fill" : "person.crop.circle")
-            }
+            DetailedLabel(
+                title: profile.session.username,
+                detail: profile.serverName,
+                systemImage: isCurrent ? "person.crop.circle.fill" : "person.crop.circle"
+            )
             .frame(maxWidth: .infinity, alignment: .leading)
 
             if isCurrent {

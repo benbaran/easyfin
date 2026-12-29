@@ -257,7 +257,8 @@ struct ItemDetailView: View {
         layout {
             otherActions
         }
-        .frame(maxWidth: Style.actionWidth)
+        // With very large text, each one is a full-size button that sets its own width.
+        .frame(maxWidth: dynamicTypeSize.isAccessibilitySize ? nil : Style.actionWidth)
 #endif
     }
 

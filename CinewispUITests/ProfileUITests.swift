@@ -122,7 +122,7 @@ final class ProfileUITests: UITestCase {
         let guest = app.buttons["joined-Alex"]
         XCTAssertTrue(guest.appears(within: 5))
         guest.tap()
-        let remove = app.buttons["Remove From Library"]
+        let remove = app.buttons["Remove from Library"]
         XCTAssertTrue(remove.appears(within: 5))
         attachScreenshot(named: "joined")
         remove.tap()

@@ -96,17 +96,11 @@ struct FindSubtitlesView: View {
 
     private func row(for match: SubtitleMatch) -> some View {
         HStack(spacing: Style.spacing) {
-            Label {
-                VStack(alignment: .leading, spacing: Style.tightSpacing) {
-                    Text(title(for: match))
-                    Text(match.name)
-                        .font(.caption)
-                        .foregroundStyle(Style.detail)
-                        .lineLimit(1)
-                }
-            } icon: {
-                Image(systemName: match.isExactMatch ? "checkmark.seal" : "captions.bubble")
-            }
+            DetailedLabel(
+                title: title(for: match),
+                detail: match.name,
+                systemImage: match.isExactMatch ? "checkmark.seal" : "captions.bubble"
+            )
             Spacer(minLength: 0)
             if addingID == match.id {
                 ProgressView()

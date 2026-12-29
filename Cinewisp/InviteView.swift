@@ -26,7 +26,7 @@ struct InviteView: View {
                     NavigationLink {
                         AwayAddressView()
                     } label: {
-                        Label("Watch Away From Home", systemImage: "suitcase")
+                        Label("Watch Away from Home", systemImage: "suitcase")
                     }
                     .accessibilityIdentifier("invite-away-address")
                 } footer: {
@@ -53,7 +53,7 @@ struct InviteView: View {
                 Section(titled: "Joined") {
                     ForEach(invitations.joined) { member in
                         choices(for: member) {
-                            Button("Remove From Library", systemImage: "person.badge.minus", role: .destructive) {
+                            Button("Remove from Library", systemImage: "person.badge.minus", role: .destructive) {
                                 selected = member
                             }
                         }

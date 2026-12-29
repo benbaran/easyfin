@@ -421,17 +421,19 @@ struct SignInView: View {
                 .textInputAutocapitalization(.never)
 #endif
                 .textContentType(.username)
+                .submitLabel(.next)
+                .onSubmit { focusedField = .password }
                 .inputField()
 
             SecureField("Password", text: $password)
                 .accessibilityIdentifier("passwordField")
                 .focused($focusedField, equals: .password)
                 .textContentType(.password)
+                .submitLabel(.go)
+                .onSubmit(startSigningIn)
                 .inputField()
 
-            Button {
-                authenticationTask = Task { await signIn() }
-            } label: {
+            Button(action: startSigningIn) {
                 if isWorking {
                     ProgressView()
                         .actionLabel()
@@ -475,12 +477,14 @@ struct SignInView: View {
             TextField("Username", text: $username)
                 .accessibilityIdentifier("usernameField")
                 .focused($focusedField, equals: .username)
+                .submitLabel(.next)
+                .onSubmit { focusedField = .password }
             SecureField("Password", text: $password)
                 .accessibilityIdentifier("passwordField")
                 .focused($focusedField, equals: .password)
-            Button {
-                authenticationTask = Task { await signIn() }
-            } label: {
+                .submitLabel(.go)
+                .onSubmit(startSigningIn)
+            Button(action: startSigningIn) {
                 Text("Sign In")
                     .actionLabel()
             }
@@ -605,6 +609,11 @@ struct SignInView: View {
         } catch {
             localError = UserFacingError.message(for: error)
         }
+    }
+
+    private func startSigningIn() {
+        guard !isWorking else { return }
+        authenticationTask = Task { await signIn() }
     }
 
     private func signIn() async {

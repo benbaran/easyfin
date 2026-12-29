@@ -14,7 +14,7 @@ enum Style {
     /// Above the first row of cards, which grow when they're highlighted.
     static let topSpacing: CGFloat = 40
     static let sectionSpacing: CGFloat = 60
-    static let headingSpacing: CGFloat = 28
+    static let headingSpacing: CGFloat = 36
     static let captionSpacing: CGFloat = 20
     /// Moves the name below a highlighted picture out of the way as that grows.
     static let highlightedCaptionShift: CGFloat = 16
@@ -42,6 +42,7 @@ enum Style {
     static let listWidth: CGFloat = 1_120
     static let queueSpacing: CGFloat = 16
     static let profilePictureSize: CGFloat = 240
+    static let albumCoverSize: CGFloat = 240
     static let titleLogoWidth: CGFloat = 640
     static let titleLogoHeight: CGFloat = 200
     static let heroTopSpace: CGFloat = 260
@@ -821,6 +822,42 @@ struct ListActions: View {
 #endif
 }
 
+/// A row with a symbol, a name, and more about it below.
+struct DetailedLabel: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    let title: String
+    let detail: String
+    let systemImage: String
+
+    var body: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            // A list would wrap very large words around the symbol and cut off the second line.
+            HStack(alignment: .firstTextBaseline, spacing: Style.spacing) {
+                Image(systemName: systemImage)
+                    .accessibilityHidden(true)
+                words
+            }
+        } else {
+            Label { words } icon: { Image(systemName: systemImage) }
+        }
+    }
+
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title)
+                .foregroundStyle(.primary)
+            Text(detail)
+                .font(.subheadline)
+                .foregroundStyle(Style.detail)
+                // The names of subtitles can be very long.
+                .lineLimit(2)
+        }
+        // A button would otherwise center them.
+        .multilineTextAlignment(.leading)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 /// A short note about something that went wrong, without taking over the screen.
 struct MessageLabel: View {
     let message: String
@@ -853,7 +890,7 @@ private struct ProfileButton: ViewModifier {
                     .accessibilityIdentifier("profileButton")
                 }
             }
-            .sheet(isPresented: $isShowingProfile) {
+            .popup(isPresented: $isShowingProfile) {
                 AccountView()
             }
     }
@@ -1095,25 +1132,25 @@ private struct TVScreenTitle<Button: View>: ViewModifier {
         trackingScroll(content)
             .onPreferenceChange(CenteredRowsKey.self) { hasCenteredRows = $0 }
             .overlay {
-                if !hasCenteredRows {
-                    // Up here, the system makes a name on the left look like a button.
-                    GeometryReader { page in
+                // The system makes a name on the left of its own bar look like a button, and menus there don't open.
+                GeometryReader { page in
+                    ZStack {
                         name
-                            .frame(height: Style.titleRowHeight)
-                            .offset(y: -Style.titleRowHeight)
-                            .frame(width: page.size.width, alignment: .leading)
+                            .frame(maxWidth: .infinity, alignment: hasCenteredRows ? .center : .leading)
+                        if showsButton, !isScrolled {
+                            button
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                        }
                     }
+                    .frame(width: page.size.width, height: Style.titleRowHeight)
+                    // Reaches the button from any cover below it.
+                    .focusSection()
+                    .offset(y: -Style.titleRowHeight)
                 }
             }
             .toolbar {
-                ToolbarItem(placement: .principal) {
-                    // Keeps the room for the name when it's drawn on the left.
-                    if hasCenteredRows { name } else { name.hidden() }
-                }
-                // The system ignores how see-through a button up here is, so it goes away instead.
-                if showsButton, !isScrolled {
-                    ToolbarItem(placement: .primaryAction) { button }
-                }
+                // Keeps the room for the name.
+                ToolbarItem(placement: .principal) { name.hidden() }
             }
             .animation(.default, value: isScrolled)
     }
@@ -1206,7 +1243,7 @@ extension View {
             content().opaqueScreen()
         }
 #else
-        sheet(isPresented: isPresented, onDismiss: onDismiss, content: content)
+        sheet(isPresented: isPresented, onDismiss: onDismiss) { content().fadesAtTop() }
 #endif
     }
 
@@ -1226,9 +1263,26 @@ extension View {
             content($0).opaqueScreen()
         }
 #else
-        sheet(item: item, content: content)
+        sheet(item: item) { content($0).fadesAtTop() }
 #endif
     }
+
+#if os(iOS)
+    /// What scrolls up fades below the title. The other choice of the system is a hard line across posters and names.
+    /// Popups need their own, because they don't take over the choice of the screen behind.
+    @ViewBuilder
+    func fadesAtTop() -> some View {
+#if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            scrollEdgeEffectStyle(.soft, for: .top)
+        } else {
+            self
+        }
+#else
+        self
+#endif
+    }
+#endif
 
     /// Pictures and lists fade out below the time, the battery, and the Dynamic Island instead of running into them.
     /// Belongs on the outermost view, where the safe area is only what the device itself takes.
@@ -1237,8 +1291,7 @@ extension View {
 #if os(iOS)
 #if compiler(>=6.2)
         if #available(iOS 26.0, *) {
-            // The other choice of the system is a hard line across posters and names.
-            scrollEdgeEffectStyle(.soft, for: .top)
+            fadesAtTop()
         } else {
             modifier(StatusBarShade())
         }

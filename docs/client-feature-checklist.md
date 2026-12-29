@@ -167,6 +167,9 @@ This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, a
 - [x] Use one minimal, compact style on every iPhone, iPad, and Apple TV screen: shared spacing, corners, colors, cards, rows, panels, and buttons in `Cinewisp/Style.swift`, with readable secondary text in light and dark. New screens use these values instead of choosing their own.
 - [x] Review every screen against Apple's design and accessibility guidance: 44-point tap areas for small text buttons and the mini player, stronger accent contrast, visible names on player buttons, two-line card titles, and stacked layouts at the largest text sizes.
 - [x] Keep pages consistent automatically: SwiftLint rules reject spacing, padding, fonts, colors, titles, and button styles outside `Cinewisp/Style.swift`, and UI tests audit tap areas and spoken names on the main screens.
+- [x] Walk through every screen on iPhone, iPad, and Apple TV again: popups fade below their title like pages do, hints sit below the field they explain, lists use outlined symbols, Details shows whether it's open, and Apple TV albums show their cover, artist, year, and song numbers like on iPhone.
+- [x] Open Sort & Filter and a playlist's Options on Apple TV. Menus in the system's own top bar didn't open there, so these buttons belong to the page, and tests open them with the remote.
+- [x] Sign in from the keyboard: its button goes from the name to the password, and then signs in.
 - [x] Use plain words during setup ("library" and "address") and one clear "Connect to…" action.
 - [x] Use the same app name in every platform's build, checked before each release.
 - [ ] Review long genre/studio and music-queue rows, and unsaved-edit dismissal on compact screens.
