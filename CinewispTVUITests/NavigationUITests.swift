@@ -338,7 +338,7 @@ final class NavigationUITests: XCTestCase {
         moveDownUntilFocused(library)
         XCUIRemote.shared.press(.select)
 
-        let filters = app.buttons["Sort & Filter"].firstMatch
+        let filters = app.buttons["filterMenuButton"]
         XCTAssertTrue(filters.appears(within: 10))
         // The first presses can arrive before the covers do.
         for _ in 0..<8 where filters.exists {
@@ -545,8 +545,76 @@ final class NavigationUITests: XCTestCase {
         XCTAssertTrue(play.appears(within: 5))
         let menu = app.buttons["More options for The Great Adventure"]
         XCTAssertTrue(menu.exists)
+
+        openMenu(app.buttons["playlist-actions"])
+        let rename = app.descendants(matching: .any)["Rename"].firstMatch
+        XCTAssertTrue(rename.appears(within: 5))
+        attachPicture()
+        XCUIRemote.shared.press(.menu)
+        XCTAssertTrue(rename.waitForNonExistence(timeout: 5))
         XCUIRemote.shared.press(.menu)
         XCTAssertTrue(playlist.appears(within: 5))
+    }
+
+    @MainActor
+    func testSortAndFilterWithRemote() {
+        continueAfterFailure = false
+        // The choice is remembered, so this ignores one from an earlier run.
+        let app = launchSignedInApp(extraArguments: ["-easyfin.libraryFilters.demo-library", "none"])
+        XCTAssertTrue(app.buttons["continue-watching-demo-movie"].appears(within: 10))
+        focusHomeTab(in: app)
+        XCUIRemote.shared.press(.right)
+        let library = app.buttons["browse-library-demo-library"]
+        XCTAssertTrue(library.appears(within: 10))
+        moveDownUntilFocused(library)
+        XCUIRemote.shared.press(.select)
+
+        let filters = app.buttons["filterMenuButton"]
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'The Great Adventure'")).firstMatch.appears(within: 10))
+        XCTAssertEqual(filters.label, "Sort & Filter")
+        openMenu(filters)
+        XCTAssertTrue(app.descendants(matching: .any)["Favorites Only"].firstMatch.appears(within: 5))
+        attachPicture()
+        // Sort is the first choice, and has choices of its own.
+        XCUIRemote.shared.press(.select)
+        let newest = app.descendants(matching: .any)["Recently Added"].firstMatch
+        XCTAssertTrue(newest.appears(within: 5))
+        attachPicture()
+        XCUIRemote.shared.press(.down)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.buttons["Filters On"].appears(within: 5))
+        attachPicture()
+
+        // Back to the usual order, also for the next test.
+        openMenu(filters)
+        XCTAssertTrue(app.descendants(matching: .any)["Favorites Only"].firstMatch.appears(within: 5))
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(newest.appears(within: 5))
+        for _ in 0..<3 {
+            XCUIRemote.shared.press(.up)
+        }
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.buttons["Sort & Filter"].appears(within: 5))
+    }
+
+    /// Goes up to the button beside a page's name and presses it. The highlight belongs to a part of the button.
+    @MainActor
+    private func openMenu(_ button: XCUIElement) {
+        XCTAssertTrue(button.appears(within: 10))
+        let highlight = button.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch
+        for _ in 0..<4 where !highlight.exists {
+            XCUIRemote.shared.press(.up)
+            _ = highlight.waitForExistence(timeout: 1)
+        }
+        XCTAssertTrue(highlight.exists)
+        XCUIRemote.shared.press(.select)
+    }
+
+    @MainActor
+    private func attachPicture() {
+        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        picture.lifetime = .keepAlways
+        add(picture)
     }
 
     @MainActor

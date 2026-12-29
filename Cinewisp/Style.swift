@@ -888,7 +888,7 @@ private struct ProfileButton: ViewModifier {
                     .accessibilityIdentifier("profileButton")
                 }
             }
-            .sheet(isPresented: $isShowingProfile) {
+            .popup(isPresented: $isShowingProfile) {
                 AccountView()
             }
     }
@@ -1130,25 +1130,25 @@ private struct TVScreenTitle<Button: View>: ViewModifier {
         trackingScroll(content)
             .onPreferenceChange(CenteredRowsKey.self) { hasCenteredRows = $0 }
             .overlay {
-                if !hasCenteredRows {
-                    // Up here, the system makes a name on the left look like a button.
-                    GeometryReader { page in
+                // The system makes a name on the left of its own bar look like a button, and menus there don't open.
+                GeometryReader { page in
+                    ZStack {
                         name
-                            .frame(height: Style.titleRowHeight)
-                            .offset(y: -Style.titleRowHeight)
-                            .frame(width: page.size.width, alignment: .leading)
+                            .frame(maxWidth: .infinity, alignment: hasCenteredRows ? .center : .leading)
+                        if showsButton, !isScrolled {
+                            button
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                        }
                     }
+                    .frame(width: page.size.width, height: Style.titleRowHeight)
+                    // Reaches the button from any cover below it.
+                    .focusSection()
+                    .offset(y: -Style.titleRowHeight)
                 }
             }
             .toolbar {
-                ToolbarItem(placement: .principal) {
-                    // Keeps the room for the name when it's drawn on the left.
-                    if hasCenteredRows { name } else { name.hidden() }
-                }
-                // The system ignores how see-through a button up here is, so it goes away instead.
-                if showsButton, !isScrolled {
-                    ToolbarItem(placement: .primaryAction) { button }
-                }
+                // Keeps the room for the name.
+                ToolbarItem(placement: .principal) { name.hidden() }
             }
             .animation(.default, value: isScrolled)
     }

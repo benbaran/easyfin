@@ -92,12 +92,13 @@ struct PlaylistView: View {
                 }
             } label: {
 #if os(tvOS)
-                // The toolbar shows only the icon of a label, too small to recognize from the sofa.
+                // An icon would be hard to recognize from the sofa.
                 Text("Options")
 #else
                 Label("Playlist options", systemImage: "ellipsis")
 #endif
             }
+            .accessibilityLabel("Playlist options")
             .accessibilityIdentifier("playlist-actions")
         }
         .task { await load() }

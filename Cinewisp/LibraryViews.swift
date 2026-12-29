@@ -577,14 +577,17 @@ struct ItemListView: View {
                     .accessibilityIdentifier("clearFiltersMenuButton")
                 }
             } label: {
-                let title = hasChosenFilters ? "Filters On" : "Sort & Filter"
 #if os(tvOS)
-                // The toolbar shows only the icon of a label, too small to recognize from the sofa.
-                Text(title)
+                // An icon would be hard to recognize from the sofa.
+                Text(filterMenuTitle)
 #else
-                Label(title, systemImage: hasChosenFilters ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease")
+                Label(
+                    filterMenuTitle,
+                    systemImage: hasChosenFilters ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease"
+                )
 #endif
             }
+            .accessibilityLabel(filterMenuTitle)
             .accessibilityIdentifier("filterMenuButton")
         }
 
@@ -631,6 +634,8 @@ struct ItemListView: View {
 
     /// A genre's own page is already limited to that genre, which isn't something to clear.
     private var hasChosenFilters: Bool { filters != initialFilters }
+
+    private var filterMenuTitle: String { hasChosenFilters ? "Filters On" : "Sort & Filter" }
 
     private var filterStorageID: String {
         parentID ?? "all-items"
