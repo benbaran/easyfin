@@ -1,9 +1,8 @@
-#if !os(tvOS)
 import CinewispCore
 import SwiftUI
 
-/// What people say in a downloaded video, looking like the system's own subtitles.
-struct DownloadedSubtitlesView: View {
+/// The words the app draws over a video, looking like the system's own subtitles. See `DrawnSubtitles`.
+struct DrawnSubtitlesView: View {
     let text: String
     let appearance: SubtitleAppearance
     /// The shape of the picture, or zero when it fills the screen.
@@ -27,7 +26,7 @@ struct DownloadedSubtitlesView: View {
                 .padding(.horizontal)
                 .padding(.bottom, isRaised ? max(edge, Style.playerCenterClearance) : edge)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                .accessibilityIdentifier("downloaded-subtitles")
+                .accessibilityIdentifier("drawn-subtitles")
         }
         .ignoresSafeArea()
     }
@@ -38,4 +37,3 @@ struct DownloadedSubtitlesView: View {
         return max(height * percent / 100, percent * 3.75)
     }
 }
-#endif

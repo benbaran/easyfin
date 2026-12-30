@@ -349,12 +349,14 @@ final class PlaybackUITests: UITestCase {
         continueAfterFailure = false
         let app = launchApp(signedIn: true)
         openSampleMovie(in: app)
+        app.buttons["playPauseButton"].tap()
         app.buttons["subtitlesButton"].tap()
         let spanish = app.buttons["subtitle-track-4"]
         XCTAssertTrue(spanish.appears(within: 5))
         XCTAssertTrue(app.buttons["Subtitle Size"].exists)
         spanish.tap()
         XCTAssertTrue(app.buttons["audioButton"].appears(within: 5))
+        XCTAssertEqual(app.buttons["playPauseButton"].label, "Pause", "The video goes on with other subtitles")
         app.buttons["audioButton"].tap()
         XCTAssertTrue(app.buttons["Director's commentary"].appears(within: 5))
     }

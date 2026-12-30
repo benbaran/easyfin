@@ -72,6 +72,12 @@ struct MediaSegmentDto: Decodable {
     }
 }
 
+/// See `PlaybackPlan.needsSubtitleCorrection` and `PlaybackPlan.holdsTextSubtitles`.
+struct PreparedSubtitles: Equatable {
+    let needCorrection: Bool
+    let holdEveryText: Bool
+}
+
 struct MediaSourceInfo: Decodable {
     let id: String?
     let container: String?
@@ -88,6 +94,20 @@ struct MediaSourceInfo: Decodable {
     /// Whether the server will add subtitles to a prepared stream.
     func streamsSubtitles(requested: Int?) -> Bool {
         supportsDirectPlay != true && (requested ?? defaultSubtitleStreamIndex ?? -1) >= 0
+    }
+
+    /// What a stream made by the server knows about subtitles. It lists every text, whichever was asked for, but none
+    /// once it draws others into the picture.
+    func preparedSubtitles(_ requested: Int?, _ usesServerPlaylists: Bool) -> PreparedSubtitles {
+        let subtitles = (mediaStreams ?? []).filter { $0.type == "Subtitle" }
+        let chosen = subtitles.first { $0.index == requested ?? defaultSubtitleStreamIndex }
+        let listsText = chosen?.isText != false && subtitles.contains { $0.isText == true }
+        let streamsChosen = streamsSubtitles(requested: requested)
+        return PreparedSubtitles(
+            needCorrection: !usesServerPlaylists && (streamsChosen || listsText),
+            // The server's own lists are only in time in the kind of stream that's made for them.
+            holdEveryText: listsText && (!usesServerPlaylists || streamsChosen)
+        )
     }
 
     /// Whether AVPlayer can open this file type directly.

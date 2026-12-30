@@ -239,6 +239,24 @@ struct RealServerTests {
         _ = try await client.playbackContext(for: movie.id)
     }
 
+    /// Otherwise the server would have to start over whenever someone turns subtitles on or picks another language.
+    @Test
+    func aVideoHoldsEveryLanguageInTheOrderOfTheServer() async throws {
+        let client = try await server.signIn()
+        let streamed = try await client.item(id: try await server.movie("Open Skies", client).id)
+        let stream = try await client.playbackPlan(for: streamed, subtitleStreamIndex: -1)
+        #expect(stream.holdsTextSubtitles)
+        #expect(stream.subtitleTracks.map(\.language) == ["eng", "spa", "eng"])
+        #expect(try await server.languages(.legible, in: stream, client) == ["en", "es", "en"])
+        try await client.reportPlaybackStopped(stream, positionTicks: 0)
+
+        let original = try await client.playbackPlan(for: try await server.movie("Quiet Harbor", client))
+        #expect(original.isOriginal)
+        #expect(original.audioTracks.count == 2)
+        #expect(try await server.languages(.audible, in: original, client).count == 2)
+        try await client.reportPlaybackStopped(original, positionTicks: 0)
+    }
+
     @Test
     func aVideoCanBeDownloaded() async throws {
         let client = try await server.signIn()
@@ -269,6 +287,15 @@ private struct RealServer {
 
     func movie(_ name: String, _ client: JellyfinClient) async throws -> JellyfinItem {
         try #require(try await client.itemPage(searchTerm: name, itemTypes: ["Movie"]).items.first)
+    }
+
+    /// What Apple's own player can choose from.
+    func languages(
+        _ kind: AVMediaCharacteristic, in plan: PlaybackPlan, _ client: JellyfinClient
+    ) async throws -> [String?] {
+        let asset = AVURLAsset(url: plan.url, options: ["AVURLAssetHTTPHeaderFieldsKey": client.mediaRequestHeaders])
+        let group = try await asset.loadMediaSelectionGroup(for: kind)
+        return (group?.options ?? []).map { $0.locale?.language.languageCode?.identifier(.alpha2) }
     }
 
     /// Whether Apple's own player gets a picture or sound out of what the server sends.

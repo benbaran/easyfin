@@ -47,12 +47,14 @@ mkdir -p "$media/Movies/Open Skies (2020)" "$media/Movies/Quiet Harbor (2021)" \
 printf '1\n00:00:01,000 --> 00:00:05,000\nHello from the harbor.\n' >"$work_dir/words.srt"
 picture=(-f lavfi -i "testsrc=size=320x180:rate=24:duration=40")
 sound=(-f lavfi -i "sine=frequency=440:duration=40" -f lavfi -i "sine=frequency=660:duration=40")
-# Apple's player can't open this container, and it has two languages and subtitles.
-ffmpeg "${picture[@]}" "${sound[@]}" -i "$work_dir/words.srt" -map 0:v -map 1:a -map 2:a -map 3:s \
+# Apple's player can't open this container, and it has two languages and three subtitles, two of them alike.
+ffmpeg "${picture[@]}" "${sound[@]}" -i "$work_dir/words.srt" -map 0:v -map 1:a -map 2:a -map 3:s -map 3:s -map 3:s \
     -c:v libx265 -x265-params log-level=error -preset ultrafast -c:a flac -c:s srt \
     -metadata:s:a:0 language=eng -metadata:s:a:1 language=fra -metadata:s:s:0 language=eng \
+    -metadata:s:s:1 language=spa -metadata:s:s:2 language=eng \
     "$media/Movies/Open Skies (2020)/Open Skies (2020).mkv"
-ffmpeg "${picture[@]}" "${sound[@]}" -map 0:v -map 1:a -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac \
+# This one plays as it is, in either language.
+ffmpeg "${picture[@]}" "${sound[@]}" -map 0:v -map 1:a -map 2:a -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac \
     -movflags +faststart "$media/Movies/Quiet Harbor (2021)/Quiet Harbor (2021).mp4"
 ffmpeg -f lavfi -i "testsrc=size=200x300:duration=1" -frames:v 1 "$media/Movies/Open Skies (2020)/poster.jpg"
 cat >"$media/Movies/Open Skies (2020)/movie.nfo" <<'EOF'

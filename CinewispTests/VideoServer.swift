@@ -20,6 +20,7 @@ final class VideoServer: @unchecked Sendable {
 
     private let queue = DispatchQueue(label: "video-server")
     private let video: TestVideo
+    private let pages: [String: Data]
     private let lock = NSLock()
     private var currentTrouble: @Sendable (String) -> Trouble
     private var paths: [String] = []
@@ -27,8 +28,14 @@ final class VideoServer: @unchecked Sendable {
     private var listener: NWListener?
     private(set) var port: UInt16 = 0
 
-    init(video: TestVideo, trouble: @escaping @Sendable (String) -> Trouble = { _ in .none }) async throws {
+    /// - Parameter pages: What else it has, by its path.
+    init(
+        video: TestVideo,
+        pages: [String: Data] = [:],
+        trouble: @escaping @Sendable (String) -> Trouble = { _ in .none }
+    ) async throws {
         self.video = video
+        self.pages = pages
         currentTrouble = trouble
         try await start()
     }
@@ -136,6 +143,7 @@ final class VideoServer: @unchecked Sendable {
     }
 
     private func content(at path: String) -> Data? {
+        if let page = pages[path] { return page }
         if path == Self.filePath { return video.file }
         if path == "/opening.mp4" { return video.opening }
         if path == Self.playlistPath {

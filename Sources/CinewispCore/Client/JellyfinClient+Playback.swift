@@ -130,8 +130,7 @@ extension JellyfinClient {
                         startTimeTicks: requestBody.startTimeTicks,
                         audioIndex: requestBody.audioStreamIndex,
                         subtitleIndex: subtitleStreamIndex,
-                        needsSubtitleCorrection: !usesServerSubtitlePlaylists && preparedURL != nil
-                            && source.streamsSubtitles(requested: subtitleStreamIndex),
+                        subtitles: preparedURL.map { _ in source.preparedSubtitles(subtitleStreamIndex, usesServerSubtitlePlaylists) },
                         isConverted: preparedURL != nil && (convertsVideo || source.needsVideoConversion)
                     )
                 )
@@ -341,7 +340,8 @@ extension JellyfinClient {
             subtitleTracks: subtitleTracks,
             selectedAudioIndex: context.audioIndex ?? source.defaultAudioStreamIndex,
             selectedSubtitleIndex: context.subtitleIndex ?? source.defaultSubtitleStreamIndex,
-            needsSubtitleCorrection: context.needsSubtitleCorrection,
+            needsSubtitleCorrection: context.subtitles?.needCorrection == true,
+            holdsTextSubtitles: context.subtitles?.holdEveryText == true,
             isConverted: context.isConverted,
             duration: source.runTimeTicks.map { Double($0) / 10_000_000 }
         )
@@ -389,7 +389,7 @@ extension JellyfinClient {
         let startTimeTicks: Int64
         let audioIndex: Int?
         let subtitleIndex: Int?
-        var needsSubtitleCorrection = false
+        var subtitles: PreparedSubtitles?
         var isConverted = false
     }
 }

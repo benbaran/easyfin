@@ -11,7 +11,9 @@ extension PlaybackController {
         areShownByApp: Bool
     ) async {
         // Playback should continue without subtitles if the list can't be read.
-        guard let group = try? await asset.loadMediaSelectionGroup(for: .legible) else { return }
+        guard let group = try? await asset.loadMediaSelectionGroup(for: .legible),
+              // Someone may have chosen others meanwhile.
+              playerItem !== player?.currentItem || plan.selectedSubtitleIndex == selectedSubtitleIndex else { return }
         let option = !areShownByApp && (plan.selectedSubtitleIndex ?? -1) >= 0 ? group.defaultOption : nil
         playerItem.select(option, in: group)
         guard let option, playerItem === player?.currentItem else { return }
@@ -30,6 +32,8 @@ extension PlaybackController {
         isQualityLowered = false
         videoQuality = quality
         preferencesStore.update { $0.videoQuality = quality }
+        // The library would send the very same video again.
+        if maxBitrate == openedBitrate || (playbackPlan?.isOriginal == true && maxBitrate > openedBitrate) { return }
         // Reopens the video at the same moment with the new choice.
         await switchTracks(audioIndex: selectedAudioIndex, subtitleIndex: selectedSubtitleIndex)
     }
@@ -52,7 +56,25 @@ extension PlaybackController {
         if let language = track.language {
             preferencesStore.update { $0.languages.audio = language }
         }
+        guard track.index != selectedAudioIndex else { return }
+        // The menu shows the choice right away, even if the sound takes a moment.
+        selectedAudioIndex = track.index
+        if await playOriginalSound(track) { return }
         await switchTracks(audioIndex: track.index, subtitleIndex: selectedSubtitleIndex)
+    }
+
+    /// An original file holds every language, so the player changes them by itself. A stream only has the one it was
+    /// made with.
+    private func playOriginalSound(_ track: PlaybackTrack) async -> Bool {
+        guard let plan = playbackPlan, plan.isOriginal, !isMusic, let playerItem = player?.currentItem,
+              let position = plan.audioTracks.firstIndex(of: track),
+              let group = try? await playerItem.asset.loadMediaSelectionGroup(for: .audible),
+              playerItem === player?.currentItem, track.index == selectedAudioIndex,
+              // Only then is it certain which is which.
+              group.options.count == plan.audioTracks.count, group.options[position].isPlayable else { return false }
+        playerItem.select(group.options[position], in: group)
+        playbackPlan?.selectedAudioIndex = track.index
+        return true
     }
 
     /// - Parameter track: The subtitles to show, or `nil` to turn them off.
@@ -63,12 +85,88 @@ extension PlaybackController {
             preferencesStore.update { $0.languages.subtitles = .language(language) }
         }
         subtitleDelay = 0
-        if isLocal, let playbackPlan {
-            selectedSubtitleIndex = track?.index ?? -1
-            await showLocalSubtitles(for: playbackPlan)
-            return
-        }
+        if await showSubtitles(track) { return }
         await switchTracks(audioIndex: selectedAudioIndex, subtitleIndex: track?.index ?? -1)
+    }
+
+    /// Changes the subtitles while the video goes on.
+    /// - Returns: `false` if the library must make another stream for them.
+    private func showSubtitles(_ track: PlaybackTrack?) async -> Bool {
+        guard let plan = playbackPlan else { return false }
+        // The library draws subtitles made of pictures into the video itself.
+        let isPicture = plan.subtitleTracks.contains { $0.index == selectedSubtitleIndex && !$0.isText }
+        guard isLocal || !isPicture && track?.isText != false else { return false }
+        // The menu shows the choice right away, even if the words take a moment.
+        selectedSubtitleIndex = track?.index ?? -1
+        playbackPlan?.selectedSubtitleIndex = selectedSubtitleIndex
+        if simulation != nil { return true }
+        if isLocal {
+            await showLocalSubtitles()
+            return true
+        }
+        guard let playerItem = player?.currentItem else { return false }
+        if plan.holdsTextSubtitles {
+            return await selectStreamedSubtitles(track, among: plan.subtitleTracks.filter(\.isText), in: playerItem)
+        }
+        guard let track else {
+            drawnSubtitles.stop()
+            return true
+        }
+        return await drawSubtitles(track.index)
+    }
+
+    /// An original goes on with its new subtitles. A stream was made with the old numbers of its tracks.
+    private func showSubtitles(_ added: PlaybackTrack, addedTo tracks: MediaTracks, audioIndex: Int?) async -> Bool {
+        guard playbackPlan?.isOriginal == true, simulation == nil else { return false }
+        playbackPlan?.audioTracks = tracks.audio
+        playbackPlan?.subtitleTracks = tracks.subtitles
+        playbackPlan?.selectedAudioIndex = audioIndex
+        selectedAudioIndex = audioIndex
+        // The old choice may have the number of another track now.
+        selectedSubtitleIndex = -1
+        return await showSubtitles(added)
+    }
+
+    private func selectStreamedSubtitles(
+        _ track: PlaybackTrack?,
+        among tracks: [PlaybackTrack],
+        in playerItem: AVPlayerItem
+    ) async -> Bool {
+        guard let group = try? await playerItem.asset.loadMediaSelectionGroup(for: .legible) else { return false }
+        guard isStillWanted(track?.index ?? -1, in: playerItem) else { return true }
+        // The library lists them in the same order. A stream can also hold captions that it knows nothing about.
+        let options = group.options.filter { $0.mediaType == .subtitle }
+        guard options.count == tracks.count else { return false }
+        drawnSubtitles.stop()
+        let option = track.flatMap { tracks.firstIndex(of: $0) }.map { options[$0] }
+        shownSubtitles = option.map { (group, $0) }
+        playerItem.select(option, in: group)
+        return true
+    }
+
+    /// Draws the words over the video, where the player can't show them.
+    private func drawSubtitles(_ index: Int) async -> Bool {
+        // Whatever the app draws stays on this device.
+        guard !isOnTelevision, let playerItem = player?.currentItem, let plan = playbackPlan, let source = plan.mediaSourceID,
+              let words = try? await client.subtitleData(itemID: plan.itemID, mediaSourceID: source, index: index) else { return false }
+        guard isStillWanted(index, in: playerItem), let player else { return true }
+        guard !isOnTelevision else { return false }
+        shownSubtitles = nil
+        if plan.holdsTextSubtitles, let group = try? await playerItem.asset.loadMediaSelectionGroup(for: .legible) {
+            guard isStillWanted(index, in: playerItem) else { return true }
+            playerItem.select(nil, in: group)
+        }
+        startDrawing(SubtitleCues(String(bytes: words, encoding: .utf8) ?? ""), on: player)
+        return true
+    }
+
+    private func startDrawing(_ cues: SubtitleCues?, on player: AVPlayer) {
+        drawnSubtitles.start(cues, on: player) { [weak self] in self?.subtitleDelay ?? 0 }
+    }
+
+    /// Someone may choose others, or close the video, before these are here.
+    private func isStillWanted(_ index: Int, in playerItem: AVPlayerItem) -> Bool {
+        index == selectedSubtitleIndex && playerItem === player?.currentItem
     }
 
     var offersSubtitles: Bool {
@@ -77,7 +175,7 @@ extension PlaybackController {
 
     /// Only text can move. Over AirPlay, the other screen gets its subtitles straight from the server.
     var canMoveSubtitles: Bool {
-        if isLocal { return drawnSubtitles.isAvailable }
+        if isLocal || drawnSubtitles.isRunning { return drawnSubtitles.isAvailable }
         guard let plan = playbackPlan, plan.needsSubtitleCorrection else { return false }
         return plan.subtitleTracks.contains { $0.index == selectedSubtitleIndex && $0.isText }
     }
@@ -85,17 +183,19 @@ extension PlaybackController {
     func updateSubtitleDelay(_ delay: Double) async {
         guard delay != subtitleDelay else { return }
         subtitleDelay = delay
-        guard !isLocal else { return }
-        // Reopens the video at the same moment, because the player can't move subtitles it already has.
+        // The player can't move subtitles, but the ones that the app draws can appear at any time.
+        guard !isLocal, !drawnSubtitles.isRunning, simulation == nil else { return }
+        if let index = selectedSubtitleIndex, await drawSubtitles(index) { return }
         await switchTracks(audioIndex: selectedAudioIndex, subtitleIndex: selectedSubtitleIndex)
     }
 
-    func showLocalSubtitles(for plan: PlaybackPlan) async {
+    func showLocalSubtitles() async {
+        guard isLocal else { return }
         drawnSubtitles.stop()
-        guard isLocal, let index = selectedSubtitleIndex, index >= 0, let localVideos else { return }
+        guard let index = selectedSubtitleIndex, index >= 0, let localVideos, let playerItem = player?.currentItem else { return }
         let cues = await localVideos.subtitles(for: item, index: index)
-        guard plan == playbackPlan, index == selectedSubtitleIndex, let player, !drawnSubtitles.isRunning else { return }
-        drawnSubtitles.start(cues, on: player) { [weak self] in self?.subtitleDelay ?? 0 }
+        guard isStillWanted(index, in: playerItem), let player else { return }
+        startDrawing(cues, on: player)
     }
 
     func checkSubtitlePermission() {
@@ -128,10 +228,9 @@ extension PlaybackController {
             guard item.id == itemID else { return }
             preferencesStore.update { $0.languages.subtitles = .language(added.language ?? language) }
             subtitleDelay = 0
-            await switchTracks(
-                audioIndex: now.audioIndex(matching: selectedAudioIndex, in: before),
-                subtitleIndex: added.index
-            )
+            let audioIndex = now.audioIndex(matching: selectedAudioIndex, in: before)
+            if await showSubtitles(added, addedTo: now, audioIndex: audioIndex) { return }
+            await switchTracks(audioIndex: audioIndex, subtitleIndex: added.index)
             return
         }
         throw PlaybackProblem.subtitlesNotReady

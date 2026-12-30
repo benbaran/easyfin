@@ -9,20 +9,19 @@ extension PlaybackController {
     }
 
     func watchProgress(of player: AVPlayer) {
-        guard let plan = playbackPlan else { return }
         observers.watchTime(of: player, every: 10) { [weak self] seconds, player in
             guard let self, player === self.player else { return }
             remoteControls.update(player: player)
-            reportProgress(of: player, at: seconds, plan: plan)
+            reportProgress(of: player, at: seconds)
         }
         observers.watchTime(of: player, every: 1) { [weak self] seconds, player in
             await self?.updatePosition(seconds: seconds, player: player)
         }
     }
 
-    private func reportProgress(of player: AVPlayer, at seconds: Double, plan: PlaybackPlan) {
+    private func reportProgress(of player: AVPlayer, at seconds: Double) {
         // While moving, the player still says where it was.
-        guard pendingSeeks == 0 else { return }
+        guard pendingSeeks == 0, let plan = playbackPlan else { return }
         let isPaused = player.timeControlStatus == .paused
         let progress = saveLocalPlace(at: seconds)
         Task { [client, startReport, weak localVideos] in
@@ -54,6 +53,7 @@ extension PlaybackController {
         }
         if player.timeControlStatus == .playing {
             hasPlayed = true
+            isOpening = false
             if currentPlaybackSeconds > brokeOffSeconds + 10 {
                 reconnections = 0
             }
@@ -106,7 +106,9 @@ extension PlaybackController {
         pausedAt = isPlaying ? nil : pausedAt ?? .now
         if player.timeControlStatus == .playing {
             isReconnecting = false
+            isOpening = false
         }
+        keepPausedVideoReady(player)
         if player.timeControlStatus == .paused, player.currentItem?.status != .failed, finishedItemID == nil, !isNearEnd {
             // Someone paused with the system's own controls. A video that fails stops by itself.
             unattendedEpisodes = 0
@@ -116,6 +118,25 @@ extension PlaybackController {
         }
         isBuffering = player.timeControlStatus == .waitingToPlayAtSpecifiedRate
         keepSubtitlesOn()
+    }
+
+    /// The server throws a converted video away after a minute without news, and would have to start over. The player
+    /// says nothing while it's paused.
+    private func keepPausedVideoReady(_ player: AVPlayer) {
+        guard player.timeControlStatus == .paused, !isMusic, !isLocal, simulation == nil else {
+            pauseReports?.cancel()
+            pauseReports = nil
+            return
+        }
+        guard pauseReports == nil else { return }
+        pauseReports = Task { [weak self, weak player, minute] in
+            // Nobody comes back soon after that long, and the server needs its room.
+            for _ in 0..<120 {
+                try? await Task.sleep(for: minute / 4)
+                guard !Task.isCancelled, let self, let player, player === self.player, finishedItemID == nil else { return }
+                reportProgress(of: player, at: viewerPosition(in: player))
+            }
+        }
     }
 
     /// Another video needs a moment to reach the TV, so only a player that's already playing can say that it's not there.
@@ -142,9 +163,11 @@ extension PlaybackController {
 
     /// AirPlay sends the other screen straight to the server, so it can't use playlists that this app corrected.
     func movedToAnotherScreen(_ isOnAnotherScreen: Bool) async {
-        let isMoving = isOnAnotherScreen && !usesServerSubtitlePlaylists
+        let hasOwnPlaylists = subtitlePlaylistLoader != nil && !usesServerSubtitlePlaylists
+        // Whatever the app draws stays on this device.
+        let losesSubtitles = drawnSubtitles.isRunning && !isLocal
         usesServerSubtitlePlaylists = isOnAnotherScreen
-        if isMoving, subtitlePlaylistLoader != nil {
+        if isOnAnotherScreen, hasOwnPlaylists || losesSubtitles {
             await switchTracks(audioIndex: selectedAudioIndex, subtitleIndex: selectedSubtitleIndex)
         }
     }

@@ -21,11 +21,12 @@ extension PlaybackController {
     private var waitConditions: PlaybackWaitMonitor.Conditions {
         let playerItem = player?.currentItem
         return PlaybackWaitMonitor.Conditions(
-            hasPlayed: hasPlayed && !isReconnecting,
+            // Another language or quality opens the video again, which says nothing about the connection.
+            hasPlayed: hasPlayed && !isOpening && !isReconnecting,
             isConverting: isConverted,
             isReconnecting: isReconnecting && !convertsVideo,
             // Asking again while the library prepares the beginning would make it start over.
-            canOpenAgain: player != nil && !isLocal && (hasPlayed || playbackPlan?.playMethod == "DirectPlay"),
+            canOpenAgain: player != nil && !isLocal && (playbackPlan?.isOriginal == true || hasPlayed && (!isOpening || isReconnecting)),
             received: playerItem?.loadedTimeRanges.reduce(0) { $0 + $1.timeRangeValue.duration.seconds } ?? 0,
             ready: secondsReady,
             refusals: playerItem?.errorLog()?.events.count { Self.isRefusal($0) } ?? 0

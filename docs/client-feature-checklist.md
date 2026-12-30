@@ -42,6 +42,15 @@ This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, a
 - [ ] Check the waiting messages on a physical iPhone and Apple TV with a slow server, a phone call, and Wi-Fi turned off during a video.
 - [x] Add audio track selection.
 - [x] Add subtitle track selection, including external and embedded subtitles.
+- [x] Keep a video playing while someone changes it. The app used to open it again for every choice, so the library started over and the screen blamed a slow connection.
+  - [x] Turn subtitles on, off, or to another language. A stream already holds every text subtitle, and the app draws the words over an original file.
+  - [x] Show subtitles earlier or later.
+  - [x] Change the language of an original file, which already holds them all.
+  - [x] Leave the video alone when a choice changes nothing: the same language again, or a quality that sends the same video.
+  - [x] Keep a paused video ready for half an hour. Jellyfin threw a converted one away after a minute without news.
+  - [x] Say that the video is getting ready when it must open again: for subtitles made of pictures, another language or a smaller picture in a stream, subtitles found for a stream, and a move to a TV.
+  - [ ] Start an original file in someone's preferred language or with subtitles as it is, instead of asking the library for a stream.
+  - [ ] Show the words that the app draws in the small window too. After a choice in an original file, or another timing, they only appear in the player.
 - [ ] Offer bitrate and network-quality preferences.
 - [x] Add playback-focused unit tests and integration fixtures.
 
@@ -205,7 +214,7 @@ Apple TV's remote-friendly controls rather than copying iPhone toolbar layouts.
 - [x] Offer three subtitle sizes: Standard, Larger, and Largest. The device's own settings decide the color of the box behind the words, which stays readable over white, black, and busy pictures.
 - [x] Keep subtitles and 10-second skip buttons in the small window, checked on iPad.
 - [ ] Show the subtitles of downloaded videos in the small window and over AirPlay. The app draws them itself, so they only appear on the device.
-- [x] Show subtitles earlier or later, up to 5 seconds, from the Subtitles menu. The server counts their times from another moment, so this works for text subtitles without converting the video; not over AirPlay.
+- [x] Show subtitles earlier or later, up to 5 seconds, from the Subtitles menu. The server counts their times from another moment, so the app draws text subtitles itself once they move; not over AirPlay.
 - [ ] Add an audio timing offset if the playback engine supports one.
 - [x] Tell the server which H.264 and HEVC videos Apple devices can show, so 10-bit H.264, 4:2:2 color, and interlaced videos are converted instead of playing as sound over a black screen. HEVC files labeled `hev1` are only repackaged.
 - [x] Play AV1 without conversion on devices that decode it in hardware.

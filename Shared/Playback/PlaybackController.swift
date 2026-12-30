@@ -45,8 +45,14 @@ final class PlaybackController {
     /// Whether the library makes a new picture and sound, because the original didn't play.
     var convertsVideo = false
     var isQualityLowered = false
+    /// The largest video the library was asked for when this one opened.
+    private(set) var openedBitrate = 0
     /// Whether any of this video was shown.
     var hasPlayed = false
+    /// Whether the video opens, for the first time or again, and hasn't started yet.
+    var isOpening = false
+    /// Tells the server that a paused video is still wanted.
+    var pauseReports: Task<Void, Never>?
     var pausedAt: ContinuousClock.Instant?
     var resumesAfterInterruption = false
     /// Whether the picture is visible somewhere. Only the screen that shows the video knows.
@@ -198,6 +204,7 @@ final class PlaybackController {
     ) async {
         let generation = preparationGeneration.begin()
         stopPlayer()
+        isOpening = true
         isPreparing = true
         defer {
             if preparationGeneration.isCurrent(generation) {
@@ -243,7 +250,7 @@ final class PlaybackController {
             if !isMusic {
                 loadPlaybackContext(for: item.id)
                 checkSubtitlePermission()
-                Task { await showLocalSubtitles(for: plan) }
+                Task { await showLocalSubtitles() }
             }
             startRemoteControls(for: nextPlayer)
             loadNextEpisode(for: plan.itemID)
@@ -311,6 +318,7 @@ final class PlaybackController {
                 selectedSubtitleIndex: subtitleStreamIndex ?? preferences.languages.subtitleIndex(in: local.subtitles)
             )
         }
+        openedBitrate = maxBitrate
         async let expected = expectedLanguages(besides: preferences.languages)
         let latestPosition = startTimeTicks == nil ? await latestPosition() : nil
         return try await client.playbackPlan(
@@ -432,6 +440,8 @@ final class PlaybackController {
         observers.stop()
         audioSession.stopWatching()
         drawnSubtitles.stop()
+        pauseReports?.cancel()
+        pauseReports = nil
         pausedAt = nil
         secondsWithoutPicture = 0
         shownSubtitles = nil

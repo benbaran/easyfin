@@ -25,12 +25,14 @@ public struct PlaybackPlan: Equatable, Sendable {
     public let playSessionID: String?
     public let playMethod: String
     public let startTimeTicks: Int64
-    public let audioTracks: [PlaybackTrack]
-    public let subtitleTracks: [PlaybackTrack]
-    public let selectedAudioIndex: Int?
-    public let selectedSubtitleIndex: Int?
+    public var audioTracks: [PlaybackTrack]
+    public var subtitleTracks: [PlaybackTrack]
+    public var selectedAudioIndex: Int?
+    public var selectedSubtitleIndex: Int?
     /// Whether the stream's subtitles are only in time once `SubtitlePlaylist` has corrected them.
     public let needsSubtitleCorrection: Bool
+    /// Whether the stream holds every text subtitle, each of them in time, so the player can change them by itself.
+    public let holdsTextSubtitles: Bool
     /// Whether the server makes a new picture while the video plays, which takes much longer than sending the file.
     public let isConverted: Bool
     /// How long the server says this version is, in seconds.
@@ -48,6 +50,7 @@ public struct PlaybackPlan: Equatable, Sendable {
         selectedAudioIndex: Int? = nil,
         selectedSubtitleIndex: Int? = nil,
         needsSubtitleCorrection: Bool = false,
+        holdsTextSubtitles: Bool = false,
         isConverted: Bool = false,
         duration: Double? = nil
     ) {
@@ -62,9 +65,13 @@ public struct PlaybackPlan: Equatable, Sendable {
         self.selectedAudioIndex = selectedAudioIndex
         self.selectedSubtitleIndex = selectedSubtitleIndex
         self.needsSubtitleCorrection = needsSubtitleCorrection
+        self.holdsTextSubtitles = holdsTextSubtitles
         self.isConverted = isConverted
         self.duration = duration
     }
+
+    /// Whether the player gets the file as it is, with everything in it.
+    public var isOriginal: Bool { playMethod == "DirectPlay" }
 
     /// Whether the server could start at the beginning first, only to make the opening of an MP4 stream.
     /// See `SubtitlePlaylist`.

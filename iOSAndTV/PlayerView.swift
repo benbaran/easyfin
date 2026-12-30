@@ -3,6 +3,9 @@ import SwiftUI
 struct PlayerView: View {
     @Environment(\.dismiss) private var dismiss
     @Bindable var controller: PlaybackController
+#if os(tvOS)
+    @State private var isPlaybackBarVisible = false
+#endif
 
     var body: some View {
         ZStack {
@@ -16,10 +19,21 @@ struct PlayerView: View {
 #if os(iOS)
                     VideoPlayerView(controller: controller) { dismiss() }
 #else
-                    TelevisionPlayerView(player: player, controller: controller)
+                    TelevisionPlayerView(player: player, controller: controller, isPlaybackBarVisible: $isPlaybackBarVisible)
                         .ignoresSafeArea()
                         // The full-screen player would otherwise take focus from the countdown's buttons.
                         .disabled(controller.autoplayEpisode != nil)
+                        .overlay {
+                            if let text = controller.subtitleText {
+                                DrawnSubtitlesView(
+                                    text: text,
+                                    appearance: controller.subtitleAppearance,
+                                    pictureSize: player.currentItem?.presentationSize ?? .zero,
+                                    isRaised: isPlaybackBarVisible
+                                )
+                                .allowsHitTesting(false)
+                            }
+                        }
                         .overlay {
                             PlaybackWaitView(controller: controller)
                                 .belowPlayerCenter()

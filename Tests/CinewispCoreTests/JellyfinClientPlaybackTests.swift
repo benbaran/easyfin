@@ -243,6 +243,33 @@ extension JellyfinClientTests {
         #expect(plan.needsSubtitleCorrection == choice.isCorrected)
     }
 
+    /// The server lists every text subtitle in a stream, unless it draws others into the picture.
+    @Test(arguments: [
+        (requested: -1, usesServerPlaylists: false, isHeld: true, isCorrected: true),
+        (requested: 3, usesServerPlaylists: false, isHeld: true, isCorrected: true),
+        (requested: 4, usesServerPlaylists: false, isHeld: false, isCorrected: true),
+        // Without subtitles, a stream for a TV is of the kind whose lists aren't in time.
+        (requested: -1, usesServerPlaylists: true, isHeld: false, isCorrected: false),
+        (requested: 3, usesServerPlaylists: true, isHeld: true, isCorrected: false)
+    ])
+    func knowsWhichSubtitlesCanChangeWhileAVideoPlays(
+        requested: Int, usesServerPlaylists: Bool, isHeld: Bool, isCorrected: Bool
+    ) async throws {
+        server.reply = { request in
+            response(to: request, json: """
+            {"MediaSources":[{"Id":"source-id","SupportsDirectPlay":false,"SupportsTranscoding":true,
+            "TranscodingUrl":"/Videos/movie-id/master.m3u8","MediaStreams":[
+            {"Type":"Subtitle","Index":3,"IsTextSubtitleStream":true},{"Type":"Subtitle","Index":4,"IsTextSubtitleStream":false}]}]}
+            """)
+        }
+        let plan = try await JellyfinClient(session: session(), urlSession: stubbedURLSession()).playbackPlan(
+            for: playbackItem(), subtitleStreamIndex: requested, usesServerSubtitlePlaylists: usesServerPlaylists
+        )
+        #expect(plan.holdsTextSubtitles == isHeld)
+        #expect(plan.needsSubtitleCorrection == isCorrected)
+        #expect(!plan.isOriginal)
+    }
+
     @Test
     func resolvesTranscodedPlaybackUnderServerBasePath() async throws {
         server.reply = { request in

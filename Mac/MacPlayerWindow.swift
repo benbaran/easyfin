@@ -123,7 +123,7 @@ private struct MacPlayerView: View {
                     .accessibilityHidden(true)
             }
             if let text = controller.subtitleText {
-                DownloadedSubtitlesView(
+                DrawnSubtitlesView(
                     text: text,
                     appearance: controller.subtitleAppearance,
                     pictureSize: pictureSize,

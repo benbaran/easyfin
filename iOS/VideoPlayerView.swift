@@ -23,7 +23,7 @@ struct VideoPlayerView: View {
         ZStack {
             video
             if let text = controller.subtitleText {
-                DownloadedSubtitlesView(
+                DrawnSubtitlesView(
                     text: text,
                     appearance: controller.subtitleAppearance,
                     pictureSize: picture.fillsScreen ? .zero : controller.player?.currentItem?.presentationSize ?? .zero,

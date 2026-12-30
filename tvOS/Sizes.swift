@@ -49,4 +49,6 @@ extension Style {
     static let playButtonSize: CGFloat = 120
     static let waitWidth: CGFloat = 900
     static let wideWaitWidth: CGFloat = 900
+    /// Lifts words above the playback bar.
+    static let playerCenterClearance: CGFloat = 300
 }

@@ -58,7 +58,7 @@ struct PlaybackControllerTests {
     }
 
     @Test
-    func closingWhileTheSoundChangesNeverStartsTheVideoAgain() async throws {
+    func closingWhileTheSubtitlesChangeNeverStartsTheVideoAgain() async throws {
         let media = mediaServer()
         let isClosed = Gate()
         let server = StubServer { request in
@@ -66,8 +66,8 @@ struct PlaybackControllerTests {
         }
         let controller = makeController(server: server, queue: [Self.episode(1)])
         await controller.prepare()
-        let track = try #require(controller.playbackPlan?.audioTracks.first)
-        let change = Task { await controller.chooseAudio(track) }
+        let track = try #require(controller.playbackPlan?.subtitleTracks.first)
+        let change = Task { await controller.chooseSubtitles(track) }
         #expect(await eventually { server.requestedPaths.contains("/Sessions/Playing/Stopped") })
         controller.stop()
         // Closing also reports where the video stopped, so both answers may leave now.
@@ -143,8 +143,9 @@ struct PlaybackControllerTests {
         controller.stop()
     }
 
-    @Test
-    func foundSubtitlesAreAddedAndShown() async throws {
+    /// An original goes on with them. A stream has to open again, because it was made with the old numbers.
+    @Test(arguments: [false, true])
+    func foundSubtitlesAreAddedAndShown(isOriginal: Bool) async throws {
         let checks = Attempts()
         let server = StubServer { request in
             let path = request.url?.path ?? ""
@@ -166,7 +167,7 @@ struct PlaybackControllerTests {
                 return .init(json: #"{"MediaStreams":[\#(streams)]}"#)
             }
             return .init(json: """
-            {"MediaSources":[{"Id":"source","Container":"mkv","SupportsDirectPlay":false,"SupportsTranscoding":true,
+            {"MediaSources":[{"Id":"source","Container":"mkv","SupportsDirectPlay":\(isOriginal),"SupportsTranscoding":true,
             "TranscodingUrl":"\(StubServer.silentAddress)/master.m3u8","DefaultAudioStreamIndex":2,"MediaStreams":[\(streams)]}],
             "Items":[],"TotalRecordCount":0}
             """)
@@ -177,10 +178,13 @@ struct PlaybackControllerTests {
         #expect(controller.offersSubtitles)
 
         let match = try #require(try await controller.findSubtitles(in: "fra").first)
+        let openings = server.requestedPaths.count { $0.hasSuffix("PlaybackInfo") }
         try await controller.addSubtitles(match, in: "fra")
         #expect(server.requestedPaths.contains("/Items/episode-1/RemoteSearch/Subtitles/found"))
         #expect(controller.selectedSubtitleIndex == 0)
         #expect(controller.selectedAudioIndex == 3)
+        #expect(controller.drawnSubtitles.isRunning == isOriginal)
+        #expect((server.requestedPaths.count { $0.hasSuffix("PlaybackInfo") } == openings) == isOriginal)
         #expect(controller.preferredSubtitleLanguage == "fra")
         controller.stop()
     }
