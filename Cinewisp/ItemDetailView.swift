@@ -228,7 +228,7 @@ struct ItemDetailView: View {
 #if os(tvOS)
     /// The remote's Play button does the same as this page's. Music that's playing keeps the button for itself.
     private var playCommand: (() -> Void)? {
-        guard appState.minimizedMusic == nil, let playableItem, playableItem.isPlayable else { return nil }
+        guard appState.minimizedPlayback == nil, let playableItem, playableItem.isPlayable else { return nil }
         return { appState.play(playableItem) }
     }
 #endif

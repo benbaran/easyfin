@@ -571,13 +571,13 @@ struct AppStateTests {
         appState.play(item("song", type: "Audio"))
         let music = try #require(appState.playback)
         #expect(appState.isPlayerPresented)
-        #expect(appState.minimizedMusic == nil)
+        #expect(appState.minimizedPlayback == nil)
 
         appState.closePlayer()
-        #expect(appState.minimizedMusic === music)
+        #expect(appState.minimizedPlayback === music)
         appState.showPlayer()
         #expect(appState.playback === music)
-        #expect(appState.minimizedMusic == nil)
+        #expect(appState.minimizedPlayback == nil)
 
         appState.play(item("movie", type: "Movie"))
         #expect(appState.playback !== music)

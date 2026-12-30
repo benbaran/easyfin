@@ -119,12 +119,18 @@ struct SubtitleChoices: View {
 /// Everything about subtitles: which ones, how they look, when they show, and finding others.
 struct SubtitlesMenu: View {
     let controller: PlaybackController
+    /// A TV chooses the size itself.
+    let changesSize: Bool
 
     var body: some View {
         if controller.playbackPlan?.subtitleTracks.isEmpty == false {
             SubtitleChoices(controller: controller)
-            Divider()
-            SubtitleStyleMenu(controller: controller)
+            if changesSize || controller.canMoveSubtitles || controller.canFindSubtitles {
+                Divider()
+            }
+            if changesSize {
+                SubtitleStyleMenu(controller: controller)
+            }
         }
         if controller.canMoveSubtitles {
             Menu("Subtitle Timing") {
