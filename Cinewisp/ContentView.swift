@@ -25,7 +25,7 @@ struct ContentView: View {
         }
 #if os(iOS)
         // Outside the signed-in screens, because most people who are invited have never signed in.
-        .popup(item: $invitationToAccept) { AcceptInvitationView(invitation: $0) }
+        .popup(item: $invitationToAccept) { AcceptInvitationView(invitation: $0).environment(appState) }
         // Like a scanned code, an invitation often starts the app and waits for the screen.
         .task(id: invitationToShow) {
             guard let invitation = invitationToShow else { return }
@@ -118,7 +118,7 @@ struct ContentView: View {
         .keepsStatusBarClear()
         .itemActionPrompts(for: appState.actions)
 #if os(iOS)
-        .popup(item: $deviceToApprove) { ApproveDeviceView(code: $0.id) }
+        .popup(item: $deviceToApprove) { ApproveDeviceView(code: $0.id).environment(appState) }
         // Scanning often starts the app, and some systems drop a question that comes before the screen is ready.
         .task(id: scannedCodeToShow) {
             guard let code = scannedCodeToShow else { return }
@@ -130,11 +130,15 @@ struct ContentView: View {
             get: { appState.isPlayerPresented || appState.isOfferPresented },
             set: { if !$0 { appState.closeCover() } }
         )) {
-            if appState.isOfferPresented {
-                OfferView()
-            } else if let playback = appState.playback {
-                PlayerView(controller: playback)
+            // On a Mac, what opens over all tabs doesn't get this by itself, and the app would crash.
+            Group {
+                if appState.isOfferPresented {
+                    OfferView()
+                } else if let playback = appState.playback {
+                    PlayerView(controller: playback)
+                }
             }
+            .environment(appState)
         }
     }
 }
