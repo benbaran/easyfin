@@ -214,6 +214,31 @@ struct PlaybackTroubleTests {
         theater.close()
     }
 
+    // MARK: AirPlay
+
+    /// Another try or a conversion can't help, and a conversion of a whole film takes long.
+    @Test(arguments: [
+        Situation("the original, refused by a TV", .file) { _ in .none },
+        Situation("a conversion, refused by a TV", .converted) { _ in .none }
+    ])
+    func aTVThatCannotPlayTheVideoIsExplained(situation: Situation) async throws {
+        let theater = try await Theater(situation, speed: 1)
+        let controller = theater.controller
+        #expect(await theater.eventuallyWithinAMinute { controller.hasPlayed })
+        let conversions = theater.conversions
+        controller.handlePlaybackFailure(AVError(.externalPlaybackNotSupportedForAsset))
+        #expect(controller.problem == .otherScreen)
+        #expect(controller.errorMessage == PlaybackProblem.otherScreen.errorDescription)
+        #expect(theater.conversions == conversions)
+        theater.close()
+    }
+
+    @Test
+    func aMacSuggestsAnotherWayToTheTV() {
+        #expect(PlaybackProblem.otherScreenMessage(isOnMac: true).contains("Screen Mirroring"))
+        #expect(!PlaybackProblem.otherScreenMessage(isOnMac: false).contains("Screen Mirroring"))
+    }
+
     // MARK: Explains itself
 
     @Test(arguments: [

@@ -590,7 +590,7 @@ final class PlaybackController {
     }
 
     /// Opens the video again where it broke off, and only bothers the viewer when that doesn't help.
-    private func handlePlaybackFailure(_ error: Error?) {
+    func handlePlaybackFailure(_ error: Error?) {
         // Nobody misses anything once the video is over.
         guard finishedItemID != item.id else { return }
         Diagnostics.record("Playback", in: .playback, error: error)
@@ -600,9 +600,16 @@ final class PlaybackController {
         if problem == .conversionFailed, hasPlayed, isPartNotFound {
             problem = .partMissing
         }
+        if problem == .otherScreen, subtitlePlaylistLoader != nil {
+            // The system may refuse playlists that this app corrected before it says that the video moved.
+            if !usesServerSubtitlePlaylists {
+                Task { await movedToAnotherScreen(true) }
+            }
+            return
+        }
         // Converting the same thing again rarely helps, but a lost connection may take more than one try.
         let limit = problem != nil && isConverted ? 1 : 2
-        guard AppState.samples == nil, !isLocal, reconnections < limit else {
+        guard AppState.samples == nil, !isLocal, problem != .otherScreen, reconnections < limit else {
             showFailure(problem ?? error)
             return
         }
@@ -1300,8 +1307,9 @@ final class PlaybackController {
 
     /// AirPlay sends the other screen straight to the server, so it can't use playlists that this app corrected.
     private func movedToAnotherScreen(_ isOnAnotherScreen: Bool) async {
+        let isMoving = isOnAnotherScreen && !usesServerSubtitlePlaylists
         usesServerSubtitlePlaylists = isOnAnotherScreen
-        if isOnAnotherScreen, subtitlePlaylistLoader != nil {
+        if isMoving, subtitlePlaylistLoader != nil {
             await switchTracks(audioIndex: selectedAudioIndex, subtitleIndex: selectedSubtitleIndex)
         }
     }

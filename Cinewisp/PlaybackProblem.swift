@@ -13,6 +13,14 @@ enum PlaybackProblem: LocalizedError, Equatable {
     case partMissing
     case brokenDownload
     case subtitlesNotReady
+    /// The system won't send the video to the TV. macOS refuses every video from an iPad app on some TVs.
+    case otherScreen
+
+    static func otherScreenMessage(isOnMac: Bool) -> String {
+        isOnMac
+            ? "Cinewisp can't send videos from a Mac to this TV. Turn off AirPlay here, then use Screen Mirroring in Control Center."
+            : "This TV can't play this video over AirPlay. Turn off AirPlay to watch it here."
+    }
 
     var errorDescription: String? {
         switch self {
@@ -32,6 +40,8 @@ enum PlaybackProblem: LocalizedError, Equatable {
             "This download can't play. Delete it, then download it again."
         case .subtitlesNotReady:
             "Your library is still getting these subtitles ready. Look for them in the Subtitles menu in a minute."
+        case .otherScreen:
+            Self.otherScreenMessage(isOnMac: ProcessInfo.processInfo.isiOSAppOnMac)
         }
     }
 
@@ -50,6 +60,8 @@ enum PlaybackProblem: LocalizedError, Equatable {
                             NSURLErrorBadServerResponse]
             guard refusals.contains(error.code) else { return nil }
             self = isConverted ? .conversionFailed : .fileUnavailable
+        case AVFoundationErrorDomain where error.code == AVError.externalPlaybackNotSupportedForAsset.rawValue:
+            self = .otherScreen
         case AVFoundationErrorDomain, "CoreMediaErrorDomain", NSOSStatusErrorDomain:
             self = isConverted ? .conversionFailed : .unreadable
         default:
