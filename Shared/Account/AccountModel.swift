@@ -270,7 +270,7 @@ final class AccountModel {
             serverURL: discoveredServer.address,
             username: username,
             password: password,
-            deviceID: deviceIdentifier(),
+            deviceID: JellyfinClient.stableDeviceID(),
             urlSession: locator.urlSession
         )
         try Task.checkCancellation()
@@ -279,7 +279,7 @@ final class AccountModel {
 
     /// Accepts an invitation: signs in with it, and keeps the password that the person chose.
     func join(_ invitation: Invitation, choosing password: String) async throws {
-        let joined = try await locator.join(invitation, choosing: password, deviceID: deviceIdentifier())
+        let joined = try await locator.join(invitation, choosing: password, deviceID: JellyfinClient.stableDeviceID())
         try completeSignIn(joined.session, server: joined.server)
         // Joining at home shouldn't mean typing the other address later.
         if JellyfinURL.isHomeOnly(joined.server.address), let server,
@@ -291,7 +291,7 @@ final class AccountModel {
     func beginQuickConnect(at serverURL: URL) async throws -> QuickConnectRequest {
         let isEnabled = try await JellyfinClient.isQuickConnectEnabled(
             at: serverURL,
-            deviceID: deviceIdentifier(),
+            deviceID: JellyfinClient.stableDeviceID(),
             urlSession: locator.urlSession
         )
         guard isEnabled else {
@@ -299,7 +299,7 @@ final class AccountModel {
         }
         return try await JellyfinClient.beginQuickConnect(
             at: serverURL,
-            deviceID: deviceIdentifier(),
+            deviceID: JellyfinClient.stableDeviceID(),
             urlSession: locator.urlSession
         )
     }
@@ -321,7 +321,7 @@ final class AccountModel {
                 let newSession = try await JellyfinClient.finishQuickConnect(
                     at: serverURL,
                     secret: secret,
-                    deviceID: deviceIdentifier(),
+                    deviceID: JellyfinClient.stableDeviceID(),
                     urlSession: locator.urlSession
                 )
                 let server = try await locator.identify(serverURL)
@@ -344,7 +344,7 @@ final class AccountModel {
             return try await JellyfinClient.quickConnectIsAuthorized(
                 at: serverURL,
                 secret: secret,
-                deviceID: deviceIdentifier(),
+                deviceID: JellyfinClient.stableDeviceID(),
                 urlSession: urlSession ?? locator.urlSession
             )
         } catch JellyfinClientError.transport, JellyfinClientError.notConnected {
@@ -494,15 +494,6 @@ final class AccountModel {
                 try? await client.signOut()
             }
         }
-    }
-
-    private func deviceIdentifier() -> String {
-        if let identifier = UserDefaults.standard.string(forKey: "easyfin.deviceIdentifier") {
-            return identifier
-        }
-        let identifier = UUID().uuidString
-        UserDefaults.standard.set(identifier, forKey: "easyfin.deviceIdentifier")
-        return identifier
     }
 }
 
