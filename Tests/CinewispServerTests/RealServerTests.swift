@@ -1,0 +1,290 @@
+import AVFoundation
+@testable import CinewispCore
+import Foundation
+import Testing
+
+/// Asks a real Jellyfin server what the app asks. `Scripts/test-real-server.sh` starts one with a library made for this.
+/// Every other test uses made-up answers, so only these notice when a new version of Jellyfin answers differently.
+@Suite(.serialized, .enabled(if: RealServer.address != nil, "Run Scripts/test-real-server.sh"), .timeLimit(.minutes(2)))
+struct RealServerTests {
+    private let server = RealServer()
+
+    // MARK: Signing in
+
+    @Test
+    func theServerIsRecognizedAndRejectsAWrongPassword() async throws {
+        let found = try await JellyfinClient.validateServer(at: server.url)
+        #expect(!found.id.isEmpty)
+        #expect(!found.name.isEmpty)
+        await #expect(throws: JellyfinClientError.self) {
+            try await JellyfinClient.signIn(serverURL: server.url, username: "ana", password: "wrong", deviceID: "test-wrong")
+        }
+    }
+
+    @Test
+    func signingOutEndsTheSignIn() async throws {
+        let client = try await server.signIn(device: "leaving")
+        try await client.checkSignIn()
+        _ = try await client.accountLanguages()
+        try await client.signOut()
+        await #expect(throws: JellyfinClientError.self) { try await client.checkSignIn() }
+    }
+
+    @Test
+    func aCodeSignsInAnotherDevice() async throws {
+        let client = try await server.signIn()
+        #expect(try await JellyfinClient.isQuickConnectEnabled(at: server.url, deviceID: "tv"))
+        let request = try await JellyfinClient.beginQuickConnect(at: server.url, deviceID: "tv")
+        #expect(request.code.count == DeviceApproval.codeLength)
+        #expect(try await !JellyfinClient.quickConnectIsAuthorized(at: server.url, secret: request.secret, deviceID: "tv"))
+        await #expect(throws: DeviceApprovalError.self) { try await client.approveDevice(code: "000000") }
+        try await client.approveDevice(code: request.code)
+        #expect(try await JellyfinClient.quickConnectIsAuthorized(at: server.url, secret: request.secret, deviceID: "tv"))
+        let session = try await JellyfinClient.finishQuickConnect(at: server.url, secret: request.secret, deviceID: "tv")
+        #expect(session.userID == client.session.userID)
+        try await JellyfinClient(session: session).checkSignIn()
+    }
+
+    @Test
+    func someoneInvitedJoinsAndCanBeRemoved() async throws {
+        let client = try await server.signIn()
+        #expect(try await client.canInvite())
+        let temporary = Invitation.makeTemporaryPassword()
+        let member = try await client.addMember(named: "Robin", password: temporary)
+        #expect(try await client.members().first { $0.id == member.id }?.hasJoined == false)
+        await #expect(throws: InvitationError.self) { try await client.addMember(named: "robin", password: temporary) }
+
+        let guest = try await server.signIn("Robin", password: temporary, device: "guest")
+        #expect(try await !guest.canInvite())
+        #expect(try await guest.libraries().count == 3)
+        await #expect(throws: ProfileChangeError.self) { try await guest.changePassword(from: "wrong", to: "their-own-choice") }
+        try await guest.changePassword(from: temporary, to: "their-own-choice")
+        _ = try await server.signIn("Robin", password: "their-own-choice", device: "guest-again")
+        #expect(try await client.members().first { $0.id == member.id }?.hasJoined == true)
+
+        try await client.resetPassword(ofMember: member.id, to: temporary)
+        _ = try await server.signIn("Robin", password: temporary, device: "guest-reset")
+        try await client.removeMember(member.id)
+        #expect(try await !client.members().contains { $0.id == member.id })
+    }
+
+    @Test
+    func aProfileKeepsItsPicture() async throws {
+        let client = try await server.signIn()
+        let movie = try await server.movie("Open Skies", client)
+        let photo = try #require(ProfilePhoto.prepare(try await client.imageData(for: movie)))
+        try await client.setProfilePicture(photo)
+        #expect(try await !client.profilePictureData().isEmpty)
+    }
+
+    // MARK: Browsing
+
+    @Test
+    func librariesAndTheirTitlesAreListed() async throws {
+        let client = try await server.signIn()
+        let libraries = try await client.libraries()
+        #expect(Set(libraries.compactMap(\.collectionType)) == ["movies", "tvshows", "music"])
+        let movies = try #require(libraries.first { $0.collectionType == "movies" })
+        #expect(try await client.itemPage(parentID: movies.id).items.map(\.name) == ["Open Skies", "Quiet Harbor"])
+        #expect(Set(try await client.latestItems(in: movies.id).map(\.name)) == ["Open Skies", "Quiet Harbor"])
+
+        let second = try await client.itemPage(parentID: movies.id, startIndex: 1, limit: 1)
+        #expect(second.items.map(\.name) == ["Quiet Harbor"])
+        #expect(second.totalRecordCount == 2)
+
+        let options = try await client.filterOptions(parentID: movies.id)
+        #expect(options.genres == ["Drama"])
+        #expect(options.studios == ["Test Pictures"])
+        #expect(options.years.contains(2_020))
+        var filters = LibraryFilters.defaults
+        filters.genre = "Drama"
+        #expect(try await client.itemPage(parentID: movies.id, filters: filters).items.map(\.name) == ["Open Skies"])
+        #expect(try await client.genres().contains("Drama"))
+        for sort in LibrarySort.allCases {
+            filters = .defaults
+            filters.sort = sort
+            #expect(try await client.itemPage(parentID: movies.id, filters: filters).items.count == 2)
+        }
+    }
+
+    @Test
+    func aTitleHasItsDetailsPeopleAndPicture() async throws {
+        let client = try await server.signIn()
+        let movie = try await client.item(id: try await server.movie("Open Skies", client).id)
+        #expect(movie.overview == "A pilot comes home.")
+        #expect(movie.productionYear == 2_020)
+        #expect(movie.genres == ["Drama"])
+        let person = try #require(movie.people?.first)
+        #expect(person.name == "Sam Example")
+        #expect(try await client.itemPage(personID: person.id, itemTypes: ["Movie"]).items.map(\.id) == [movie.id])
+        #expect(try await !client.imageData(for: movie, maxWidth: 100).isEmpty)
+        _ = try await client.similarItems(to: movie.id)
+        #expect(await client.extras(for: movie.id).isEmpty)
+    }
+
+    @Test
+    func searchFindsEveryKindOfTitle() async throws {
+        let client = try await server.signIn()
+        func found(_ term: String, _ group: SearchGroup) async throws -> [String] {
+            try await client.itemPage(searchTerm: term, itemTypes: group.itemTypes).items.map(\.name)
+        }
+        #expect(try await found("harbor", .movies) == ["Quiet Harbor"])
+        #expect(try await found("harbor", .shows) == ["Harbor Lights"])
+        #expect(try await found("nothing like this", .movies).isEmpty)
+    }
+
+    @Test
+    func aShowHasSeasonsAndKnowsWhatComesNext() async throws {
+        let client = try await server.signIn()
+        let page = try await client.itemPage(searchTerm: "Harbor Lights", itemTypes: ["Series"])
+        let show = try #require(page.items.first)
+        let seasons = try await client.seasons(for: show.id)
+        #expect(seasons.map(\.indexNumber) == [1, 2])
+        let first = try #require(try await client.episodeToPlay(in: show, seasons: seasons))
+        #expect([first.parentIndexNumber, first.indexNumber] == [1, 1])
+        let second = try #require(try await client.nextEpisode(after: first))
+        #expect([second.parentIndexNumber, second.indexNumber] == [1, 2])
+        let third = try #require(try await client.nextEpisode(after: second))
+        #expect([third.parentIndexNumber, third.indexNumber] == [2, 1])
+        #expect(try await client.nextEpisode(after: third) == nil)
+
+        #expect(try await client.setPlayed(true, for: first.id).played == true)
+        #expect(try await client.nextUpItems().map(\.id) == [second.id])
+        #expect(try await client.episodeToPlay(in: show, seasons: seasons)?.id == second.id)
+        #expect(try await client.setPlayed(false, for: first.id).played == false)
+    }
+
+    @Test
+    func musicIsListedByArtistAlbumAndSong() async throws {
+        let client = try await server.signIn()
+        let artist = try #require(try await client.musicArtistPage().items.first)
+        #expect(artist.name == "The Testers")
+        let album = try #require(try await client.musicAlbumPage(artistID: artist.id).items.first)
+        #expect(album.name == "First Album")
+        let songs = try await client.musicSongPage(albumID: album.id).items
+        #expect(songs.map(\.name) == ["Song 1", "Song 2", "Song 3"])
+        #expect(try await client.musicSongPage(limit: 1, isRandom: true).items.count == 1)
+        let plan = try await client.playbackPlan(for: try #require(songs.first))
+        #expect(try await server.canPlay(plan, client))
+    }
+
+    // MARK: Lists
+
+    @Test
+    func favoritesAndPlaylistsChange() async throws {
+        let client = try await server.signIn()
+        let sky = try await server.movie("Open Skies", client), harbor = try await server.movie("Quiet Harbor", client)
+        #expect(try await client.setFavorite(true, for: sky.id).isFavorite == true)
+        var filters = LibraryFilters.defaults
+        filters.favoritesOnly = true
+        #expect(try await client.itemPage(filters: filters).items.map(\.id) == [sky.id])
+        #expect(try await client.setFavorite(false, for: sky.id).isFavorite == false)
+
+        let list = try await client.createPlaylist(name: "Weekend", itemIDs: [sky.id])
+        try await client.add([harbor.id], toPlaylist: list)
+        var entries = try await client.playlistItems(list)
+        #expect(entries.map(\.id) == [sky.id, harbor.id])
+        try await client.movePlaylistEntry(try #require(entries.last?.playlistItemID), in: list, to: 0)
+        entries = try await client.playlistItems(list)
+        #expect(entries.map(\.id) == [harbor.id, sky.id])
+        try await client.remove([try #require(entries.first?.playlistItemID)], fromPlaylist: list)
+        #expect(try await client.playlistItems(list).map(\.id) == [sky.id])
+        try await client.renamePlaylist(list, name: "Sunday")
+        #expect(try await client.playlists().map(\.name) == ["Sunday"])
+        try await client.deletePlaylist(list)
+        #expect(try await client.playlists().isEmpty)
+    }
+
+    // MARK: Watching
+
+    @Test(arguments: ["Quiet Harbor", "Open Skies"])
+    func aVideoPlaysAndItsPlaceIsKept(name: String) async throws {
+        let client = try await server.signIn()
+        let movie = try await client.item(id: try await server.movie(name, client).id)
+        let plan = try await client.playbackPlan(for: movie)
+        // Apple's player can't open the second one's file, so the server has to convert or repackage it.
+        #expect((plan.playMethod == "DirectPlay") == (name == "Quiet Harbor"))
+        #expect(try await server.canPlay(plan, client))
+
+        let place: Int64 = 20 * 10_000_000
+        try await client.reportPlaybackStarted(plan)
+        try await client.reportPlaybackProgress(plan, positionTicks: place / 2, isPaused: false)
+        try await client.reportPlaybackStopped(plan, positionTicks: place)
+        #expect(try await client.position(of: movie.id) == place)
+        #expect(try await client.resumeItems().map(\.id) == [movie.id])
+
+        let resumed = try await client.playbackPlan(for: movie, startTimeTicks: place)
+        #expect(resumed.startTimeTicks == place)
+        #expect(try await server.canPlay(resumed, client))
+        try await client.reportPlaybackStopped(resumed, positionTicks: place)
+        #expect(try await client.forgetPosition(of: movie.id).playbackPositionTicks == 0)
+        #expect(try await client.resumeItems().isEmpty)
+    }
+
+    @Test
+    func languagesAndSubtitlesCanBeChosen() async throws {
+        let client = try await server.signIn()
+        let movie = try await client.item(id: try await server.movie("Open Skies", client).id)
+        let tracks = try await client.tracks(of: movie.id)
+        #expect(tracks.audio.compactMap(\.language) == ["eng", "fra"])
+        let subtitles = try #require(tracks.subtitles.first)
+        #expect(subtitles.language == "eng")
+        let plan = try await client.playbackPlan(
+            for: movie, audioStreamIndex: tracks.audio.last?.index, subtitleStreamIndex: subtitles.index, maxBitrate: 1_500_000
+        )
+        #expect(try await server.canPlay(plan, client))
+        let source = try #require(plan.mediaSourceID)
+        let words = try await client.subtitleData(itemID: movie.id, mediaSourceID: source, index: subtitles.index)
+        #expect(String(bytes: words, encoding: .utf8)?.contains("Hello from the harbor.") == true)
+        _ = try await client.playbackContext(for: movie.id)
+    }
+
+    @Test
+    func aVideoCanBeDownloaded() async throws {
+        let client = try await server.signIn()
+        #expect(try await client.canDownload())
+        let movie = try await client.item(id: try await server.movie("Quiet Harbor", client).id)
+        let plan = try await client.downloadPlan(for: movie, maxBitrate: VideoQuality.unlimitedBitrate)
+        let (file, response) = try await URLSession.shared.download(for: plan.request)
+        defer { try? FileManager.default.removeItem(at: file) }
+        #expect((response as? HTTPURLResponse)?.statusCode == 200)
+        let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize.map(Int64.init)
+        #expect(size == plan.expectedBytes)
+    }
+}
+
+private struct RealServer {
+    static let address = ProcessInfo.processInfo.environment["CINEWISP_TEST_SERVER"].flatMap(URL.init(string:))
+    private static let password = ProcessInfo.processInfo.environment["CINEWISP_TEST_PASSWORD"] ?? ""
+
+    // The tests only run when there's an address.
+    var url: URL { Self.address ?? URL(filePath: "/") }
+
+    func signIn(_ name: String = "ana", password: String? = nil, device: String = "test") async throws -> JellyfinClient {
+        let session = try await JellyfinClient.signIn(
+            serverURL: url, username: name, password: password ?? Self.password, deviceID: device
+        )
+        return JellyfinClient(session: session, urlSession: JellyfinClient.apiURLSession)
+    }
+
+    func movie(_ name: String, _ client: JellyfinClient) async throws -> JellyfinItem {
+        try #require(try await client.itemPage(searchTerm: name, itemTypes: ["Movie"]).items.first)
+    }
+
+    /// Whether Apple's own player gets a picture or sound out of what the server sends.
+    @MainActor
+    func canPlay(_ plan: PlaybackPlan, _ client: JellyfinClient) async throws -> Bool {
+        let asset = AVURLAsset(url: plan.url, options: ["AVURLAssetHTTPHeaderFieldsKey": client.mediaRequestHeaders])
+        let item = AVPlayerItem(asset: asset)
+        let player = AVPlayer(playerItem: item)
+        player.isMuted = true
+        player.play()
+        defer { player.replaceCurrentItem(with: nil) }
+        for _ in 0..<300 {
+            if item.status == .failed { throw item.error ?? CocoaError(.fileReadUnknown) }
+            if player.timeControlStatus == .playing, item.currentTime().seconds > 0.2 { return true }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        return false
+    }
+}

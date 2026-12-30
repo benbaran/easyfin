@@ -5,8 +5,9 @@ import FoundationNetworking
 #endif
 import Testing
 
-@Suite(.serialized)
 struct JellyfinClientTests {
+    /// Each test has its own.
+    let server = StubServer()
     let serverURL: URL = {
         guard let url = URL(string: "https://jellyfin.example") else {
             fatalError("The test server URL must be valid.")
@@ -17,7 +18,7 @@ struct JellyfinClientTests {
     @Test
     func mapsHTTPDecodeAndTransportErrors() async {
         do {
-            URLProtocolStub.handler = { request in
+            server.reply = { request in
                 response(to: request, status: 401)
             }
             let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
@@ -25,9 +26,8 @@ struct JellyfinClientTests {
                 try await client.libraries()
             }
         }
-        defer { URLProtocolStub.handler = nil }
 
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             response(to: request, status: 503)
         }
         let requestFailureClient = JellyfinClient(session: session(), urlSession: stubbedURLSession())
@@ -35,7 +35,7 @@ struct JellyfinClientTests {
             try await requestFailureClient.libraries()
         }
 
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             response(to: request, json: "not-json")
         }
         let decodeFailureClient = JellyfinClient(session: session(), urlSession: stubbedURLSession())
@@ -43,7 +43,7 @@ struct JellyfinClientTests {
             try await decodeFailureClient.libraries()
         }
 
-        URLProtocolStub.handler = { _ in
+        server.reply = { _ in
             throw URLError(.cannotConnectToHost)
         }
         let transportFailureClient = JellyfinClient(session: session(), urlSession: stubbedURLSession())
@@ -54,8 +54,7 @@ struct JellyfinClientTests {
 
     @Test
     func reportsCancelledRequestsAsCancellationInsteadOfNetworkFailure() async {
-        defer { URLProtocolStub.handler = nil }
-        URLProtocolStub.handler = { _ in
+        server.reply = { _ in
             throw URLError(.cancelled)
         }
         let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
@@ -108,9 +107,7 @@ struct JellyfinClientTests {
     }
 
     func stubbedURLSession() -> URLSession {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [URLProtocolStub.self]
-        return URLSession(configuration: configuration)
+        server.urlSession
     }
 
     final class LockedValue<Value>: @unchecked Sendable {
@@ -136,20 +133,8 @@ struct JellyfinClientTests {
         to request: URLRequest,
         status: Int = 200,
         json: String = "{}"
-    ) -> (HTTPURLResponse, Data) {
-        guard let requestURL = request.url else {
-            fatalError("The stubbed request must contain a URL.")
-        }
-        let response = HTTPURLResponse(
-            url: requestURL,
-            statusCode: status,
-            httpVersion: nil,
-            headerFields: ["Content-Type": "application/json"]
-        )
-        guard let response else {
-            fatalError("The stubbed HTTP response must be valid.")
-        }
-        return (response, Data(json.utf8))
+    ) -> StubServer.Reply {
+        .init(status: status, json: json)
     }
 
     var itemsJSON: String {

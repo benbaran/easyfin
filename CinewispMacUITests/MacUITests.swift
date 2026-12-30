@@ -2,11 +2,7 @@ import XCTest
 
 /// The Mac app's own windows, sidebar, menus and keys. What it shares with iPhone is tested there.
 @MainActor
-final class MacUITests: XCTestCase {
-    override func setUp() async throws {
-        continueAfterFailure = false
-    }
-
+final class MacUITests: MacTestCase {
     func testTheSidebarOpensEveryPage() {
         let app = launchApp()
         for page in ["Favorites", "Collections", "Downloads", "Movies", "Shows", "Music", "Family Night", "Home"] {
@@ -84,17 +80,6 @@ final class MacUITests: XCTestCase {
         app.buttons["moreSignInOptionsButton"].firstMatch.click()
         app.buttons["quickConnectButton"].firstMatch.click()
         XCTAssertTrue(app.windows["Home"].waitForExistence(timeout: 20))
-    }
-
-    private func launchApp(signedIn: Bool = true, arguments: [String] = []) -> XCUIApplication {
-        let app = XCUIApplication()
-        // The setting comes first. After another option, macOS takes "YES" for a file to open, and shows no window.
-        app.launchArguments = ["-ApplePersistenceIgnoreState", "YES", "-ui-testing"] + (signedIn ? ["-ui-testing-signed-in"] : []) + arguments
-        app.launch()
-        if signedIn {
-            XCTAssertTrue(app.windows["Home"].waitForExistence(timeout: 20))
-        }
-        return app
     }
 
     private func wait(until isTrue: () -> Bool) -> Bool {

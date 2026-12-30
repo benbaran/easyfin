@@ -32,25 +32,23 @@ struct ConnectionTests {
 extension JellyfinClientTests {
     @Test
     func thePlusInANameReachesTheServer() async throws {
-        URLProtocolStub.handler = { [self] request in
+        server.reply = { [self] request in
             #expect(request.url?.absoluteString.contains("studios=Disney%2B") == true)
             return response(to: request, json: #"{"Items":[],"TotalRecordCount":0}"#)
         }
-        defer { URLProtocolStub.handler = nil }
         let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
         _ = try await client.itemPage(filters: LibraryFilters(studio: "Disney+"), startIndex: 0)
     }
 
     @Test
     func asksWhereSomeoneStoppedAndForRandomSongs() async throws {
-        URLProtocolStub.handler = { [self] request in
+        server.reply = { [self] request in
             if request.url?.path == "/UserItems/film/UserData" {
                 return response(to: request, json: #"{"PlaybackPositionTicks":900}"#)
             }
             #expect(request.url?.absoluteString.contains("sortBy=Random") == true)
             return response(to: request, json: #"{"Items":[],"TotalRecordCount":0}"#)
         }
-        defer { URLProtocolStub.handler = nil }
         let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
         #expect(try await client.position(of: "film") == 900)
         _ = try await client.musicSongPage(limit: 1, isRandom: true)
@@ -58,7 +56,7 @@ extension JellyfinClientTests {
 
     @Test
     func theFirstAddressThatAnswersWinsAndTheMostHelpfulProblemIsReported() async throws {
-        URLProtocolStub.handler = { [self] request in
+        server.reply = { [self] request in
             switch request.url?.host() {
             case "works.example": response(to: request, json: #"{"Id":"server","ServerName":"Home","Version":"12.4.0"}"#)
             case "new.example": response(to: request, json: #"{"StartupWizardCompleted":false}"#)
@@ -68,7 +66,6 @@ extension JellyfinClientTests {
             default: throw URLError(.cannotConnectToHost)
             }
         }
-        defer { URLProtocolStub.handler = nil }
         let locator = ServerLocator(urlSession: stubbedURLSession(), nearby: { [] })
         func identify(_ hosts: String...) async throws -> URL {
             try await locator.identify(anyOf: hosts.compactMap { URL(string: "https://\($0)") }).address

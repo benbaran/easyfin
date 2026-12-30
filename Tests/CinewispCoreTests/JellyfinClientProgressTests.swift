@@ -8,7 +8,7 @@ import Testing
 extension JellyfinClientTests {
     @Test
     func downloadsTheOriginalFileWhenTheDeviceCanPlayIt() async throws {
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             if request.url?.path == "/Users/Me" {
                 return response(to: request, json: #"{"Policy":{"EnableContentDownloading":true}}"#)
             }
@@ -39,7 +39,7 @@ extension JellyfinClientTests {
 
     @Test
     func estimatesTheSizeOfADownloadTheServerConverts() async throws {
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             response(to: request, json: """
             {"MediaSources":[{"Id":"source","Container":"avi","Size":9000,"RunTimeTicks":80000000,"SupportsDirectPlay":false,
               "SupportsTranscoding":true,
@@ -51,7 +51,7 @@ extension JellyfinClientTests {
         #expect(plan.request.url?.path == "/videos/movie-id/stream.mp4")
         #expect(plan.expectedBytes == 1_000)
 
-        URLProtocolStub.handler = { request in response(to: request, json: #"{"MediaSources":[]}"#) }
+        server.reply = { request in response(to: request, json: #"{"MediaSources":[]}"#) }
         await #expect(throws: JellyfinClientError.noCompatiblePlayback) {
             try await client.downloadPlan(for: playbackItem(), maxBitrate: 1_000)
         }
@@ -60,7 +60,7 @@ extension JellyfinClientTests {
     @Test
     func aLatePlaceNeverReplacesANewerOne() async throws {
         let paths = LockedValue<[String]>([])
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             paths.mutate { $0.append("\(request.httpMethod ?? "") \(request.url?.path ?? "")") }
             return request.httpMethod == "GET"
                 ? response(to: request, json: #"{"UserData":{"LastPlayedDate":"2026-01-02T10:00:00.1234567Z"}}"#)
@@ -85,7 +85,7 @@ extension JellyfinClientTests {
     @Test
     func reportsPlaybackLifecycle() async throws {
         let observedPaths = LockedValue<[String]>([])
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             let path = request.url?.path ?? ""
             observedPaths.mutate { $0.append(path) }
             #expect(request.value(forHTTPHeaderField: "Authorization")?.contains("Token=\"secret token\"") == true)
@@ -113,7 +113,6 @@ extension JellyfinClientTests {
             }
             return response(to: request, status: 204)
         }
-        defer { URLProtocolStub.handler = nil }
 
         let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
         let plan = PlaybackPlan(
@@ -143,7 +142,7 @@ extension JellyfinClientTests {
 
     @Test
     func loadsChaptersSegmentsAndTrickplayMetadata() async throws {
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             switch request.url?.path {
             case "/Items/movie-id":
                 return response(
@@ -180,7 +179,6 @@ extension JellyfinClientTests {
                 return response(to: request, status: 404)
             }
         }
-        defer { URLProtocolStub.handler = nil }
 
         let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
         let context = try await client.playbackContext(for: "movie-id")
@@ -200,8 +198,7 @@ extension JellyfinClientTests {
 
     @Test
     func reportsUnauthorizedTrickplayRequests() async {
-        defer { URLProtocolStub.handler = nil }
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             response(to: request, status: 401)
         }
         let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())

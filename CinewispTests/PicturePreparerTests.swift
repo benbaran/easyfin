@@ -4,6 +4,7 @@ import Foundation
 import Testing
 
 @MainActor
+@Suite(.timeLimit(.minutes(2)))
 struct PicturePreparerTests {
     private let folder: URL
     private let cache: ArtworkCache
@@ -98,8 +99,7 @@ struct PicturePreparerTests {
     /// Whether nothing more is asked for.
     private func isIdle(_ server: StubServer) async -> Bool {
         let count = server.requestedPaths.count
-        try? await Task.sleep(for: .milliseconds(300))
-        return server.requestedPaths.count == count
+        return await stays(for: .milliseconds(300)) { server.requestedPaths.count == count }
     }
 
     private func makePreparer(server: StubServer) throws -> (AccountModel, PicturePreparer) {

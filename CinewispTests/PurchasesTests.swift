@@ -5,6 +5,7 @@ import StoreKit
 import Testing
 
 @MainActor
+@Suite(.timeLimit(.minutes(2)))
 struct PurchasesTests {
     private let store = CredentialStore(dataStore: MemoryCredentials())
     private let purchaseStore = TestPurchaseStore()

@@ -11,6 +11,7 @@ import UIKit
 /// Plays real videos over a real connection that goes wrong in every way we know of. Whatever happens, the viewer
 /// must see the video go on, or read why it doesn't. A Play button without an explanation is always a mistake.
 @MainActor
+@Suite(.timeLimit(.minutes(10)))
 struct PlaybackTroubleTests {
     typealias Trouble = VideoServer.Trouble
 
@@ -103,8 +104,7 @@ struct PlaybackTroubleTests {
         try await Task.sleep(for: .seconds(1.2))
         theater.announceCall(.began)
         theater.announceCall(.ended)
-        try await Task.sleep(for: .milliseconds(200))
-        #expect(!theater.controller.isPlaying)
+        #expect(await stays(for: .milliseconds(200)) { !theater.controller.isPlaying })
         theater.close()
     }
 
@@ -176,8 +176,7 @@ struct PlaybackTroubleTests {
         )
         #expect(await eventually { theater.media.requestedPaths.contains("/part4.m4s") })
         theater.controller.stop()
-        try await Task.sleep(for: .seconds(1))
-        #expect(!theater.media.requestedPaths.contains("/opening.mp4"))
+        #expect(await stays(for: .seconds(1)) { !theater.media.requestedPaths.contains("/opening.mp4") })
         theater.close()
     }
 
@@ -190,8 +189,7 @@ struct PlaybackTroubleTests {
         theater.controller.stop()
         try await Task.sleep(for: .milliseconds(100))
         let requests = theater.media.requestedPaths.count
-        try await Task.sleep(for: .seconds(1))
-        #expect(theater.media.requestedPaths.count == requests)
+        #expect(await stays(for: .seconds(1)) { theater.media.requestedPaths.count == requests })
         #expect(player?.currentItem == nil)
         theater.close()
     }
@@ -213,8 +211,7 @@ struct PlaybackTroubleTests {
     func picturesForDraggingWaitForTheVideo() async throws {
         let theater = try await Theater(Situation("previews", .file) { _ in .silence }, hasPreviews: true)
         #expect(await eventually { theater.controller.playbackContext.trickplay != nil })
-        try await Task.sleep(for: .seconds(2))
-        #expect(theater.requestedPreviews == 0)
+        #expect(await stays(for: .seconds(2)) { theater.requestedPreviews == 0 })
         theater.close()
     }
 
@@ -332,8 +329,7 @@ struct PlaybackTroubleTests {
     func waitsForAsLongAsTheDeviceIsOffline() async throws {
         let theater = try await Theater(Situation("offline", .parts) { $0.hasPrefix("/part") ? .silence : .none }, isOffline: true)
         #expect(await theater.eventuallyWithinAMinute { theater.controller.waiting.wait == .offline })
-        try await Task.sleep(for: Theater.second * 60)
-        #expect(theater.controller.errorMessage == nil)
+        #expect(await stays(for: Theater.second * 60) { theater.controller.errorMessage == nil })
         theater.close()
     }
 
@@ -395,10 +391,9 @@ struct PlaybackTroubleTests {
         // What was already on its way still arrives.
         try await Task.sleep(for: .milliseconds(500))
         let requests = theater.media.requestedPaths.count
-        try await Task.sleep(for: .milliseconds(500))
+        #expect(await stays(for: .milliseconds(500)) { theater.media.requestedPaths.count == requests })
         #expect(theater.controller.player == nil)
         #expect(theater.controller.waiting.wait == nil)
-        #expect(theater.media.requestedPaths.count == requests)
         theater.close()
     }
 
@@ -409,6 +404,7 @@ struct PlaybackTroubleTests {
 }
 
 @MainActor
+@Suite(.timeLimit(.minutes(10)))
 struct PlaybackWaitMonitorTests {
     /// The system waits until the rest arrives quickly enough, which a slow library never manages.
     @Test(arguments: [(ready: 12.0, plays: true), (ready: 4.0, plays: false)])

@@ -60,7 +60,7 @@ extension JellyfinClientTests {
 
     @Test
     func signsInAndSendsClientIdentity() async throws {
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             #expect(request.url?.path == "/Users/AuthenticateByName")
             #expect(request.httpMethod == "POST")
             let authorization = request.value(forHTTPHeaderField: "Authorization")
@@ -81,8 +81,6 @@ extension JellyfinClientTests {
             )
         }
 
-        defer { URLProtocolStub.handler = nil }
-
         let session = try await JellyfinClient.signIn(
             serverURL: serverURL,
             username: "viewer",
@@ -101,10 +99,9 @@ extension JellyfinClientTests {
 
     @Test
     func mapsRejectedCredentialsToActionableSignInError() async {
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             response(to: request, status: 400)
         }
-        defer { URLProtocolStub.handler = nil }
 
         await #expect(throws: JellyfinClientError.unauthorized) {
             try await JellyfinClient.signIn(
@@ -119,7 +116,7 @@ extension JellyfinClientTests {
 
     @Test
     func validatesServerAndCompletesQuickConnect() async throws {
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             if request.url?.path != "/System/Info/Public" {
                 #expect(request.value(forHTTPHeaderField: "Authorization")?.hasPrefix("MediaBrowser ") == true)
                 #expect(request.value(forHTTPHeaderField: "X-Emby-Authorization") == nil)
@@ -157,7 +154,6 @@ extension JellyfinClientTests {
                 return response(to: request, status: 404)
             }
         }
-        defer { URLProtocolStub.handler = nil }
 
         let urlSession = stubbedURLSession()
         let server = try await JellyfinClient.validateServer(at: serverURL, urlSession: urlSession)
@@ -199,11 +195,10 @@ extension JellyfinClientTests {
         #expect(SavedProfile.identifier(for: moved) == SavedProfile.identifier(for: session()))
         #expect(moved.using(serverURL) == session())
 
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             #expect(request.url?.absoluteString.hasPrefix("https://away.example/media/Users/Me") == true)
             return response(to: request, status: 401)
         }
-        defer { URLProtocolStub.handler = nil }
         await #expect(throws: JellyfinClientError.unauthorized) {
             try await JellyfinClient(session: moved, urlSession: stubbedURLSession()).checkSignIn()
         }
@@ -211,8 +206,7 @@ extension JellyfinClientTests {
 
     @Test
     func explainsWhenTheDeviceHasNoConnection() async {
-        URLProtocolStub.handler = { _ in throw URLError(.notConnectedToInternet) }
-        defer { URLProtocolStub.handler = nil }
+        server.reply = { _ in throw URLError(.notConnectedToInternet) }
         await #expect(throws: JellyfinClientError.notConnected) {
             try await JellyfinClient(session: session(), urlSession: stubbedURLSession()).checkSignIn()
         }
@@ -224,13 +218,12 @@ extension JellyfinClientTests {
 
     @Test
     func identifiesServerThatHasNotCompletedItsStartupWizard() async {
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             response(
                 to: request,
                 json: #"{"Id":"server-id","ServerName":"Living Room","StartupWizardCompleted":false}"#
             )
         }
-        defer { URLProtocolStub.handler = nil }
 
         await #expect(throws: JellyfinClientError.startupWizardIncomplete) {
             try await JellyfinClient.validateServer(at: serverURL, urlSession: stubbedURLSession())
@@ -239,7 +232,7 @@ extension JellyfinClientTests {
 
     @Test
     func mapsQuickConnectAndValidationFailures() async {
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             if request.url?.path == "/QuickConnect/Initiate" {
                 return response(to: request, status: 401)
             }
@@ -248,7 +241,6 @@ extension JellyfinClientTests {
             }
             return response(to: request, json: #"{"ServerName":"Incomplete"}"#)
         }
-        defer { URLProtocolStub.handler = nil }
 
         let urlSession = stubbedURLSession()
         await #expect(throws: JellyfinClientError.invalidResponse) {
@@ -275,7 +267,7 @@ extension JellyfinClientTests {
     @Test
     func changingAPasswordNamesTheAccountAndExplainsARefusal() async throws {
         let userID = session().userID
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             #expect(request.httpMethod == "POST")
             #expect(request.url?.path == "/Users/Password")
             #expect(request.url?.query() == "userId=\(userID)")
@@ -283,7 +275,6 @@ extension JellyfinClientTests {
             #expect(body["NewPw"] == "new")
             return response(to: request, status: body["CurrentPw"] == "old" ? 204 : 403, json: "")
         }
-        defer { URLProtocolStub.handler = nil }
         let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
         try await client.changePassword(from: "old", to: "new")
         await #expect(throws: ProfileChangeError.wrongPassword) {
@@ -293,14 +284,13 @@ extension JellyfinClientTests {
 
     @Test
     func aProfilesPictureIsSentTheWayServersReadIt() async throws {
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             #expect(request.httpMethod == "POST")
             #expect(request.url?.path == "/UserImage")
             #expect(request.value(forHTTPHeaderField: "Content-Type") == "image/jpeg")
             let picture = request.bodyData().flatMap { Data(base64Encoded: $0) }
             return response(to: request, status: picture == Data("picture".utf8) ? 204 : 403, json: "")
         }
-        defer { URLProtocolStub.handler = nil }
         let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
         try await client.setProfilePicture(Data("picture".utf8))
         await #expect(throws: ProfileChangeError.notAllowed) {
@@ -310,26 +300,24 @@ extension JellyfinClientTests {
 
     @Test
     func signingOutEndsTheServerSession() async throws {
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             #expect(request.url?.path == "/Sessions/Logout")
             #expect(request.httpMethod == "POST")
             #expect(request.value(forHTTPHeaderField: "Authorization")?.contains("Token=\"secret token\"") == true)
             return response(to: request, status: 204)
         }
-        defer { URLProtocolStub.handler = nil }
 
         try await JellyfinClient(session: session(), urlSession: stubbedURLSession()).signOut()
     }
 
     @Test
     func signsInAnotherDeviceWithItsCode() async throws {
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             #expect(request.httpMethod == "POST")
             #expect(request.url?.path == "/QuickConnect/Authorize")
             let isKnown = request.url?.query() == "code=123456"
             return response(to: request, status: isKnown ? 200 : 404, json: "true")
         }
-        defer { URLProtocolStub.handler = nil }
         let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
         try await client.approveDevice(code: "123456")
         await #expect(throws: DeviceApprovalError.unknownCode) {

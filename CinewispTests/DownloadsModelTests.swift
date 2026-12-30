@@ -4,6 +4,7 @@ import Foundation
 import Testing
 
 @MainActor
+@Suite(.timeLimit(.minutes(2)))
 struct DownloadsModelTests {
     private let defaults = UserDefaults(suiteName: "CinewispTests.\(UUID().uuidString)") ?? .standard
     private let store = DownloadStore(root: .temporaryDirectory.appending(path: UUID().uuidString))
@@ -57,7 +58,7 @@ struct DownloadsModelTests {
         let attempts = Counter()
         let working = library()
         let downloads = try makeDownloads(StubServer { request in
-            request.url?.path.contains("/stream") == true && attempts.next() == 1 ? .init(status: 500) : working.reply(request)
+            request.url?.path.contains("/stream") == true && attempts.next() == 1 ? .init(status: 500) : try working.reply(request)
         })
         await downloads.add([Self.episode("one", 1)])
         #expect(await eventually { downloads.record(for: "one")?.state == .failed })
@@ -74,7 +75,7 @@ struct DownloadsModelTests {
         let server = StubServer { request in
             // Offline between the question about what's allowed and the download itself.
             isAway.isOn && request.url?.path.hasSuffix("PlaybackInfo") == true
-                ? .init(failure: URLError(.notConnectedToInternet)) : working.reply(request)
+                ? .init(failure: URLError(.notConnectedToInternet)) : try working.reply(request)
         }
         let downloads = try makeDownloads(server)
         isAway.isOn = true
@@ -113,7 +114,7 @@ struct DownloadsModelTests {
         let server = StubServer { request in
             let path = request.url?.path ?? ""
             if path.contains("converted") { return .init(data: Data("video".utf8)) }
-            guard path.hasSuffix("PlaybackInfo") else { return working.reply(request) }
+            guard path.hasSuffix("PlaybackInfo") else { return try working.reply(request) }
             return .init(json: """
             {"MediaSources":[{"Id":"source","Container":"mkv","SupportsDirectPlay":false,"SupportsTranscoding":true,
               "TranscodingUrl":"/videos/converted.mp4","RunTimeTicks":36000000000}]}
@@ -139,7 +140,7 @@ struct DownloadsModelTests {
         let isLater = Switch()
         let working = library()
         let server = StubServer { request in
-            guard isLater.isOn, request.httpMethod == "GET" else { return working.reply(request) }
+            guard isLater.isOn, request.httpMethod == "GET" else { return try working.reply(request) }
             return request.url?.path == "/Items/two"
                 ? .init(json: #"{"Id":"two","Name":"Episode 2","Type":"Episode","UserData":{"Played":true}}"#) : .init(status: 404)
         }
@@ -182,7 +183,7 @@ struct DownloadsModelTests {
         let isAway = Switch()
         let working = library()
         let server = StubServer { request in
-            isAway.isOn ? .init(status: 503) : working.reply(request)
+            isAway.isOn ? .init(status: 503) : try working.reply(request)
         }
         let account = try makeAccount(server)
         let downloads = makeDownloads(server, account: account)
@@ -232,7 +233,7 @@ struct DownloadsModelTests {
         let library = library()
         let isSyncing = Switch()
         let server = StubServer { request in
-            guard isSyncing.isOn, request.url?.path == "/Items/one" else { return library.reply(request) }
+            guard isSyncing.isOn, request.url?.path == "/Items/one" else { return try library.reply(request) }
             return .init(
                 json: #"{"Id":"one","Name":"Episode 1","Type":"Episode","UserData":{"PlaybackPositionTicks":0,"Played":true}}"#,
                 gate: gate

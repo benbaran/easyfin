@@ -41,6 +41,18 @@ Besides the usual path, test what goes wrong partway. `ProfileSwitchTests` has e
 - The library doesn't answer, or refuses.
 - The device is full, or someone signs out.
 
+## Where a test belongs
+
+| What it checks | Where |
+| --- | --- |
+| A rule, or a request and what its answer means | `Tests/CinewispCoreTests/`. The quickest tests, so start here. |
+| What a model does | `CinewispTests/`, which runs on iPhone and Mac |
+| What someone sees and taps | `CinewispUITests/`, `CinewispTVUITests/`, or `CinewispMacUITests/`. These are slow, so only for what no other test can see. |
+| That a real Jellyfin server still answers as expected | `Tests/CinewispServerTests/`, every night or with `Scripts/test-real-server.sh` |
+| What a main screen looks like | `PhotographUITests` on each device, every night. Add new main screens there. |
+
+`StubServer` stands in for the media server in the first two, and each test has its own. Wait for something with `eventually`, show that something never happens with `stays`, and hold an answer back with `Gate`, instead of a fixed pause. A pause inside `StubServer` would hold up every other test.
+
 ## When a file grows
 
 The automatic checks stop a file at 600 lines, a type at 500, a function at 110, and a line at 160 characters. Tests may have files of 800 lines and types of 750. At a limit, split by purpose rather than raising it:

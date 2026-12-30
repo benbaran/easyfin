@@ -564,10 +564,10 @@ From a review of the code and the tests in December 2026, in this order.
 - [x] Move the last server requests out of screens and into models, and check that automatically.
 - [x] Run the app's tests on the Mac too, before the slower UI tests, and report how much of the app they reach.
 - [x] Share one definition among the iPhone test jobs, and let the compiler check thread safety wherever it can.
-- [ ] Check the app's requests against a real Jellyfin server every night.
-- [ ] Photograph every main screen on each device every night, so a change in layout is easy to spot.
-- [ ] Replace fixed pauses in tests, and limit how long one test may take.
-- [ ] Split the Apple TV UI tests by feature, and share one pretend server design among the tests.
+- [x] Check the app's requests against a real Jellyfin server every night.
+- [x] Photograph every main screen on each device every night, so a change in layout is easy to spot.
+- [x] Replace fixed pauses in tests, and limit how long one test may take.
+- [x] Split the Apple TV UI tests by feature, and share one pretend server design among the tests.
 
 ## Verified Jellyfin references
 

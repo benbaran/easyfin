@@ -32,6 +32,15 @@ if [[ -n "${CINEWISP_UI_TEST_RESULTS_DIR:-}" && "$action" != build-for-testing ]
     mkdir -p "$CINEWISP_UI_TEST_RESULTS_DIR"
     result_args=(-resultBundlePath "$CINEWISP_UI_TEST_RESULTS_DIR/$results.xcresult" -collect-test-diagnostics never)
 fi
+# One test that hangs ends by itself, and the others still run.
+time_limits=()
+if [[ "$action" != build-for-testing ]]; then
+    time_limits=(-test-timeouts-enabled YES -default-test-execution-time-allowance 300 -maximum-test-execution-time-allowance 300)
+fi
+# The tests see a variable with this prefix, without it.
+if [[ -n "${CINEWISP_PHOTOGRAPHS:-}" ]]; then
+    export TEST_RUNNER_CINEWISP_PHOTOGRAPHS="$CINEWISP_PHOTOGRAPHS"
+fi
 # Signed only for this computer. Without a team, macOS wouldn't open an app that shares a keychain.
 xcodebuild "$action" \
     -project Cinewisp.xcodeproj \
@@ -41,6 +50,7 @@ xcodebuild "$action" \
     -derivedDataPath "$derived_data" \
     -enableCodeCoverage YES \
     ${selection[@]+"${selection[@]}"} \
+    ${time_limits[@]+"${time_limits[@]}"} \
     ${result_args[@]+"${result_args[@]}"} \
     CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= CODE_SIGN_ENTITLEMENTS= \
     COMPILER_INDEX_STORE_ENABLE=NO

@@ -36,11 +36,10 @@ extension JellyfinClientTests {
         {"Id":"song-id","Name":"First Light","Type":"Audio","AlbumId":"album-id","AlbumPrimaryImageTag":"cover"}
         """.utf8))
         #expect(song.artworkSource.imageTags == ["Primary": "cover"])
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             #expect(request.url?.path.hasSuffix("/Items/album-id/Images/Primary") == true)
             return response(to: request, json: "cover")
         }
-        defer { URLProtocolStub.handler = nil }
         let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
         #expect(String(bytes: try await client.artworkData(for: song), encoding: .utf8) == "cover")
 
@@ -53,17 +52,16 @@ extension JellyfinClientTests {
 
     @Test
     func wideArtworkFallsBackToTheMainPicture() async throws {
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             let isBackdrop = request.url?.path.hasSuffix("/Images/Backdrop") == true
             return response(to: request, status: isBackdrop ? 404 : 200, json: "main picture")
         }
-        defer { URLProtocolStub.handler = nil }
 
         let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
         let data = try await client.artworkData(for: playbackItem(), type: "Backdrop")
         #expect(String(bytes: data, encoding: .utf8) == "main picture")
 
-        URLProtocolStub.handler = { response(to: $0, status: 404) }
+        server.reply = { response(to: $0, status: 404) }
         await #expect(throws: JellyfinClientError.requestFailed(404)) {
             try await client.artworkData(for: playbackItem(), type: "Backdrop")
         }
@@ -71,8 +69,7 @@ extension JellyfinClientTests {
 
     @Test
     func wideCardsPreferPicturesThatIncludeTheTitle() async throws {
-        URLProtocolStub.handler = { response(to: $0, json: $0.url?.path ?? "") }
-        defer { URLProtocolStub.handler = nil }
+        server.reply = { response(to: $0, json: $0.url?.path ?? "") }
         let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
         func path(_ details: String) async throws -> String? {
             let item = try JSONDecoder().decode(
@@ -94,8 +91,7 @@ extension JellyfinClientTests {
 
     @Test
     func episodesBorrowTheirShowsSceneAndLogo() async throws {
-        URLProtocolStub.handler = { response(to: $0, json: $0.url?.path ?? "") }
-        defer { URLProtocolStub.handler = nil }
+        server.reply = { response(to: $0, json: $0.url?.path ?? "") }
         let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
         func item(_ details: String) throws -> JellyfinItem {
             try JSONDecoder().decode(
@@ -120,14 +116,13 @@ extension JellyfinClientTests {
 
     @Test
     func loadsAProfilesPicture() async throws {
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             #expect(request.url?.path == "/UserImage")
             #expect(request.url?.query()?.contains("userId=") == true)
             // Another profile's server may not be the one that answers here.
             #expect(request.value(forHTTPHeaderField: "Authorization") == nil)
             return response(to: request, json: "picture")
         }
-        defer { URLProtocolStub.handler = nil }
         let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
         #expect(try await client.profilePictureData() == Data("picture".utf8))
     }
@@ -147,16 +142,12 @@ extension JellyfinClientTests {
         let picture = Data(
             base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
         ) ?? Data()
-        URLProtocolStub.handler = { request in
-            let (response, _) = response(to: request)
-            return (response, picture)
-        }
-        defer { URLProtocolStub.handler = nil }
+        server.reply = { _ in .init(data: picture) }
         let cache = ArtworkCache(directory: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString))
         let client = JellyfinClient(session: session(), urlSession: stubbedURLSession(), artworkCache: cache)
         #expect(try await client.imageData(for: item(posterTag: "first")) == picture)
 
-        URLProtocolStub.handler = { response(to: $0, status: 404) }
+        server.reply = { response(to: $0, status: 404) }
         #expect(try await client.imageData(for: item(posterTag: "first")) == picture)
         for tag in ["second", nil] {
             await #expect(throws: JellyfinClientError.requestFailed(404)) {
@@ -171,8 +162,7 @@ extension JellyfinClientTests {
         let picture = Data(
             base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
         ) ?? Data()
-        URLProtocolStub.handler = { (response(to: $0).0, picture) }
-        defer { URLProtocolStub.handler = nil }
+        server.reply = { _ in .init(data: picture) }
         let cache = ArtworkCache(directory: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString))
         let client = JellyfinClient(session: session(), urlSession: stubbedURLSession(), artworkCache: cache)
         let movie = JellyfinItem(
@@ -183,7 +173,7 @@ extension JellyfinClientTests {
             try await client.prepareArtwork(for: movie, type: type)
         }
 
-        URLProtocolStub.handler = { response(to: $0, status: 404) }
+        server.reply = { response(to: $0, status: 404) }
         for type in ["Primary", "Wide", "Backdrop"] {
             #expect(try await client.artworkData(for: movie, type: type) == picture)
         }

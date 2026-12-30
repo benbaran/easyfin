@@ -5,6 +5,7 @@ import Foundation
 import Testing
 
 @MainActor
+@Suite(.timeLimit(.minutes(2)))
 struct InvitationsModelTests {
     private let store = CredentialStore(dataStore: MemoryCredentials())
     private let library = MemberList()

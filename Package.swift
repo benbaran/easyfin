@@ -10,6 +10,14 @@ let package = Package(
     ],
     targets: [
         .target(name: "CinewispCore"),
-        .testTarget(name: "CinewispCoreTests", dependencies: ["CinewispCore"])
+        .testTarget(
+            name: "CinewispCoreTests",
+            dependencies: ["CinewispCore"],
+            // The app's own tests share the pretend server.
+            path: "Tests",
+            exclude: ["CinewispServerTests"],
+            sources: ["CinewispCoreTests", "TestSupport"]
+        ),
+        .testTarget(name: "CinewispServerTests", dependencies: ["CinewispCore"])
     ]
 )

@@ -1,8 +1,11 @@
-@testable import Cinewisp
 @testable import CinewispCore
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
-/// Answers requests in place of a real server. Each one is separate, so tests can run side by side.
+/// Answers requests in place of a real server, for the tests of CinewispCore and of the apps.
+/// Each one is separate, so tests can run side by side.
 final class StubServer: @unchecked Sendable {
     struct Reply {
         var status = 200
@@ -15,18 +18,32 @@ final class StubServer: @unchecked Sendable {
         var isSilent = false
         /// The answer comes when this opens.
         var gate: Gate?
+
+        func held(by gate: Gate?) -> Reply {
+            var reply = self
+            reply.gate = gate
+            return reply
+        }
     }
+
+    typealias Answer = @Sendable (URLRequest) throws -> Reply
 
     private static let identifierHeader = "X-Stub-Server"
     nonisolated(unsafe) private static var servers: [String: StubServer] = [:]
     private static let lock = NSLock()
 
     private let identifier = UUID().uuidString
-    let reply: @Sendable (URLRequest) -> Reply
+    private var answer: Answer
     private var recordedPaths: [String] = []
 
-    init(reply: @escaping @Sendable (URLRequest) -> Reply) {
-        self.reply = reply
+    /// What it answers can change during a test. An error means that no answer arrives.
+    var reply: Answer {
+        get { Self.lock.withLock { answer } }
+        set { Self.lock.withLock { answer = newValue } }
+    }
+
+    init(reply: @escaping Answer = { _ in Reply() }) {
+        answer = reply
         Self.lock.withLock { Self.servers[identifier] = self }
     }
 
@@ -51,7 +68,11 @@ final class StubServer: @unchecked Sendable {
             servers[identifier]?.recordedPaths.append(request.url?.path ?? "")
             return servers[identifier]
         }
-        return server?.reply(request)
+        do {
+            return try server?.reply(request)
+        } catch {
+            return Reply(failure: error as? URLError ?? URLError(.badServerResponse))
+        }
     }
 
     /// An address that takes every connection and never answers, so a video there neither starts nor fails.
@@ -100,11 +121,10 @@ private final class StubProtocol: URLProtocol, @unchecked Sendable {
 
     private func send(_ reply: StubServer.Reply?) {
         guard !hasStopped else { return }
-        guard let reply,
+        guard let reply, reply.failure == nil,
               let url = request.url,
-              reply.failure == nil,
               let response = HTTPURLResponse(url: url, statusCode: reply.status, httpVersion: nil, headerFields: nil) else {
-            client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
+            client?.urlProtocol(self, didFailWithError: reply?.failure ?? URLError(.badServerResponse))
             return
         }
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
@@ -116,25 +136,6 @@ private final class StubProtocol: URLProtocol, @unchecked Sendable {
     private var hasStopped = false
 
     override func stopLoading() { hasStopped = true }
-}
-
-final class MemoryCredentials: CredentialDataStoring, @unchecked Sendable {
-    private let lock = NSLock()
-    private var data: Data?
-    private var isUnavailable = false
-
-    /// Like a device that hasn't been unlocked since it started.
-    var isLocked: Bool {
-        get { lock.withLock { isUnavailable } }
-        set { lock.withLock { isUnavailable = newValue } }
-    }
-
-    func load() throws -> Data? {
-        guard !isLocked else { throw CredentialStoreError.keychain(errSecInteractionNotAllowed) }
-        return lock.withLock { data }
-    }
-    func save(_ data: Data) throws { lock.withLock { self.data = data } }
-    func delete() throws { lock.withLock { data = nil } }
 }
 
 /// Holds answers back until the test has done something else first. Other tests' answers don't wait.
@@ -171,29 +172,30 @@ final class Gate: @unchecked Sendable {
     }
 }
 
-/// Waits for work the app starts in the background, such as telling the server about a sign-out.
-/// GitHub's machines can take several seconds over what is instant elsewhere, so this allows at least ten.
-@MainActor
-func eventually(_ condition: () -> Bool) async -> Bool {
-    // Only a test that fails takes this long. GitHub's simulators can stall for many seconds.
-    for _ in 0..<3_000 {
-        if condition() { return true }
-        try? await Task.sleep(for: .milliseconds(10))
-    }
-    return condition()
-}
-
 extension URLRequest {
     /// Requests that reach a test server carry their contents as a stream.
-    var jsonBody: [String: Any]? {
+    func bodyData() -> Data? {
+        if let httpBody { return httpBody }
         guard let stream = httpBodyStream else { return nil }
         stream.open()
         defer { stream.close() }
         var data = Data()
-        var buffer = [UInt8](repeating: 0, count: 4_096)
-        while case let count = stream.read(&buffer, maxLength: buffer.count), count > 0 {
+        var buffer = [UInt8](repeating: 0, count: 1_024)
+        while stream.hasBytesAvailable {
+            let count = stream.read(&buffer, maxLength: buffer.count)
+            if count <= 0 { break }
             data.append(contentsOf: buffer.prefix(count))
         }
-        return try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        return data
+    }
+
+    var jsonBody: [String: Any]? {
+        bodyData().flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+    }
+}
+
+extension URL {
+    func query() -> String? {
+        URLComponents(url: self, resolvingAgainstBaseURL: false)?.percentEncodedQuery
     }
 }

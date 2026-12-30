@@ -224,12 +224,11 @@ private final class FakeLibrary: @unchecked Sendable {
 
 extension JellyfinClientTests {
     private func join(_ invitation: Invitation, password: String, at library: FakeLibrary) async throws -> JellyfinSession {
-        URLProtocolStub.handler = { [self] request in
+        server.reply = { [self] request in
             guard request.url?.host() == "watch.example" else { throw URLError(.cannotConnectToHost) }
             let (status, json) = try library.answer(request)
             return response(to: request, status: status, json: json)
         }
-        defer { URLProtocolStub.handler = nil }
         let locator = ServerLocator(urlSession: stubbedURLSession(), nearby: { [] })
         return try await locator.join(invitation, choosing: password, deviceID: "device").session
     }
@@ -276,7 +275,7 @@ extension JellyfinClientTests {
     @Test
     func invitingAddsAnOrdinaryAccount() async throws {
         let bodies = RecordedRequests()
-        URLProtocolStub.handler = { [self] request in
+        server.reply = { [self] request in
             bodies.record(request)
             let json = switch (request.httpMethod ?? "GET", request.url?.path ?? "") {
             case ("GET", "/Users/Me"): #"{"Policy":{"IsAdministrator":true}}"#
@@ -287,7 +286,6 @@ extension JellyfinClientTests {
             let isRefused = request.url?.path == "/Users/New" && bodies.last?.contains("Refused") == true
             return response(to: request, status: isRefused ? 400 : 200, json: json)
         }
-        defer { URLProtocolStub.handler = nil }
         let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
         #expect(try await client.canInvite())
         #expect(try await client.members().map(\.hasJoined) == [true, false])

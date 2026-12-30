@@ -11,7 +11,7 @@ extension JellyfinClientTests {
         let home = try #require(URL(string: "http://192.0.2.1:8096"))
         let away = try #require(URL(string: "https://away.example"))
         let other = try #require(URL(string: "https://other.example"))
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             #expect(request.value(forHTTPHeaderField: "Authorization") == nil)
             switch request.url?.host() {
             case "away.example":
@@ -22,7 +22,6 @@ extension JellyfinClientTests {
                 throw URLError(.timedOut)
             }
         }
-        defer { URLProtocolStub.handler = nil }
 
         let nearby = DiscoveredServer(id: "server-id", name: "Home", address: home, version: nil)
         let locator = ServerLocator(urlSession: stubbedURLSession(), nearby: { [nearby] })
@@ -47,14 +46,13 @@ extension JellyfinClientTests {
             Data(#"{"Address":"ftp://invalid.example","Id":"invalid","Name":"Invalid"}"#.utf8),
             Data("not-json".utf8)
         ])
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             let id = request.url?.host == "a.example" ? "a" : "b"
             return response(
                 to: request,
                 json: #"{"Id":"\#(id)","ServerName":"Server \#(id.uppercased())","Version":"10.10.0"}"#
             )
         }
-        defer { URLProtocolStub.handler = nil }
 
         let discovery = ServerDiscovery(
             transport: transport,
@@ -75,13 +73,12 @@ extension JellyfinClientTests {
         ("https://movies.example", "movies.example", "https://movies.example")
     ])
     func usesWhereAReplyCameFromWhenTheNamedAddressFails(named: String, working: String, expected: String) async throws {
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             guard let url = request.url, [url.host, url.port.map(String.init)].compactMap({ $0 }).joined(separator: ":") == working else {
                 throw URLError(.timedOut)
             }
             return response(to: request, json: #"{"Id":"home","ServerName":"Home","Version":"10.11.0"}"#)
         }
-        defer { URLProtocolStub.handler = nil }
         let reply = Data(#"{"Address":"\#(named)","Id":"home","Name":"Home"}"#.utf8)
         let discovery = ServerDiscovery(
             transport: ServerDiscoveryTransportStub(responses: [reply, reply], sender: "192.168.1.50"),
@@ -93,10 +90,9 @@ extension JellyfinClientTests {
 
     @Test
     func theNamedAddressComesFirstWhenEveryAddressWorks() async throws {
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             response(to: request, json: #"{"Id":"home","ServerName":"Home","Version":"10.11.0"}"#)
         }
-        defer { URLProtocolStub.handler = nil }
         let named = ["https://movies.example", "http://192.168.1.60:9000"].map {
             Data(#"{"Address":"\#($0)","Id":"home","Name":"Home"}"#.utf8)
         }
@@ -111,11 +107,10 @@ extension JellyfinClientTests {
 
     @Test
     func anotherServerAtTheNamedAddressIsNotMistakenForTheOneThatReplied() async throws {
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             let id = request.url?.host == "192.168.1.50" ? "home" : "neighbor"
             return response(to: request, json: #"{"Id":"\#(id)","ServerName":"\#(id)","Version":"10.11.0"}"#)
         }
-        defer { URLProtocolStub.handler = nil }
         let discovery = ServerDiscovery(
             transport: ServerDiscoveryTransportStub(
                 responses: [Data(#"{"Address":"http://172.17.0.2:8096","Id":"home","Name":"Home"}"#.utf8)],
@@ -129,7 +124,7 @@ extension JellyfinClientTests {
 
     @Test
     func fallsBackToBoundedLocalHTTPDiscovery() async throws {
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             guard request.url?.host == "10.175.7.34" else {
                 throw URLError(.cannotConnectToHost)
             }
@@ -138,7 +133,6 @@ extension JellyfinClientTests {
                 json: #"{"Id":"local-server","ServerName":"Local Jellyfin","Version":"10.10.0"}"#
             )
         }
-        defer { URLProtocolStub.handler = nil }
 
         let discovery = ServerDiscovery(
             transport: ServerDiscoveryTransportStub(responses: []),
@@ -159,13 +153,12 @@ extension JellyfinClientTests {
 
     @Test
     func fallsBackToHTTPWhenBroadcastPermissionIsUnavailable() async throws {
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             response(
                 to: request,
                 json: #"{"Id":"local-server","ServerName":"Local Jellyfin","Version":"10.10.0"}"#
             )
         }
-        defer { URLProtocolStub.handler = nil }
 
         let discovery = ServerDiscovery(
             transport: ServerDiscoveryTransportStub(

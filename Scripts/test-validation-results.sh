@@ -5,14 +5,14 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 checker="$repo_root/Scripts/check-validation-results.sh"
 
-pull_request="false success skipped success success success success success skipped success pull_request"
-nightly="false success skipped success success success success skipped success success schedule"
-docs_only="true success success skipped skipped skipped skipped skipped skipped skipped pull_request"
+pull_request="false success skipped success success success success success skipped skipped success pull_request"
+nightly="false success skipped success success success success skipped success success success schedule"
+docs_only="true success success skipped skipped skipped skipped skipped skipped skipped skipped pull_request"
 for results in "$pull_request" "$nightly" "${nightly/schedule/workflow_dispatch}" "$docs_only"; do
     read -r -a arguments <<<"$results"
     bash "$checker" "${arguments[@]}" >/dev/null
     # Any other result for any job must be rejected.
-    for index in {1..9}; do
+    for index in {1..10}; do
         for result in success failure cancelled skipped; do
             [[ "${arguments[index]}" == "$result" ]] && continue
             changed=("${arguments[@]}")
@@ -90,8 +90,8 @@ end
       step_timeout.positive? && job_timeout - step_timeout >= 5
     abort "#{name}: validation must fail on timeout and leave at least five minutes for cleanup"
   end
-  upload = steps.find { |step| step["uses"].to_s.start_with?("actions/upload-artifact@") }
-  abort "#{name}: retain results after any phase failure" unless upload && upload["if"] == "failure()"
+  uploads = steps.select { |step| step["uses"].to_s.start_with?("actions/upload-artifact@") }
+  abort "#{name}: retain results after any phase failure" unless uploads.any? { |step| step["if"] == "failure()" }
 end
 mac = jobs.fetch("mac")
 %w[build-for-testing test-app test-ui].each do |action|
@@ -101,10 +101,11 @@ mac = jobs.fetch("mac")
 end
 abort "mac: must run on every change to the app" unless
   mac["if"] == "needs.changes.outputs.docs_only == 'false'" && !mac["continue-on-error"]
-ipad = jobs.fetch("ipad")
-unless ipad["if"] == "needs.changes.outputs.docs_only == 'false' && github.event_name != 'pull_request'" &&
-    !ipad["continue-on-error"]
-  abort "iPad-only UI tests must run, and be able to fail, outside pull requests"
+%w[ipad server].each do |name|
+  job = jobs.fetch(name)
+  next if job["if"] == "needs.changes.outputs.docs_only == 'false' && github.event_name != 'pull_request'" &&
+      !job["continue-on-error"]
+  abort "#{name}: must run, and be able to fail, outside pull requests"
 end
 RUBY
 echo "Validation result checks passed."
