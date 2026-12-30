@@ -190,22 +190,6 @@ public final class JellyfinClient: @unchecked Sendable {
         ]
     }
 
-    /// The same address with the sign-in in it, for a TV that loads a video itself. AirPlay doesn't pass on
-    /// `mediaRequestHeaders`, and refuses videos that need them.
-    public func addressForAnotherScreen(_ url: URL) -> URL {
-        guard !url.isFileURL, var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
-        // The server already adds it to the streams it prepares.
-        let hasSignIn = components.queryItems?.contains { ["apikey", "api_key"].contains($0.name.lowercased()) } == true
-        guard !hasSignIn else { return url }
-        let query = components.percentEncodedQuery.map { "\($0)&" } ?? ""
-        components.percentEncodedQuery = "\(query)ApiKey=\(Self.queryValue(session.accessToken))"
-        return components.url ?? url
-    }
-
-    private static func queryValue(_ value: String) -> String {
-        value.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? value
-    }
-
     public static func signIn(
         serverURL: URL,
         username: String,

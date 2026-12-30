@@ -13,8 +13,14 @@ enum PlaybackProblem: LocalizedError, Equatable {
     case partMissing
     case brokenDownload
     case subtitlesNotReady
-    /// Apple's player can't send this video to the TV.
+    /// The system won't send the video to the TV. macOS refuses every video from an iPad app on some TVs.
     case otherScreen
+
+    static func otherScreenMessage(isOnMac: Bool) -> String {
+        isOnMac
+            ? "Cinewisp can't send videos from a Mac to this TV. Turn off AirPlay here, then use Screen Mirroring in Control Center."
+            : "This TV can't play this video over AirPlay. Turn off AirPlay to watch it here."
+    }
 
     var errorDescription: String? {
         switch self {
@@ -35,7 +41,7 @@ enum PlaybackProblem: LocalizedError, Equatable {
         case .subtitlesNotReady:
             "Your library is still getting these subtitles ready. Look for them in the Subtitles menu in a minute."
         case .otherScreen:
-            "This TV can't play this video over AirPlay. Turn off AirPlay to watch it here."
+            Self.otherScreenMessage(isOnMac: ProcessInfo.processInfo.isiOSAppOnMac)
         }
     }
 
