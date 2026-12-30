@@ -233,6 +233,19 @@ struct PlaybackTroubleTests {
         theater.close()
     }
 
+    /// A video that starts on a TV never shows a picture here. Cinewisp used to convert it after five seconds.
+    @Test
+    func aVideoOnATVIsVisible() async throws {
+        let player = TVPlayer()
+        let picture = VideoPicture()
+        picture.show(player)
+        #expect(!picture.isVisible)
+        player.isOnTV = true
+        #expect(picture.isVisible)
+        player.isOnTV = false
+        #expect(!picture.isVisible)
+    }
+
     @Test
     func aMacSuggestsAnotherWayToTheTV() {
         #expect(PlaybackProblem.otherScreenMessage(isOnMac: true).contains("Screen Mirroring"))
@@ -632,4 +645,10 @@ private final class Theater {
         media.stop()
         converter.stop()
     }
+}
+
+/// Simulators have no TV to send a video to.
+private final class TVPlayer: AVPlayer, @unchecked Sendable {
+    var isOnTV = false
+    override var isExternalPlaybackActive: Bool { isOnTV }
 }

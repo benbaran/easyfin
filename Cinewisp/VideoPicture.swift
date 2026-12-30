@@ -14,9 +14,10 @@ final class VideoPicture {
         didSet { view.playerLayer.videoGravity = fillsScreen ? .resizeAspectFill : .resizeAspect }
     }
 
-    /// Whether the viewer can see something, here or elsewhere.
+    /// Whether the viewer can see something, here or elsewhere. Asks the player itself, because `isOnAnotherScreen`
+    /// follows a moment later, and a video that seems invisible is converted.
     var isVisible: Bool {
-        view.playerLayer.isReadyForDisplay || isOnAnotherScreen || floatingWindow?.isPictureInPictureActive == true
+        view.playerLayer.isReadyForDisplay || view.playerLayer.player?.isExternalPlaybackActive == true || floatingWindow?.isPictureInPictureActive == true
     }
 
     fileprivate let view = PlayerLayerView()
@@ -30,9 +31,10 @@ final class VideoPicture {
         player.usesExternalPlaybackWhileExternalScreenIsActive = true
         view.playerLayer.player = player
         screenObserver = player.observe(\.isExternalPlaybackActive, options: [.initial, .new]) { [weak self] player, _ in
-            let isActive = player.isExternalPlaybackActive
             Task { @MainActor in
-                self?.isOnAnotherScreen = isActive
+                // Changes may arrive out of order, so only the current state counts.
+                guard let self, self.view.playerLayer.player === player else { return }
+                self.isOnAnotherScreen = player.isExternalPlaybackActive
             }
         }
         prepareFloatingWindow()
