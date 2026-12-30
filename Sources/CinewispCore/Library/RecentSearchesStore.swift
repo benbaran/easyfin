@@ -8,7 +8,7 @@ public final class RecentSearchesStore: @unchecked Sendable {
     private let defaults: UserDefaults
     private let key = "easyfin.recentSearches"
 
-    public init(defaults: UserDefaults = .standard) {
+    public init(defaults: UserDefaults) {
         self.defaults = defaults
     }
 

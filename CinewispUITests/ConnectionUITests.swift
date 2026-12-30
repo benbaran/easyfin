@@ -102,7 +102,7 @@ final class ConnectionUITests: UITestCase {
         app.terminate()
 
         app.launchArguments = [
-            "-ui-testing", "-ui-testing-keep-saved-servers", "-ui-testing-server-unavailable",
+            "-ui-testing", "-ui-testing-keep-saved-choices", "-ui-testing-server-unavailable",
             "-ApplePersistenceIgnoreState", "YES"
         ]
         app.launch()
@@ -116,7 +116,7 @@ final class ConnectionUITests: UITestCase {
         app.terminate()
 
         app.launchArguments = [
-            "-ui-testing", "-ui-testing-keep-saved-servers", "-ui-testing-no-local-discovery",
+            "-ui-testing", "-ui-testing-keep-saved-choices", "-ui-testing-no-local-discovery",
             "-ApplePersistenceIgnoreState", "YES"
         ]
         app.launch()
@@ -124,7 +124,7 @@ final class ConnectionUITests: UITestCase {
         app.terminate()
 
         app.launchArguments = [
-            "-ui-testing", "-ui-testing-keep-saved-servers", "-ui-testing-discovery-failure",
+            "-ui-testing", "-ui-testing-keep-saved-choices", "-ui-testing-discovery-failure",
             "-ApplePersistenceIgnoreState", "YES"
         ]
         app.launch()

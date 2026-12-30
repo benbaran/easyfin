@@ -11,9 +11,9 @@ struct AccountView: View {
     /// Whether this person manages the library. Without an answer, that may well be the case.
     @State private var managesLibrary: Bool?
 #endif
-    @State private var watching = WatchingSettings()
 
     var body: some View {
+        @Bindable var watching = appState.watching
         NavigationStack {
             PageList {
                 if let message = appState.account.errorMessage {

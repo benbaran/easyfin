@@ -13,7 +13,7 @@ final class WatchingSettings {
     }
     private let store: PlaybackPreferencesStore
 
-    init(store: PlaybackPreferencesStore = PlaybackPreferencesStore()) {
+    init(store: PlaybackPreferencesStore) {
         self.store = store
         let saved = store.load()
         autoplaysNextEpisode = saved.autoplaysNextEpisode

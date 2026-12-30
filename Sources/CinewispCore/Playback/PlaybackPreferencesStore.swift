@@ -95,7 +95,7 @@ public final class PlaybackPreferencesStore: @unchecked Sendable {
     private let defaults: UserDefaults
     private let key = "easyfin.playbackPreferences"
 
-    public init(defaults: UserDefaults = .standard) {
+    public init(defaults: UserDefaults) {
         self.defaults = defaults
     }
 

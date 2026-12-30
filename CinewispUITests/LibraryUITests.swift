@@ -486,6 +486,7 @@ final class LibraryUITests: UITestCase {
         XCTAssertTrue(version.waitForLabel(containing: "Smaller"))
 
         app.terminate()
+        app.launchArguments.append("-ui-testing-keep-saved-choices")
         app.launch()
         openMoviePage(in: app)
         XCTAssertTrue(version.waitForLabel(containing: "Smaller"))

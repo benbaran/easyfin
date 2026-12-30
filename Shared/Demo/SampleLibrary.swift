@@ -91,6 +91,7 @@ final class SampleLibrary: Simulation {
             defaults: defaults,
             locator: ServerLocator(urlSession: SampleServer.urlSession) { [weak self] in try await self?.discoverServers() ?? [] },
             purchaseStore: SamplePurchaseStore(),
+            downloadFolder: .temporaryDirectory.appending(path: UUID().uuidString),
             simulation: self
         ) { JellyfinClient(session: $0, urlSession: SampleServer.urlSession) }
         if !Self.isTesting("choose-profile") {
@@ -100,14 +101,12 @@ final class SampleLibrary: Simulation {
     }
 
     private func makeDefaults() -> UserDefaults {
-        let suiteName = Self.isUITesting ? "easyfin.ui-tests.saved-servers" : "easyfin.demo.saved-servers"
+        let suiteName = Self.isUITesting ? "easyfin.ui-tests" : "easyfin.demo"
         guard let defaults = UserDefaults(suiteName: suiteName) else {
             preconditionFailure("Unable to create isolated sample preferences.")
         }
-        if Self.isUITesting && !Self.isTesting("keep-saved-servers") {
+        if Self.isUITesting && !Self.isTesting("keep-saved-choices") {
             defaults.removePersistentDomain(forName: suiteName)
-            // One test's languages would otherwise decide what the next one hears.
-            PlaybackPreferencesStore().update { $0.languages = PlaybackLanguages() }
         }
         defaults.set(members.map(\.id), forKey: "easyfin.invitedMembers")
         return defaults

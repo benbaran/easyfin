@@ -121,7 +121,7 @@ struct DownloadsModelTests {
         }
         let length = VideoLength(1_200)
         let downloads = DownloadsModel(
-            account: try makeAccount(server), defaults: defaults, store: store, configuration: server.configuration,
+            account: try makeAccount(server), choices: SavedChoices(defaults: defaults), store: store, configuration: server.configuration,
             videoLength: { _ in length.seconds }
         )
         await downloads.add([Self.episode("one", 1)])
@@ -193,6 +193,7 @@ struct DownloadsModelTests {
             client: try #require(account.client),
             item: Self.episode("one", 1),
             preferencesStore: PlaybackPreferencesStore(defaults: defaults),
+            copyStore: VideoCopyStore(defaults: defaults),
             localVideos: downloads,
             presentableMessage: { UserFacingError.message(for: $0) }
         )
@@ -214,6 +215,49 @@ struct DownloadsModelTests {
         #expect(server.requestedPaths.contains("/UserItems/one/UserData"))
     }
 
+    @Test
+    func aFullDeviceIsExplainedInsteadOfFillingUp() async throws {
+        let server = library()
+        let downloads = makeDownloads(server, account: try makeAccount(server), freeBytes: 400_000_000)
+        await downloads.add([Self.episode("one", 1)])
+        #expect(downloads.visible.map(\.state) == [.failed])
+        #expect(downloads.errorMessage == DownloadProblem.full.errorDescription)
+        #expect(!server.requestedPaths.contains { $0.contains("/stream") })
+    }
+
+    @Test
+    func whatOnePersonWatchedNeverMarksAnotherPersonsDownloads() async throws {
+        let gate = Gate()
+        let library = library()
+        let isSyncing = Switch()
+        let server = StubServer { request in
+            guard isSyncing.isOn, request.url?.path == "/Items/one" else { return library.reply(request) }
+            return .init(
+                json: #"{"Id":"one","Name":"Episode 1","Type":"Episode","UserData":{"PlaybackPositionTicks":0,"Played":true}}"#,
+                gate: gate
+            )
+        }
+        let account = try makeAccount(server)
+        try CredentialStore(dataStore: credentials).save(StubServer.session(user: "ana"))
+        let downloads = makeDownloads(server, account: account)
+        await downloads.add([Self.episode("one", 1)])
+        #expect(await eventually { downloads.finished.count == 1 })
+        let ana = try #require(try CredentialStore(dataStore: credentials).loadProfiles().first { $0.session.userID == "ana" })
+        let ben = try #require(account.savedProfiles.first)
+        try account.switchProfile(ana)
+        await downloads.add([Self.episode("one", 1)])
+        #expect(await eventually { downloads.finished.count == 1 })
+
+        // Ana's answer arrives when Ben is watching.
+        isSyncing.isOn = true
+        let syncing = Task { await downloads.sync() }
+        #expect(await eventually { gate.isReached })
+        try account.switchProfile(ben)
+        gate.open()
+        await syncing.value
+        #expect(downloads.record(for: "one")?.item.userData?.played != true)
+    }
+
     private func makeAccount(_ server: StubServer) throws -> AccountModel {
         let credentialStore = CredentialStore(dataStore: credentials)
         try credentialStore.save(StubServer.session(user: "ben"))
@@ -224,8 +268,13 @@ struct DownloadsModelTests {
         makeDownloads(server, account: try account ?? makeAccount(server))
     }
 
-    private func makeDownloads(_ server: StubServer, account: AccountModel) -> DownloadsModel {
-        DownloadsModel(account: account, defaults: defaults, store: store, configuration: server.configuration)
+    private func makeDownloads(
+        _ server: StubServer, account: AccountModel, freeBytes: Int64? = nil
+    ) -> DownloadsModel {
+        DownloadsModel(
+            account: account, choices: SavedChoices(defaults: defaults), store: store, configuration: server.configuration,
+            freeBytes: { freeBytes }
+        )
     }
 
     nonisolated private static func episode(_ id: String, _ number: Int) -> JellyfinItem {

@@ -10,9 +10,15 @@ final class MacPlayerModel {
     static let skipSeconds = 10.0
 
     let picture = VideoPicture()
-    private(set) var volume = UserDefaults.standard.object(forKey: volumeKey) as? Float ?? 1
+    private(set) var volume: Float
     private(set) var isMuted = false
     private weak var player: AVPlayer?
+    private let defaults: UserDefaults
+
+    init(defaults: UserDefaults) {
+        self.defaults = defaults
+        volume = defaults.object(forKey: Self.volumeKey) as? Float ?? 1
+    }
 
     func use(_ player: AVPlayer?) {
         self.player = player
@@ -25,7 +31,7 @@ final class MacPlayerModel {
     func setVolume(_ value: Float) {
         volume = min(max(value, 0), 1)
         isMuted = false
-        UserDefaults.standard.set(volume, forKey: Self.volumeKey)
+        defaults.set(volume, forKey: Self.volumeKey)
         applyVolume()
     }
 

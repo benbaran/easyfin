@@ -115,7 +115,7 @@ struct PicturePreparerTests {
             locator: locator,
             makeClient: { [cache] in JellyfinClient(session: $0, urlSession: server.urlSession, artworkCache: cache) }
         )
-        return (account, PicturePreparer(account: account, pause: .milliseconds(20)))
+        return (account, PicturePreparer(account: account, filterStore: LibraryFilterStore(defaults: defaults), pause: .milliseconds(20)))
     }
 
     private static func item(_ id: String) -> JellyfinItem {

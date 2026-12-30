@@ -5,7 +5,10 @@ import Testing
 
 @MainActor
 struct ItemPagerTests {
-    private let appState = AppState(credentialStore: CredentialStore(dataStore: MemoryCredentials()))
+    private let appState = AppState(
+        credentialStore: CredentialStore(dataStore: MemoryCredentials()),
+        defaults: UserDefaults(suiteName: "CinewispTests.\(UUID().uuidString)") ?? .standard
+    )
     private let pager = ItemPager()
 
     @Test
@@ -61,6 +64,26 @@ struct ItemPagerTests {
         await older.value
         #expect(pager.items.map(\.id) == ["newer"])
         #expect(!pager.isLoading)
+    }
+
+    @Test
+    func moreOfAnOlderListIsNotAddedToANewerOne() async {
+        let gate = AsyncStream<Void>.makeStream()
+        let older = library(of: 250)
+        await pager.load(appState: appState) { startIndex, limit in
+            if startIndex > 0 { for await _ in gate.stream { break } }
+            return try await older(startIndex, limit)
+        }
+        let more = Task { await pager.loadMore(appState: appState) }
+        #expect(await eventually { pager.isLoadingMore })
+        // Someone chose another filter meanwhile.
+        await pager.load(appState: appState, reset: true) { _, _ in
+            ItemsResponse(items: [Self.item("newer")], totalRecordCount: 1)
+        }
+        gate.continuation.yield()
+        await more.value
+        #expect(pager.items.map(\.id) == ["newer"])
+        #expect(!pager.isLoadingMore)
     }
 
     @Test

@@ -94,7 +94,7 @@ public final class VideoCopyStore: @unchecked Sendable {
     private let defaults: UserDefaults
     private let key = "easyfin.videoCopies"
 
-    public init(defaults: UserDefaults = .standard) {
+    public init(defaults: UserDefaults) {
         self.defaults = defaults
     }
 

@@ -8,6 +8,7 @@ final class ProfileUITests: UITestCase {
         let app = launchApp(signedIn: true)
         chooseVideoQuality("Save Data", explanation: "Uses less data everywhere", in: app)
         app.terminate()
+        app.launchArguments.append("-ui-testing-keep-saved-choices")
         app.launch()
         chooseVideoQuality("Automatic", replacing: "Save Data", explanation: "Best picture on Wi-Fi", in: app)
     }
