@@ -602,11 +602,11 @@ final class NavigationUITests: XCTestCase {
     private func openMenu(_ button: XCUIElement) {
         XCTAssertTrue(button.appears(within: 10))
         let highlight = button.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch
-        for _ in 0..<4 where !highlight.exists {
+        // A menu that just closed takes a moment to give the highlight back, and going up from there leaves the page.
+        for _ in 0..<4 where !highlight.appears(within: 2) {
             XCUIRemote.shared.press(.up)
-            _ = highlight.waitForExistence(timeout: 1)
         }
-        XCTAssertTrue(highlight.exists)
+        XCTAssertTrue(highlight.appears(within: 2))
         XCUIRemote.shared.press(.select)
     }
 
