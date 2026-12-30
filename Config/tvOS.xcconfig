@@ -1,0 +1,6 @@
+// The Apple TV app, its Top Shelf, and its tests.
+
+SDKROOT = appletvos
+SUPPORTED_PLATFORMS = appletvos appletvsimulator
+TVOS_DEPLOYMENT_TARGET = 17.0
+TARGETED_DEVICE_FAMILY = 3

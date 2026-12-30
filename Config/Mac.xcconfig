@@ -1,0 +1,5 @@
+// The Mac app and its tests.
+
+SDKROOT = macosx
+SUPPORTED_PLATFORMS = macosx
+MACOSX_DEPLOYMENT_TARGET = 15.0

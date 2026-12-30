@@ -66,14 +66,22 @@ extension JellyfinClientTests {
                 #expect(request.url?.query()?.contains("enableUserData=true") == true)
                 return response(
                     to: request,
-                    json: #"{"Items":[{"Id":"resume-id","Name":"Episode","Type":"Episode","SeriesName":"Show","ParentIndexNumber":2,"IndexNumber":5,"RunTimeTicks":3600000000,"UserData":{"PlaybackPositionTicks":600000000,"PlayedPercentage":16.7,"Played":false}}],"TotalRecordCount":1}"#
+                    json: #"""
+                        {"Items":[{"Id":"resume-id","Name":"Episode","Type":"Episode","SeriesName":"Show","ParentIndexNumber":2,"IndexNumber":5,\#
+                        "RunTimeTicks":3600000000,"UserData":{"PlaybackPositionTicks":600000000,"PlayedPercentage":16.7,\#
+                        "Played":false}}],"TotalRecordCount":1}
+                        """#
                 )
             case "/Shows/NextUp":
                 #expect(request.url?.query()?.contains("enableResumable=true") == true)
                 #expect(request.url?.query()?.contains("enableRewatching=false") == true)
                 return response(
                     to: request,
-                    json: #"{"Items":[{"Id":"next-up-id","Name":"Next Episode","Type":"Episode","SeriesName":"Show","SeriesId":"series-id","ParentIndexNumber":2,"IndexNumber":6,"RunTimeTicks":27000000000,"UserData":{"PlaybackPositionTicks":0,"PlayedPercentage":0,"Played":false}}],"TotalRecordCount":1}"#
+                    json: #"""
+                        {"Items":[{"Id":"next-up-id","Name":"Next Episode","Type":"Episode","SeriesName":"Show","SeriesId":"series-id",\#
+                        "ParentIndexNumber":2,"IndexNumber":6,"RunTimeTicks":27000000000,\#
+                        "UserData":{"PlaybackPositionTicks":0,"PlayedPercentage":0,"Played":false}}],"TotalRecordCount":1}
+                        """#
                 )
             case "/Items/movie-id":
                 #expect(request.url?.query()?.contains("userId=user-id") == true)

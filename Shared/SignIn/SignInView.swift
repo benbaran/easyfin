@@ -1,7 +1,4 @@
 import CinewispCore
-#if os(tvOS)
-import CoreImage.CIFilterBuiltins
-#endif
 import SwiftUI
 
 struct SignInView: View {
@@ -27,7 +24,6 @@ struct SignInView: View {
     @State private var quickConnectCode: String?
     @State private var isWorking = false
     @State private var isShowingServerOptions = false
-    @State private var isShowingServerDetails = false
     @State private var isShowingPasswordSignIn = false
     @State private var isShowingMoreSignInOptions = false
     @State private var localError: String?
@@ -47,17 +43,23 @@ struct SignInView: View {
         NavigationStack(path: $setupPath) {
             ScrollView {
                 VStack(spacing: Style.sectionSpacing) {
-                    branding
+                    SignInHeader()
                     if let message = localError ?? appState.account.errorMessage {
-                        connectionError(message, title: "We couldn't connect")
+                        ConnectionProblem(message: message, title: "We couldn't connect")
                     }
                     if appState.servers.isSearching, !isShowingServerOptions {
                         initialDiscoveryProgress
                     } else if let discoveredServer = appState.servers.suggestion,
                               !isShowingServerOptions {
-                        automaticDiscoveryConfirmation(discoveredServer)
+                        FoundLibrary(server: discoveredServer) {
+                            Task { await select(discoveredServer) }
+                        } onChooseAnother: {
+                            isShowingServerOptions = true
+                        }
                     } else {
-                        discoveryOptions
+                        LibraryChoices { candidate in
+                            Task { await select(candidate) }
+                        }
                         manualServerEntry
                     }
                     HelpAndPrivacyButton()
@@ -97,7 +99,7 @@ struct SignInView: View {
             VStack(spacing: Style.sectionSpacing) {
                 signInStepHeading(server)
                 if let message = localError ?? appState.account.errorMessage {
-                    connectionError(message, title: "We couldn't sign you in")
+                    ConnectionProblem(message: message, title: "We couldn't sign you in")
                 }
                 authenticationOptions
                 HelpAndPrivacyButton()
@@ -131,19 +133,25 @@ struct SignInView: View {
             VStack(spacing: Style.sectionSpacing) {
                 // Makes room for the code, or for the address and its buttons.
                 if resolvedServer == nil, !showsServerOptions {
-                    branding
+                    SignInHeader()
                 }
                 if let message = localError ?? appState.account.errorMessage {
-                    connectionError(message, title: "We couldn't connect")
+                    ConnectionProblem(message: message, title: "We couldn't connect")
                 }
                 if let resolvedServer {
                     selectedServer(resolvedServer)
                     authenticationOptions
                 } else if showsServerOptions {
-                    discoveryOptions
+                    LibraryChoices { candidate in
+                        Task { await select(candidate) }
+                    }
                     manualServerEntry
                 } else if let discoveredServer = appState.servers.suggestion, !appState.servers.isSearching {
-                    automaticDiscoveryConfirmation(discoveredServer)
+                    FoundLibrary(server: discoveredServer) {
+                        Task { await select(discoveredServer) }
+                    } onChooseAnother: {
+                        isShowingServerOptions = true
+                    }
                 } else {
                     initialDiscoveryProgress
                 }
@@ -185,56 +193,6 @@ struct SignInView: View {
         isShowingServerOptions = true
     }
 
-    private func automaticDiscoveryConfirmation(_ server: DiscoveredServer) -> some View {
-        VStack(spacing: Style.rowSpacing) {
-            Text("We found your library")
-                .font(.headline)
-            Button {
-                Task { await select(server) }
-            } label: {
-                Text("Connect to \(server.name)")
-                    .actionLabel()
-            }
-            .prominentButton()
-            .accessibilityIdentifier("confirmDiscoveredServerButton")
-
-            Button {
-                isShowingServerOptions = true
-            } label: {
-                Text("Choose Another")
-                    .actionLabel()
-            }
-            .quietButton()
-            .accessibilityIdentifier("rejectDiscoveredServerButton")
-            Button {
-                isShowingServerDetails = true
-            } label: {
-                Text("Details")
-                    .tapTarget()
-            }
-            .textButton()
-            .accessibilityIdentifier("showServerDetailsButton")
-        }
-        .multilineTextAlignment(.center)
-        .panel()
-        .alert("Connection details", isPresented: $isShowingServerDetails) {
-            Button("Done", role: .cancel) {}
-        } message: {
-            Text(server.address.absoluteString)
-        }
-    }
-
-    private var branding: some View {
-        VStack(spacing: Style.tightSpacing) {
-            AppMark()
-            Text(ClientIdentity.applicationName)
-                .font(.title.bold())
-            Text("Your movies, shows, and music.")
-                .foregroundStyle(Style.detail)
-        }
-        .multilineTextAlignment(.center)
-    }
-
     private func signInStepHeading(_ server: DiscoveredServer) -> some View {
         VStack(spacing: Style.tightSpacing) {
             Text("Sign in to \(server.name)")
@@ -245,82 +203,6 @@ struct SignInView: View {
             }
         }
         .multilineTextAlignment(.center)
-    }
-
-    private func connectionError(_ message: String, title: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: Style.spacing) {
-            Image(systemName: "exclamationmark.circle.fill")
-                .foregroundStyle(.red)
-            VStack(alignment: .leading, spacing: Style.tightSpacing) {
-                Text(message == AccountModel.sessionExpiredMessage ? "Please sign in again" : title)
-                    .font(.headline)
-                Text(message)
-                    .font(.subheadline)
-                    .foregroundStyle(Style.detail)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer()
-        }
-        .panel()
-        .accessibilityIdentifier("connectionErrorMessage")
-    }
-
-    @ViewBuilder
-    private var discoveryOptions: some View {
-        VStack(alignment: .leading, spacing: Style.rowSpacing) {
-            HStack {
-                Text("Your libraries")
-                    .font(.headline)
-                Spacer()
-                if appState.servers.isSearching {
-                    ProgressView()
-                }
-            }
-
-            if serverChoices.isEmpty {
-                Text("Look for a library on this Wi-Fi network, or type its address below.")
-                    .foregroundStyle(Style.detail)
-            } else {
-                ForEach(serverChoices) { candidate in
-                    Button {
-                        Task { await select(candidate) }
-                    } label: {
-                        HStack {
-                            Text(candidate.name)
-                            Spacer()
-                            Image(systemName: "chevron.forward")
-                                .foregroundStyle(Style.detail)
-                        }
-                        .frame(minHeight: Style.buttonHeight)
-                    }
-                    .quietButton()
-                    .accessibilityIdentifier("server-\(candidate.id)")
-                }
-            }
-
-            if serverChoices.isEmpty {
-                findLibraryButton
-                    .prominentButton()
-            } else {
-                findLibraryButton
-                    .quietButton()
-            }
-        }
-        .panel()
-    }
-
-    private var findLibraryButton: some View {
-        Button {
-            Task { await appState.searchForServers() }
-        } label: {
-            Label(
-                appState.servers.isSearching ? "Looking…" : "Find My Library",
-                systemImage: "dot.radiowaves.left.and.right"
-            )
-            .actionLabel()
-        }
-        .disabled(appState.servers.isSearching)
-        .accessibilityIdentifier("findServerButton")
     }
 
     private var manualServerEntry: some View {
@@ -381,7 +263,11 @@ struct SignInView: View {
     @ViewBuilder
     private var authenticationOptions: some View {
         if let quickConnectCode {
-            quickConnectView(code: quickConnectCode)
+            SignInCodeView(
+                code: quickConnectCode,
+                cancelTitle: onCancel == nil ? "Cancel" : "Back to sign-in",
+                onCancel: cancelQuickConnect
+            )
         } else {
             passwordSignIn
         }
@@ -498,68 +384,6 @@ struct SignInView: View {
             Button("Use a Code Instead") {
                 isShowingPasswordSignIn = false
             }
-        }
-    }
-
-    private func quickConnectView(code: String) -> some View {
-        VStack(spacing: Style.rowSpacing) {
-#if os(tvOS)
-            HStack(spacing: Style.cardSpacing) {
-                if let link = DeviceApproval.link(code: code) {
-                    ScannablePicture(link: link)
-                }
-                VStack(alignment: .leading, spacing: Style.rowSpacing) {
-                    Text("Scan with your iPhone or iPad")
-                        .font(.headline)
-                    Text(code)
-                        .font(.largeTitle.bold())
-                        .monospaced()
-                    Text("Or type the code in \(ClientIdentity.applicationName) there: Profile, then Sign In Another Device.")
-                        .foregroundStyle(Style.detail)
-                }
-            }
-            Text("No iPhone or iPad? Sign in to your library in a web browser and open Quick Connect.")
-                .font(.footnote)
-                .foregroundStyle(Style.detail)
-                .multilineTextAlignment(.center)
-#else
-            Text("Enter this code on another device")
-                .font(.headline)
-                .multilineTextAlignment(.center)
-            Text(code)
-                .font(.largeTitle.bold())
-                .monospaced()
-                .textSelection(.enabled)
-            Text("In \(ClientIdentity.applicationName) on a device that's signed in, go to Profile and choose "
-                + "Sign In Another Device. In a web browser, sign in to your library and open Quick Connect.")
-                .multilineTextAlignment(.center)
-                .foregroundStyle(Style.detail)
-#endif
-            HStack(spacing: Style.spacing) {
-                ProgressView()
-                Text("Waiting for approval…")
-                    .foregroundStyle(Style.detail)
-            }
-            .accessibilityElement(children: .combine)
-            Button(onCancel == nil ? "Cancel" : "Back to sign-in", role: .cancel) {
-                cancelQuickConnect()
-            }
-            .quietButton()
-        }
-        .panel()
-    }
-
-    private var serverChoices: [DiscoveredServer] {
-        var choices = Dictionary(
-            uniqueKeysWithValues: appState.servers.saved.map {
-                ($0.id, DiscoveredServer(id: $0.id, name: $0.name, address: $0.address, version: nil))
-            }
-        )
-        for server in appState.servers.discovered {
-            choices[server.id] = server
-        }
-        return choices.values.sorted {
-            $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
         }
     }
 
@@ -687,29 +511,3 @@ struct SignInView: View {
         quickConnectCode = nil
     }
 }
-
-#if os(tvOS)
-/// A link that a phone's camera can open.
-private struct ScannablePicture: View {
-    let link: URL
-
-    var body: some View {
-        if let picture {
-            Image(decorative: picture, scale: 1)
-                .interpolation(.none)
-                .resizable()
-                .scaledToFit()
-                .frame(width: Style.scannableSize, height: Style.scannableSize)
-                .padding(Style.spacing)
-                // Cameras need a light border around it.
-                .background(.white, in: RoundedRectangle(cornerRadius: Style.cornerRadius))
-        }
-    }
-
-    private var picture: CGImage? {
-        let filter = CIFilter.qrCodeGenerator()
-        filter.message = Data(link.absoluteString.utf8)
-        return filter.outputImage.flatMap { CIContext().createCGImage($0, from: $0.extent) }
-    }
-}
-#endif
