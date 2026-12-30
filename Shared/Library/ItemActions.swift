@@ -26,40 +26,23 @@ final class ItemActions {
     }
 
     func setPlayed(_ isPlayed: Bool, for item: JellyfinItem) async throws {
-        try await update(item) { data in
-            UserData(playbackPositionTicks: 0, played: isPlayed, playedPercentage: 0, isFavorite: data?.isFavorite)
-        } on: {
-            try await $0.setPlayed(isPlayed, for: item.id)
-        }
+        try await update(item) { try await $0.setPlayed(isPlayed, for: item.id) }
         // Watching something changes what comes next.
         Task { await home.load() }
     }
 
     func setFavorite(_ isFavorite: Bool, for item: JellyfinItem) async throws {
-        try await update(item) { data in
-            UserData(
-                playbackPositionTicks: data?.playbackPositionTicks,
-                played: data?.played,
-                playedPercentage: data?.playedPercentage,
-                isFavorite: isFavorite
-            )
-        } on: {
-            try await $0.setFavorite(isFavorite, for: item.id)
-        }
+        try await update(item) { try await $0.setFavorite(isFavorite, for: item.id) }
     }
 
     func removeFromContinueWatching(_ item: JellyfinItem) async throws {
-        try await update(item) { data in
-            UserData(playbackPositionTicks: 0, played: data?.played, playedPercentage: 0, isFavorite: data?.isFavorite)
-        } on: {
-            try await $0.forgetPosition(of: item.id)
-        }
+        try await update(item) { try await $0.forgetPosition(of: item.id) }
         Task { await home.load() }
     }
 
     /// Reads where someone stopped, after watching.
     func refresh(_ item: JellyfinItem) async {
-        guard AppState.samples == nil, let client = account.client,
+        guard let client = account.client,
               let userData = try? await client.item(id: item.id).userData,
               account.client?.session == client.session else { return }
         publish(ItemChange(itemID: item.id, userData: userData))
@@ -85,18 +68,10 @@ final class ItemActions {
 
     private func update(
         _ item: JellyfinItem,
-        sample: (UserData?) -> UserData,
         on server: @MainActor (JellyfinClient) async throws -> UserData
     ) async throws {
-        let userData: UserData
-        if let samples = AppState.samples {
-            userData = sample(item.userData)
-            samples.update(userData, for: item)
-        } else {
-            guard let client = account.client else { return }
-            userData = try await server(client)
-        }
-        publish(ItemChange(itemID: item.id, userData: userData))
+        guard let client = account.client else { return }
+        publish(ItemChange(itemID: item.id, userData: try await server(client)))
     }
 
     private func publish(_ change: ItemChange) {

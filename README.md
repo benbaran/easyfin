@@ -63,7 +63,7 @@ make demo
 
 For the same sample library in the Mac app, run `make demo-mac`.
 
-Demo Mode resets a dedicated simulator and uses local fixture data for server confirmation, sign-in, home rails, music browsing, and playback controls. Playback is simulated; it does not play audio or video. The sample library exists only in Debug builds; release checks confirm that archived apps don't contain it.
+Demo Mode resets a dedicated simulator. The app then works as it always does, but a pretend server inside debug builds (`Shared/Demo/SampleServer.swift`) answers its requests with sample titles. Playback is simulated; it does not play audio or video. The sample library exists only in Debug builds; release checks confirm that archived apps don't contain it.
 
 Install the pinned local development tools:
 

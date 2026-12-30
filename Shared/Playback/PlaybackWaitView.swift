@@ -67,7 +67,7 @@ struct PlaybackWaitView: View {
     }
 
     private var detail: String? {
-        controller.shownWait?.detail(isLong: controller.waiting.isLong || AppState.samples != nil)
+        controller.shownWait?.detail(isLong: controller.waiting.isLong || controller.simulation != nil)
     }
 }
 

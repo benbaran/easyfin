@@ -86,9 +86,6 @@ private extension ItemPager {
         var cards: MediaCard.Shape? = .poster
         if case .songs = category { cards = nil }
         await load(appState: appState, cards: cards) { startIndex, limit in
-            if let samples = AppState.samples {
-                return samples.musicPage(category, startIndex: startIndex, limit: limit)
-            }
             guard let client = appState.client else {
                 throw JellyfinClientError.unauthorized
             }

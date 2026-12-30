@@ -125,9 +125,6 @@ struct ItemListView: View {
         let filters = filters
         let cards = isSeason ? MediaCard.Shape.episode : .poster
         await pager.load(appState: appState, reset: reset, cards: cards) { startIndex, limit in
-            if let samples = AppState.samples {
-                return samples.itemPage(parentID: parentID, filters: filters, startIndex: startIndex, limit: limit)
-            }
             guard let client = appState.client else { throw CancellationError() }
             return try await client.itemPage(
                 parentID: parentID,
@@ -141,11 +138,7 @@ struct ItemListView: View {
     private func loadFilterOptions() async {
             guard let client = appState.client else { return }
             do {
-                if let samples = AppState.samples {
-                    filterOptions = samples.filterOptions
-                } else {
-                    filterOptions = try await client.filterOptions(parentID: parentID)
-                }
+                filterOptions = try await client.filterOptions(parentID: parentID)
             } catch {
                 filterOptions = .empty
             }

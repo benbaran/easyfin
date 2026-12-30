@@ -48,12 +48,12 @@ extension PlaybackController {
         finishedItemID = nil
         lastItemBeforeSleepID = nil
         unattendedEpisodes = 0
-        if AppState.samples != nil, let durationTicks = item.runTimeTicks,
+        if simulation != nil, let durationTicks = item.runTimeTicks,
            seconds >= Double(durationTicks) / 10_000_000 - 1 {
             // Sample videos have no media, so choosing the last moment finishes them.
             finishedItemID = item.id
         }
-        if AppState.samples?.failsPlaybackAfterSeeking == true, !hasSimulatedFailure {
+        if simulation?.failsPlaybackAfterSeeking == true, !hasSimulatedFailure {
             hasSimulatedFailure = true
             handlePlaybackFailure(JellyfinClientError.transport("Fixture playback failure"))
         }

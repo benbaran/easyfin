@@ -6,23 +6,16 @@ import Observation
 @MainActor
 @Observable
 final class AppState {
-    /// Built-in sample content for Demo Mode and UI tests. Always `nil` in released apps.
-    static let samples: (any SampleContent)? = {
+    /// The app as it opens: with the person's own library, or a made-up one in Demo Mode and UI tests.
+    static func launch() -> AppState {
 #if DEBUG
-        SampleLibrary.requestedAtLaunch()
-#else
-        nil
+        if let library = SampleLibrary.requestedAtLaunch() { return library.makeAppState() }
 #endif
-    }()
-    static var defaultPurchaseStore: any PurchaseStore {
-#if DEBUG
-        if samples != nil { return SamplePurchaseStore() }
-#endif
-        return ApplePurchaseStore()
+        return AppState()
     }
 
-    static let itemPageSize = samples?.itemPageSize ?? ItemPages.defaultPageSize
-
+    /// Stands in for what a made-up library can't do. Always `nil` in released apps.
+    let simulation: (any Simulation)?
     let servers: ServerFinder
     let account: AccountModel
     let playlists: PlaylistsModel
@@ -50,9 +43,11 @@ final class AppState {
         credentialStore: CredentialStore = CredentialStore(),
         defaults: UserDefaults = .standard,
         locator: ServerLocator = ServerLocator(),
-        purchaseStore: any PurchaseStore = AppState.defaultPurchaseStore,
+        purchaseStore: any PurchaseStore = ApplePurchaseStore(),
+        simulation: (any Simulation)? = nil,
         makeClient: @escaping @MainActor (JellyfinSession) -> JellyfinClient = { JellyfinClient(session: $0) }
     ) {
+        self.simulation = simulation
         purchases = PurchasesModel(purchaseStore: purchaseStore)
         servers = ServerFinder(defaults: defaults, locator: locator)
         account = AccountModel(
@@ -64,10 +59,18 @@ final class AppState {
         )
         playlists = PlaylistsModel(account: account)
         pictures = PicturePreparer(account: account)
-        home = HomeModel(account: account, playlists: playlists, pictures: pictures)
+        home = HomeModel(
+            account: account, playlists: playlists, pictures: pictures, offersToSystemSearch: simulation == nil
+        )
         actions = ItemActions(account: account, home: home)
 #if !os(tvOS)
-        downloads = DownloadsModel(account: account, defaults: defaults)
+        downloads = DownloadsModel(
+            account: account,
+            defaults: defaults,
+            store: simulation == nil
+                ? .standard : DownloadStore(root: .temporaryDirectory.appending(path: UUID().uuidString)),
+            isSimulated: simulation != nil
+        )
         actions.onChange = { [downloads] in downloads.apply($0) }
 #endif
 #if os(iOS)
@@ -117,7 +120,7 @@ final class AppState {
     func connectionMayHaveChanged() async {
         await purchases.loadPrices()
         // Sample content never moves, and tests decide when to try again.
-        guard Self.samples == nil else { return }
+        guard simulation == nil else { return }
         account.restoreIfNeeded()
         guard account.session != nil else { return }
         let hasMoved = await account.locateServer()
@@ -230,19 +233,14 @@ final class AppState {
     var titleToShow: JellyfinItem?
 
     func item(id: String) async throws -> JellyfinItem? {
-        if let samples = Self.samples {
-            return samples.item(id: id)
-        }
-        return try await client?.item(id: id)
+        try await client?.item(id: id)
     }
 
     /// Movies and shows first, because their names are shorter and what people usually mean.
     func titles(named name: String) async throws -> [JellyfinItem] {
         var found: [JellyfinItem] = []
         for group in [SearchGroup.movies, .shows, .episodes, .videos] {
-            if let samples = Self.samples {
-                found += samples.search(name, group: group, startIndex: 0, limit: 10).items
-            } else if let client {
+            if let client {
                 found += try await client.itemPage(searchTerm: name, itemTypes: group.itemTypes, limit: 10).items
             }
         }
@@ -320,6 +318,7 @@ final class AppState {
             fromBeginning: fromBeginning,
             isShuffled: isShuffled,
             localVideos: localVideos,
+            simulation: simulation,
             findClient: { [weak self] in
                 await self?.account.locateServer(searchesNearby: true)
                 return self?.client
@@ -374,12 +373,7 @@ final class AppState {
         }
         actions.perform { [weak self] _ in
             guard let self, let client else { return }
-            let episode = if let samples = Self.samples {
-                samples.episodeToPlay(in: item)
-            } else {
-                try await client.episodeToPlay(in: item, seasons: try await client.seasons(for: item.id))
-            }
-            if let episode {
+            if let episode = try await client.episodeToPlay(in: item, seasons: try await client.seasons(for: item.id)) {
                 play(episode)
             }
         }

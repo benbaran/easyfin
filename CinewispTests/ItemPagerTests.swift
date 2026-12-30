@@ -11,7 +11,7 @@ struct ItemPagerTests {
     @Test
     func loadsEveryPageOnce() async {
         await pager.load(appState: appState, using: library(of: 250))
-        #expect(pager.items.count == AppState.itemPageSize)
+        #expect(pager.items.count == ItemPages.defaultPageSize)
         await pager.loadAll(appState: appState)
         #expect(pager.items.map(\.id) == (0..<250).map(String.init))
         #expect(!pager.pages.hasMore)
@@ -74,7 +74,7 @@ struct ItemPagerTests {
             limits.append(limit)
             return try await library(startIndex, limit)
         }
-        #expect(limits == [AppState.itemPageSize])
+        #expect(limits == [ItemPages.defaultPageSize])
         #expect(pager.items.count == 600)
         #expect(pager.pages.hasMore)
 

@@ -139,10 +139,6 @@ extension PlaybackController {
 
     func loadNextEpisode(for itemID: String) {
         nextEpisode = nil
-        if let samples = AppState.samples {
-            nextEpisode = samples.nextEpisode(after: item)
-            return
-        }
         Task {
             let episode = try? await client.nextEpisode(after: item)
             guard item.id == itemID else { return }
@@ -162,7 +158,7 @@ extension PlaybackController {
 
     /// Whether to ask first, instead of counting down, because nobody has touched anything for a while.
     var asksIfStillWatching: Bool {
-        unattendedEpisodes >= (AppState.samples?.unattendedEpisodeLimit ?? Self.unattendedEpisodeLimit)
+        unattendedEpisodes >= (simulation?.unattendedEpisodeLimit ?? Self.unattendedEpisodeLimit)
     }
 
     var shouldPromptForNextEpisode: Bool {

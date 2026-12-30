@@ -91,9 +91,7 @@ struct BrowseView: View {
 
     /// Genres are a shortcut, so the screen works the same without them.
     private func loadGenres() async {
-        if let samples = AppState.samples {
-            genres = samples.filterOptions.genres
-        } else if let found = try? await appState.client?.genres() {
+        if let found = try? await appState.client?.genres() {
             genres = found
         }
     }

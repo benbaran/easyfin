@@ -146,4 +146,15 @@ extension XCUIElement {
     func appears(within timeout: TimeInterval) -> Bool {
         exists || waitForExistence(timeout: timeout)
     }
+
+    /// Taps once this has stopped moving. A popup slides up when the keyboard opens, and a tap meanwhile can miss it.
+    @MainActor
+    func tapWhenStill() {
+        var last = CGRect.null
+        for _ in 0..<20 where last != frame {
+            last = frame
+            Thread.sleep(forTimeInterval: 0.2)
+        }
+        tap()
+    }
 }

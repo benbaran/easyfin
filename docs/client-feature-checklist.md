@@ -550,7 +550,7 @@ One pull request for each group, in this order. Nothing changes for the people w
 - [x] Sort the app's code into `Shared` (by feature), `iOSAndTV`, `iOS`, `tvOS`, and `Mac` folders that Xcode follows by itself. The folder decides which apps get a file.
 - [x] Split `Style.swift`, `PlaybackController.swift`, `JellyfinClient.swift`, and its tests by purpose, and move code out of files where nobody would look for it.
 - [x] Give the title page its own model, as Home and Search have, and share how iPhone and Mac settings are saved.
-- [ ] Let Demo Mode and UI tests use a pretend server behind the normal connection, instead of asking "is this Demo Mode?" throughout the app.
+- [x] Let Demo Mode and UI tests use a pretend server behind the normal connection, instead of asking "is this Demo Mode?" throughout the app.
 - [ ] Limit the size of files in the automatic checks, keep build settings in one shared file, and add a one-page guide to where code belongs.
 
 ## Verified Jellyfin references

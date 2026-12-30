@@ -126,7 +126,7 @@ struct MusicPlayerView: View {
                     Text(album)
                         .foregroundStyle(Style.detail)
                 }
-                if AppState.samples != nil {
+                if controller.simulation != nil {
                     Text("Demo playback")
                         .foregroundStyle(Style.detail)
                 }

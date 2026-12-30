@@ -45,13 +45,6 @@ final class AccountModel {
         self.recentSearches = recentSearches
         self.makeClient = makeClient
         self.locator = locator
-        if let samples = AppState.samples {
-            if let session = samples.initialSession {
-                completeSampleSignIn(session)
-                isChoosingProfile = samples.asksWhoIsWatching
-            }
-            return
-        }
         restoreSavedSignIns()
     }
 
@@ -88,7 +81,7 @@ final class AccountModel {
     /// - Returns: Whether requests now go somewhere else.
     @discardableResult
     func locateServer(searchesNearby: Bool = false) async -> Bool {
-        guard AppState.samples == nil, let session else { return false }
+        guard let session else { return false }
         guard let server = await knownServer(for: session) else { return false }
         let addresses = Self.addresses(of: server, for: session)
         if addresses.count > 1 || searchesNearby,
@@ -150,10 +143,6 @@ final class AccountModel {
         guard let server else { throw JellyfinClientError.invalidServerURL }
         let candidates = JellyfinURL.serverCandidates(from: value)
         guard !candidates.isEmpty else { throw JellyfinClientError.invalidServerURL }
-        if AppState.samples != nil {
-            servers.setAwayAddress(candidates.first, for: server)
-            return
-        }
         if let address = await locator.preferredReachable(candidates, serverID: server.id) {
             servers.setAwayAddress(address, for: server)
             return
@@ -184,11 +173,12 @@ final class AccountModel {
     }
 
     func changePassword(of profile: SavedProfile, from current: String, to new: String) async throws {
-        if let samples = AppState.samples {
-            try samples.changePassword(from: current)
-            return
-        }
         try await client(for: profile).changePassword(from: current, to: new)
+    }
+
+    /// The picture that the library has for a profile.
+    func picture(of profile: SavedProfile) async -> Data? {
+        try? await makeClient(profile.session.using(address(of: profile))).profilePictureData()
     }
 
     /// - Parameter photo: A photo as it was taken, in any size.
@@ -196,9 +186,7 @@ final class AccountModel {
         guard let picture = await Task.detached(operation: { ProfilePhoto.prepare(photo) }).value else {
             throw ProfileChangeError.unreadablePicture
         }
-        if AppState.samples == nil {
-            try await client(for: profile).setProfilePicture(picture)
-        }
+        try await client(for: profile).setProfilePicture(picture)
         newPictures[profile.id] = picture
     }
 
@@ -208,10 +196,6 @@ final class AccountModel {
         let candidates = JellyfinURL.serverCandidates(from: value)
         guard !candidates.isEmpty else { throw JellyfinClientError.invalidServerURL }
         guard let server = await knownServer(for: profile.session) else { throw ProfileChangeError.unknownLibrary }
-        guard AppState.samples == nil else {
-            try move(server, to: candidates[0])
-            return
-        }
         if let address = await locator.preferredReachable(candidates, serverID: server.id) {
             try move(server, to: address)
             return
@@ -223,10 +207,8 @@ final class AccountModel {
 
     private func move(_ server: SavedServer, to address: URL) throws {
         let moved = savedProfiles.filter { servers.server(for: $0.session)?.id == server.id }
-        if AppState.samples == nil {
-            try credentialStore.setAddress(address, forProfiles: Set(moved.map(\.id)))
-            savedProfiles = try credentialStore.loadProfiles()
-        }
+        try credentialStore.setAddress(address, forProfiles: Set(moved.map(\.id)))
+        savedProfiles = try credentialStore.loadProfiles()
         servers.noticed(DiscoveredServer(id: server.id, name: server.name, address: address, version: nil))
         if let session, moved.contains(where: { isCurrent($0.session) }) {
             self.session = session.using(address)
@@ -279,10 +261,6 @@ final class AccountModel {
     }
 
     func signIn(server: String, username: String, password: String) async throws {
-        if let samples = AppState.samples {
-            completeSampleSignIn(try await samples.signIn(username: username, isAddingProfile: session != nil))
-            return
-        }
         guard let serverURL = JellyfinURL.normalizedServerURL(from: server) else {
             throw JellyfinClientError.invalidServerURL
         }
@@ -292,7 +270,8 @@ final class AccountModel {
             serverURL: discoveredServer.address,
             username: username,
             password: password,
-            deviceID: deviceIdentifier()
+            deviceID: deviceIdentifier(),
+            urlSession: locator.urlSession
         )
         try Task.checkCancellation()
         try completeSignIn(newSession, server: discoveredServer)
@@ -300,10 +279,6 @@ final class AccountModel {
 
     /// Accepts an invitation: signs in with it, and keeps the password that the person chose.
     func join(_ invitation: Invitation, choosing password: String) async throws {
-        if let samples = AppState.samples {
-            completeSampleSignIn(try await samples.signIn(username: invitation.username, isAddingProfile: session != nil))
-            return
-        }
         let joined = try await locator.join(invitation, choosing: password, deviceID: deviceIdentifier())
         try completeSignIn(joined.session, server: joined.server)
         // Joining at home shouldn't mean typing the other address later.
@@ -314,28 +289,23 @@ final class AccountModel {
     }
 
     func beginQuickConnect(at serverURL: URL) async throws -> QuickConnectRequest {
-        if let samples = AppState.samples {
-            return samples.quickConnectRequest
-        }
         let isEnabled = try await JellyfinClient.isQuickConnectEnabled(
             at: serverURL,
-            deviceID: deviceIdentifier()
+            deviceID: deviceIdentifier(),
+            urlSession: locator.urlSession
         )
         guard isEnabled else {
             throw JellyfinClientError.quickConnectDisabled
         }
         return try await JellyfinClient.beginQuickConnect(
             at: serverURL,
-            deviceID: deviceIdentifier()
+            deviceID: deviceIdentifier(),
+            urlSession: locator.urlSession
         )
     }
 
     /// Signs in the device that shows this code, as the person who's signed in here.
     func approveDevice(code: String) async throws {
-        if let samples = AppState.samples {
-            guard code == samples.quickConnectRequest.code else { throw DeviceApprovalError.unknownCode }
-            return
-        }
         try await client?.approveDevice(code: code)
     }
 
@@ -344,10 +314,6 @@ final class AccountModel {
         secret: String,
         timeout: TimeInterval = 300
     ) async throws {
-        if let samples = AppState.samples {
-            completeSampleSignIn(try await samples.quickConnect(at: serverURL, isAddingProfile: session != nil))
-            return
-        }
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
             try Task.checkCancellation()
@@ -355,9 +321,10 @@ final class AccountModel {
                 let newSession = try await JellyfinClient.finishQuickConnect(
                     at: serverURL,
                     secret: secret,
-                    deviceID: deviceIdentifier()
+                    deviceID: deviceIdentifier(),
+                    urlSession: locator.urlSession
                 )
-                let server = try await JellyfinClient.validateServer(at: serverURL)
+                let server = try await locator.identify(serverURL)
                 try Task.checkCancellation()
                 try completeSignIn(newSession, server: server)
                 return
@@ -378,7 +345,7 @@ final class AccountModel {
                 at: serverURL,
                 secret: secret,
                 deviceID: deviceIdentifier(),
-                urlSession: urlSession
+                urlSession: urlSession ?? locator.urlSession
             )
         } catch JellyfinClientError.transport, JellyfinClientError.notConnected {
             return false
@@ -399,10 +366,6 @@ final class AccountModel {
             if isElsewhere {
                 return Self.elsewhereMessage
             }
-            if AppState.samples != nil {
-                expireSession()
-                return nil
-            }
             confirmSignInEnded()
             return UserFacingError.message(for: JellyfinClientError.requestFailed(401))
         }
@@ -419,34 +382,22 @@ final class AccountModel {
     /// Returns false when the profile is no longer saved.
     @discardableResult
     func switchProfile(_ profile: SavedProfile) throws -> Bool {
-        if AppState.samples != nil {
-            guard savedProfiles.contains(profile) else { return false }
-            session = profile.session
-        } else {
-            guard let newSession = try credentialStore.activate(profile.id) else { return false }
-            session = newSession
-            savedProfiles = try credentialStore.loadProfiles()
-        }
+        guard let newSession = try credentialStore.activate(profile.id) else { return false }
+        session = newSession
+        savedProfiles = try credentialStore.loadProfiles()
         didChange()
         return true
     }
 
     func removeProfile(_ profile: SavedProfile) throws {
         let wasCurrent = isCurrent(profile.session)
-        if AppState.samples != nil {
-            savedProfiles.removeAll { $0.id == profile.id }
-            if wasCurrent {
-                session = savedProfiles.first?.session
-            }
-        } else {
-            let next = try credentialStore.remove(profile.id)
-            if wasCurrent {
-                session = next
-            }
-            endOnServer([profile.session])
-            Task { await ArtworkCache.shared.removePictures(forProfile: profile.id) }
-            savedProfiles = try credentialStore.loadProfiles()
+        let next = try credentialStore.remove(profile.id)
+        if wasCurrent {
+            session = next
         }
+        endOnServer([profile.session])
+        Task { await ArtworkCache.shared.removePictures(forProfile: profile.id) }
+        savedProfiles = try credentialStore.loadProfiles()
         recentSearches.removeSearches(forProfile: profile.id)
         newPictures[profile.id] = nil
         // Whoever is watching goes on when someone else's profile is removed.
@@ -479,14 +430,6 @@ final class AccountModel {
         didChange()
     }
 
-    private func completeSampleSignIn(_ newSession: JellyfinSession) {
-        guard let samples = AppState.samples else { return }
-        session = newSession
-        servers.remember(samples.server)
-        savedProfiles = samples.profiles(savedProfiles, afterSigningInTo: newSession)
-        didChange()
-    }
-
     /// One rejected request isn't enough to sign someone out, because a server that's starting,
     /// or something in front of it, can answer the same way.
     private func confirmSignInEnded() {
@@ -515,13 +458,6 @@ final class AccountModel {
         let profileID = SavedProfile.identifier(for: expiredSession)
         recentSearches.removeSearches(forProfile: profileID)
         Task { await ArtworkCache.shared.removePictures(forProfile: profileID) }
-        if AppState.samples != nil {
-            session = nil
-            didChange()
-            errorMessage = Self.sessionExpiredMessage
-            savedProfiles.removeAll { $0.id == profileID }
-            return
-        }
         do {
             session = try credentialStore.remove(profileID)
             savedProfiles = try credentialStore.loadProfiles()
@@ -548,7 +484,6 @@ final class AccountModel {
 
     /// Signing out on this device never waits for the server, which may be turned off or out of reach.
     private func endOnServer(_ sessions: [JellyfinSession]) {
-        guard AppState.samples == nil else { return }
         for session in sessions {
             let client = makeClient(session)
             let serverID = servers.server(for: session)?.id

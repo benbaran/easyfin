@@ -178,16 +178,9 @@ final class PlaybackRemoteControls {
 
     private func loadArtwork(client: JellyfinClient, item: JellyfinItem) {
         artworkLoad = Task {
-            let image: PlatformImage?
-            if AppState.samples != nil {
-                image = .symbol("play.rectangle.fill")
-            } else if let data = try? await client.artworkData(for: item, maxWidth: 1200) {
-                image = PlatformImage(data: data)
-            } else {
-                return
-            }
+            let data = try? await client.artworkData(for: item, maxWidth: 1200)
             // Something else may be playing by now, or nothing.
-            guard let image, !Task.isCancelled else {
+            guard let image = data.flatMap(PlatformImage.init(data:)), !Task.isCancelled else {
                 return
             }
             let artwork = MPMediaItemArtwork(boundsSize: image.size) { @Sendable _ in image }

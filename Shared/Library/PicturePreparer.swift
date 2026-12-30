@@ -60,14 +60,13 @@ final class PicturePreparer {
 
     /// The beginning of each library, after everything else.
     func prepareLibraries(_ libraries: [JellyfinItem]) {
-        guard AppState.samples == nil else { return }
         waitingLibraries = libraries.filter { !finished.contains($0.id) }
         begin()
     }
 
     /// - Parameter first: Whether these matter more than what's already waiting.
     func prepare(_ pictures: [Picture], first: Bool = true) {
-        guard AppState.samples == nil, account.session != nil else { return }
+        guard account.session != nil else { return }
         var known = finished
         waiting = ((first ? pictures + waiting : waiting + pictures).filter { known.insert($0.id).inserted })
         waiting.removeLast(max(waiting.count - Self.waitingLimit, 0))

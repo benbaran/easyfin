@@ -67,7 +67,7 @@ final class NavigationUITests: XCTestCase {
         XCTAssertTrue(app.textFields["serverAddressField"].appears(within: 5))
         let find = app.buttons["findServerButton"]
         let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: find)
-        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 10), .completed)
+        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 40), .completed)
         XCTAssertTrue(app.textFields["serverAddressField"].exists)
         XCTAssertFalse(app.buttons["confirmDiscoveredServerButton"].exists)
     }

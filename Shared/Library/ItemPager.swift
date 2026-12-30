@@ -39,7 +39,7 @@ final class ItemPager {
         isLoadingMore = false
         loadMoreErrorMessage = nil
         do {
-            let page = try await loader(0, AppState.itemPageSize)
+            let page = try await loader(0, ItemPages.defaultPageSize)
             guard generation.isCurrent(current) else { return }
             var loaded = ItemPages()
             if isRefresh, let refreshed = pages.refreshed(with: page) {
@@ -74,7 +74,7 @@ final class ItemPager {
         isLoadingMore = true
         loadMoreErrorMessage = nil
         do {
-            let page = try await loader(pages.nextIndex, AppState.itemPageSize)
+            let page = try await loader(pages.nextIndex, ItemPages.defaultPageSize)
             guard generation.isCurrent(current) else { return }
             pages.append(page)
             preparePictures(of: page.items, appState: appState)

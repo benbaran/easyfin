@@ -7,7 +7,8 @@ public struct CredentialStore: Sendable {
         dataStore = KeychainCredentialDataStore()
     }
 
-    init(dataStore: any CredentialDataStoring) {
+    /// - Parameter dataStore: Where sign-ins are kept, when that isn't the Keychain.
+    public init(dataStore: any CredentialDataStoring) {
         self.dataStore = dataStore
     }
 
@@ -110,7 +111,7 @@ private struct CredentialVault: Codable, Sendable {
     var profiles: [SavedProfile]
 }
 
-protocol CredentialDataStoring: Sendable {
+public protocol CredentialDataStoring: Sendable {
     func load() throws -> Data?
     func save(_ data: Data) throws
     func delete() throws

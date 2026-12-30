@@ -6,7 +6,7 @@ struct CinewispApp: App {
     @State private var appState: AppState
 
     init() {
-        let appState = AppState()
+        let appState = AppState.launch()
         _appState = State(initialValue: appState)
         AppDependencyManager.shared.add(dependency: appState)
         if !Self.isRunningUnitTests {

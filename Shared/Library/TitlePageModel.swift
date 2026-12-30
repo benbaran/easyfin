@@ -52,11 +52,7 @@ final class TitlePageModel {
     func load(appState: AppState) async {
         guard let client = appState.client else { return }
         do {
-            if let samples = AppState.samples {
-                loadSample(from: samples)
-            } else {
-                try await loadDetails(with: client)
-            }
+            try await loadDetails(with: client)
             errorMessage = nil
             await loadEpisodes(with: client)
         } catch {
@@ -101,17 +97,6 @@ final class TitlePageModel {
         }
     }
 
-    private func loadSample(from samples: any SampleContent) {
-        let listed = item
-        item = samples.details(for: listed)
-        similarItems = samples.similarItems(to: listed)
-        extras = samples.extras(for: listed)
-        if isShow {
-            seasons = samples.seasons(of: listed)
-            episodeToPlay = samples.episodeToPlay(in: listed)
-        }
-    }
-
     private func loadDetails(with client: JellyfinClient) async throws {
         let itemID = item.id
         async let details = client.item(id: itemID)
@@ -133,12 +118,7 @@ final class TitlePageModel {
     private func loadEpisodes(with client: JellyfinClient) async {
         let number = isShow ? episodeToPlay?.parentIndexNumber : item.parentIndexNumber
         guard let current = seasons.first(where: { $0.indexNumber == number }) ?? seasons.first else { return }
-        let page = if let samples = AppState.samples {
-            samples.itemPage(parentID: current.id, filters: .defaults, startIndex: 0, limit: Self.episodeLimit)
-        } else {
-            try? await client.itemPage(parentID: current.id, limit: Self.episodeLimit)
-        }
-        guard let page, !Task.isCancelled else { return }
+        guard let page = try? await client.itemPage(parentID: current.id, limit: Self.episodeLimit), !Task.isCancelled else { return }
         season = current
         episodes = page.items
     }

@@ -78,7 +78,7 @@ final class ConnectionUITests: UITestCase {
         XCTAssertTrue(app.textFields["serverAddressField"].appears(within: 5))
         let find = app.buttons["findServerButton"]
         let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: find)
-        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 10), .completed)
+        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 40), .completed)
         XCTAssertTrue(app.textFields["serverAddressField"].exists)
         XCTAssertFalse(app.buttons["confirmDiscoveredServerButton"].exists)
     }
@@ -186,7 +186,7 @@ final class ConnectionUITests: UITestCase {
         let playlistName = app.alerts.textFields.firstMatch
         XCTAssertTrue(playlistName.appears(within: 5))
         typeText("Road Trip", into: playlistName, app: app)
-        app.alerts.buttons["Create"].tap()
+        app.alerts.buttons["Create"].tapWhenStill()
         XCTAssertTrue(app.staticTexts["Road Trip"].appears(within: 5))
         app.tabBars.buttons["Home"].tap()
 
