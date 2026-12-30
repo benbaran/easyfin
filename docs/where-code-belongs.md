@@ -20,11 +20,11 @@ If two devices differ in a line or two, keep one file and use `#if os(...)`. If 
 
 ## Keep these apart
 
-- **Screens** show things and pass on what someone chose. They don't talk to the server.
+- **Screens** show things and pass on what someone chose. They don't talk to the server, and the automatic checks stop one that does. A long list names its `ItemSource`, and `ItemPager` loads it.
 - **Models** (`HomeModel`, `TitlePageModel`, `PlaylistsModel`) load, save, and decide. Each belongs to one feature, and has tests that need no screen.
 - **Asking the server** in a model goes through `account.ask`. It drops an answer that arrives after someone else's profile opened, so nobody sees another person's changes.
 - **Saved choices** come from `appState.choices`. Demo Mode and tests have storage of their own, so nothing may open `UserDefaults.standard` by itself.
-- **`AppState`** creates the models and connects them. A new feature gets its own model, not more code in `AppState`.
+- **`AppState`** creates the models and connects them. A new feature gets its own model, not more code in `AppState`. `NowPlaying` knows what plays, and `OutsideRequests` handles links, Siri, and the widget.
 - **`CinewispCore`** knows nothing about SwiftUI or which device it runs on.
 - **The three video players** stay separate. iPhone, Apple TV, and Mac each have their own controls, and `PlaybackController` holds what they share.
 

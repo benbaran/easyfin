@@ -89,3 +89,15 @@ custom_rules:
     regex: "\\.borderedProminent"
     message: "Use prominentButton."
     severity: error
+  # Models ask the server, so a late answer is dropped in one place. See docs/where-code-belongs.md.
+  server_in_screens:
+    included: "(Shared|iOS|iOSAndTV|tvOS|Mac)/.*Views?\\.swift"
+    excluded: "Shared/Demo/.*"
+    regex: "\\b(client\\??\\.[a-z][A-Za-z]*\\(|account\\.ask\\b)"
+    message: "Ask the server in a model."
+    severity: error
+  shared_choices:
+    included: "(Shared|iOS|iOSAndTV|tvOS|Mac)/.*\\.swift"
+    regex: "UserDefaults\\.standard|@AppStorage"
+    message: "Use appState.choices, so Demo Mode and tests keep theirs apart."
+    severity: error

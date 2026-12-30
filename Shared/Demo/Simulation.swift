@@ -15,4 +15,8 @@ protocol Simulation: AnyObject {
     var televisionName: String? { get }
     /// How many episodes start by themselves before asking whether anyone is still watching.
     var unattendedEpisodeLimit: Int { get }
+#if !os(tvOS)
+    /// Moves downloads that have no real files.
+    func transfers(for store: DownloadStore) -> any DownloadTransfers
+#endif
 }

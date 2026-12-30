@@ -121,12 +121,12 @@ struct InvitationsModelTests {
             temporaryPassword: "temporary"
         )
         let code = try #require(invitation.link?.fragment)
-        await appState.open(try #require(URL(string: "easyfin://invite?code=\(code)")))
-        #expect(appState.invitationToAccept == invitation)
+        await appState.outsideRequests.open(try #require(URL(string: "easyfin://invite?code=\(code)")))
+        #expect(appState.outsideRequests.invitationToAccept == invitation)
         #expect(appState.account.session?.userID == "ana")
 
-        await appState.open(try #require(URL(string: "easyfin://invite?code=\(code.dropLast(9))")))
-        #expect(appState.invitationToAccept == nil)
+        await appState.outsideRequests.open(try #require(URL(string: "easyfin://invite?code=\(code.dropLast(9))")))
+        #expect(appState.outsideRequests.invitationToAccept == nil)
         #expect(appState.account.errorMessage?.contains("invitation") == true)
     }
 

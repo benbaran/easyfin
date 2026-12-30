@@ -213,7 +213,7 @@ private struct DownloadRow: View {
     private func open() {
         switch record.state {
         case .finished:
-            appState.play(record.item)
+            appState.nowPlaying.play(record.item)
         case .paused, .failed:
             Task { await appState.downloads.resume(record) }
         case .waiting, .downloading:

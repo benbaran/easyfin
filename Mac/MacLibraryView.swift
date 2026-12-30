@@ -11,7 +11,7 @@ struct MacLibraryView: View {
         VStack(spacing: 0) {
             pages
             // Below everything, so it stays in place on every page.
-            if let controller = appState.minimizedPlayback {
+            if let controller = appState.nowPlaying.minimizedPlayback {
                 MacNowPlayingBar(controller: controller)
             }
         }

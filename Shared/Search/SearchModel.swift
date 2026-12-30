@@ -40,15 +40,7 @@ final class SearchModel {
             for group in groups {
                 let pager = pager(for: group)
                 tasks.addTask {
-                    await pager.load(appState: appState, reset: true) { startIndex, limit in
-                        guard let client = appState.client else { throw CancellationError() }
-                        return try await client.itemPage(
-                            searchTerm: term,
-                            itemTypes: group.itemTypes,
-                            startIndex: startIndex,
-                            limit: limit
-                        )
-                    }
+                    await pager.load(.search(term, group), appState: appState, reset: true)
                 }
             }
         }

@@ -43,7 +43,7 @@ struct MacNowPlayingBar: View {
             }
         }
         .onChange(of: needsPlayer) { _, needsPlayer in
-            if needsPlayer { appState.showPlayer() }
+            if needsPlayer { appState.nowPlaying.showPlayer() }
         }
     }
 
@@ -52,7 +52,7 @@ struct MacNowPlayingBar: View {
             if controller.isMusic {
                 isShowingQueue.toggle()
             } else {
-                appState.showPlayer()
+                appState.nowPlaying.showPlayer()
             }
         } label: {
             HStack(spacing: Style.spacing) {
@@ -141,7 +141,7 @@ struct MacNowPlayingBar: View {
                 .frame(width: Style.iconButtonSize, height: Style.iconButtonSize)
                 .help("Play on a TV or speaker")
                 .accessibilityLabel("Play on a TV or speaker")
-            button(controller.isMusic ? "Stop Music" : "Stop Video", systemImage: "xmark") { appState.finishPlayback() }
+            button(controller.isMusic ? "Stop Music" : "Stop Video", systemImage: "xmark") { appState.nowPlaying.finishPlayback() }
                 .accessibilityIdentifier("mini-player-stop")
         }
     }

@@ -2,7 +2,6 @@ import SwiftUI
 
 struct BrowseView: View {
     @Environment(AppState.self) private var appState
-    @State private var genres: [String] = []
 #if os(tvOS)
     @FocusState private var focusedLibraryID: String?
 #endif
@@ -60,18 +59,18 @@ struct BrowseView: View {
                 if appState.home.libraries.isEmpty, !appState.home.isLoading {
                     await appState.home.loadLibraries()
                 }
-                await loadGenres()
+                await appState.home.loadGenres()
             }
         }
     }
 
     @ViewBuilder
     private var genreChoices: some View {
-        if !genres.isEmpty {
+        if !appState.home.genres.isEmpty {
             VStack(alignment: .leading, spacing: Style.headingSpacing) {
                 SectionTitle("Genres")
                 CardColumns(width: Style.libraryWidth, spacing: Style.cardSpacing) {
-                    ForEach(genres, id: \.self) { genre in
+                    ForEach(appState.home.genres, id: \.self) { genre in
                         NavigationLink(value: CinewispPage.genre(genre)) {
                             Text(genre)
                                 .font(.headline)
@@ -86,13 +85,6 @@ struct BrowseView: View {
 #if os(tvOS)
             .focusSection()
 #endif
-        }
-    }
-
-    /// Genres are a shortcut, so the screen works the same without them.
-    private func loadGenres() async {
-        if let found = try? await appState.client?.genres() {
-            genres = found
         }
     }
 }

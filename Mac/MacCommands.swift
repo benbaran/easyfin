@@ -73,7 +73,7 @@ private struct TitleCommands: View {
         let isPlayed = title?.userData?.played == true
         let isFavorite = title?.userData?.isFavorite == true
         Button("Play Title") {
-            if let title { appState.playFromCard(title) }
+            if let title { appState.nowPlaying.playFromCard(title) }
         }
         .keyboardShortcut(.return)
         .disabled(title.map { !$0.isPlayable && $0.type != "Series" } ?? true)
@@ -100,7 +100,7 @@ private struct PlaybackCommands: View {
     let player: MacPlayerModel
 
     var body: some View {
-        let controller = appState.playback
+        let controller = appState.nowPlaying.playback
         let isVideo = controller.map { !$0.isMusic } ?? false
         Group {
             Button(controller?.isPlaying == true ? "Pause" : "Play") { controller?.togglePlayback() }

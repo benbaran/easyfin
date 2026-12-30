@@ -97,8 +97,8 @@ private struct ItemMenu: ViewModifier {
 #if os(tvOS)
     /// The remote's Play button starts the highlighted title. Music that's playing keeps the button for itself.
     private var playCommand: (() -> Void)? {
-        guard appState.minimizedPlayback == nil, item.type != "Audio", item.isPlayable || item.type == "Series" else { return nil }
-        return { appState.playFromCard(item) }
+        guard appState.nowPlaying.minimizedPlayback == nil, item.type != "Audio", item.isPlayable || item.type == "Series" else { return nil }
+        return { appState.nowPlaying.playFromCard(item) }
     }
 #endif
 
@@ -106,13 +106,13 @@ private struct ItemMenu: ViewModifier {
     private var choices: some View {
         if item.isPlayable, item.type != "Audio" {
             Button {
-                appState.play(item)
+                appState.nowPlaying.play(item)
             } label: {
                 Label(item.hasProgress ? "Resume" : "Play", systemImage: "play.fill")
             }
             if item.hasProgress {
                 Button {
-                    appState.play(item, fromBeginning: true)
+                    appState.nowPlaying.play(item, fromBeginning: true)
                 } label: {
                     Label("Start from Beginning", systemImage: "arrow.counterclockwise")
                 }

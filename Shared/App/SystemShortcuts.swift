@@ -34,7 +34,7 @@ struct TitleQuery: EntityStringQuery {
         var titles: [TitleEntity] = []
         for identifier in identifiers {
             // One that was deleted from the library shouldn't hide the others.
-            guard let item = try? await appState.item(id: identifier) else { continue }
+            guard let item = try? await appState.outsideRequests.item(id: identifier) else { continue }
             titles.append(TitleEntity(item))
         }
         return titles
@@ -42,7 +42,7 @@ struct TitleQuery: EntityStringQuery {
 
     @MainActor
     func entities(matching name: String) async throws -> [TitleEntity] {
-        try await appState.titles(named: name).map(TitleEntity.init)
+        try await appState.outsideRequests.titles(named: name).map(TitleEntity.init)
     }
 
     /// What's on Home, because that's what people ask for most.
@@ -64,7 +64,7 @@ struct PlayTitleIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        await appState.playTitle(id: target.id)
+        await appState.outsideRequests.playTitle(id: target.id)
         return .result()
     }
 }
@@ -78,7 +78,7 @@ struct ContinueWatchingIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        await appState.continueWatching()
+        await appState.outsideRequests.continueWatching()
         return .result()
     }
 }
@@ -92,7 +92,7 @@ struct ShowTitleIntent: OpenIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        await appState.showTitle(id: target.id)
+        await appState.outsideRequests.showTitle(id: target.id)
         return .result()
     }
 }

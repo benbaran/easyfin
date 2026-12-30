@@ -9,7 +9,7 @@ struct MacPlayerWindow: View {
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            if let controller = appState.playback, !controller.isMusic {
+            if let controller = appState.nowPlaying.playback, !controller.isMusic {
                 MacPlayerView(model: model, controller: controller)
                     .id(ObjectIdentifier(controller))
                     .navigationTitle(controller.item.name) // swiftlint:disable:this shared_titles
@@ -19,8 +19,8 @@ struct MacPlayerWindow: View {
         .environment(\.colorScheme, .dark)
         .focusedSceneValue(\.isPlayerWindow, true)
         .onDisappear {
-            if appState.isPlayerPresented {
-                appState.closePlayer()
+            if appState.nowPlaying.isPlayerPresented {
+                appState.nowPlaying.closePlayer()
             }
         }
     }

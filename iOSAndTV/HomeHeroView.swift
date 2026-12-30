@@ -20,7 +20,7 @@ struct HomeHeroView: View {
             words
             HStack(spacing: Style.cardSpacing) {
                 Button {
-                    appState.play(item)
+                    appState.nowPlaying.play(item)
                 } label: {
                     Label(action, systemImage: "play.fill")
                         .font(.headline)
@@ -46,7 +46,7 @@ struct HomeHeroView: View {
         .defaultFocus(focus, identifier, priority: .userInitiated)
 #else
         Button {
-            appState.play(item)
+            appState.nowPlaying.play(item)
         } label: {
             Color.clear
                 .heroHeight(horizontalSizeClass == .regular ? 1.4 : 1.25)

@@ -42,7 +42,7 @@ struct HomeView: View {
                             }
                             if let days = appState.purchases.access.daysToMention, appState.purchases.isOffered {
                                 Button {
-                                    appState.showOffer()
+                                    appState.nowPlaying.showOffer()
                                 } label: {
                                     Label(TrialText.remaining(days), systemImage: "clock")
                                         .font(.subheadline)
@@ -123,10 +123,10 @@ struct HomeView: View {
                 await appState.home.load()
             }
         }
-        .onChange(of: appState.titleToShow, initial: true) { _, title in
+        .onChange(of: appState.outsideRequests.titleToShow, initial: true) { _, title in
             guard let title else { return }
             path = NavigationPath([title])
-            appState.titleToShow = nil
+            appState.outsideRequests.titleToShow = nil
         }
         .task {
             await appState.home.loadIfNeeded()
@@ -241,7 +241,7 @@ struct HomeView: View {
         isInContinueWatching: Bool = false
     ) -> some View {
         Button {
-            appState.play(item)
+            appState.nowPlaying.play(item)
         } label: {
             MediaCard(item: item, client: appState.client, shape: .wide, showsProgress: isInContinueWatching)
         }

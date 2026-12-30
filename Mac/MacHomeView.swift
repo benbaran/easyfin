@@ -30,7 +30,7 @@ struct MacHomeView: View {
                         .padding(.horizontal, Style.margin)
                 }
                 if let days = appState.purchases.access.daysToMention, appState.purchases.isOffered {
-                    Button(TrialText.remaining(days)) { appState.showOffer() }
+                    Button(TrialText.remaining(days)) { appState.nowPlaying.showOffer() }
                         .quietButton()
                         .padding(.horizontal, Style.margin)
                 }
@@ -64,7 +64,7 @@ struct MacHomeView: View {
             CardRow(title: title, items: items, shape: .wide) {
                 ForEach(items) { item in
                     Button {
-                        appState.play(item)
+                        appState.nowPlaying.play(item)
                     } label: {
                         MediaCard(item: item, client: appState.client, shape: .wide, showsProgress: isInContinueWatching)
                     }

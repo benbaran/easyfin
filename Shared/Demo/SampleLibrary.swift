@@ -157,6 +157,10 @@ final class SampleLibrary: Simulation {
         JellyfinSession(serverURL: server.address, accessToken: "ui-test-token", userID: Self.userID, username: username).at(server)
     }
 
+#if !os(tvOS)
+    func transfers(for store: DownloadStore) -> any DownloadTransfers { SampleTransfers(store: store) }
+#endif
+
     // MARK: Browsing
 
     /// Smaller in tests of long lists, so a short one still needs several pages.

@@ -27,7 +27,11 @@ final class HomeModel {
     private(set) var recentlyAdded: [RecentlyAdded] = []
     private(set) var recommendedItems: [JellyfinItem] = []
     private(set) var featuredCollections: [JellyfinItem] = []
+    /// Shortcuts that Browse shows, which works the same without them.
+    private(set) var genres: [String] = []
     private(set) var isLoading = false
+    /// Loads Home for whoever became the current profile.
+    private(set) var profileLoad: Task<Void, Never>?
 
     private let account: AccountModel
     private let playlists: PlaylistsModel
@@ -95,6 +99,11 @@ final class HomeModel {
         }
     }
 
+    /// Someone else is watching, or nobody is.
+    func loadForNewProfile() {
+        profileLoad = account.session == nil ? nil : Task { await load() }
+    }
+
     /// Everything someone can reach from Home, starting with what's closest.
     private func preparePictures() {
         pictures.prepare(recentlyAdded.flatMap(\.items) + recommendedItems, as: .recent)
@@ -127,6 +136,10 @@ final class HomeModel {
 
     func loadLibraries() async {
         await loadLibraries(loadGeneration.current)
+    }
+
+    func loadGenres() async {
+        genres = (try? await account.ask { try await $0.genres() }) ?? genres
     }
 
     func loadPlaylists() async {
@@ -168,6 +181,7 @@ final class HomeModel {
         recentlyAdded = []
         recommendedItems = []
         featuredCollections = []
+        genres = []
         if offersToSystemSearch {
             SystemSearch.offer([])
         }

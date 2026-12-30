@@ -6,7 +6,7 @@ struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var selectedTab = MainTab.home
 #if os(iOS)
-    @State private var deviceToApprove: AppState.ScannedCode?
+    @State private var deviceToApprove: OutsideRequests.ScannedCode?
     @State private var invitationToAccept: Invitation?
 #endif
 
@@ -31,11 +31,11 @@ struct ContentView: View {
         .task(id: invitationToShow) {
             guard let invitation = invitationToShow else { return }
             invitationToAccept = invitation
-            appState.invitationToAccept = nil
+            appState.outsideRequests.invitationToAccept = nil
         }
 #endif
         .onOpenURL { url in
-            Task { await appState.open(url) }
+            Task { await appState.outsideRequests.open(url) }
         }
         .onChange(of: scenePhase) { previous, phase in
             guard phase == .active, previous != .active else { return }
@@ -64,11 +64,11 @@ struct ContentView: View {
 
 #if os(iOS)
     private var invitationToShow: Invitation? {
-        scenePhase == .active ? appState.invitationToAccept : nil
+        scenePhase == .active ? appState.outsideRequests.invitationToAccept : nil
     }
 
     private var scannedCodeToShow: String? {
-        scenePhase == .active ? appState.deviceToApprove?.id : nil
+        scenePhase == .active ? appState.outsideRequests.deviceToApprove?.id : nil
     }
 #endif
 
@@ -110,7 +110,7 @@ struct ContentView: View {
         .onChange(of: profileID) {
             selectedTab = .home
         }
-        .onChange(of: appState.titleToShow) { _, title in
+        .onChange(of: appState.outsideRequests.titleToShow) { _, title in
             if title != nil {
                 selectedTab = .home
             }
@@ -123,19 +123,19 @@ struct ContentView: View {
         // Scanning often starts the app, and some systems drop a question that comes before the screen is ready.
         .task(id: scannedCodeToShow) {
             guard let code = scannedCodeToShow else { return }
-            deviceToApprove = AppState.ScannedCode(id: code)
-            appState.deviceToApprove = nil
+            deviceToApprove = OutsideRequests.ScannedCode(id: code)
+            appState.outsideRequests.deviceToApprove = nil
         }
 #endif
         .fullScreenCover(isPresented: Binding(
-            get: { appState.isPlayerPresented || appState.isOfferPresented },
-            set: { if !$0 { appState.closeCover() } }
+            get: { appState.nowPlaying.isPlayerPresented || appState.nowPlaying.isOfferPresented },
+            set: { if !$0 { appState.nowPlaying.closeCover() } }
         )) {
             // On a Mac, what opens over all tabs doesn't get this by itself, and the app would crash.
             Group {
-                if appState.isOfferPresented {
+                if appState.nowPlaying.isOfferPresented {
                     OfferView()
-                } else if let playback = appState.playback {
+                } else if let playback = appState.nowPlaying.playback {
                     PlayerView(controller: playback)
                 }
             }

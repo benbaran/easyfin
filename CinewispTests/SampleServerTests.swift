@@ -61,12 +61,12 @@ struct SampleServerTests {
         let change = try #require(appState.actions.latestChange)
         #expect(change.userData.played == true)
         #expect(change.userData.isFavorite == false)
-        #expect(try await appState.item(id: movie.id)?.userData == change.userData)
+        #expect(try await appState.outsideRequests.item(id: movie.id)?.userData == change.userData)
     }
 
     @Test
     func aShowStartsWithItsNextEpisode() async throws {
-        let show = try #require(try await appState.titles(named: "Great Story").first)
+        let show = try #require(try await appState.outsideRequests.titles(named: "Great Story").first)
         let page = TitlePageModel(item: show)
         await page.load(appState: appState)
         #expect(page.playableItem?.id == "demo-episode")
@@ -78,7 +78,7 @@ struct SampleServerTests {
     @Test
     func aVideoHasItsTracksAndGetsMore() async throws {
         let client = try #require(appState.client)
-        let movie = try #require(try await appState.item(id: "demo-movie"))
+        let movie = try #require(try await appState.outsideRequests.item(id: "demo-movie"))
         let plan = try await client.playbackPlan(for: movie, expectedLanguages: ExpectedLanguages(device: ["de-DE"]))
         #expect(plan.audioTracks.map(\.name) == ["English", "Director's commentary"])
         #expect(plan.subtitleTracks.map(\.name) == ["English", "Spanish"])
@@ -114,7 +114,7 @@ struct SampleServerTests {
         try await playlists.create(named: "Weekend")
         let weekend = try #require(playlists.all.last)
         #expect(weekend.name == "Weekend")
-        let show = try #require(try await appState.item(id: "demo-series"))
+        let show = try #require(try await appState.outsideRequests.item(id: "demo-series"))
         try await playlists.add(show, to: weekend)
         var entries = try await playlists.items(in: weekend)
         #expect(entries.map(\.id) == ["demo-episode", "demo-episode-2"])
