@@ -46,7 +46,7 @@ struct PlaylistView: View {
                     .accessibilityIdentifier("add-titles")
                 }
             } else {
-                PageList {
+                PageList(showsTitles: true) {
                     ListActions(actions: listActions)
 
                     Section {

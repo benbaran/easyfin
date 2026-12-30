@@ -1,5 +1,5 @@
 import SwiftUI
-#if os(iOS)
+#if !os(tvOS)
 import PhotosUI
 #endif
 
@@ -10,7 +10,7 @@ struct ProfileView: View {
     @State private var showsDetails = false
     @State private var isConfirmingRemoval = false
     @State private var errorMessage: String?
-#if os(iOS)
+#if !os(tvOS)
     @State private var photo: PhotosPickerItem?
     @State private var isChoosingPhoto = false
     @State private var isSavingPhoto = false
@@ -30,7 +30,7 @@ struct ProfileView: View {
                         .listRowBackground(Color.clear)
                 }
                 Section {
-#if os(iOS)
+#if !os(tvOS)
                     pictureChooser(profile)
 #endif
                     NavigationLink {
@@ -79,7 +79,7 @@ struct ProfileView: View {
             Button("Cancel", role: .cancel) {}
             Button("Remove", role: .destructive, action: remove)
         } message: {
-#if os(iOS)
+#if !os(tvOS)
             Text("You can add this profile again later. Its downloads are removed from this device.")
 #else
             Text("You can add this profile again later.")
@@ -126,12 +126,12 @@ struct ProfileView: View {
 
     private func address(_ address: URL) -> some View {
         Text(address.absoluteString)
-#if os(iOS)
+#if !os(tvOS)
             .textSelection(.enabled)
 #endif
     }
 
-#if os(iOS)
+#if !os(tvOS)
     private func pictureChooser(_ profile: SavedProfile) -> some View {
         Button {
             isChoosingPhoto = true

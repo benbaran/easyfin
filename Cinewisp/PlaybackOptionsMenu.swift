@@ -23,7 +23,7 @@ enum SubtitleTiming {
     }
 }
 
-#if os(iOS)
+#if !os(tvOS)
 /// Speed and quality choices.
 struct PlaybackOptionsMenu: View {
     let controller: PlaybackController
@@ -85,7 +85,7 @@ struct ChoiceButton: View {
     }
 }
 
-#if os(iOS)
+#if !os(tvOS)
 struct AudioChoices: View {
     let controller: PlaybackController
 

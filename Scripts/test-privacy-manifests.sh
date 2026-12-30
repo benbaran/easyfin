@@ -83,5 +83,21 @@ if "${check_apis[@]}" "$repo_root/CinewispWidget/PrivacyInfo.xcprivacy" ios "$so
     exit 1
 fi
 grep -Fq "must declare NSPrivacyAccessedAPICategoryDiskSpace" "$test_dir/output"
+if "${check_apis[@]}" "$repo_root/CinewispTopShelf/PrivacyInfo.xcprivacy" watchos "$sources" >"$test_dir/output" 2>&1; then
+    echo "Expected validation to reject an unknown platform." >&2
+    exit 1
+fi
+
+# Files shared by iPhone, iPad, and Mac count for those, and not for Apple TV.
+printf '#if !os(tvOS)\nlet key = URLResourceKey.volumeAvailableCapacityKey\n#endif\n' >"$sources/Space.swift"
+"${check_apis[@]}" "$repo_root/CinewispTopShelf/PrivacyInfo.xcprivacy" tvos "$sources"
+for platform in ios macos; do
+    "${check_apis[@]}" "$repo_root/Cinewisp/PrivacyInfo.xcprivacy" "$platform" "$sources"
+    if "${check_apis[@]}" "$repo_root/CinewispWidget/PrivacyInfo.xcprivacy" "$platform" "$sources" >"$test_dir/output" 2>&1; then
+        echo "Expected $platform validation to reject an API that isn't declared." >&2
+        exit 1
+    fi
+    grep -Fq "must declare NSPrivacyAccessedAPICategoryDiskSpace" "$test_dir/output"
+done
 
 echo "Privacy manifest validation tests passed."

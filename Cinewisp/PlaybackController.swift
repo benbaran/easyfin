@@ -1,7 +1,6 @@
 @preconcurrency import AVFoundation
 import CoreMedia
 import Observation
-import UIKit
 
 /// Plays a video, or a queue of songs, and keeps the server up to date. Screens only show its state.
 @MainActor
@@ -28,7 +27,7 @@ final class PlaybackController {
     private(set) var videoQuality: VideoQuality = .automatic
     private(set) var playbackContext = PlaybackContext(chapters: [], segments: [], trickplay: nil)
     private(set) var currentPlaybackSeconds: Double = 0
-    private(set) var previewImage: UIImage?
+    private(set) var previewImage: PlatformImage?
     private(set) var isBuffering = false {
         didSet { watchWaiting() }
     }
@@ -887,7 +886,7 @@ final class PlaybackController {
         }
         // The viewer may have moved on to another part, or not be looking for one.
         guard previewPosition?.tileIndex == index, previewSheet?.index != index,
-              let picture = previewSheets[index].flatMap(UIImage.init(data:))?.cgImage else { return }
+              let picture = previewSheets[index].flatMap(PlatformImage.init(data:))?.cgImage else { return }
         previewSheet = (index, picture)
         showPreview(from: trickplay)
     }
@@ -900,7 +899,7 @@ final class PlaybackController {
             width: trickplay.thumbnailWidth,
             height: trickplay.thumbnailHeight
         )
-        previewImage = previewSheet.picture.cropping(to: area).map { UIImage(cgImage: $0) }
+        previewImage = previewSheet.picture.cropping(to: area).map { PlatformImage(cgImage: $0) }
     }
 
     func updatePlaybackSpeed(_ speed: Float) {
@@ -1138,7 +1137,7 @@ final class PlaybackController {
             }
             noteTelevision(for: player)
             checkPicture(of: player)
-#if os(iOS)
+#if !os(tvOS)
             // Apple TV's player finds its own.
             preparePreviews(for: player)
 #endif
@@ -1158,7 +1157,7 @@ final class PlaybackController {
     /// Apple's player can play the sound of a video without its picture, and doesn't call that a problem.
     private func checkPicture(of player: AVPlayer) {
         guard let hasPicture, !isMusic, !isLocal, let playbackPlan, !playbackPlan.isConverted, !convertsVideo,
-              !hasPicture(), UIApplication.shared.applicationState == .active else {
+              !hasPicture(), AppActivity.isInFront else {
             secondsWithoutPicture = 0
             return
         }
@@ -1315,15 +1314,22 @@ final class PlaybackController {
     private func noteTelevision(for player: AVPlayer) {
         guard AppState.samples == nil, !isMusic else { return }
         let isActive = player.isExternalPlaybackActive
-        let name = isActive
-            ? AVAudioSession.sharedInstance().currentRoute.outputs.first { $0.portType == .airPlay }?.portName
-            : nil
+        let name = isActive ? connectedTelevision : nil
         if isActive != isOnTelevision {
             isOnTelevision = isActive
         }
         if name != televisionName {
             televisionName = name
         }
+    }
+
+    /// A Mac doesn't say what its TVs are called.
+    private var connectedTelevision: String? {
+#if os(macOS)
+        nil
+#else
+        AVAudioSession.sharedInstance().currentRoute.outputs.first { $0.portType == .airPlay }?.portName
+#endif
     }
 
     /// AirPlay sends the other screen straight to the server, so it can't use playlists that this app corrected.
@@ -1374,6 +1380,11 @@ final class PlaybackController {
 
     // MARK: Interruptions
 
+#if os(macOS)
+    /// On a Mac, other apps play beside this one, and nobody has to share.
+    private func observeAudio() {}
+    private func configureAudioSession() throws {}
+#else
     /// Continues after a phone call or another app, as people expect from the system's own apps.
     private func observeAudio() {
         audioObservers = [
@@ -1417,6 +1428,17 @@ final class PlaybackController {
             break
         }
     }
+
+    private func configureAudioSession() throws {
+        let session = AVAudioSession.sharedInstance()
+        try session.setCategory(
+            .playback,
+            mode: isMusic ? .default : .moviePlayback,
+            options: []
+        )
+        try session.setActive(true)
+    }
+#endif
 
     private func repeatSong() async {
         guard let player else { return }
@@ -1545,15 +1567,5 @@ final class PlaybackController {
         }
         self.playbackPlan = nil
         self.player = nil
-    }
-
-    private func configureAudioSession() throws {
-        let session = AVAudioSession.sharedInstance()
-        try session.setCategory(
-            .playback,
-            mode: isMusic ? .default : .moviePlayback,
-            options: []
-        )
-        try session.setActive(true)
     }
 }

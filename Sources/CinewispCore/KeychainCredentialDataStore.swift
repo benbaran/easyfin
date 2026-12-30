@@ -113,6 +113,10 @@ struct KeychainCredentialDataStore: CredentialDataStoring {
             kSecAttrService as String: service,
             kSecAttrAccount as String: account
         ]
+#if os(macOS)
+        // The keychain iPhone uses. The older one asks for the Mac's password after an update.
+        query[kSecUseDataProtectionKeychain as String] = true
+#endif
         if returningData {
             query[kSecReturnData as String] = true
             query[kSecMatchLimit as String] = kSecMatchLimitOne

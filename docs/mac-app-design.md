@@ -36,12 +36,12 @@ These are opinions, often one person's, and the Infuse posts are from 2021. They
 ┌───────────────────┬──────────────────────────────────────┐
 │ ● ● ●           ◧ │ ‹ ›  Movies         Sort ▾   🔍 Search│
 │ Home              │ ┌────┐ ┌────┐ ┌────┐ ┌────┐ ┌────┐   │
-│ My Lists          │ │    │ │    │ │    │ │    │ │    │   │
-│ Downloads         │ └────┘ └────┘ └────┘ └────┘ └────┘   │
-│ Library           │ ┌────┐ ┌────┐ ┌────┐ ┌────┐ ┌────┐   │
-│   Movies          │ │    │ │    │ │    │ │    │ │    │   │
-│   Shows           │ └────┘ └────┘ └────┘ └────┘ └────┘   │
-│   Music           │                                      │
+│ Favorites         │ │    │ │    │ │    │ │    │ │    │   │
+│ Collections       │ └────┘ └────┘ └────┘ └────┘ └────┘   │
+│ Downloads         │ ┌────┐ ┌────┐ ┌────┐ ┌────┐ ┌────┐   │
+│ Library           │ │    │ │    │ │    │ │    │ │    │   │
+│   Movies          │ └────┘ └────┘ └────┘ └────┘ └────┘   │
+│   Shows, Music    │                                      │
 │ Playlists         │                                      │
 └───────────────────┴──────────────────────────────────────┘
 ```
@@ -53,6 +53,7 @@ These are opinions, often one person's, and the Infuse posts are from 2021. They
 - Rows scroll with a trackpad, and show arrows for a mouse.
 - Going back returns to the same place on the page.
 - The profile is in the toolbar, not at the bottom of the sidebar.
+- Music, or a video on a TV, has a bar along the bottom of the window that stays on every page.
 
 ### The player
 
@@ -68,7 +69,7 @@ These are opinions, often one person's, and the Infuse posts are from 2021. They
 | Cinewisp | About, Settings, Quit | ⌘, and ⌘Q |
 | File | Play, Download, Add to a list or playlist, Close Window | ⌘W |
 | Edit | The usual items, and Find | ⌘F |
-| View | Home, My Lists, Downloads, Library, Sort, Refresh, sidebar, full screen | ⌘1 to ⌘4, ⌘R, ⌃⌘F |
+| View | Home, Favorites, Collections, Downloads, Refresh, sidebar, full screen | ⌘1 to ⌘4, ⌘R, ⌃⌘F |
 | Playback | Play or pause, skip, volume, next episode, subtitles, sound, speed | Space, ← and →, ⌘↑ and ⌘↓ |
 | Window | The usual items, and the main window | ⌘M, ⌘0 |
 | Help | Help, privacy, support | ⌘? |
@@ -77,7 +78,7 @@ Space, ⌘↑, ⌘↓, ⌘0, and ⌃⌘F are the same as in Apple's TV app. The 
 
 ### Settings
 
-One window with a few panes, such as Playback, Subtitles, and Downloads. Technical details stay behind Advanced, as on the other devices.
+One window with three panes: Watching, Profiles, and Cinewisp, which holds the purchase. Technical details stay behind Advanced, as on the other devices.
 
 ### What stays the same
 

@@ -65,6 +65,9 @@ struct OfferView: View {
                 Text("Not Now").actionLabel()
             }
             .quietButton()
+#if os(macOS)
+            .keyboardShortcut(.cancelAction)
+#endif
             .accessibilityIdentifier("closeOfferButton")
             // Few people need this one, so it stays small.
             Button {
@@ -74,6 +77,7 @@ struct OfferView: View {
             } label: {
                 Text("Restore My Purchase").tapTarget()
             }
+            .textButton()
             .accessibilityIdentifier("restorePurchaseButton")
         }
         .padding(.top, Style.spacing)

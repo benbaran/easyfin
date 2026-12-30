@@ -1,4 +1,4 @@
-#if os(iOS)
+#if !os(tvOS)
 import AVFoundation
 import Foundation
 import Observation

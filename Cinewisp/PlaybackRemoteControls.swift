@@ -1,6 +1,5 @@
 import AVFoundation
 import MediaPlayer
-import UIKit
 
 /// Connects playback to the lock screen, Control Center, and headphones.
 @MainActor
@@ -178,11 +177,11 @@ final class PlaybackRemoteControls {
 
     private func loadArtwork(client: JellyfinClient, item: JellyfinItem) {
         artworkLoad = Task {
-            let image: UIImage?
+            let image: PlatformImage?
             if AppState.samples != nil {
-                image = UIImage(systemName: "play.rectangle.fill")
+                image = .symbol("play.rectangle.fill")
             } else if let data = try? await client.artworkData(for: item, maxWidth: 1200) {
-                image = UIImage(data: data)
+                image = PlatformImage(data: data)
             } else {
                 return
             }

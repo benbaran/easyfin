@@ -1,6 +1,5 @@
 import Foundation
 import Observation
-import UIKit
 
 /// Connects the app's parts: who is signed in, what they can browse, and what's playing.
 @MainActor
@@ -30,8 +29,10 @@ final class AppState {
     let pictures: PicturePreparer
     let actions: ItemActions
     let purchases: PurchasesModel
-#if os(iOS)
+#if !os(tvOS)
     let downloads: DownloadsModel
+#endif
+#if os(iOS)
     let invitations: InvitationsModel
 #endif
     /// What's playing now. Music continues here after its screen closes.
@@ -64,10 +65,12 @@ final class AppState {
         pictures = PicturePreparer(account: account)
         home = HomeModel(account: account, playlists: playlists, pictures: pictures)
         actions = ItemActions(account: account, home: home)
-#if os(iOS)
+#if !os(tvOS)
         downloads = DownloadsModel(account: account, defaults: defaults)
-        invitations = InvitationsModel(account: account, defaults: defaults)
         actions.onChange = { [downloads] in downloads.apply($0) }
+#endif
+#if os(iOS)
+        invitations = InvitationsModel(account: account, defaults: defaults)
 #endif
         pictures.canWork = { [weak self] in self?.hasTimeForPictures ?? false }
         account.onChange = { [weak self] in
@@ -91,13 +94,13 @@ final class AppState {
     private var hasTimeForPictures: Bool {
         let process = ProcessInfo.processInfo
         let network = NetworkConditions.shared
-        return playback?.isMusic != false && UIApplication.shared.applicationState == .active
+        return playback?.isMusic != false && AppActivity.isInFront
             && !process.isLowPowerModeEnabled && [.nominal, .fair].contains(process.thermalState)
             && !network.isOffline && !network.isDataLimited
     }
 
     private var localVideos: (any LocalVideos)? {
-#if os(iOS)
+#if !os(tvOS)
         downloads
 #else
         nil
@@ -123,7 +126,7 @@ final class AppState {
             // Someone may have watched something on another device.
             await home.loadProgress()
         }
-#if os(iOS)
+#if !os(tvOS)
         await downloads.restore()
         await downloads.sync()
 #endif
@@ -156,7 +159,7 @@ final class AppState {
 
     func signOut() {
         account.signOut()
-#if os(iOS)
+#if !os(tvOS)
         // Signing out can fail, and then everyone keeps what they have.
         if account.session == nil {
             downloads.removeAll(exceptFor: [])
@@ -172,7 +175,7 @@ final class AppState {
 
     func removeProfile(_ profile: SavedProfile) throws {
         try account.removeProfile(profile)
-#if os(iOS)
+#if !os(tvOS)
         downloads.removeAll(exceptFor: account.savedProfiles.map(\.session.userID))
 #endif
     }
@@ -322,7 +325,12 @@ final class AppState {
             },
             presentableMessage: { [weak self] in self?.account.presentableMessage(for: $0) }
         )
+#if os(macOS)
+        // Music plays along the bottom of the window. Only a video gets a window of its own.
+        isPlayerPresented = item.type != "Audio"
+#else
         isPlayerPresented = true
+#endif
     }
 
     // MARK: Free trial
@@ -387,7 +395,7 @@ final class AppState {
 
     func closePlayer() {
         isPlayerPresented = false
-#if os(iOS)
+#if !os(tvOS)
         if let playback, playback.isMusic || playback.isOnTelevision, playback.errorMessage == nil { return }
 #endif
         finishPlayback()

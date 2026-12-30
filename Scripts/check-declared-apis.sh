@@ -4,8 +4,8 @@
 
 set -euo pipefail
 
-if [[ $# -lt 3 ]] || [[ "$2" != ios && "$2" != tvos ]]; then
-    echo "Usage: $0 MANIFEST ios|tvos SOURCE_FOLDER..." >&2
+if [[ $# -lt 3 ]] || [[ "$2" != ios && "$2" != tvos && "$2" != macos ]]; then
+    echo "Usage: $0 MANIFEST ios|tvos|macos SOURCE_FOLDER..." >&2
     exit 1
 fi
 manifest="$1"
@@ -14,10 +14,12 @@ shift 2
 
 files=()
 while IFS= read -r file; do
-    # A file that's only for iPhone and iPad isn't part of the Apple TV app.
-    if [[ "$platform" == tvos && "$(head -n 1 "$file")" == "#if os(iOS)" ]]; then
-        continue
-    fi
+    # A file that's only for other devices isn't part of this app.
+    case "$platform:$(head -n 1 "$file")" in
+        "tvos:#if os(iOS)" | "tvos:#if os(macOS)" | "tvos:#if !os(tvOS)") continue ;;
+        "ios:#if os(tvOS)" | "ios:#if os(macOS)" | "ios:#if !os(iOS)") continue ;;
+        "macos:#if os(iOS)" | "macos:#if os(tvOS)" | "macos:#if !os(macOS)") continue ;;
+    esac
     files+=("$file")
 done < <(find "$@" -name '*.swift' | sort)
 if [[ ${#files[@]} -eq 0 ]]; then

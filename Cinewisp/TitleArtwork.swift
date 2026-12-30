@@ -1,17 +1,16 @@
 import SwiftUI
-import UIKit
 
 /// The name of a movie or show over its picture, drawn the way it is on its poster when the server has that.
 struct TitleLogo: View {
     let item: JellyfinItem
     let client: JellyfinClient?
-    @State private var logo: UIImage?
+    @State private var logo: PlatformImage?
     @State private var loadedID: String?
 
     var body: some View {
         Group {
             if let logo {
-                Image(uiImage: logo)
+                Image(platformImage: logo)
                     .resizable()
                     .scaledToFit()
                     .frame(maxWidth: Style.titleLogoWidth, maxHeight: Style.titleLogoHeight, alignment: .bottomLeading)
@@ -31,7 +30,7 @@ struct TitleLogo: View {
             // A missing logo is fine, because the name is already there.
             let data = try? await client?.logoData(for: item, maxWidth: Style.logoPictureWidth)
             guard !Task.isCancelled else { return }
-            logo = await data.flatMap(UIImage.init(data:))?.byPreparingForDisplay()
+            logo = if let data { await PlatformImage.prepared(from: data) } else { nil }
             loadedID = item.logoSource?.id
         }
     }
@@ -61,14 +60,14 @@ struct SceneBackground: View {
     let client: JellyfinClient?
     /// Darker while someone looks through rows of cards.
     var isDimmed = false
-    @State private var scene: UIImage?
+    @State private var scene: PlatformImage?
     @State private var shownID: String?
 
     var body: some View {
         ZStack {
             Style.artworkBackground
             if let scene {
-                Image(uiImage: scene)
+                Image(platformImage: scene)
                     .resizable()
                     .scaledToFill()
                     .id(shownID)
@@ -99,12 +98,13 @@ struct SceneBackground: View {
         }
     }
 
-    private func picture(of item: JellyfinItem) async -> UIImage? {
+    private func picture(of item: JellyfinItem) async -> PlatformImage? {
         if let samples = AppState.samples {
             return samples.picture(for: item, type: "Backdrop")
         }
         let data = try? await client?.artworkData(for: item, type: "Backdrop", maxWidth: Style.scenePictureWidth)
-        return await data.flatMap(UIImage.init(data:))?.byPreparingForDisplay()
+        guard let data else { return nil }
+        return await PlatformImage.prepared(from: data)
     }
 }
 #endif

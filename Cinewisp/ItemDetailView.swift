@@ -14,7 +14,7 @@ private enum DetailLibraryFilter: Hashable {
 struct ItemDetailView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-#if os(iOS)
+#if !os(tvOS)
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 #endif
 #if os(tvOS)
@@ -43,7 +43,7 @@ struct ItemDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Style.sectionSpacing) {
-#if os(iOS)
+#if !os(tvOS)
                 hero
 #endif
                 VStack(alignment: .leading, spacing: Style.groupSpacing) {
@@ -90,7 +90,7 @@ struct ItemDetailView: View {
             }
 #endif
         }
-#if os(iOS)
+#if !os(tvOS)
         .ignoresSafeArea(edges: .top)
         .pictureTitle(displayedItem.name)
 #endif
@@ -101,6 +101,10 @@ struct ItemDetailView: View {
         }
 #if os(tvOS)
         .onPlayPauseCommand(perform: playCommand)
+#endif
+#if os(macOS)
+        // The File menu works on the title that's open.
+        .focusedSceneValue(\.title, displayedItem)
 #endif
         .task {
             await loadDetails()
@@ -147,7 +151,7 @@ struct ItemDetailView: View {
         }
     }
 
-#if os(iOS)
+#if !os(tvOS)
     private var hero: some View {
         Color.clear
             .heroHeight(horizontalSizeClass == .regular ? 1.6 : 1.2)
@@ -170,7 +174,7 @@ struct ItemDetailView: View {
                 if showsTitleOnPicture {
                     title
                         .foregroundStyle(.white)
-                        .padding()
+                        .padding(Style.margin)
                 }
             }
     }
@@ -249,6 +253,22 @@ struct ItemDetailView: View {
             otherActions
         }
         .focusSection()
+#elseif os(macOS)
+        // Symbols alone when the window is narrow. Pointing at one shows its name.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Style.spacing) {
+                playButton
+                otherActions
+            }
+            .labelStyle(.titleAndIcon)
+            .fixedSize()
+            HStack(spacing: Style.spacing) {
+                playButton
+                    .labelStyle(.titleAndIcon)
+                otherActions
+            }
+            .labelStyle(.iconOnly)
+        }
 #else
         playButton
         let layout = dynamicTypeSize.isAccessibilitySize
@@ -332,7 +352,7 @@ struct ItemDetailView: View {
             }
         }
         .disabled(isUpdatingState)
-#if os(iOS)
+#if !os(tvOS)
         if displayedItem.isDownloadable {
             downloadAction
         }
@@ -340,7 +360,7 @@ struct ItemDetailView: View {
         versionMenu
     }
 
-#if os(iOS)
+#if !os(tvOS)
     @ViewBuilder
     private var downloadAction: some View {
         if let record = appState.downloads.record(for: displayedItem.id) {
@@ -620,6 +640,10 @@ private struct TitleActionLabel: View {
             .font(.headline)
             .lineLimit(1)
             .frame(minHeight: Style.buttonHeight)
+#elseif os(macOS)
+        Label(name, systemImage: systemImage)
+            .frame(minHeight: Style.buttonHeight)
+            .help(details)
 #else
         if dynamicTypeSize.isAccessibilitySize {
             Label(details, systemImage: systemImage)
@@ -645,7 +669,7 @@ private struct TitleActionStyle: ViewModifier {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     func body(content: Content) -> some View {
-#if os(tvOS)
+#if !os(iOS)
         content.quietButton()
 #else
         if dynamicTypeSize.isAccessibilitySize {

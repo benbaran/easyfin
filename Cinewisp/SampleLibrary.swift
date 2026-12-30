@@ -1,7 +1,7 @@
 #if DEBUG
 import AVFoundation
 import Foundation
-import UIKit
+import SwiftUI
 
 /// A small made-up library, with switches that let UI tests recreate problems.
 @MainActor
@@ -207,27 +207,34 @@ final class SampleLibrary: SampleContent {
 
     /// Wide scenes only, so the symbols for missing pictures stay visible too. They're as wide as real ones,
     /// which shows whether a screen can hold them.
-    func picture(for item: JellyfinItem, type: String) -> UIImage? {
+    func picture(for item: JellyfinItem, type: String) -> PlatformImage? {
         guard type == "Backdrop" else { return nil }
         let size = CGSize(width: 1_600, height: 900)
-        return UIGraphicsImageRenderer(size: size).image { context in
-            let colors = [UIColor.systemIndigo.cgColor, UIColor.systemOrange.cgColor]
-            guard let sky = CGGradient(colorsSpace: nil, colors: colors as CFArray, locations: [0, 0.75]) else { return }
-            context.cgContext.drawLinearGradient(sky, start: .zero, end: CGPoint(x: 0, y: size.height), options: [])
-            UIColor.systemYellow.setFill()
-            context.cgContext.fillEllipse(in: CGRect(x: 1_080, y: 330, width: 200, height: 200))
-            for (shade, height) in [(0.18, 420.0), (0.09, 280.0)] {
-                UIColor(white: shade, alpha: 1).setFill()
-                let hills = UIBezierPath()
-                hills.move(to: CGPoint(x: 0, y: size.height))
-                for step in 0...16 {
-                    let across = Double(step) * 100
-                    hills.addLine(to: CGPoint(x: across, y: size.height - height - sin(across / 190 + height) * 90))
-                }
-                hills.addLine(to: CGPoint(x: size.width, y: size.height))
-                hills.fill()
+        let space = CGColorSpaceCreateDeviceRGB()
+        guard let context = CGContext(
+            data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0,
+            space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ) else { return nil }
+        // Starts at the top, like the screen does.
+        context.translateBy(x: 0, y: size.height)
+        context.scaleBy(x: 1, y: -1)
+        let shades: [[CGFloat]] = [[0.35, 0.34, 0.84, 1], [1, 0.58, 0, 1]]
+        let colors = shades.compactMap { CGColor(colorSpace: space, components: $0) }
+        guard let sky = CGGradient(colorsSpace: nil, colors: colors as CFArray, locations: [0, 0.75]) else { return nil }
+        context.drawLinearGradient(sky, start: .zero, end: CGPoint(x: 0, y: size.height), options: [])
+        context.setFillColor([1, 0.8, 0, 1])
+        context.fillEllipse(in: CGRect(x: 1_080, y: 330, width: 200, height: 200))
+        for (shade, height) in [(0.18, 420.0), (0.09, 280.0)] {
+            context.setFillColor([shade, shade, shade, 1])
+            context.move(to: CGPoint(x: 0, y: size.height))
+            for step in 0...16 {
+                let across = Double(step) * 100
+                context.addLine(to: CGPoint(x: across, y: size.height - height - sin(across / 190 + height) * 90))
             }
+            context.addLine(to: CGPoint(x: size.width, y: size.height))
+            context.fillPath()
         }
+        return context.makeImage().map(PlatformImage.init(cgImage:))
     }
 
     func details(for item: JellyfinItem) -> JellyfinItem {
@@ -503,7 +510,8 @@ final class SampleLibrary: SampleContent {
         runTimeTicks: nil,
         imageTags: nil,
         backdropImageTags: nil,
-        userData: nil
+        userData: nil,
+        collectionType: "movies"
     )
 
     private static let showLibrary = JellyfinItem(

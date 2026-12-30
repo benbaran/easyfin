@@ -295,6 +295,7 @@ final class HomeModel {
 
     /// Shares what to watch with the top of the Apple TV Home Screen, and with the widget on iPhone and iPad.
     private func updateTopShelf(_ generation: UInt64) async {
+#if !os(macOS)
         guard let session = account.session else {
             guard loadGeneration.isCurrent(generation) else { return }
             topShelfStore.clear()
@@ -314,6 +315,7 @@ final class HomeModel {
         )
         guard loadGeneration.isCurrent(generation) else { return }
         topShelfStore.save(snapshot)
+#endif
     }
 
     private func topShelfEntries<T: Collection>(

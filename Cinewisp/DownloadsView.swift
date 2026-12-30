@@ -1,4 +1,4 @@
-#if os(iOS)
+#if !os(tvOS)
 import SwiftUI
 
 /// Videos saved on this device, in the order they were chosen. A tap plays one, with or without a connection.
@@ -13,14 +13,12 @@ struct DownloadsView: View {
 
     var body: some View {
         let downloads = appState.downloads
-        PageList {
+        PageList(showsTitles: true) {
             if downloads.visible.isEmpty {
-                MessageView(
-                    "No downloads yet",
-                    systemImage: "arrow.down.circle",
-                    message: "Open a movie or an episode and choose Download. You can then watch it anywhere, even without a connection."
-                )
-                .listRowBackground(Color.clear)
+#if !os(macOS)
+                emptyMessage
+                    .listRowBackground(Color.clear)
+#endif
             } else {
                 Section {
                     ForEach(downloads.visible) { record in
@@ -48,6 +46,8 @@ struct DownloadsView: View {
                     }
                 }
             }
+#if os(iOS)
+            // A Mac has this in its settings window.
             Section {
                 Toggle(isOn: Binding(
                     get: { downloads.usesCellular },
@@ -61,8 +61,14 @@ struct DownloadsView: View {
                 Text("When this is off, downloads wait for Wi-Fi. Videos are large and can use a lot of data.")
                     .foregroundStyle(Style.detail)
             }
+#endif
         }
         .alignedRows()
+#if os(macOS)
+        .overlay {
+            if downloads.visible.isEmpty { emptyMessage }
+        }
+#endif
         .screenTitle("Downloads")
         .alert(removal?.question ?? "", isPresented: isPresent($removal), presenting: removal) { removal in
             Button("Remove", role: .destructive) { downloads.remove(removal.records) }
@@ -73,6 +79,14 @@ struct DownloadsView: View {
                 : "They stay in your library, and you can download them again.")
         }
         .task { await downloads.sync() }
+    }
+
+    private var emptyMessage: some View {
+        MessageView(
+            "No downloads yet",
+            systemImage: "arrow.down.circle",
+            message: "Open a movie or an episode and choose Download. You can then watch it anywhere, even without a connection."
+        )
     }
 
     private func remove(_ record: DownloadRecord) {
@@ -130,8 +144,8 @@ private struct DownloadRow: View {
     private var picture: some View {
         ZStack {
             Style.artworkBackground
-            if let image = UIImage(contentsOfFile: appState.downloads.pictureURL(for: record).path) {
-                Image(uiImage: image)
+            if let image = PlatformImage(contentsOfFile: appState.downloads.pictureURL(for: record).path) {
+                Image(platformImage: image)
                     .resizable()
                     .scaledToFill()
             } else {
@@ -170,14 +184,21 @@ private struct DownloadRow: View {
         .accessibilityIdentifier("download-control-\(record.item.id)")
     }
 
+#if os(macOS)
+    /// A hotspot looks like Wi-Fi on a Mac.
+    private static let waitingForWiFi = "Waiting until this Mac leaves the hotspot"
+#else
+    private static let waitingForWiFi = "Waiting for Wi-Fi"
+#endif
+
     private var status: String {
         let size = DownloadsView.size(record.state == .finished ? record.receivedBytes : record.expectedBytes ?? 0)
         let percent = (record.progress ?? 0).formatted(.percent.precision(.fractionLength(0)))
         switch record.state {
         case .waiting:
-            return appState.downloads.isWaitingForWiFi ? "Waiting for Wi-Fi" : "Waiting"
+            return appState.downloads.isWaitingForWiFi ? Self.waitingForWiFi : "Waiting"
         case .downloading:
-            if appState.downloads.isWaitingForWiFi { return "Waiting for Wi-Fi" }
+            if appState.downloads.isWaitingForWiFi { return Self.waitingForWiFi }
             return record.expectedBytes == nil ? DownloadsView.size(record.receivedBytes) : "\(percent) of \(size)"
         case .paused:
             return "Paused"

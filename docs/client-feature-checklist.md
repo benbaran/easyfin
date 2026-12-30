@@ -491,28 +491,32 @@ A trial compile of the iPhone and iPad code for macOS found no errors in the sha
 
 ### 2. Get it running
 
-- [ ] Add a macOS app target with the iPhone app's bundle identifier, so both can share an App Store page.
-- [ ] Share models, playback, and screens where they suit a Mac. Keep what differs in Mac files instead of adding conditions everywhere.
-- [ ] Turn on the App Sandbox, which the Mac App Store requires. Allow only what the app needs, then check that it still finds a library on the home network.
-- [ ] Build the Mac app on every pull request, and run the unit tests on it.
+- [x] Add a macOS app target with the iPhone app's bundle identifier, so both can share an App Store page.
+- [x] Share models, playback, and screens where they suit a Mac. Keep what differs in Mac files instead of adding conditions everywhere.
+- [x] Turn on the App Sandbox, which the Mac App Store requires, and allow only what the app needs.
+- [x] Check that a sign-in survives an update of the sandboxed app, and that the sandbox lets the app hear back from a library.
+- [ ] Check with the real app that it finds a library on the home network.
+- [x] Build the Mac app and run its own UI tests on every pull request.
+- [ ] Run the app's unit tests on the Mac too. They run on an iPhone simulator today.
 
 ### 3. Design it for a Mac
 
 The owner's verdict on the Mac Catalyst copy was that the interface didn't match what people expect from a Mac app. [Designing Cinewisp for the Mac](mac-app-design.md) has the research and the decisions.
 
 - [x] Research Apple's guidance and similar Mac apps.
-- [ ] Use a sidebar instead of tabs, and fill the width of the window with columns.
-- [ ] Put every command in the menu bar, with the usual shortcuts, and the common ones in right-click menus.
-- [ ] Use Mac text sizes and controls, and menus and popovers instead of iPad sheets.
-- [ ] Search from the toolbar, with ⌘F.
-- [ ] Add a separate Settings window, opened with ⌘,.
+- [x] Use a sidebar instead of tabs, and fill the width of the window with columns.
+- [x] Put every command in the menu bar, with the usual shortcuts, and the common ones in right-click menus.
+- [x] Use Mac text sizes and controls, and menus and popovers instead of iPad sheets.
+- [x] Search from the toolbar, with ⌘F.
+- [x] Add a separate Settings window, opened with ⌘,.
 - [ ] Remember the window's size and place, and the place on each page.
 
 ### 4. Build the player
 
-- [ ] Play in one window of its own, with full screen, Picture in Picture, and controls that step aside.
-- [ ] Support the space bar, the arrow keys, and swiping with two fingers to skip.
-- [ ] Offer the same subtitles, audio, chapters, speed, quality, and sleep timer as on an iPhone.
+- [x] Play in one window of its own, with full screen, Picture in Picture, and controls that step aside.
+- [x] Support the space bar and the arrow keys.
+- [ ] Swipe with two fingers to skip, and use the space bar for music in the main window.
+- [ ] Offer the same subtitles, audio, chapters, speed, quality, and sleep timer as on an iPhone. They're in the player and wait for a check with real videos.
 - [ ] Send videos to a TV with AirPlay, and keep browsing meanwhile. A native test window played on the Roku TV that refused the iPad app.
 - [ ] Go through the list at the end of the design guide, then let the owner try a copy before going on.
 
@@ -522,7 +526,7 @@ The owner's verdict on the Mac Catalyst copy was that the interface didn't match
 - [ ] Downloads, including quitting while one is running.
 - [ ] The widget, or leave it out of the first version.
 - [ ] VoiceOver, larger text, light and dark mode, and words that only suit a touch screen.
-- [ ] Mac UI tests and Demo Mode.
+- [x] Mac UI tests and Demo Mode (`make demo-mac`).
 
 ### 6. Sell it once
 

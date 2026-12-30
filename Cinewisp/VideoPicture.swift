@@ -1,4 +1,4 @@
-#if os(iOS)
+#if !os(tvOS)
 import AVKit
 import Observation
 import SwiftUI
@@ -25,7 +25,9 @@ final class VideoPicture {
     func show(_ player: AVPlayer) {
         guard view.playerLayer.player !== player else { return }
         player.allowsExternalPlayback = true
+#if os(iOS)
         player.usesExternalPlaybackWhileExternalScreenIsActive = true
+#endif
         view.playerLayer.player = player
         prepareFloatingWindow()
     }
@@ -42,7 +44,9 @@ final class VideoPicture {
     private func prepareFloatingWindow() {
         guard floatingWindow == nil, AVPictureInPictureController.isPictureInPictureSupported() else { return }
         floatingWindow = AVPictureInPictureController(playerLayer: view.playerLayer)
+#if os(iOS)
         floatingWindow?.canStartPictureInPictureAutomaticallyFromInline = true
+#endif
         floatObserver = floatingWindow?.observe(
             \.isPictureInPicturePossible,
             options: [.initial, .new]
@@ -55,6 +59,48 @@ final class VideoPicture {
     }
 }
 
+#if os(macOS)
+struct VideoPictureView: NSViewRepresentable {
+    let picture: VideoPicture
+
+    func makeNSView(context: Context) -> NSView { picture.view }
+    func updateNSView(_ view: NSView, context: Context) {}
+}
+
+private final class PlayerLayerView: NSView {
+    let playerLayer = AVPlayerLayer()
+
+    init() {
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer = playerLayer
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("The video picture is only created in code.")
+    }
+}
+
+/// Apple's own button for playing on a TV or speaker.
+struct AirPlayButton: NSViewRepresentable {
+    /// A Mac sends one player to a TV, not everything the app plays.
+    let player: AVPlayer?
+
+    func makeNSView(context: Context) -> AVRoutePickerView {
+        let view = AVRoutePickerView()
+        view.isRoutePickerButtonBordered = false
+        view.player = player
+        return view
+    }
+
+    func updateNSView(_ view: AVRoutePickerView, context: Context) {
+        if view.player !== player {
+            view.player = player
+        }
+    }
+}
+#else
 struct VideoPictureView: UIViewRepresentable {
     let picture: VideoPicture
 
@@ -97,4 +143,5 @@ struct AirPlayButton: UIViewRepresentable {
 
     func updateUIView(_ uiView: AVRoutePickerView, context: Context) {}
 }
+#endif
 #endif

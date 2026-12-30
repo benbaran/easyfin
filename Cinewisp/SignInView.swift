@@ -62,6 +62,7 @@ struct SignInView: View {
                     HelpAndPrivacyButton()
                 }
                 .padding()
+                .centeredInWindow()
             }
             .screenTitle("Connect")
             .hidesTitle()
@@ -89,7 +90,7 @@ struct SignInView: View {
 #endif
     }
 
-#if os(iOS)
+#if !os(tvOS)
     private func signInStep(_ server: DiscoveredServer) -> some View {
         ScrollView {
             VStack(spacing: Style.sectionSpacing) {
@@ -101,6 +102,7 @@ struct SignInView: View {
                 HelpAndPrivacyButton()
             }
             .padding()
+            .centeredInWindow()
         }
         .screenTitle("Sign In")
         .hidesTitle()
@@ -210,6 +212,7 @@ struct SignInView: View {
                 Text("Details")
                     .tapTarget()
             }
+            .textButton()
             .accessibilityIdentifier("showServerDetailsButton")
         }
         .multilineTextAlignment(.center)
@@ -454,6 +457,7 @@ struct SignInView: View {
                 Text(isShowingMoreSignInOptions ? "Hide Other Options" : "More Sign-In Options")
                     .tapTarget()
             }
+            .textButton()
             .accessibilityIdentifier("moreSignInOptionsButton")
 
             if isShowingMoreSignInOptions {
@@ -576,7 +580,7 @@ struct SignInView: View {
             appState.account.errorMessage = nil
             resolvedServer = resolved
             server = candidate.address.absoluteString
-#if os(iOS)
+#if !os(tvOS)
             setupPath.append(.signIn(resolved))
 #endif
 #if os(tvOS)
@@ -603,7 +607,7 @@ struct SignInView: View {
             appState.account.errorMessage = nil
             resolvedServer = resolved
             server = resolved.address.absoluteString
-#if os(iOS)
+#if !os(tvOS)
             setupPath.append(.signIn(resolved))
 #endif
         } catch {

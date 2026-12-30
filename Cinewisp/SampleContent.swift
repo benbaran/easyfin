@@ -1,6 +1,5 @@
 import AVFoundation
 import Foundation
-import UIKit
 
 /// Stands in for a media library in Demo Mode and UI tests. Only debug builds contain an implementation.
 @MainActor
@@ -35,7 +34,7 @@ protocol SampleContent: AnyObject {
     func latestItems(in library: JellyfinItem) -> [JellyfinItem]
     func item(id: String) -> JellyfinItem
     /// `nil` when the title has no picture of this kind.
-    func picture(for item: JellyfinItem, type: String) -> UIImage?
+    func picture(for item: JellyfinItem, type: String) -> PlatformImage?
     func details(for item: JellyfinItem) -> JellyfinItem
     func similarItems(to item: JellyfinItem) -> [JellyfinItem]
     func extras(for item: JellyfinItem) -> [JellyfinItem]
