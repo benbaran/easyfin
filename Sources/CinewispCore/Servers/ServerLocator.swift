@@ -2,7 +2,8 @@ import Foundation
 
 /// Finds which of a server's addresses answers right now, such as one at home and another away from home.
 public struct ServerLocator: Sendable {
-    let urlSession: URLSession?
+    /// What requests go through, or `nil` for the usual connection.
+    public let urlSession: URLSession?
     private let nearby: @Sendable () async throws -> [DiscoveredServer]
 
     public init(
@@ -89,6 +90,11 @@ public struct ServerLocator: Sendable {
 
     public func identify(_ address: URL) async throws -> DiscoveredServer {
         try await JellyfinClient.validateServer(at: address, timeout: 8, urlSession: urlSession)
+    }
+
+    /// Every server that answers on this network.
+    public func searchNearby() async throws -> [DiscoveredServer] {
+        try await nearby()
     }
 
     /// Looks for the same server on this network, in case its address changed.

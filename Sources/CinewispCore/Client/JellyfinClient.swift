@@ -171,17 +171,15 @@ public final class JellyfinClient: @unchecked Sendable {
         return data
     }
 
-    static func stableDeviceID() -> String {
-        #if os(macOS)
-        return ProcessInfo.processInfo.hostName
-        #else
+    /// The same for every request, because a library ties each sign-in to a device. It's a random name: asking a Mac for
+    /// its own would search the local network, which macOS asks permission for.
+    public static func stableDeviceID() -> String {
         if let identifier = UserDefaults.standard.string(forKey: "easyfin.deviceIdentifier") {
             return identifier
         }
         let identifier = UUID().uuidString
         UserDefaults.standard.set(identifier, forKey: "easyfin.deviceIdentifier")
         return identifier
-        #endif
     }
 
     static func authorizationHeader(token: String?, deviceID: String) -> String {

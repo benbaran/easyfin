@@ -27,9 +27,7 @@ struct ProfilePicture: View {
             .clipShape(Circle())
             .accessibilityHidden(true)
             .task(id: profile.id) {
-                guard AppState.samples == nil else { return }
-                let session = profile.session.using(appState.account.address(of: profile))
-                picture = (try? await JellyfinClient(session: session).profilePictureData()).flatMap(PlatformImage.init(data:))
+                picture = await appState.account.picture(of: profile).flatMap(PlatformImage.init(data:))
             }
     }
     /// Chosen a moment ago, so it shows before the library sends it back.

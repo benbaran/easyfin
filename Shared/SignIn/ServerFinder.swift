@@ -20,15 +20,11 @@ final class ServerFinder {
     private(set) var suggestion: DiscoveredServer?
 
     private let store: SavedServerStore
-    private let discovery = ServerDiscovery()
     private let locator: ServerLocator
 
     init(defaults: UserDefaults, locator: ServerLocator = ServerLocator()) {
         self.locator = locator
-        store = SavedServerStore(defaults: AppState.samples?.savedServerDefaults ?? defaults)
-        if let samples = AppState.samples {
-            discovered = [samples.server]
-        }
+        store = SavedServerStore(defaults: defaults)
         saved = store.load()
     }
 
@@ -44,7 +40,7 @@ final class ServerFinder {
         let result: SearchResult
         do {
             try Task.checkCancellation()
-            let localServers = try await searchLocalNetwork()
+            let localServers = try await locator.searchNearby()
             try Task.checkCancellation()
             for server in localServers {
                 store.rememberDiscovered(server)
@@ -70,9 +66,6 @@ final class ServerFinder {
     }
 
     func resolve(_ value: String) async throws -> DiscoveredServer {
-        if let samples = AppState.samples {
-            return try samples.resolveServer()
-        }
         let candidates = JellyfinURL.serverCandidates(from: value)
         guard !candidates.isEmpty else {
             throw JellyfinClientError.invalidServerURL
@@ -106,15 +99,12 @@ final class ServerFinder {
     }
 
     private func reachableSavedServers() async -> [DiscoveredServer] {
-        if let samples = AppState.samples {
-            return samples.reachableServers(from: saved)
-        }
-        return await withTaskGroup(of: DiscoveredServer?.self, returning: [DiscoveredServer].self) { group in
+        await withTaskGroup(of: DiscoveredServer?.self, returning: [DiscoveredServer].self) { group in
             var iterator = saved.makeIterator()
             func addNext() {
                 guard !Task.isCancelled, let savedServer = iterator.next() else { return }
-                group.addTask {
-                    try? await JellyfinClient.validateServer(at: savedServer.address, timeout: 8)
+                group.addTask { [locator] in
+                    try? await locator.identify(savedServer.address)
                 }
             }
             for _ in 0..<8 { addNext() }
@@ -125,13 +115,6 @@ final class ServerFinder {
             }
             return candidates
         }
-    }
-
-    private func searchLocalNetwork() async throws -> [DiscoveredServer] {
-        if let samples = AppState.samples {
-            return try await samples.discoverServers()
-        }
-        return try await discovery.discover()
     }
 
     private func merge(

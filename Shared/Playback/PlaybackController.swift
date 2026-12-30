@@ -85,9 +85,11 @@ final class PlaybackController {
     var shownSubtitles: (group: AVMediaSelectionGroup, option: AVMediaSelectionOption)?
     var subtitlePlaylistLoader: SubtitlePlaylistLoader?
     /// Whether a TV shows the video over AirPlay, so this device is free for something else.
-    var isOnTelevision = AppState.samples?.televisionName != nil
+    var isOnTelevision = false
     /// What the TV is called, as in the list of AirPlay devices.
-    var televisionName = AppState.samples?.televisionName
+    var televisionName: String?
+    /// Takes the place of a real video in Demo Mode and UI tests.
+    let simulation: (any Simulation)?
     /// Whether the video must play without `SubtitlePlaylist`, because of AirPlay or an earlier problem.
     var usesServerSubtitlePlaylists = false
     var preparationGeneration = PlaybackPreparationGeneration()
@@ -121,6 +123,7 @@ final class PlaybackController {
         preferencesStore: PlaybackPreferencesStore = PlaybackPreferencesStore(),
         copyStore: VideoCopyStore = VideoCopyStore(),
         localVideos: (any LocalVideos)? = nil,
+        simulation: (any Simulation)? = nil,
         minute: Duration = .seconds(60),
         second: Duration = .seconds(1),
         patience: Int = 45,
@@ -135,6 +138,9 @@ final class PlaybackController {
         self.preferencesStore = preferencesStore
         self.copyStore = copyStore
         self.localVideos = localVideos
+        self.simulation = simulation
+        televisionName = simulation?.televisionName
+        isOnTelevision = simulation?.televisionName != nil
         self.presentableMessage = presentableMessage
         self.minute = minute
         self.second = second
@@ -215,10 +221,6 @@ final class PlaybackController {
         }
         do {
             try audioSession.activate(forMusic: isMusic)
-            if let samples = AppState.samples {
-                prepareSample(from: samples, startTimeTicks: startTimeTicks, audioIndex: audioStreamIndex, subtitleIndex: subtitleStreamIndex)
-                return
-            }
             let plan = try await requestPlan(
                 audioStreamIndex: audioStreamIndex,
                 subtitleStreamIndex: subtitleStreamIndex,
@@ -226,6 +228,10 @@ final class PlaybackController {
                 mediaSourceID: mediaSourceID
             )
             guard preparationGeneration.isCurrent(generation) else { return }
+            if let simulation {
+                simulate(plan, with: simulation)
+                return
+            }
             let nextPlayer = makePlayer(for: plan)
             player = nextPlayer
             playbackPlan = plan
@@ -326,14 +332,8 @@ final class PlaybackController {
         videoQuality.maxBitrate(isDataLimited: NetworkConditions.shared.isDataLimited)
     }
 
-    private func prepareSample(from samples: any SampleContent, startTimeTicks: Int64?, audioIndex: Int?, subtitleIndex: Int?) {
-        let plan = samples.playbackPlan(
-            for: item,
-            startTimeTicks: startTimeTicks ?? item.userData?.playbackPositionTicks ?? 0,
-            audioStreamIndex: audioIndex,
-            subtitleStreamIndex: subtitleIndex
-        )
-        let nextPlayer = AVPlayer(playerItem: samples.playerItem(for: item))
+    private func simulate(_ plan: PlaybackPlan, with simulation: any Simulation) {
+        let nextPlayer = AVPlayer(playerItem: simulation.playerItem(for: item))
         player = nextPlayer
         playbackPlan = plan
         selectedAudioIndex = plan.selectedAudioIndex
@@ -342,9 +342,9 @@ final class PlaybackController {
         currentPlaybackSeconds = Double(plan.startTimeTicks) / 10_000_000
         // Sample videos have no media, so they wait for the viewer instead of pretending to play.
         isPlaying = isMusic
-        canFindSubtitles = !isMusic
         if !isMusic {
             loadPlaybackContext(for: item.id)
+            checkSubtitlePermission()
         }
         startRemoteControls(for: nextPlayer)
         loadNextEpisode(for: plan.itemID)
@@ -417,10 +417,6 @@ final class PlaybackController {
             playbackContext = PlaybackContext(chapters: [], segments: [], trickplay: nil)
             previews.begin(itemID: itemID)
         }
-        if let samples = AppState.samples {
-            playbackContext = samples.playbackContext
-            return
-        }
         if let local = localVideos?.video(for: item) {
             playbackContext = local.context
             return
@@ -454,22 +450,20 @@ final class PlaybackController {
             player = nil
             return
         }
-        if AppState.samples == nil {
-            let progress = isLocal && !hasFailed ? localVideos?.stopped(itemID: playbackPlan.itemID, at: Double(positionTicks) / 10_000_000) : nil
-            stopReport = Task { [client, startReport, weak localVideos] in
-                await startReport?.value
-                do {
-                    try await client.reportPlaybackStopped(
-                        playbackPlan,
-                        positionTicks: positionTicks,
-                        failed: hasFailed
-                    )
-                    if let progress {
-                        localVideos?.serverKnows(progress)
-                    }
-                } catch {
-                    // A download's place is sent later. For other videos, nothing can be done now.
+        let progress = isLocal && !hasFailed ? localVideos?.stopped(itemID: playbackPlan.itemID, at: Double(positionTicks) / 10_000_000) : nil
+        stopReport = Task { [client, startReport, weak localVideos] in
+            await startReport?.value
+            do {
+                try await client.reportPlaybackStopped(
+                    playbackPlan,
+                    positionTicks: positionTicks,
+                    failed: hasFailed
+                )
+                if let progress {
+                    localVideos?.serverKnows(progress)
                 }
+            } catch {
+                // A download's place is sent later. For other videos, nothing can be done now.
             }
         }
         self.playbackPlan = nil

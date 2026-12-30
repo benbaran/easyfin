@@ -183,7 +183,6 @@ struct SignInView: View {
 
     private func showManualServerOptions() {
         isShowingServerOptions = true
-        AppState.samples?.finishDiscoveryAfterManualEntry()
     }
 
     private func automaticDiscoveryConfirmation(_ server: DiscoveredServer) -> some View {

@@ -51,7 +51,7 @@ extension PlaybackController {
         }
         // Converting the same thing again rarely helps, but a lost connection may take more than one try.
         let limit = problem != nil && isConverted ? 1 : 2
-        guard AppState.samples == nil, !isLocal, problem != .otherScreen, reconnections < limit else {
+        guard simulation == nil, !isLocal, problem != .otherScreen, reconnections < limit else {
             showFailure(problem ?? error)
             return
         }
@@ -122,7 +122,7 @@ extension PlaybackController {
     /// Whether to suggest a smaller picture, because the wait or the problem may be due to its size.
     var offersLowerQuality: Bool {
         guard canLowerQuality else { return false }
-        if AppState.samples?.playbackWait != nil { return true }
+        if simulation?.playbackWait != nil { return true }
         if errorMessage != nil {
             return problem?.mayPassWithLowerQuality == true
         }
@@ -168,7 +168,7 @@ extension PlaybackController {
 
     /// The player calls it the end when it can't get the rest of a video, and even shortens its length to match.
     var endedTooEarly: Bool {
-        guard !isMusic, !isLocal, AppState.samples == nil, let player, let length = playbackPlan?.duration else { return false }
+        guard !isMusic, !isLocal, simulation == nil, let player, let length = playbackPlan?.duration else { return false }
         let position = player.currentTime().seconds
         // The stated length is often a little off.
         guard length - position > max(1, min(30, length * 0.05)) else { return false }

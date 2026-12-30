@@ -37,11 +37,15 @@ final class DownloadsModel {
     private var isSendingProgress = false
     private var backgroundWaiters: [CheckedContinuation<Void, Never>] = []
 
+    /// Whether videos only look like they're arriving, because a made-up library has no files.
+    private let isSimulated: Bool
+
     init(
         account: AccountModel,
         defaults: UserDefaults = .standard,
         store: DownloadStore = .standard,
         configuration: URLSessionConfiguration = DownloadsModel.backgroundConfiguration,
+        isSimulated: Bool = false,
         videoLength: @escaping @Sendable (URL) async -> Double? = { await DownloadsModel.length(of: $0) }
     ) {
         self.videoLength = videoLength
@@ -49,6 +53,7 @@ final class DownloadsModel {
         self.defaults = defaults
         self.store = store
         self.configuration = configuration
+        self.isSimulated = isSimulated
         progressStore = OfflineProgressStore(defaults: defaults)
         copyStore = VideoCopyStore(defaults: defaults)
         preferencesStore = PlaybackPreferencesStore(defaults: defaults)
@@ -65,7 +70,7 @@ final class DownloadsModel {
     }
 
     private func loadRecords() {
-        guard AppState.samples == nil, !hasLoadedRecords,
+        guard !hasLoadedRecords,
               let saved = Diagnostics.attempt("Reading downloads", in: .storage, store.load) else { return }
         records = saved
         hasLoadedRecords = true
@@ -100,7 +105,7 @@ final class DownloadsModel {
     func pictureURL(for record: DownloadRecord) -> URL { store.pictureURL(for: record.id) }
 
     var isWaitingForWiFi: Bool {
-        AppState.samples == nil && !usesCellular && NetworkConditions.shared.isDataLimited
+        !isSimulated && !usesCellular && NetworkConditions.shared.isDataLimited
     }
 
     func size(of records: [DownloadRecord]) -> Int64 {
@@ -114,7 +119,7 @@ final class DownloadsModel {
         guard let userID = account.session?.userID else { return }
         loadRecords()
         do {
-            if AppState.samples == nil, try await account.client?.canDownload() == false {
+            if try await account.client?.canDownload() == false {
                 errorMessage = "Your library doesn't allow downloads. The person who looks after it can turn them on."
                 return
             }
@@ -138,9 +143,6 @@ final class DownloadsModel {
     }
 
     private func episodes(in season: JellyfinItem) async throws -> [JellyfinItem] {
-        if let samples = AppState.samples {
-            return samples.itemPage(parentID: season.id, filters: .defaults, startIndex: 0, limit: 100).items
-        }
         guard let client = account.client else { return [] }
         var episodes: [JellyfinItem] = []
         while true {
@@ -203,7 +205,7 @@ final class DownloadsModel {
     /// Picks up where the app left off, after it opens or someone else signs in.
     func restore() async {
         loadRecords()
-        guard AppState.samples == nil, records.contains(where: { $0.state == .waiting || $0.state == .downloading }) else { return }
+        guard !isSimulated, records.contains(where: { $0.state == .waiting || $0.state == .downloading }) else { return }
         for task in await session.allTasks {
             guard let task = task as? URLSessionDownloadTask, let id = task.taskDescription, transfers[id] == nil else { continue }
             transfers[id] = task
@@ -224,7 +226,7 @@ final class DownloadsModel {
         isStarting = true
         defer { isStarting = false }
         while let record = visible.first(where: { $0.state == .waiting && transfers[$0.id] == nil }) {
-            if AppState.samples != nil {
+            if isSimulated {
                 startSample(record)
                 return
             }
@@ -409,7 +411,7 @@ final class DownloadsModel {
 
     /// The system opened the app to say that downloads finished. It waits for this before closing it again.
     func finishBackgroundEvents() async {
-        guard AppState.samples == nil else { return }
+        guard !isSimulated else { return }
         await withCheckedContinuation { waiter in
             backgroundWaiters.append(waiter)
             _ = session
@@ -423,7 +425,7 @@ final class DownloadsModel {
 
     private func save() {
         // An empty list must never replace one that couldn't be read.
-        guard AppState.samples == nil, hasLoadedRecords else { return }
+        guard hasLoadedRecords else { return }
         store.save(records)
     }
 
@@ -459,7 +461,7 @@ final class DownloadsModel {
 
     /// Sends places that the server missed, and learns what was watched on other devices.
     func sync() async {
-        guard AppState.samples == nil, !isSendingProgress, let client = account.client else { return }
+        guard !isSendingProgress, let client = account.client else { return }
         isSendingProgress = true
         defer { isSendingProgress = false }
         for progress in progressStore.pending(for: client.session.userID) {

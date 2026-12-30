@@ -120,7 +120,7 @@ extension PlaybackController {
 
     /// Another video needs a moment to reach the TV, so only a player that's already playing can say that it's not there.
     private func noteTelevision(for player: AVPlayer) {
-        guard AppState.samples == nil, !isMusic else { return }
+        guard simulation == nil, !isMusic else { return }
         let isActive = player.isExternalPlaybackActive
         let name = isActive ? connectedTelevision : nil
         if isActive != isOnTelevision {
@@ -186,7 +186,7 @@ extension PlaybackController {
             player.play()
             remoteControls.update(player: player)
         case .reset:
-            guard player != nil, errorMessage == nil, AppState.samples == nil else { return }
+            guard player != nil, errorMessage == nil, simulation == nil else { return }
             reconnect()
         }
     }

@@ -34,6 +34,8 @@ final class HomeModel {
     private let pictures: PicturePreparer
     private var loadGeneration = RequestGeneration()
     private let topShelfStore: TopShelfStore
+    /// Made-up titles have no place among someone's real ones.
+    private let offersToSystemSearch: Bool
 
     /// New movies and shows from every library.
     var latestItems: [JellyfinItem] {
@@ -58,12 +60,14 @@ final class HomeModel {
         account: AccountModel,
         playlists: PlaylistsModel,
         pictures: PicturePreparer,
-        topShelfStore: TopShelfStore = TopShelfStore()
+        topShelfStore: TopShelfStore = TopShelfStore(),
+        offersToSystemSearch: Bool = true
     ) {
         self.account = account
         self.playlists = playlists
         self.pictures = pictures
         self.topShelfStore = topShelfStore
+        self.offersToSystemSearch = offersToSystemSearch
     }
 
     func load() async {
@@ -82,7 +86,7 @@ final class HomeModel {
             await loadRows(generation)
         }
         await loadRecommendations(generation)
-        if loadGeneration.isCurrent(generation), AppState.samples == nil {
+        if loadGeneration.isCurrent(generation), offersToSystemSearch {
             SystemSearch.offer(titles)
         }
         await updateTopShelf(generation)
@@ -164,7 +168,7 @@ final class HomeModel {
         recentlyAdded = []
         recommendedItems = []
         featuredCollections = []
-        if AppState.samples == nil {
+        if offersToSystemSearch {
             SystemSearch.offer([])
         }
         topShelfStore.clear()
@@ -178,11 +182,7 @@ final class HomeModel {
     private func loadLibraries(_ generation: UInt64) async {
         guard let client = account.client else { return }
         do {
-            let result = if let samples = AppState.samples {
-                try samples.libraries()
-            } else {
-                try await client.libraries()
-            }
+            let result = try await client.libraries()
             guard loadGeneration.isCurrent(generation) else { return }
             libraries = result
             librariesErrorMessage = nil
@@ -195,13 +195,13 @@ final class HomeModel {
     }
 
     private func loadResumeItems(_ generation: UInt64) async {
-        if let items = await fetch(generation, sample: { $0.resumeItems }, from: { try await $0.resumeItems() }) {
+        if let items = await fetch(generation, from: { try await $0.resumeItems() }) {
             resumeItems = items
         }
     }
 
     private func loadNextUpItems(_ generation: UInt64) async {
-        if let items = await fetch(generation, sample: { $0.nextUpItems }, from: { try await $0.nextUpItems() }) {
+        if let items = await fetch(generation, from: { try await $0.nextUpItems() }) {
             nextUpItems = items
         }
     }
@@ -210,11 +210,7 @@ final class HomeModel {
         let sources = libraries.filter(\.hasNewTitles)
         let loads = sources.map { library in
             Task {
-                await fetch(
-                    generation,
-                    sample: { $0.latestItems(in: library) },
-                    from: { try await $0.latestItems(in: library.id) }
-                )
+                await fetch(generation) { try await $0.latestItems(in: library.id) }
             }
         }
         var loaded: [String: [JellyfinItem]] = [:]
@@ -231,7 +227,7 @@ final class HomeModel {
     }
 
     private func loadFeaturedCollections(_ generation: UInt64) async {
-        if let items = await fetch(generation, sample: { $0.featuredCollections }, from: { try await $0.featuredCollections() }) {
+        if let items = await fetch(generation, from: { try await $0.featuredCollections() }) {
             featuredCollections = items
         }
     }
@@ -250,11 +246,7 @@ final class HomeModel {
             recommendedItems = []
             return
         }
-        let items = await fetch(
-            generation,
-            sample: { $0.similarItems(to: seed) },
-            from: { try await $0.similarItems(to: seed.id) }
-        )
+        let items = await fetch(generation) { try await $0.similarItems(to: seed.id) }
         guard loadGeneration.isCurrent(generation) else { return }
         recommendedItems = (items ?? []).filter { $0.id != seed.id }
     }
@@ -262,16 +254,11 @@ final class HomeModel {
     /// Returns `nil` when the items couldn't load or are no longer wanted.
     private func fetch(
         _ generation: UInt64,
-        sample: @MainActor (any SampleContent) -> [JellyfinItem],
         from server: @MainActor (JellyfinClient) async throws -> [JellyfinItem]
     ) async -> [JellyfinItem]? {
         guard let client = account.client else { return nil }
         do {
-            let items = if let samples = AppState.samples {
-                sample(samples)
-            } else {
-                try await server(client)
-            }
+            let items = try await server(client)
             return loadGeneration.isCurrent(generation) ? items : nil
         } catch {
             recordFailure(error, generation)
@@ -325,8 +312,7 @@ final class HomeModel {
         var entries: [TopShelfEntry] = []
         for item in items {
             var imageFileName: String?
-            if AppState.samples == nil,
-               let client = account.client,
+            if let client = account.client,
                let data = try? await client.artworkData(for: item, type: "Backdrop", maxWidth: Self.sharedPictureWidth) {
                 imageFileName = topShelfStore.cacheImage(data, for: item.id)
             }

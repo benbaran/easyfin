@@ -46,10 +46,10 @@ extension PlaybackController {
     }
 
     /// What to tell the viewer about the current wait.
-    var shownWait: PlaybackWait? { waiting.wait ?? AppState.samples?.playbackWait }
+    var shownWait: PlaybackWait? { waiting.wait ?? simulation?.playbackWait }
 
     private func isLibraryAnswering() async -> Bool {
-        guard !isLocal, AppState.samples == nil else { return true }
+        guard !isLocal, simulation == nil else { return true }
         let answer = Task { [client] in
             do {
                 try await client.checkSignIn()

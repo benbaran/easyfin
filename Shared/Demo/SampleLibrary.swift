@@ -2,47 +2,41 @@
 import AVFoundation
 import CinewispCore
 import Foundation
+import ImageIO
 import SwiftUI
+import UniformTypeIdentifiers
 
-/// A small made-up library, with switches that let UI tests recreate problems.
+/// A small made-up library, with switches that let UI tests recreate problems. The app reaches it through `SampleServer`,
+/// as if it were on the network.
 @MainActor
-final class SampleLibrary: SampleContent {
+final class SampleLibrary: Simulation {
     private static let arguments = ProcessInfo.processInfo.arguments
     /// Long enough for a slow test machine to act while sign-in is still pending.
     private static let slowSignInSeconds = 12
+    private static let slowDiscoverySeconds = 20
 
-    let playbackContext = PlaybackContext(
-            chapters: [
-                PlaybackChapter(id: 0, name: "Opening", startTicks: 0),
-                PlaybackChapter(id: 1, name: "The journey begins", startTicks: 2_400_000_000),
-                PlaybackChapter(id: 2, name: "The turning point", startTicks: 8_400_000_000)
-            ],
-            segments: [
-                PlaybackSegment(
-                    id: "demo-intro",
-                    type: "Intro",
-                    startTicks: 0,
-                    endTicks: 600_000_000
-                ),
-                PlaybackSegment(
-                    id: "demo-recap",
-                    type: "Recap",
-                    startTicks: 3_600_000_000,
-                    endTicks: 4_200_000_000
-                )
-            ],
-            trickplay: nil
-        )
+    static let chapters = [
+        PlaybackChapter(id: 0, name: "Opening", startTicks: 0),
+        PlaybackChapter(id: 1, name: "The journey begins", startTicks: 2_400_000_000),
+        PlaybackChapter(id: 2, name: "The turning point", startTicks: 8_400_000_000)
+    ]
+    static let segments = [
+        PlaybackSegment(id: "demo-intro", type: "Intro", startTicks: 0, endTicks: 600_000_000),
+        PlaybackSegment(id: "demo-recap", type: "Recap", startTicks: 3_600_000_000, endTicks: 4_200_000_000)
+    ]
+    static let userID = "ui-test-user"
+    static let quickConnectName = "Quick Connect User"
+    static let quickConnectCode = "123456"
     let server = SampleLibrary.homeTheater
-    let quickConnectRequest = QuickConnectRequest(code: "123456", secret: "ui-test-secret")
+    /// Everyone with an account, for inviting someone.
     var members = [LibraryMember(id: "demo-guest", name: "Alex", hasJoined: true)]
+    /// Whether the person who's signed in looks after the library. Without an answer, the server has a problem.
     let managesLibrary: Bool? = SampleLibrary.isTesting("unknown-permission") ? nil : !SampleLibrary.isTesting("guest")
     /// What was marked while the app is open.
     private var marks: [String: UserData] = [:]
-    private var addedSubtitles: [PlaybackTrack] = []
+    private var addedSubtitles = 0
     var resumeItems: [JellyfinItem] { [Self.resumeMovie].map(marked).filter(\.hasProgress) }
     var nextUpItems: [JellyfinItem] { [Self.episode].map(marked).filter { $0.userData?.played != true } }
-    var featuredCollections: [JellyfinItem] { [marked(Self.collection)] }
     /// Tests can ask right away instead of waiting for several countdowns.
     let unattendedEpisodeLimit = SampleLibrary.isTesting("still-watching") ? 0 : PlaybackController.unattendedEpisodeLimit
     let failsPlaybackAfterSeeking = SampleLibrary.isTesting("playback-failure")
@@ -57,8 +51,10 @@ final class SampleLibrary: SampleContent {
     private(set) var playlists = [SampleLibrary.playlist]
     private var playlistEntries: [String: [JellyfinItem]] = [:]
     private var libraryFailuresRemaining = SampleLibrary.isTesting("libraries-failure") ? 1 : 0
-    private var isSessionExpiryPending = SampleLibrary.isTesting("session-expired")
-    private let discoveryGate = AsyncStream<Void>.makeStream()
+    /// Whether the server gave up the sign-in. Signing in again always works.
+    private(set) var isSessionExpired = SampleLibrary.isTesting("session-expired")
+    private var hasSignedIn = SampleLibrary.isTesting("signed-in")
+    private let credentials = CredentialStore(dataStore: SampleCredentials())
 
     static func requestedAtLaunch() -> SampleLibrary? {
         #if os(iOS)
@@ -73,41 +69,55 @@ final class SampleLibrary: SampleContent {
 
     private static let isUITesting = arguments.contains("-ui-testing")
 
-    private static func isTesting(_ situation: String) -> Bool {
+    static func isTesting(_ situation: String) -> Bool {
         isUITesting && arguments.contains("-ui-testing-\(situation)")
     }
 
     // MARK: Connecting
 
-    var savedServerDefaults: UserDefaults {
+    /// The app as it would be with a library like this at home.
+    func makeAppState() -> AppState {
+        SampleServer.library = self
+        let defaults = makeDefaults()
+        if Self.isTesting("signed-in") {
+            saveOtherProfile()
+            Diagnostics.attempt("Saving the sample sign-in", in: .storage) {
+                try credentials.save(session(username: Self.quickConnectName), serverName: server.name)
+            }
+            SavedServerStore(defaults: defaults).remember(server)
+        }
+        let appState = AppState(
+            credentialStore: credentials,
+            defaults: defaults,
+            locator: ServerLocator(urlSession: SampleServer.urlSession) { [weak self] in try await self?.discoverServers() ?? [] },
+            purchaseStore: SamplePurchaseStore(),
+            simulation: self
+        ) { JellyfinClient(session: $0, urlSession: SampleServer.urlSession) }
+        if !Self.isTesting("choose-profile") {
+            appState.account.finishChoosingProfile()
+        }
+        return appState
+    }
+
+    private func makeDefaults() -> UserDefaults {
         let suiteName = Self.isUITesting ? "easyfin.ui-tests.saved-servers" : "easyfin.demo.saved-servers"
         guard let defaults = UserDefaults(suiteName: suiteName) else {
             preconditionFailure("Unable to create isolated sample preferences.")
         }
         if Self.isUITesting && !Self.isTesting("keep-saved-servers") {
             defaults.removePersistentDomain(forName: suiteName)
+            // One test's languages would otherwise decide what the next one hears.
+            PlaybackPreferencesStore().update { $0.languages = PlaybackLanguages() }
         }
+        defaults.set(members.map(\.id), forKey: "easyfin.invitedMembers")
         return defaults
     }
 
-    var initialSession: JellyfinSession? {
-        Self.isTesting("signed-in") ? session(username: "Quick Connect User", at: server.address) : nil
-    }
+    var isReachable: Bool { !Self.isTesting("server-unavailable") }
 
-    var asksWhoIsWatching: Bool { Self.isTesting("choose-profile") }
-
-    func reachableServers(from savedServers: [SavedServer]) -> [DiscoveredServer] {
-        guard !Self.isTesting("server-unavailable") else { return [] }
-        return savedServers.map {
-            DiscoveredServer(id: $0.id, name: $0.name, address: $0.address, version: nil)
-        }
-    }
-
-    func discoverServers() async throws -> [DiscoveredServer] {
+    private func discoverServers() async throws -> [DiscoveredServer] {
         if Self.isTesting("slow-discovery") {
-            var events = discoveryGate.stream.makeAsyncIterator()
-            _ = await events.next()
-            try Task.checkCancellation()
+            try await Task.sleep(for: .seconds(Self.slowDiscoverySeconds))
         }
         if Self.isTesting("endless-discovery") {
             try await Task.sleep(for: .seconds(600))
@@ -115,101 +125,80 @@ final class SampleLibrary: SampleContent {
         if Self.isTesting("discovery-failure") {
             throw JellyfinClientError.transport("Sample discovery failure")
         }
-        return Self.isTesting("no-local-discovery") || Self.isTesting("server-unavailable") ? [] : [server]
+        return Self.isTesting("no-local-discovery") || !isReachable ? [] : [server]
     }
 
-    func finishDiscoveryAfterManualEntry() {
-        guard Self.isTesting("slow-discovery") else { return }
-        discoveryGate.continuation.yield(())
-        discoveryGate.continuation.finish()
+    var isAddingProfile: Bool { hasSignedIn }
+
+    func takeTimeIfAsked() async throws {
+        guard Self.isTesting("slow-profile-authentication") else { return }
+        try await Task.sleep(for: .seconds(Self.slowSignInSeconds))
     }
 
-    func resolveServer() throws -> DiscoveredServer {
-        if Self.isTesting("incomplete-setup") {
-            throw JellyfinClientError.startupWizardIncomplete
-        }
-        return server
+    func beginSession(for username: String) -> JellyfinSession {
+        hasSignedIn = true
+        isSessionExpired = false
+        saveOtherProfile()
+        return session(username: username)
     }
 
-    func signIn(username: String, isAddingProfile: Bool) async throws -> JellyfinSession {
-        if isAddingProfile, Self.isTesting("slow-profile-authentication") {
-            try await Task.sleep(for: .seconds(Self.slowSignInSeconds))
-        }
-        try Task.checkCancellation()
-        if Self.isTesting("login-failure") {
-            throw JellyfinClientError.unauthorized
-        }
-        return session(username: username, at: server.address)
-    }
-
-    func quickConnect(at address: URL, isAddingProfile: Bool) async throws -> JellyfinSession {
-        let isSlow = isAddingProfile && Self.isTesting("slow-profile-authentication")
-        try await Task.sleep(for: .seconds(isSlow ? Self.slowSignInSeconds : 1))
-        try Task.checkCancellation()
-        return session(username: "Quick Connect User", at: address)
-    }
-
-    func changePassword(from current: String) throws {
-        if current == "wrong" { throw ProfileChangeError.wrongPassword }
-    }
-
-    func profiles(_ profiles: [SavedProfile], afterSigningInTo session: JellyfinSession) -> [SavedProfile] {
-        let current = SavedProfile(serverName: server.name, session: session)
-        let others = profiles.filter { $0.id != current.id }
-        guard others.isEmpty else { return [current] + others }
-        return [current, SavedProfile(
-            serverName: server.name,
-            session: JellyfinSession(
-                serverURL: server.address,
-                accessToken: "ui-test-kids-token",
-                userID: "ui-test-kids-user",
-                username: "Kids"
+    /// Someone else already uses this device, so switching profiles can be shown.
+    private func saveOtherProfile() {
+        guard !Self.isTesting("session-expired") else { return }
+        Diagnostics.attempt("Saving the other sample profile", in: .storage) {
+            guard try credentials.loadProfiles().isEmpty else { return }
+            let session = JellyfinSession(
+                serverURL: server.address, accessToken: "ui-test-kids-token", userID: "ui-test-kids-user", username: "Kids"
             )
-        )]
+            try credentials.save(session.at(server), serverName: server.name)
+        }
     }
 
-    private func session(username: String, at address: URL) -> JellyfinSession {
-        JellyfinSession(
-            serverURL: address,
-            accessToken: "ui-test-token",
-            userID: "ui-test-user",
-            username: username
-        )
+    private func session(username: String) -> JellyfinSession {
+        JellyfinSession(serverURL: server.address, accessToken: "ui-test-token", userID: Self.userID, username: username).at(server)
     }
 
     // MARK: Browsing
 
     /// Smaller in tests of long lists, so a short one still needs several pages.
-    var itemPageSize: Int { Self.isTesting("large-library") ? 12 : ItemPages.defaultPageSize }
+    private let largestPage = SampleLibrary.isTesting("large-library") ? 12 : Int.max
 
     func libraries() throws -> [JellyfinItem] {
-        if isSessionExpiryPending {
-            isSessionExpiryPending = false
-            throw JellyfinClientError.unauthorized
-        }
         if libraryFailuresRemaining > 0 {
             libraryFailuresRemaining -= 1
-            throw JellyfinClientError.transport("Sample library failure")
+            throw URLError(.cannotConnectToHost)
         }
         return Self.isTesting("no-libraries") ? [] : [Self.movieLibrary, Self.showLibrary, Self.musicLibrary]
     }
 
-    func latestItems(in library: JellyfinItem) -> [JellyfinItem] {
-        switch library.id {
+    func latestItems(inLibrary libraryID: String?) -> [JellyfinItem] {
+        switch libraryID {
         case Self.showLibrary.id: [Self.series, Self.followingEpisode].map(marked)
         case Self.musicLibrary.id: []
         default: [marked(Self.movie)]
         }
     }
 
-    func item(id: String) -> JellyfinItem {
-        marked([Self.resumeMovie, Self.episode].first { $0.id == id } ?? Self.movie)
+    func item(id: String) -> JellyfinItem? {
+        let titles = playlists + Self.tracks + Self.extras + largeLibrary + [
+            Self.movie, Self.episode, Self.followingEpisode, Self.series, Self.season, Self.collection, Self.artist, Self.album
+        ]
+        return titles.first { $0.id == id }.map(marked)
+    }
+
+    var artists: [JellyfinItem] { [Self.artist] }
+
+    func albums(byArtist artistID: String?) -> [JellyfinItem] {
+        artistID == nil || artistID == Self.artist.id ? [Self.album] : []
+    }
+
+    func songs(onAlbum albumID: String?) -> [JellyfinItem] {
+        albumID == nil || albumID == Self.album.id ? Self.tracks : []
     }
 
     /// Wide scenes only, so the symbols for missing pictures stay visible too. They're as wide as real ones,
     /// which shows whether a screen can hold them.
-    func picture(for item: JellyfinItem, type: String) -> PlatformImage? {
-        guard type == "Backdrop" else { return nil }
+    static let scene: Data? = {
         let size = CGSize(width: 1_600, height: 900)
         let space = CGColorSpaceCreateDeviceRGB()
         guard let context = CGContext(
@@ -235,13 +224,14 @@ final class SampleLibrary: SampleContent {
             context.addLine(to: CGPoint(x: size.width, y: size.height))
             context.fillPath()
         }
-        return context.makeImage().map(PlatformImage.init(cgImage:))
-    }
+        let data = NSMutableData()
+        guard let picture = context.makeImage(),
+              let file = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(file, picture, nil)
+        return CGImageDestinationFinalize(file) ? data as Data : nil
+    }()
 
-    func details(for item: JellyfinItem) -> JellyfinItem {
-        marked(item.id == Self.movie.id ? Self.movie : item)
-    }
-
+    /// Remembers something that was marked, until the app closes.
     func update(_ userData: UserData, for item: JellyfinItem) {
         marks[item.id] = userData
     }
@@ -250,57 +240,50 @@ final class SampleLibrary: SampleContent {
         marks[item.id].map { item.copy(userData: $0) } ?? item
     }
 
-    func titles(with person: JellyfinPerson, group: SearchGroup, startIndex: Int, limit: Int) -> ItemsResponse {
+    func titles(withPerson personID: String, types: [String]) -> [JellyfinItem] {
         // The sample director made only the movie.
-        let items = person.type == "Actor" ? [Self.movie, Self.series] : [Self.movie]
-        return page(of: items.filter { group.itemTypes.contains($0.type ?? "") }, startIndex: startIndex, limit: limit)
+        let isActor = Self.movie.people?.first { $0.id == personID }?.type == "Actor"
+        return (isActor ? [Self.movie, Self.series] : [Self.movie]).filter { types.contains($0.type ?? "") }
     }
 
-    func similarItems(to item: JellyfinItem) -> [JellyfinItem] {
-        libraryItems(parentID: nil).filter { $0.id != item.id }
-    }
-
-    func extras(for item: JellyfinItem) -> [JellyfinItem] {
-        item.id == Self.movie.id ? Self.extras : []
-    }
-
-    func seasons(of series: JellyfinItem) -> [JellyfinItem] {
-        series.id == Self.series.id ? [marked(Self.season)] : []
-    }
-
-    func episodeToPlay(in series: JellyfinItem) -> JellyfinItem? {
-        series.id == Self.series.id ? marked(Self.episode) : nil
-    }
-
-    func itemPage(parentID: String?, filters: LibraryFilters, startIndex: Int, limit: Int) -> ItemsResponse {
-        page(of: filteredItems(parentID: parentID, filters: filters), startIndex: startIndex, limit: limit)
-    }
-
-    func musicPage(_ category: MusicCategory, startIndex: Int, limit: Int) -> ItemsResponse {
-        let items = switch category {
-        case .artists:
-            [Self.artist]
-        case .albums(let artistID):
-            artistID == nil || artistID == Self.artist.id ? [Self.album] : []
-        case .songs(let albumID):
-            albumID == nil || albumID == Self.album.id ? Self.tracks : []
-        }
-        return page(of: items, startIndex: startIndex, limit: limit)
-    }
-
-    func search(_ term: String, group: SearchGroup, startIndex: Int, limit: Int) -> ItemsResponse {
+    func titles(named term: String, types: [String]) -> [JellyfinItem] {
         let items = [
             Self.movie, Self.series, Self.episode, Self.followingEpisode,
             Self.collection, Self.artist, Self.album
         ] + Self.tracks
-        let matches = items.filter {
-            group.itemTypes.contains($0.type ?? "") && $0.name.localizedCaseInsensitiveContains(term)
-        }
-        return page(of: matches, startIndex: startIndex, limit: limit)
+        return items.filter { types.contains($0.type ?? "") && $0.name.localizedCaseInsensitiveContains(term) }
     }
 
-    private func page(of items: [JellyfinItem], startIndex: Int, limit: Int) -> ItemsResponse {
-        ItemsResponse(items: items.dropFirst(startIndex).prefix(limit).map(marked), totalRecordCount: items.count)
+    func similarItems(to itemID: String) -> [JellyfinItem] {
+        libraryItems(parentID: nil).filter { $0.id != itemID }
+    }
+
+    func extras(for itemID: String) -> [JellyfinItem] {
+        itemID == Self.movie.id ? Self.extras : []
+    }
+
+    func seasons(ofSeries seriesID: String) -> [JellyfinItem] {
+        seriesID == Self.series.id ? [marked(Self.season)] : []
+    }
+
+    func episodes(ofSeries seriesID: String) -> [JellyfinItem] {
+        seriesID == Self.series.id ? [Self.episode, Self.followingEpisode].map(marked) : []
+    }
+
+    func episodeToPlay(inSeries seriesID: String) -> JellyfinItem? {
+        seriesID == Self.series.id ? marked(Self.episode) : nil
+    }
+
+    func page(of items: [JellyfinItem], startIndex: Int, limit: Int) -> ItemsResponse {
+        ItemsResponse(
+            items: items.dropFirst(startIndex).prefix(min(limit, largestPage)).map(marked),
+            totalRecordCount: items.count
+        )
+    }
+
+    private var largeLibrary: [JellyfinItem] {
+        guard Self.isTesting("large-library") else { return [] }
+        return (1...30).map { Self.movie.copy(id: "demo-large-\($0)", name: String(format: "Movie %02d", $0)) }
     }
 
     private func libraryItems(parentID: String?) -> [JellyfinItem] {
@@ -312,16 +295,12 @@ final class SampleLibrary: SampleContent {
         case Self.season.id:
             return [Self.episode]
         default:
-            if Self.isTesting("large-library") {
-                return (1...30).map {
-                    Self.movie.copy(id: "demo-large-\($0)", name: String(format: "Movie %02d", $0))
-                }
-            }
+            guard largeLibrary.isEmpty else { return largeLibrary }
             return [Self.movie, Self.episode, Self.collection]
         }
     }
 
-    private func filteredItems(parentID: String?, filters: LibraryFilters) -> [JellyfinItem] {
+    func filteredItems(parentID: String?, filters: LibraryFilters) -> [JellyfinItem] {
         var result = libraryItems(parentID: parentID).map(marked).filter { matches($0, filters: filters) }
         result.sort { lhs, rhs in
             switch filters.sort {
@@ -360,15 +339,15 @@ final class SampleLibrary: SampleContent {
 
     // MARK: Playlists
 
-    func playlistItems(_ playlist: JellyfinItem) -> [JellyfinItem] {
-        if let entries = playlistEntries[playlist.id] {
+    func playlistItems(_ playlistID: String) -> [JellyfinItem] {
+        if let entries = playlistEntries[playlistID] {
             return entries
         }
         let entries = [
             Self.movie.copy(playlistItemID: "demo-playlist-entry-movie"),
             Self.episode.copy(playlistItemID: "demo-playlist-entry-episode")
         ]
-        playlistEntries[playlist.id] = entries
+        playlistEntries[playlistID] = entries
         return entries
     }
 
@@ -382,39 +361,35 @@ final class SampleLibrary: SampleContent {
         return playlist
     }
 
-    func updatePlaylist(_ playlist: JellyfinItem) {
-        playlists = playlists.map { $0.id == playlist.id ? playlist : $0 }
+    func renamePlaylist(_ playlistID: String, to name: String) {
+        playlists = playlists.map { $0.id == playlistID ? $0.copy(name: name) : $0 }
     }
 
-    func deletePlaylist(_ playlist: JellyfinItem) {
-        playlists.removeAll { $0.id == playlist.id }
-        playlistEntries[playlist.id] = nil
+    func deletePlaylist(_ playlistID: String) {
+        playlists.removeAll { $0.id == playlistID }
+        playlistEntries[playlistID] = nil
     }
 
-    func add(_ item: JellyfinItem, to playlist: JellyfinItem) {
+    func add(_ itemIDs: [String], toPlaylist playlistID: String) {
         // Like a server, a show adds its episodes.
-        let items = item.type == "Series" ? [Self.episode, Self.followingEpisode] : [item]
-        playlistEntries[playlist.id] = playlistItems(playlist) + items.map {
+        let items = itemIDs.flatMap { id in id == Self.series.id ? episodes(ofSeries: id) : [item(id: id)].compactMap { $0 } }
+        playlistEntries[playlistID] = playlistItems(playlistID) + items.map {
             $0.copy(playlistItemID: "demo-playlist-entry-\(UUID().uuidString)")
         }
     }
 
-    func remove(_ entry: JellyfinItem, from playlist: JellyfinItem) {
-        playlistEntries[playlist.id]?.removeAll { $0.id == entry.id }
+    func remove(_ entryIDs: [String], fromPlaylist playlistID: String) {
+        playlistEntries[playlistID]?.removeAll { entryIDs.contains($0.playlistItemID ?? $0.id) }
     }
 
-    func move(_ entry: JellyfinItem, in playlist: JellyfinItem, to index: Int) {
-        var entries = playlistItems(playlist)
-        guard let currentIndex = entries.firstIndex(of: entry) else { return }
+    func move(_ entryID: String, inPlaylist playlistID: String, to index: Int) {
+        var entries = playlistItems(playlistID)
+        guard let currentIndex = entries.firstIndex(where: { $0.playlistItemID == entryID }) else { return }
         entries.insert(entries.remove(at: currentIndex), at: min(max(index, 0), entries.count))
-        playlistEntries[playlist.id] = entries
+        playlistEntries[playlistID] = entries
     }
 
     // MARK: Playback
-
-    func nextEpisode(after item: JellyfinItem) -> JellyfinItem? {
-        item.id == Self.episode.id ? Self.followingEpisode : nil
-    }
 
     func playerItem(for item: JellyfinItem) -> AVPlayerItem? {
 #if os(tvOS)
@@ -429,300 +404,31 @@ final class SampleLibrary: SampleContent {
 #endif
     }
 
-    func playbackPlan(
-        for item: JellyfinItem,
-        startTimeTicks: Int64,
-        audioStreamIndex: Int?,
-        subtitleStreamIndex: Int?
-    ) -> PlaybackPlan {
-        PlaybackPlan(
-            itemID: item.id,
-            url: URL(fileURLWithPath: "/"),
-            mediaSourceID: "demo-source",
-            playSessionID: "demo-session",
-            playMethod: "DirectPlay",
-            startTimeTicks: startTimeTicks,
-            audioTracks: [
-                PlaybackTrack(index: 1, name: "English", isDefault: true),
-                PlaybackTrack(index: 2, name: "Director's commentary", isDefault: false)
-            ],
-            subtitleTracks: [
-                PlaybackTrack(index: 3, name: "English", isDefault: true, isText: true),
-                PlaybackTrack(index: 4, name: "Spanish", isDefault: false, isText: true)
-            ] + addedSubtitles,
-            selectedAudioIndex: audioStreamIndex ?? 1,
-            selectedSubtitleIndex: subtitleStreamIndex ?? 3,
-            needsSubtitleCorrection: true
-        )
+    /// The sound and subtitles of every sample video.
+    var tracks: [[String: Any]] {
+        func track(_ index: Int, _ type: String, _ title: String, isDefault: Bool = false) -> [String: Any] {
+            ["Index": index, "Type": type, "Title": title, "IsDefault": isDefault, "IsTextSubtitleStream": type == "Subtitle"]
+        }
+        return [
+            track(1, "Audio", "English", isDefault: true),
+            track(2, "Audio", "Director's commentary"),
+            track(3, "Subtitle", "English", isDefault: true),
+            track(4, "Subtitle", "Spanish")
+        ] + (0..<addedSubtitles).map { track(5 + $0, "Subtitle", "Added subtitles") }
     }
 
-    func subtitleMatches(in language: String) -> [SubtitleMatch] {
-        [
-            SubtitleMatch(id: "exact", name: "Sample movie, full version", isExactMatch: true),
-            SubtitleMatch(id: "sounds", name: "Sample movie, with sounds", describesSounds: true)
-        ]
+    func addSubtitles() {
+        addedSubtitles += 1
     }
+}
 
-    func addSubtitles(_ match: SubtitleMatch) -> Int {
-        let index = 5 + addedSubtitles.count
-        addedSubtitles.append(PlaybackTrack(index: index, name: "Added subtitles", isDefault: false, isText: true))
-        return index
-    }
+/// Sign-ins that last until the app closes, so nothing reaches the Keychain.
+private final class SampleCredentials: CredentialDataStoring, @unchecked Sendable {
+    private let lock = NSLock()
+    private var data: Data?
 
-    // MARK: Items
-
-    private static let homeTheater = DiscoveredServer(
-        id: "demo-server",
-        name: "Home Theater",
-        address: {
-            guard let url = URL(string: "http://jellyfin.test:8096") else {
-                preconditionFailure("The UI test server URL must be valid.")
-            }
-            return url
-        }(),
-        version: "12.4.0"
-    )
-
-    private static let resumeMovie = JellyfinItem(
-        id: "demo-movie",
-        name: "The Great Adventure",
-        type: "Movie",
-        overview: "A sample movie for UI verification.",
-        productionYear: 2025,
-        seriesName: nil,
-        parentIndexNumber: nil,
-        indexNumber: nil,
-        runTimeTicks: 10_800_000_000,
-        imageTags: nil,
-        backdropImageTags: nil,
-        userData: UserData(
-            playbackPositionTicks: 3_600_000_000,
-            played: false,
-            playedPercentage: 33.3
-        )
-    )
-
-    private static let movieLibrary = JellyfinItem(
-        id: "demo-library",
-        name: "Movies",
-        type: "CollectionFolder",
-        overview: nil,
-        productionYear: nil,
-        runTimeTicks: nil,
-        imageTags: nil,
-        backdropImageTags: nil,
-        userData: nil,
-        collectionType: "movies"
-    )
-
-    private static let showLibrary = JellyfinItem(
-        id: "demo-show-library",
-        name: "Shows",
-        type: "CollectionFolder",
-        overview: nil,
-        productionYear: nil,
-        runTimeTicks: nil,
-        imageTags: nil,
-        backdropImageTags: nil,
-        userData: nil,
-        collectionType: "tvshows"
-    )
-
-    private static let musicLibrary = JellyfinItem(
-        id: "demo-music-library",
-        name: "Music",
-        type: "CollectionFolder",
-        overview: nil,
-        productionYear: nil,
-        runTimeTicks: nil,
-        imageTags: nil,
-        backdropImageTags: nil,
-        userData: nil,
-        collectionType: "music"
-    )
-
-    private static let artist = JellyfinItem(
-        id: "demo-artist",
-        name: "The Northlights",
-        type: "MusicArtist",
-        overview: nil,
-        productionYear: nil,
-        runTimeTicks: nil,
-        imageTags: nil,
-        backdropImageTags: nil,
-        userData: nil
-    )
-
-    private static let album = JellyfinItem(
-        id: "demo-album",
-        name: "Morning Roads",
-        type: "MusicAlbum",
-        overview: nil,
-        productionYear: 2025,
-        artists: ["The Northlights"],
-        runTimeTicks: nil,
-        imageTags: nil,
-        backdropImageTags: nil,
-        userData: nil
-    )
-
-    private static let tracks = [
-        JellyfinItem(
-            id: "demo-song-1", name: "First Light", type: "Audio", overview: nil,
-            productionYear: 2025, indexNumber: 1, artists: ["The Northlights"],
-            album: "Morning Roads", runTimeTicks: 1_800_000_000,
-            imageTags: nil, backdropImageTags: nil, userData: nil
-        ),
-        JellyfinItem(
-            id: "demo-song-2", name: "Open Sky", type: "Audio", overview: nil,
-            productionYear: 2025, indexNumber: 2, artists: ["The Northlights"],
-            album: "Morning Roads", runTimeTicks: 2_100_000_000,
-            imageTags: nil, backdropImageTags: nil, userData: nil
-        )
-    ]
-
-    private static let episode = JellyfinItem(
-        id: "demo-episode",
-        name: "A New Beginning",
-        type: "Episode",
-        overview: "The next episode is ready.",
-        productionYear: 2025,
-        seriesName: "The Great Story",
-        parentIndexNumber: 2,
-        indexNumber: 4,
-        runTimeTicks: 27_000_000_000,
-        imageTags: nil,
-        backdropImageTags: nil,
-        userData: UserData(
-            playbackPositionTicks: 0,
-            played: false,
-            playedPercentage: 0
-        )
-    )
-
-    private static let followingEpisode = JellyfinItem(
-        id: "demo-episode-2",
-        name: "The Road Ahead",
-        type: "Episode",
-        overview: "The story continues.",
-        productionYear: 2025,
-        seriesName: "The Great Story",
-        parentIndexNumber: 2,
-        indexNumber: 5,
-        runTimeTicks: 27_000_000_000,
-        imageTags: nil,
-        backdropImageTags: nil,
-        userData: nil
-    )
-
-    private static let series = JellyfinItem(
-        id: "demo-series",
-        name: "The Great Story",
-        type: "Series",
-        overview: "A sample show for UI verification.",
-        productionYear: 2025,
-        runTimeTicks: nil,
-        imageTags: nil,
-        backdropImageTags: nil,
-        userData: nil
-    )
-
-    private static let season = JellyfinItem(
-        id: "demo-season",
-        name: "Season 2",
-        type: "Season",
-        overview: nil,
-        productionYear: 2025,
-        runTimeTicks: nil,
-        imageTags: nil,
-        backdropImageTags: nil,
-        userData: nil
-    )
-
-    private static let collection = JellyfinItem(
-        id: "demo-collection",
-        name: "Family Favorites",
-        type: "BoxSet",
-        overview: "A demo collection.",
-        productionYear: 2025,
-        genres: ["Family"],
-        runTimeTicks: nil,
-        imageTags: nil,
-        backdropImageTags: nil,
-        userData: UserData(
-            playbackPositionTicks: 0,
-            played: false,
-            playedPercentage: 0,
-            isFavorite: true
-        )
-    )
-
-    private static let playlist = JellyfinItem(
-        id: "demo-playlist",
-        name: "Family Night",
-        type: "Playlist",
-        overview: "A demo playlist of family favorites.",
-        productionYear: nil,
-        runTimeTicks: nil,
-        imageTags: nil,
-        backdropImageTags: nil,
-        userData: nil
-    )
-
-    private static let extras = [
-        ("trailer", "Trailer", "Trailer"), ("making", "Finding the Way Home", "BehindTheScenes"), ("scene", "The Old Lighthouse", "DeletedScene")
-    ].map { id, name, kind in
-        JellyfinItem(
-            id: "demo-extra-\(id)", name: name, type: kind == "Trailer" ? "Trailer" : "Video", overview: nil, productionYear: nil,
-            runTimeTicks: 1_800_000_000, imageTags: nil, backdropImageTags: nil, userData: nil, extraType: kind
-        )
-    }
-
-    private static let movie = JellyfinItem(
-        id: "demo-movie",
-        name: "The Great Adventure",
-        type: "Movie",
-        overview: "A warm, sweeping adventure about finding the way home through an unfamiliar world.",
-        productionYear: 2025,
-        officialRating: "PG",
-        communityRating: 8.7,
-        genres: ["Adventure", "Family"],
-        studios: [
-            JellyfinStudio(id: "demo-studio", name: "\(ClientIdentity.applicationName) Studios")
-        ],
-        people: [
-            JellyfinPerson(
-                id: "demo-person-1",
-                name: "Avery Stone",
-                role: "Sam",
-                type: "Actor",
-                primaryImageTag: nil
-            ),
-            JellyfinPerson(
-                id: "demo-person-2",
-                name: "Morgan Lee",
-                role: "Director",
-                type: "Director",
-                primaryImageTag: nil
-            )
-        ],
-        runTimeTicks: 10_800_000_000,
-        imageTags: nil,
-        backdropImageTags: nil,
-        userData: UserData(
-            playbackPositionTicks: 3_600_000_000,
-            played: false,
-            playedPercentage: 33.3,
-            isFavorite: true
-        ),
-        copies: [
-            VideoCopy(
-                id: "demo-movie", name: "2160p", size: 9_600_000_000, runTimeTicks: 10_800_000_000, width: 3_840, height: 2_160
-            ),
-            VideoCopy(
-                id: "demo-movie-small", name: "720p", size: 900_000_000, runTimeTicks: 10_800_000_000, width: 1_280, height: 720
-            )
-        ]
-    )
+    func load() throws -> Data? { lock.withLock { data } }
+    func save(_ data: Data) throws { lock.withLock { self.data = data } }
+    func delete() throws { lock.withLock { data = nil } }
 }
 #endif

@@ -48,13 +48,9 @@ struct AuthenticatedArtworkImage: View {
             image = nil
             isUnavailable = false
             do {
-                if let samples = AppState.samples {
-                    image = samples.picture(for: item, type: type)
-                } else {
-                    let data = try await client?.artworkData(for: item, type: type, maxWidth: maxWidth)
-                    // Reading a picture takes long enough to interrupt scrolling.
-                    image = if let data { await PlatformImage.prepared(from: data) } else { nil }
-                }
+                let data = try await client?.artworkData(for: item, type: type, maxWidth: maxWidth)
+                // Reading a picture takes long enough to interrupt scrolling.
+                image = if let data { await PlatformImage.prepared(from: data) } else { nil }
                 isUnavailable = image == nil
                 loadedArtworkID = image == nil ? nil : artworkID
             } catch {

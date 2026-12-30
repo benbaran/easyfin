@@ -105,7 +105,7 @@ private struct MacPlayerView: View {
     @ViewBuilder
     private var video: some View {
         ZStack {
-            if AppState.samples != nil {
+            if controller.simulation != nil {
                 Style.artworkBackground
             } else {
                 VideoPictureView(picture: model.picture)

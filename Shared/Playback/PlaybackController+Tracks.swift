@@ -112,18 +112,11 @@ extension PlaybackController {
     }
 
     func findSubtitles(in language: String) async throws -> [SubtitleMatch] {
-        if let samples = AppState.samples {
-            return samples.subtitleMatches(in: language)
-        }
-        return try await client.subtitleMatches(for: item.id, language: language)
+        try await client.subtitleMatches(for: item.id, language: language)
     }
 
     /// Adds the subtitles to the library and shows them.
     func addSubtitles(_ match: SubtitleMatch, in language: String) async throws {
-        if let samples = AppState.samples {
-            await switchTracks(audioIndex: selectedAudioIndex, subtitleIndex: samples.addSubtitles(match))
-            return
-        }
         let itemID = item.id
         let before = try await client.tracks(of: itemID)
         try await client.addSubtitles(match, to: itemID)
@@ -149,10 +142,8 @@ extension PlaybackController {
         unattendedEpisodes = 0
         let currentTicks = Int64(viewerPosition(in: player) * 10_000_000)
         let generation = preparationGeneration.current
-        if AppState.samples == nil {
-            await startReport?.value
-            try? await client.reportPlaybackStopped(plan, positionTicks: currentTicks)
-        }
+        await startReport?.value
+        try? await client.reportPlaybackStopped(plan, positionTicks: currentTicks)
         // The viewer may have closed the video, or moved on to another one, before the server answered.
         guard preparationGeneration.isCurrent(generation) else { return }
         selectedAudioIndex = audioIndex

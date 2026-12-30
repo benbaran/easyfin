@@ -4,6 +4,14 @@ import Testing
 
 @Suite
 struct ClientIdentityTests {
+    /// Asking a Mac for its own name would search the local network, and could change between requests.
+    @Test
+    func theDeviceKeepsARandomIdentifier() {
+        let identifier = JellyfinClient.stableDeviceID()
+        #expect(UUID(uuidString: identifier) != nil)
+        #expect(JellyfinClient.stableDeviceID() == identifier)
+    }
+
     @Test
     func namesDevicesInPlainWords() {
         #expect(ClientIdentity.deviceName(forModelIdentifier: "iPhone16,2") == "iPhone")

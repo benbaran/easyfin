@@ -13,7 +13,7 @@ struct CinewispMacApp: App {
     @State private var player = MacPlayerModel()
 
     init() {
-        let appState = AppState()
+        let appState = AppState.launch()
         _appState = State(initialValue: appState)
         AppDependencyManager.shared.add(dependency: appState)
         if !Self.isRunningUnitTests {

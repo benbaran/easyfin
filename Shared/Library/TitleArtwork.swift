@@ -100,9 +100,6 @@ struct SceneBackground: View {
     }
 
     private func picture(of item: JellyfinItem) async -> PlatformImage? {
-        if let samples = AppState.samples {
-            return samples.picture(for: item, type: "Backdrop")
-        }
         let data = try? await client?.artworkData(for: item, type: "Backdrop", maxWidth: Style.scenePictureWidth)
         guard let data else { return nil }
         return await PlatformImage.prepared(from: data)

@@ -87,7 +87,7 @@ final class LibraryUITests: UITestCase {
         create.tap()
         typeText("Weekend Movies", into: app.alerts.textFields.firstMatch, app: app)
         XCTAssertTrue(save.isEnabled)
-        save.tap()
+        save.tapWhenStill()
         let playlist = app.buttons["Weekend Movies"]
         XCTAssertTrue(playlist.appears(within: 5))
         playlist.tap()
@@ -104,7 +104,7 @@ final class LibraryUITests: UITestCase {
         app.buttons["playlist-actions"].tap()
         app.buttons["Rename"].tap()
         typeText(" Together", into: app.alerts.textFields.firstMatch, app: app)
-        app.alerts.buttons["Save"].tap()
+        app.alerts.buttons["Save"].tapWhenStill()
         XCTAssertTrue(app.navigationBars["Weekend Movies Together"].appears(within: 5))
     }
 
@@ -440,7 +440,7 @@ final class LibraryUITests: UITestCase {
         app.tabBars.buttons["My Lists"].tap()
         app.buttons["new-playlist-button"].tap()
         typeText("Road Trip", into: app.alerts.textFields.firstMatch, app: app)
-        app.alerts.buttons["Create"].tap()
+        app.alerts.buttons["Create"].tapWhenStill()
         let playlist = app.staticTexts["Road Trip"]
         XCTAssertTrue(playlist.appears(within: 5))
         playlist.tap()
