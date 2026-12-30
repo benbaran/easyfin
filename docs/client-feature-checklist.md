@@ -55,7 +55,7 @@ This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, a
 - [ ] Verify the new player with AirPlay, HDR video, and Picture-in-Picture on physical devices.
 - [ ] Offer the iPad version on Macs with Apple silicon. It isn't available there yet.
   - [x] Open the free trial and the playlist picker on a Mac, where both crashed the app.
-  - [ ] Show the icons in lists in the app's own color. On a Mac they're blue.
+  - [x] Show the icons in lists in the app's own color. On a Mac they were blue.
   - [ ] Check mouse, keyboard, AirPlay to a TV, and playback from a real library by hand. Apple's UI tests don't run there.
 - [x] Move Apple TV's chapters, subtitles, audio, speed, video quality, Skip, and Next Episode into the system player's own playback bar, which hides while a video plays. This replaces the buttons that stayed over the video and the "Choose a moment" panel.
 - [ ] Verify the Apple TV playback bar with a Siri Remote on a physical Apple TV.
