@@ -498,18 +498,23 @@ A trial compile of the iPhone and iPad code for macOS found no errors in the sha
 
 ### 3. Design it for a Mac
 
-- [ ] Ask the owner what felt worst in the Mac Catalyst copy, and fix that first.
-- [ ] Use a sidebar instead of tabs, and let pages use the width of the window.
-- [ ] Offer the usual menus, keyboard shortcuts, and right-click choices. Everything works with only a mouse, and with only a keyboard.
-- [ ] Use Mac text sizes and controls, a sensible smallest window, and a separate Settings window.
-- [ ] Remember the window's size and place.
+The owner's verdict on the Mac Catalyst copy was that the interface didn't match what people expect from a Mac app. [Designing Cinewisp for the Mac](mac-app-design.md) has the research and the decisions.
+
+- [x] Research Apple's guidance and similar Mac apps.
+- [ ] Use a sidebar instead of tabs, and fill the width of the window with columns.
+- [ ] Put every command in the menu bar, with the usual shortcuts, and the common ones in right-click menus.
+- [ ] Use Mac text sizes and controls, and menus and popovers instead of iPad sheets.
+- [ ] Search from the toolbar, with ⌘F.
+- [ ] Add a separate Settings window, opened with ⌘,.
+- [ ] Remember the window's size and place, and the place on each page.
 
 ### 4. Build the player
 
-- [ ] Play in a window of its own, with full screen, Picture in Picture, and controls that step aside.
+- [ ] Play in one window of its own, with full screen, Picture in Picture, and controls that step aside.
+- [ ] Support the space bar, the arrow keys, and swiping with two fingers to skip.
 - [ ] Offer the same subtitles, audio, chapters, speed, quality, and sleep timer as on an iPhone.
 - [ ] Send videos to a TV with AirPlay, and keep browsing meanwhile. A native test window played on the Roku TV that refused the iPad app.
-- [ ] Let the owner try a copy before going on.
+- [ ] Go through the list at the end of the design guide, then let the owner try a copy before going on.
 
 ### 5. Check the rest
 
