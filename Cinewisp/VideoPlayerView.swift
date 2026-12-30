@@ -280,6 +280,7 @@ struct VideoPlayerView: View {
     private var shownSeconds: Double { scrubSeconds ?? controller.currentPlaybackSeconds }
 
     /// Names are easier to understand than pictures alone, so they show whenever there's room.
+    /// iOS 18 doesn't always find where to press a menu in this row on its own, so each says it.
     private func options(showsNames: Bool) -> some View {
         HStack(spacing: Style.spacing) {
             if !controller.playbackContext.chapters.isEmpty {
@@ -289,6 +290,7 @@ struct VideoPlayerView: View {
                     Label("Chapters", systemImage: "list.bullet")
                         .playerControl(showsName: showsNames)
                 }
+                .accessibilityActivationPoint(.center)
                 .accessibilityIdentifier("chaptersButton")
             }
             if controller.offersSubtitles {
@@ -298,6 +300,7 @@ struct VideoPlayerView: View {
                     Label("Subtitles", systemImage: "captions.bubble")
                         .playerControl(showsName: showsNames)
                 }
+                .accessibilityActivationPoint(.center)
                 .accessibilityIdentifier("subtitlesButton")
             }
             // One language is nothing to choose from.
@@ -308,9 +311,11 @@ struct VideoPlayerView: View {
                     Label("Audio", systemImage: "person.wave.2")
                         .playerControl(showsName: showsNames)
                 }
+                .accessibilityActivationPoint(.center)
                 .accessibilityIdentifier("audioButton")
             }
             PlaybackOptionsMenu(controller: controller, showsName: showsNames)
+                .accessibilityActivationPoint(.center)
             // On a TV, neither of these would change anything.
             if picture.canFloat, !controller.isOnTelevision {
                 Button {
@@ -319,6 +324,7 @@ struct VideoPlayerView: View {
                     Label("Small Window", systemImage: "pip.enter")
                         .playerControl(showsName: showsNames)
                 }
+                .accessibilityActivationPoint(.center)
                 .accessibilityIdentifier("smallWindowButton")
             }
             // An upright screen would cut off most of the picture.
@@ -335,6 +341,7 @@ struct VideoPlayerView: View {
                     )
                     .playerControl(showsName: showsNames)
                 }
+                .accessibilityActivationPoint(.center)
                 .accessibilityIdentifier("fillScreenButton")
             }
         }
