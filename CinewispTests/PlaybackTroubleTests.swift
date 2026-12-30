@@ -649,6 +649,6 @@ private final class Theater {
 
 /// Simulators have no TV to send a video to.
 private final class TVPlayer: AVPlayer, @unchecked Sendable {
-    var isOnTV = false
+    nonisolated(unsafe) var isOnTV = false
     override var isExternalPlaybackActive: Bool { isOnTV }
 }
