@@ -560,8 +560,8 @@ From a review of the code and the tests in December 2026, in this order.
 - [x] Drop answers that arrive after someone else's profile opened, in one place for every model.
 - [x] Keep every saved choice in the storage the app was given, so Demo Mode and tests never change someone's real choices.
 - [x] Test what goes wrong partway: late answers, double taps, a full device, and signing out.
-- [ ] Split `DownloadsModel` and `AppState` by purpose.
-- [ ] Move the last server requests out of screens and into models, and check that automatically.
+- [x] Split `DownloadsModel` and `AppState` by purpose.
+- [x] Move the last server requests out of screens and into models, and check that automatically.
 - [ ] Run the app's tests on the Mac too, before the slower UI tests, and report how much of the app they reach.
 - [ ] Share one definition among the iPhone test jobs, and let the compiler check thread safety wherever it can.
 - [ ] Check the app's requests against a real Jellyfin server every night.

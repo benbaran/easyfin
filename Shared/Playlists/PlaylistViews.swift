@@ -136,12 +136,12 @@ struct PlaylistView: View {
 
     private var listActions: [ListAction] {
         var actions = [ListAction("Play All", systemImage: "play.fill", identifier: "play-all-playlist") {
-            appState.play(items[0], queue: items)
+            appState.nowPlaying.play(items[0], queue: items)
         }]
         // The player can only turn shuffle off again for music.
         if items.count > 1, items.allSatisfy({ $0.type == "Audio" }), let first = items.randomElement() {
             actions.append(ListAction("Shuffle", systemImage: "shuffle", identifier: "shuffle-playlist") {
-                appState.play(first, queue: items, isShuffled: true)
+                appState.nowPlaying.play(first, queue: items, isShuffled: true)
             })
         }
         actions.append(ListAction("Add Titles", systemImage: "plus", identifier: "add-titles") {
@@ -153,7 +153,7 @@ struct PlaylistView: View {
     /// The whole row plays, like a song or a download. Its page is in the menu.
     private func playButton(_ item: JellyfinItem) -> some View {
         Button {
-            appState.play(item, queue: items)
+            appState.nowPlaying.play(item, queue: items)
         } label: {
             let layout = dynamicTypeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: Style.tightSpacing))

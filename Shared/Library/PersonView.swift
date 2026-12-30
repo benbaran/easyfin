@@ -67,15 +67,7 @@ struct PersonView: View {
             for group in Self.groups {
                 guard let pager = pagers[group] else { continue }
                 tasks.addTask {
-                    await pager.load(appState: appState, cards: .poster) { startIndex, limit in
-                        guard let client = appState.client else { throw CancellationError() }
-                        return try await client.itemPage(
-                            personID: person.id,
-                            itemTypes: group.itemTypes,
-                            startIndex: startIndex,
-                            limit: limit
-                        )
-                    }
+                    await pager.load(.person(id: person.id, group), appState: appState, cards: .poster)
                 }
             }
         }

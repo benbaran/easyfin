@@ -9,7 +9,7 @@ struct MiniPlayerView: View {
     var body: some View {
         HStack(spacing: Style.tightSpacing) {
             Button {
-                appState.showPlayer()
+                appState.nowPlaying.showPlayer()
             } label: {
                 HStack(spacing: Style.spacing) {
                     AuthenticatedArtworkImage(client: controller.client, item: controller.item, maxWidth: 200)
@@ -45,7 +45,7 @@ struct MiniPlayerView: View {
             .disabled(controller.player == nil)
             .accessibilityIdentifier("mini-player-play-pause")
             Button {
-                appState.finishPlayback()
+                appState.nowPlaying.finishPlayback()
             } label: {
                 Label(controller.isMusic ? "Stop Music" : "Stop Video", systemImage: "xmark")
                     .tapTarget()
@@ -66,7 +66,7 @@ struct MiniPlayerView: View {
         }
         .onChange(of: needsPlayer) { _, needsPlayer in
             if needsPlayer {
-                appState.showPlayer()
+                appState.nowPlaying.showPlayer()
             }
         }
     }
@@ -117,8 +117,8 @@ extension View {
     func systemMiniPlayer(for appState: AppState) -> some View {
 #if os(iOS) && compiler(>=6.2.1)
         if #available(iOS 26.1, *) {
-            tabViewBottomAccessory(isEnabled: appState.minimizedPlayback != nil) {
-                if let controller = appState.minimizedPlayback {
+            tabViewBottomAccessory(isEnabled: appState.nowPlaying.minimizedPlayback != nil) {
+                if let controller = appState.nowPlaying.minimizedPlayback {
                     MiniPlayerView(controller: controller)
                 }
             }
@@ -134,7 +134,7 @@ extension View {
     func miniPlayer(for appState: AppState) -> some View {
 #if os(iOS)
         safeAreaInset(edge: .bottom, spacing: 0) {
-            if !MiniPlayerView.isAttachedToTabBar, let controller = appState.minimizedPlayback {
+            if !MiniPlayerView.isAttachedToTabBar, let controller = appState.nowPlaying.minimizedPlayback {
                 MiniPlayerView(controller: controller)
             }
         }

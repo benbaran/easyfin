@@ -4,12 +4,7 @@ import SwiftUI
 struct ItemListView: View {
     @Environment(AppState.self) private var appState
     let title: String
-    let parentID: String?
-    let initialFilters: LibraryFilters
-    let isSeason: Bool
-    @State private var pager = ItemPager(startsLoading: true)
-    @State private var filters: LibraryFilters
-    @State private var filterOptions = LibraryFilterOptions.empty
+    @State private var model: LibraryListModel
 
     init(
         title: String,
@@ -17,12 +12,13 @@ struct ItemListView: View {
         initialFilters: LibraryFilters = .defaults,
         isSeason: Bool = false
     ) {
-        self.isSeason = isSeason
         self.title = title
-        self.parentID = parentID
-        self.initialFilters = initialFilters
-        _filters = State(initialValue: initialFilters)
+        _model = State(initialValue: LibraryListModel(parentID: parentID, initialFilters: initialFilters, isSeason: isSeason))
     }
+
+    private var pager: ItemPager { model.pager }
+    private var filters: LibraryFilters { model.filters }
+    private var isSeason: Bool { model.isSeason }
 
     var body: some View {
         Group {
@@ -33,7 +29,7 @@ struct ItemListView: View {
                     title: "Couldn't load these items",
                     message: errorMessage
                 ) {
-                    Task { await load() }
+                    Task { await model.load(appState: appState) }
                 }
             } else if pager.items.isEmpty {
                 MessageView(
@@ -43,7 +39,7 @@ struct ItemListView: View {
                 ) {
                     if hasChosenFilters {
                         Button {
-                            applyFilters(initialFilters)
+                            applyFilters(model.initialFilters)
                         } label: {
                             Text("Clear Filters").actionLabel()
                         }
@@ -85,15 +81,7 @@ struct ItemListView: View {
                 filterMenu
             }
         }
-        .task {
-            if initialFilters == .defaults {
-                filters = appState.choices.filters.load(for: filterStorageID)
-            }
-            async let filterLoad: Void = loadFilterOptions()
-            async let itemLoad: Void = load()
-            await filterLoad
-            await itemLoad
-        }
+        .task { await model.open(appState: appState) }
         .updates(pager, from: appState.actions)
     }
 
@@ -120,177 +108,145 @@ struct ItemListView: View {
     private var seasonDownloadButton: some View { EmptyView() }
 #endif
 
-    private func load(reset: Bool = false) async {
-        let filters = filters
-        let cards = isSeason ? MediaCard.Shape.episode : .poster
-        await pager.load(appState: appState, reset: reset, cards: cards) { startIndex, limit in
-            guard let client = appState.client else { throw CancellationError() }
-            return try await client.itemPage(
-                parentID: parentID,
-                filters: filters,
-                startIndex: startIndex,
-                limit: limit
+    private var filterMenu: some View {
+        Menu {
+            Menu {
+                ForEach(LibrarySort.allCases) { sort in
+                    Button {
+                        var next = filters
+                        next.sort = sort
+                        applyFilters(next)
+                    } label: {
+                        if filters.sort == sort {
+                            Label(sort.title, systemImage: "checkmark")
+                        } else {
+                            Text(sort.title)
+                        }
+                    }
+                }
+            } label: {
+                choiceLabel("Sort", choice: filters.sort.title)
+            }
+            Menu {
+                ForEach(WatchFilter.allCases) { watch in
+                    Button {
+                        var next = filters
+                        next.watch = watch
+                        applyFilters(next)
+                    } label: {
+                        if filters.watch == watch {
+                            Label(watch.title, systemImage: "checkmark")
+                        } else {
+                            Text(watch.title)
+                        }
+                    }
+                }
+            } label: {
+                choiceLabel("Watched", choice: filters.watch.title)
+            }
+            Toggle(
+                "Favorites Only",
+                isOn: Binding(
+                    get: { filters.favoritesOnly },
+                    set: { value in
+                        var next = filters
+                        next.favoritesOnly = value
+                        applyFilters(next)
+                    }
+                )
             )
+            .accessibilityIdentifier("filter-favorites")
+            Toggle(
+                "Collections Only",
+                isOn: Binding(
+                    get: { filters.collectionsOnly },
+                    set: { value in
+                        var next = filters
+                        next.collectionsOnly = value
+                        applyFilters(next)
+                    }
+                )
+            )
+            .accessibilityIdentifier("filter-collections")
+            optionMenu("Genre", values: model.filterOptions.genres, selected: filters.genre) { value in
+                var next = filters
+                next.genre = value
+                applyFilters(next)
+            }
+            optionMenu("Studio", values: model.filterOptions.studios, selected: filters.studio) { value in
+                var next = filters
+                next.studio = value
+                applyFilters(next)
+            }
+            optionMenu(
+                "Year",
+                values: model.filterOptions.years.map(String.init),
+                selected: filters.year.map(String.init)
+            ) { value in
+                var next = filters
+                next.year = value.flatMap(Int.init)
+                applyFilters(next)
+            }
+            if hasChosenFilters {
+                Divider()
+                Button("Clear Filters") {
+                    applyFilters(model.initialFilters)
+                }
+                .accessibilityIdentifier("clearFiltersMenuButton")
+            }
+        } label: {
+#if os(tvOS)
+            // An icon would be hard to recognize from the sofa.
+            Text(filterMenuTitle)
+#else
+            Label(
+                filterMenuTitle,
+                systemImage: hasChosenFilters ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease"
+            )
+#endif
+        }
+        .accessibilityLabel(filterMenuTitle)
+        .accessibilityIdentifier("filterMenuButton")
+    }
+
+    private func optionMenu(
+        _ title: String,
+        values: [String],
+        selected: String?,
+        selection: @escaping (String?) -> Void
+    ) -> some View {
+        Menu {
+            Button("Any") {
+                selection(nil)
+            }
+            ForEach(values, id: \.self) { value in
+                Button {
+                    selection(value)
+                } label: {
+                    if selected == value {
+                        Label(value, systemImage: "checkmark")
+                    } else {
+                        Text(value)
+                    }
+                }
+            }
+        } label: {
+            choiceLabel(title, choice: selected ?? "Any")
         }
     }
 
-    private func loadFilterOptions() async {
-            guard let client = appState.client else { return }
-            do {
-                filterOptions = try await client.filterOptions(parentID: parentID)
-            } catch {
-                filterOptions = .empty
-            }
-        }
+    /// Shows what's chosen without opening the menu.
+    @ViewBuilder
+    private func choiceLabel(_ title: String, choice: String) -> some View {
+        Text(title)
+        Text(choice)
+    }
 
-        private var filterMenu: some View {
-            Menu {
-                Menu {
-                    ForEach(LibrarySort.allCases) { sort in
-                        Button {
-                            var next = filters
-                            next.sort = sort
-                            applyFilters(next)
-                        } label: {
-                            if filters.sort == sort {
-                                Label(sort.title, systemImage: "checkmark")
-                            } else {
-                                Text(sort.title)
-                            }
-                        }
-                    }
-                } label: {
-                    choiceLabel("Sort", choice: filters.sort.title)
-                }
-                Menu {
-                    ForEach(WatchFilter.allCases) { watch in
-                        Button {
-                            var next = filters
-                            next.watch = watch
-                            applyFilters(next)
-                        } label: {
-                            if filters.watch == watch {
-                                Label(watch.title, systemImage: "checkmark")
-                            } else {
-                                Text(watch.title)
-                            }
-                        }
-                    }
-                } label: {
-                    choiceLabel("Watched", choice: filters.watch.title)
-                }
-                Toggle(
-                    "Favorites Only",
-                    isOn: Binding(
-                        get: { filters.favoritesOnly },
-                        set: { value in
-                            var next = filters
-                            next.favoritesOnly = value
-                            applyFilters(next)
-                        }
-                    )
-                )
-                .accessibilityIdentifier("filter-favorites")
-                Toggle(
-                    "Collections Only",
-                    isOn: Binding(
-                        get: { filters.collectionsOnly },
-                        set: { value in
-                            var next = filters
-                            next.collectionsOnly = value
-                            applyFilters(next)
-                        }
-                    )
-                )
-                .accessibilityIdentifier("filter-collections")
-                optionMenu("Genre", values: filterOptions.genres, selected: filters.genre) { value in
-                    var next = filters
-                    next.genre = value
-                    applyFilters(next)
-                }
-                optionMenu("Studio", values: filterOptions.studios, selected: filters.studio) { value in
-                    var next = filters
-                    next.studio = value
-                    applyFilters(next)
-                }
-                optionMenu(
-                    "Year",
-                    values: filterOptions.years.map(String.init),
-                    selected: filters.year.map(String.init)
-                ) { value in
-                    var next = filters
-                    next.year = value.flatMap(Int.init)
-                    applyFilters(next)
-                }
-                if hasChosenFilters {
-                    Divider()
-                    Button("Clear Filters") {
-                        applyFilters(initialFilters)
-                    }
-                    .accessibilityIdentifier("clearFiltersMenuButton")
-                }
-            } label: {
-#if os(tvOS)
-                // An icon would be hard to recognize from the sofa.
-                Text(filterMenuTitle)
-#else
-                Label(
-                    filterMenuTitle,
-                    systemImage: hasChosenFilters ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease"
-                )
-#endif
-            }
-            .accessibilityLabel(filterMenuTitle)
-            .accessibilityIdentifier("filterMenuButton")
-        }
+    private func applyFilters(_ filters: LibraryFilters) {
+        Task { await model.apply(filters, appState: appState) }
+    }
 
-        private func optionMenu(
-            _ title: String,
-            values: [String],
-            selected: String?,
-            selection: @escaping (String?) -> Void
-        ) -> some View {
-            Menu {
-                Button("Any") {
-                    selection(nil)
-                }
-                ForEach(values, id: \.self) { value in
-                    Button {
-                        selection(value)
-                    } label: {
-                        if selected == value {
-                            Label(value, systemImage: "checkmark")
-                        } else {
-                            Text(value)
-                        }
-                    }
-                }
-            } label: {
-                choiceLabel(title, choice: selected ?? "Any")
-            }
-        }
-
-        /// Shows what's chosen without opening the menu.
-        @ViewBuilder
-        private func choiceLabel(_ title: String, choice: String) -> some View {
-            Text(title)
-            Text(choice)
-        }
-
-        private func applyFilters(_ filters: LibraryFilters) {
-            self.filters = filters
-            if initialFilters == .defaults {
-                appState.choices.filters.save(filters, for: filterStorageID)
-            }
-            Task { await load(reset: true) }
-        }
-
-    /// A genre's own page is already limited to that genre, which isn't something to clear.
-    private var hasChosenFilters: Bool { filters != initialFilters }
+    private var hasChosenFilters: Bool { model.hasChosenFilters }
 
     private var filterMenuTitle: String { hasChosenFilters ? "Filters On" : "Sort & Filter" }
-
-    private var filterStorageID: String {
-        parentID ?? "all-items"
-    }
 }

@@ -35,20 +35,20 @@ struct ProfileSwitchTests {
             path.hasSuffix("Seasons") || path.hasSuffix("NextUp")
                 ? #"{"Items":[{"Id":"one","Name":"One","Type":"Episode"}],"TotalRecordCount":1}"# : StubServer.items([])
         }
-        let starting = try #require(appState.playFromCard(Self.show))
+        let starting = try #require(appState.nowPlaying.playFromCard(Self.show))
         try await bensTurn(in: appState)
         await starting.value
-        #expect(appState.playback == nil)
-        #expect(!appState.isOfferPresented)
+        #expect(appState.nowPlaying.playback == nil)
+        #expect(!appState.nowPlaying.isOfferPresented)
     }
 
     @Test
     func aTitleOpenedFromSiriIsForgottenWithoutAMessage() async throws {
         let appState = try anasApp { _ in #"{"Id":"film","Name":"Film","Type":"Movie"}"# }
-        let showing = Task { await appState.showTitle(id: "film") }
+        let showing = Task { await appState.outsideRequests.showTitle(id: "film") }
         try await bensTurn(in: appState)
         await showing.value
-        #expect(appState.titleToShow == nil)
+        #expect(appState.outsideRequests.titleToShow == nil)
         #expect(appState.account.errorMessage == nil)
     }
 

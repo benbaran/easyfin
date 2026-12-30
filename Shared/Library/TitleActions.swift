@@ -53,7 +53,7 @@ struct TitleActions: View {
     private var playButton: some View {
         if appState.client != nil, let playableItem = model.playableItem {
             Button {
-                appState.play(playableItem)
+                appState.nowPlaying.play(playableItem)
             } label: {
                 Label(model.playTitle, systemImage: "play.fill")
 #if os(tvOS)
@@ -76,7 +76,7 @@ struct TitleActions: View {
     private var otherActions: some View {
         if model.item.isPlayable, model.item.hasProgress, appState.client != nil {
             Button {
-                appState.play(model.item, fromBeginning: true)
+                appState.nowPlaying.play(model.item, fromBeginning: true)
             } label: {
                 TitleActionLabel("Start Over", details: "Start from Beginning", systemImage: "arrow.counterclockwise")
             }

@@ -12,40 +12,40 @@ struct PurchasesTests {
     @Test
     func theFirstVideoWaitsUntilTheTrialStarts() async throws {
         let appState = try await makeAppState()
-        appState.play(Self.film)
-        #expect(appState.isOfferPresented)
-        #expect(appState.playback == nil)
+        appState.nowPlaying.play(Self.film)
+        #expect(appState.nowPlaying.isOfferPresented)
+        #expect(appState.nowPlaying.playback == nil)
 
         // Changing one's mind in Apple's question leaves the offer open. A turned down sign-in looks the same to the app.
         purchaseStore.accepts = false
         #expect(await !appState.purchases.buy(.trial))
         #expect(appState.purchases.errorMessage == PurchaseError.unfinishedTrial.errorDescription)
-        #expect(appState.isOfferPresented)
+        #expect(appState.nowPlaying.isOfferPresented)
 
         purchaseStore.accepts = true
         #expect(await appState.purchases.buy(.trial))
         #expect(appState.purchases.errorMessage == nil)
-        appState.continueAfterOffer()
-        #expect(!appState.isOfferPresented)
-        #expect(appState.playback?.item.id == "film")
+        appState.nowPlaying.continueAfterOffer()
+        #expect(!appState.nowPlaying.isOfferPresented)
+        #expect(appState.nowPlaying.playback?.item.id == "film")
         #expect(appState.purchases.access == .trial(daysLeft: 30))
-        appState.stopPlayback()
+        appState.nowPlaying.stopPlayback()
     }
 
     @Test
     func afterTheTrialOnlyThePurchasePlays() async throws {
         purchaseStore.bought = [.trial: Self.daysFromNow(-31)]
         let appState = try await makeAppState()
-        appState.play(Self.film)
-        #expect(appState.isOfferPresented)
-        appState.closeOffer()
-        #expect(appState.playback == nil)
+        appState.nowPlaying.play(Self.film)
+        #expect(appState.nowPlaying.isOfferPresented)
+        appState.nowPlaying.closeOffer()
+        #expect(appState.nowPlaying.playback == nil)
 
-        appState.play(Self.film)
+        appState.nowPlaying.play(Self.film)
         #expect(await appState.purchases.buy(.fullApp))
-        appState.continueAfterOffer()
-        #expect(appState.playback?.item.id == "film")
-        appState.stopPlayback()
+        appState.nowPlaying.continueAfterOffer()
+        #expect(appState.nowPlaying.playback?.item.id == "film")
+        appState.nowPlaying.stopPlayback()
     }
 
     @Test
@@ -65,22 +65,22 @@ struct PurchasesTests {
     func aVideoThatIsPlayingGoesOnWhenTheTrialEnds() async throws {
         purchaseStore.bought = [.trial: Self.daysFromNow(-29)]
         let appState = try await makeAppState()
-        appState.play(Self.film)
-        #expect(appState.playback != nil)
+        appState.nowPlaying.play(Self.film)
+        #expect(appState.nowPlaying.playback != nil)
         appState.purchases.now = { Self.daysFromNow(2) }
         #expect(appState.purchases.access == .ended)
-        #expect(appState.playback != nil)
-        #expect(!appState.isOfferPresented)
-        appState.stopPlayback()
+        #expect(appState.nowPlaying.playback != nil)
+        #expect(!appState.nowPlaying.isOfferPresented)
+        appState.nowPlaying.stopPlayback()
     }
 
     @Test
     func nobodyIsKeptFromWatchingWhenTheAppStoreIsMissing() async throws {
         purchaseStore.isReachable = false
         let appState = try await makeAppState()
-        appState.play(Self.film)
-        #expect(appState.playback != nil)
-        appState.stopPlayback()
+        appState.nowPlaying.play(Self.film)
+        #expect(appState.nowPlaying.playback != nil)
+        appState.nowPlaying.stopPlayback()
 
         #expect(await !appState.purchases.buy(.fullApp))
         #expect(appState.purchases.errorMessage == PurchaseError.unavailable.errorDescription)
@@ -116,9 +116,9 @@ struct PurchasesTests {
         try store.save(StubServer.session(user: "ana"))
         let appState = AppState.forTest(store: store, purchaseStore: purchaseStore)
         appState.purchases.start()
-        appState.play(Self.film)
-        #expect(await eventually { appState.isOfferPresented })
-        #expect(appState.playback == nil)
+        appState.nowPlaying.play(Self.film)
+        #expect(await eventually { appState.nowPlaying.isOfferPresented })
+        #expect(appState.nowPlaying.playback == nil)
     }
 
     @Test

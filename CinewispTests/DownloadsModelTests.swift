@@ -121,7 +121,8 @@ struct DownloadsModelTests {
         }
         let length = VideoLength(1_200)
         let downloads = DownloadsModel(
-            account: try makeAccount(server), choices: SavedChoices(defaults: defaults), store: store, configuration: server.configuration,
+            account: try makeAccount(server), choices: SavedChoices(defaults: defaults), store: store,
+            transfers: SystemTransfers(store: store, configuration: server.configuration),
             videoLength: { _ in length.seconds }
         )
         await downloads.add([Self.episode("one", 1)])
@@ -272,7 +273,8 @@ struct DownloadsModelTests {
         _ server: StubServer, account: AccountModel, freeBytes: Int64? = nil
     ) -> DownloadsModel {
         DownloadsModel(
-            account: account, choices: SavedChoices(defaults: defaults), store: store, configuration: server.configuration,
+            account: account, choices: SavedChoices(defaults: defaults), store: store,
+            transfers: SystemTransfers(store: store, configuration: server.configuration),
             freeBytes: { freeBytes }
         )
     }

@@ -68,23 +68,23 @@ struct AppStateTests {
             }
             return .init(json: StubServer.items([]))
         })
-        #expect(try await appState.titles(named: "sho").map(\.id) == ["film", "show"])
+        #expect(try await appState.outsideRequests.titles(named: "sho").map(\.id) == ["film", "show"])
 
-        await appState.showTitle(id: "film")
-        #expect(appState.titleToShow?.id == "film")
-        #expect(appState.playback == nil)
+        await appState.outsideRequests.showTitle(id: "film")
+        #expect(appState.outsideRequests.titleToShow?.id == "film")
+        #expect(appState.nowPlaying.playback == nil)
 
         // A show starts with the episode that comes next.
-        await appState.playTitle(id: "show")
-        #expect(await eventually { appState.playback?.item.id == "episode" })
-        appState.closePlayer()
+        await appState.outsideRequests.playTitle(id: "show")
+        #expect(await eventually { appState.nowPlaying.playback?.item.id == "episode" })
+        appState.nowPlaying.closePlayer()
 
-        await appState.playTitle(id: "deleted")
+        await appState.outsideRequests.playTitle(id: "deleted")
         #expect(appState.account.errorMessage != nil)
 
-        await appState.continueWatching()
-        #expect(appState.playback?.item.id == "episode")
-        appState.closePlayer()
+        await appState.outsideRequests.continueWatching()
+        #expect(appState.nowPlaying.playback?.item.id == "episode")
+        appState.nowPlaying.closePlayer()
     }
 
     @Test
@@ -571,32 +571,32 @@ struct AppStateTests {
     func musicContinuesAfterItsScreenClosesUntilSomethingElsePlays() throws {
         try store.save(StubServer.session(user: "ana"))
         let appState = try makeAppState(server: homeServer())
-        appState.play(item("song", type: "Audio"))
-        let music = try #require(appState.playback)
-        #expect(appState.isPlayerPresented)
-        #expect(appState.minimizedPlayback == nil)
+        appState.nowPlaying.play(item("song", type: "Audio"))
+        let music = try #require(appState.nowPlaying.playback)
+        #expect(appState.nowPlaying.isPlayerPresented)
+        #expect(appState.nowPlaying.minimizedPlayback == nil)
 
-        appState.closePlayer()
-        #expect(appState.minimizedPlayback === music)
-        appState.showPlayer()
-        #expect(appState.playback === music)
-        #expect(appState.minimizedPlayback == nil)
+        appState.nowPlaying.closePlayer()
+        #expect(appState.nowPlaying.minimizedPlayback === music)
+        appState.nowPlaying.showPlayer()
+        #expect(appState.nowPlaying.playback === music)
+        #expect(appState.nowPlaying.minimizedPlayback == nil)
 
-        appState.play(item("movie", type: "Movie"))
-        #expect(appState.playback !== music)
-        appState.closePlayer()
-        #expect(appState.playback == nil)
-        #expect(!appState.isPlayerPresented)
+        appState.nowPlaying.play(item("movie", type: "Movie"))
+        #expect(appState.nowPlaying.playback !== music)
+        appState.nowPlaying.closePlayer()
+        #expect(appState.nowPlaying.playback == nil)
+        #expect(!appState.nowPlaying.isPlayerPresented)
     }
 
     @Test
     func signingOutStopsMusic() throws {
         try store.save(StubServer.session(user: "ana"))
         let appState = try makeAppState(server: homeServer())
-        appState.play(item("song", type: "Audio"))
-        appState.closePlayer()
+        appState.nowPlaying.play(item("song", type: "Audio"))
+        appState.nowPlaying.closePlayer()
         appState.account.signOut()
-        #expect(appState.playback == nil)
+        #expect(appState.nowPlaying.playback == nil)
     }
 
     @Test
@@ -694,8 +694,8 @@ struct AppStateTests {
                 ? .init(json: #"{"Id":"film","Name":"Film","Type":"Movie","UserData":{"PlaybackPositionTicks":70}}"#)
                 : .init(json: StubServer.items([]))
         })
-        appState.play(item("film", type: "Movie"))
-        appState.closePlayer()
+        appState.nowPlaying.play(item("film", type: "Movie"))
+        appState.nowPlaying.closePlayer()
         #expect(await eventually { appState.actions.latestChange?.userData.playbackPositionTicks == 70 })
     }
 

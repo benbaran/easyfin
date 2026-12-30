@@ -22,20 +22,20 @@ struct MacRootView: View {
             }
         }
         .onChange(of: profileID) { navigation.go(to: .home) }
-        .onChange(of: appState.titleToShow, initial: true) { _, title in
+        .onChange(of: appState.outsideRequests.titleToShow, initial: true) { _, title in
             guard let title else { return }
             navigation.show(title)
-            appState.titleToShow = nil
+            appState.outsideRequests.titleToShow = nil
         }
         // Another title takes the video's place and comes to the front.
-        .onChange(of: appState.playback.map(ObjectIdentifier.init)) { showOrClosePlayer() }
-        .onChange(of: appState.isPlayerPresented) { showOrClosePlayer() }
-        .sheet(isPresented: Binding(get: { appState.isOfferPresented }, set: { if !$0 { appState.closeOffer() } })) {
+        .onChange(of: appState.nowPlaying.playback.map(ObjectIdentifier.init)) { showOrClosePlayer() }
+        .onChange(of: appState.nowPlaying.isPlayerPresented) { showOrClosePlayer() }
+        .sheet(isPresented: Binding(get: { appState.nowPlaying.isOfferPresented }, set: { if !$0 { appState.nowPlaying.closeOffer() } })) {
             OfferView()
                 .environment(appState)
                 .popupSize()
         }
-        .onOpenURL { url in Task { await appState.open(url) } }
+        .onOpenURL { url in Task { await appState.outsideRequests.open(url) } }
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
             await appState.connectionMayHaveChanged()
@@ -47,7 +47,7 @@ struct MacRootView: View {
     }
 
     private func showOrClosePlayer() {
-        if appState.isPlayerPresented {
+        if appState.nowPlaying.isPlayerPresented {
             openWindow(id: CinewispMacApp.playerWindow)
         } else {
             dismissWindow(id: CinewispMacApp.playerWindow)

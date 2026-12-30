@@ -17,12 +17,12 @@ struct OfferView: View {
         }
         .opaqueScreen()
 #if os(tvOS)
-        .onExitCommand { appState.closeOffer() }
+        .onExitCommand { appState.nowPlaying.closeOffer() }
 #endif
         .task { await purchases.loadPrices() }
         // Someone may approve the purchase while this is open.
         .onChange(of: purchases.access == .bought) { _, isBought in
-            if isBought { appState.continueAfterOffer() }
+            if isBought { appState.nowPlaying.continueAfterOffer() }
         }
     }
 
@@ -57,11 +57,11 @@ struct OfferView: View {
                 action("Start Free Trial", identifier: "startTrialButton") { await purchases.buy(.trial) }
                     .prominentButton()
             } else {
-                BuyButton { appState.continueAfterOffer() }
+                BuyButton { appState.nowPlaying.continueAfterOffer() }
                     .prominentButton()
             }
             Button {
-                appState.closeOffer()
+                appState.nowPlaying.closeOffer()
             } label: {
                 Text("Not Now").actionLabel()
             }
@@ -73,7 +73,7 @@ struct OfferView: View {
             // Few people need this one, so it stays small.
             Button {
                 Task {
-                    if await purchases.restore() { appState.continueAfterOffer() }
+                    if await purchases.restore() { appState.nowPlaying.continueAfterOffer() }
                 }
             } label: {
                 Text("Restore My Purchase").tapTarget()
@@ -87,7 +87,7 @@ struct OfferView: View {
     private func action(_ title: String, identifier: String, _ perform: @escaping () async -> Bool) -> some View {
         Button {
             Task {
-                if await perform() { appState.continueAfterOffer() }
+                if await perform() { appState.nowPlaying.continueAfterOffer() }
             }
         } label: {
             Text(title).actionLabel()

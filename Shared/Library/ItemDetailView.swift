@@ -210,8 +210,8 @@ struct ItemDetailView: View {
 #if os(tvOS)
     /// The remote's Play button does the same as this page's. Music that's playing keeps the button for itself.
     private var playCommand: (() -> Void)? {
-        guard appState.minimizedPlayback == nil, let title = model.playableItem, title.isPlayable else { return nil }
-        return { appState.play(title) }
+        guard appState.nowPlaying.minimizedPlayback == nil, let title = model.playableItem, title.isPlayable else { return nil }
+        return { appState.nowPlaying.play(title) }
     }
 #endif
 
@@ -290,7 +290,7 @@ struct ItemDetailView: View {
             CardRow(title: "Trailers & Extras", items: model.extras, shape: .wide) {
                 ForEach(model.extras) { extra in
                     Button {
-                        appState.play(extra)
+                        appState.nowPlaying.play(extra)
                     } label: {
                         MediaCard(item: extra, client: appState.client, shape: .wide)
                     }

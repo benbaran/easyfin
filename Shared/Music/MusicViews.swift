@@ -1,12 +1,6 @@
 import CinewispCore
 import SwiftUI
 
-enum MusicCategory {
-    case artists
-    case albums(artistID: String?)
-    case songs(albumID: String?)
-}
-
 /// The newest look at someone's music: its albums and artists, with everything one step further.
 struct MusicHomeView: View {
     /// Enough to choose from without waiting for a whole collection.
@@ -74,30 +68,9 @@ struct MusicHomeView: View {
     }
 
     private func load() async {
-        async let albumLoad: Void = albums.load(.albums(artistID: nil), appState: appState)
-        async let artistLoad: Void = artists.load(.artists, appState: appState)
+        async let albumLoad: Void = albums.load(.music(.albums(artistID: nil)), appState: appState, cards: .poster)
+        async let artistLoad: Void = artists.load(.music(.artists), appState: appState, cards: .poster)
         _ = await (albumLoad, artistLoad)
-    }
-}
-
-private extension ItemPager {
-    func load(_ category: MusicCategory, appState: AppState) async {
-        // Songs show small covers, which are quick to load.
-        var cards: MediaCard.Shape? = .poster
-        if case .songs = category { cards = nil }
-        await load(appState: appState, cards: cards) { startIndex, limit in
-            guard let client = appState.client else {
-                throw JellyfinClientError.unauthorized
-            }
-            switch category {
-            case .artists:
-                return try await client.musicArtistPage(startIndex: startIndex, limit: limit)
-            case .albums(let artistID):
-                return try await client.musicAlbumPage(artistID: artistID, startIndex: startIndex, limit: limit)
-            case .songs(let albumID):
-                return try await client.musicSongPage(albumID: albumID, startIndex: startIndex, limit: limit)
-            }
-        }
     }
 }
 
@@ -306,32 +279,27 @@ struct MusicListView: View {
 
     /// Starts right away. The rest of a long list joins the queue while the first song plays.
     private func play(_ item: JellyfinItem, queue: [JellyfinItem]? = nil, isShuffled: Bool = false) {
-        appState.play(item, queue: queue ?? pager.items, isShuffled: isShuffled)
-        guard let playback = appState.playback else { return }
+        appState.nowPlaying.play(item, queue: queue ?? pager.items, isShuffled: isShuffled)
+        guard let playback = appState.nowPlaying.playback else { return }
         Task {
             await pager.eachRemainingPage { songs in
-                guard appState.playback === playback else { return false }
+                guard appState.nowPlaying.playback === playback else { return false }
                 playback.addToQueue(songs.filter { $0.id != item.id })
                 return true
             }
         }
     }
 
-    /// A shuffle that always began with the same song, or one from the top of the list, wouldn't feel like one.
     private func shuffleAll() async {
-        guard var first = pager.items.randomElement() else { return }
-        var songs = pager.items
-        if pager.pages.hasMore, case .songs(let albumID) = category,
-           let song = try? await appState.client?.musicSongPage(albumID: albumID, limit: 1, isRandom: true).items.first {
-            first = song
-            if !songs.contains(where: { $0.id == song.id }) {
-                songs.insert(song, at: 0)
-            }
-        }
+        let songs = await pager.songsToShuffle(from: category, appState: appState)
+        guard let first = songs.first else { return }
         play(first, queue: songs, isShuffled: true)
     }
 
     private func load() async {
-        await pager.load(category, appState: appState)
+        // Songs show small covers, which are quick to load.
+        var cards: MediaCard.Shape? = .poster
+        if case .songs = category { cards = nil }
+        await pager.load(.music(category), appState: appState, cards: cards)
     }
 }
