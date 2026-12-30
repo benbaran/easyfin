@@ -32,9 +32,9 @@ final class PlaybackUITests: TVTestCase {
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(control("Off").appears(within: 5))
         XCTAssertTrue(control("Largest").exists)
-        for _ in 0..<5 where !resume.exists || !resume.isHittable {
+        // Each press closes one thing. Home gets its highlight back when nothing is left on top of it.
+        for _ in 0..<5 where !resume.wait(for: \.hasFocus, toEqual: true, timeout: 2) {
             XCUIRemote.shared.press(.menu)
-            _ = resume.wait(for: \.isHittable, toEqual: true, timeout: 2)
         }
         XCTAssertTrue(resume.appears(within: 10))
         let restored = XCTNSPredicateExpectation(
