@@ -6,7 +6,8 @@ import Foundation
 @MainActor
 final class SampleTransfers: DownloadTransfers {
     private static let size: Int64 = 900_000_000
-    private static let step: Int64 = 50_000_000
+    /// A test that pauses a download needs time to do so, even on a slow computer.
+    private static let step: Int64 = SampleLibrary.isTesting("slow-downloads") ? 5_000_000 : 50_000_000
 
     let events: AsyncStream<DownloadEvent>
     private let continuation: AsyncStream<DownloadEvent>.Continuation

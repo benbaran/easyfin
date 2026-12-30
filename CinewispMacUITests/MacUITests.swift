@@ -68,8 +68,7 @@ final class MacUITests: MacTestCase {
 
     func testSettingsHaveTheirOwnWindow() {
         let app = launchApp()
-        app.typeKey(",", modifierFlags: .command)
-        XCTAssertTrue(app.windows["Watching"].waitForExistence(timeout: 10))
+        openWatchingSettings(in: app)
         app.windows["Watching"].toolbars.buttons["Profiles"].click()
         XCTAssertTrue(app.windows["Profiles"].waitForExistence(timeout: 10))
     }

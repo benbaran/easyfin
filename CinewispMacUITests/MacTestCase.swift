@@ -17,4 +17,13 @@ class MacTestCase: XCTestCase {
         }
         return app
     }
+
+    /// The window opens with the page that was used last, perhaps by another test.
+    func openWatchingSettings(in app: XCUIApplication) {
+        app.typeKey(",", modifierFlags: .command)
+        let page = app.toolbars.buttons["Watching"].firstMatch
+        XCTAssertTrue(page.waitForExistence(timeout: 10))
+        page.click()
+        XCTAssertTrue(app.windows["Watching"].waitForExistence(timeout: 10))
+    }
 }

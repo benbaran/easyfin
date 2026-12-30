@@ -19,8 +19,7 @@ final class PhotographUITests: MacTestCase {
         app.typeText("adventure")
         XCTAssertTrue(app.descendants(matching: .any)["search-result-demo-movie"].firstMatch.waitForExistence(timeout: 10))
         photograph("08-search", app.windows.firstMatch)
-        app.typeKey(",", modifierFlags: .command)
-        XCTAssertTrue(app.windows["Watching"].waitForExistence(timeout: 10))
+        openWatchingSettings(in: app)
         photograph("09-settings", app.windows["Watching"])
         app.typeKey("w", modifierFlags: .command)
 
