@@ -193,11 +193,13 @@ private struct ItemMenu: ViewModifier {
 
 /// Questions and problems that follow from a title's menu, shown over whichever screen it was on.
 private struct ItemActionPrompts: ViewModifier {
+    @Environment(AppState.self) private var appState
     @Bindable var actions: ItemActions
 
     func body(content: Content) -> some View {
         content
-            .popup(item: $actions.playlistItem) { PlaylistPickerView(item: $0) }
+            // On a Mac, what opens over all tabs doesn't get this by itself, and the app would crash.
+            .popup(item: $actions.playlistItem) { PlaylistPickerView(item: $0).environment(appState) }
             .alert(
                 "Remove from Continue Watching?",
                 isPresented: isPresent($actions.removalItem),

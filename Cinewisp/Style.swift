@@ -620,6 +620,8 @@ struct PageList<Rows: View>: View {
         List {
             Group { rows }
                 .listRowBackground(Style.row)
+                // On a Mac, icons in a list ignore the app's color and turn blue.
+                .listItemTint(Style.accent)
         }
         .scrollContentBackground(.hidden)
 #endif
