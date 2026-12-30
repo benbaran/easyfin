@@ -21,7 +21,7 @@ public final class OfflineProgressStore: @unchecked Sendable {
     private let defaults: UserDefaults
     private let key = "easyfin.offlineProgress"
 
-    public init(defaults: UserDefaults = .standard) {
+    public init(defaults: UserDefaults) {
         self.defaults = defaults
     }
 

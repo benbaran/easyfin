@@ -10,7 +10,6 @@ struct ItemListView: View {
     @State private var pager = ItemPager(startsLoading: true)
     @State private var filters: LibraryFilters
     @State private var filterOptions = LibraryFilterOptions.empty
-    private let filterStore = LibraryFilterStore()
 
     init(
         title: String,
@@ -88,7 +87,7 @@ struct ItemListView: View {
         }
         .task {
             if initialFilters == .defaults {
-                filters = filterStore.load(for: filterStorageID)
+                filters = appState.choices.filters.load(for: filterStorageID)
             }
             async let filterLoad: Void = loadFilterOptions()
             async let itemLoad: Void = load()
@@ -281,7 +280,7 @@ struct ItemListView: View {
         private func applyFilters(_ filters: LibraryFilters) {
             self.filters = filters
             if initialFilters == .defaults {
-                filterStore.save(filters, for: filterStorageID)
+                appState.choices.filters.save(filters, for: filterStorageID)
             }
             Task { await load(reset: true) }
         }

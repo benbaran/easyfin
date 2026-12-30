@@ -42,14 +42,13 @@ final class ItemActions {
 
     /// Reads where someone stopped, after watching.
     func refresh(_ item: JellyfinItem) async {
-        guard let client = account.client,
-              let userData = try? await client.item(id: item.id).userData,
-              account.client?.session == client.session else { return }
+        guard let userData = try? await account.ask({ try await $0.item(id: item.id).userData }) else { return }
         publish(ItemChange(itemID: item.id, userData: userData))
     }
 
     /// Does something chosen from a menu, where there's no room to explain a problem.
-    func perform(_ action: @escaping @MainActor (ItemActions) async throws -> Void) {
+    @discardableResult
+    func perform(_ action: @escaping @MainActor (ItemActions) async throws -> Void) -> Task<Void, Never> {
         Task {
             do {
                 try await action(self)
@@ -70,8 +69,7 @@ final class ItemActions {
         _ item: JellyfinItem,
         on server: @MainActor (JellyfinClient) async throws -> UserData
     ) async throws {
-        guard let client = account.client else { return }
-        publish(ItemChange(itemID: item.id, userData: try await server(client)))
+        publish(ItemChange(itemID: item.id, userData: try await account.ask(server)))
     }
 
     private func publish(_ change: ItemChange) {

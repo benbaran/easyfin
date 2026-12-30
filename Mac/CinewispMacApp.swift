@@ -10,11 +10,12 @@ struct CinewispMacApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
     @State private var appState: AppState
     @State private var navigation = MacNavigation()
-    @State private var player = MacPlayerModel()
+    @State private var player: MacPlayerModel
 
     init() {
         let appState = AppState.launch()
         _appState = State(initialValue: appState)
+        _player = State(initialValue: MacPlayerModel(defaults: appState.choices.defaults))
         AppDependencyManager.shared.add(dependency: appState)
         if !Self.isRunningUnitTests {
             appState.purchases.start()

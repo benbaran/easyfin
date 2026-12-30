@@ -28,6 +28,8 @@ final class DownloadsModel {
     private let configuration: URLSessionConfiguration
     /// How many seconds of video a file has, or `nil` when that can't be told. Tests supply their own.
     private let videoLength: @Sendable (URL) async -> Double?
+    /// How much room the device has, or `nil` when it doesn't say. Tests supply their own.
+    private let freeBytes: () -> Int64?
     private let events: AsyncStream<DownloadEvent>
     private let delegate: DownloadDelegate
     /// Created when it's needed, because it wakes the app when downloads finish.
@@ -42,22 +44,24 @@ final class DownloadsModel {
 
     init(
         account: AccountModel,
-        defaults: UserDefaults = .standard,
+        choices: SavedChoices,
         store: DownloadStore = .standard,
         configuration: URLSessionConfiguration = DownloadsModel.backgroundConfiguration,
         isSimulated: Bool = false,
+        freeBytes: @escaping () -> Int64? = DownloadsModel.freeBytes,
         videoLength: @escaping @Sendable (URL) async -> Double? = { await DownloadsModel.length(of: $0) }
     ) {
         self.videoLength = videoLength
         self.account = account
-        self.defaults = defaults
+        defaults = choices.defaults
+        self.freeBytes = freeBytes
         self.store = store
         self.configuration = configuration
         self.isSimulated = isSimulated
-        progressStore = OfflineProgressStore(defaults: defaults)
-        copyStore = VideoCopyStore(defaults: defaults)
-        preferencesStore = PlaybackPreferencesStore(defaults: defaults)
-        usesCellular = defaults.bool(forKey: Self.cellularKey)
+        progressStore = OfflineProgressStore(defaults: choices.defaults)
+        copyStore = choices.copies
+        preferencesStore = choices.playback
+        usesCellular = choices.defaults.bool(forKey: Self.cellularKey)
         let (events, continuation) = AsyncStream<DownloadEvent>.makeStream()
         self.events = events
         delegate = DownloadDelegate(store: store, events: continuation)
@@ -119,7 +123,7 @@ final class DownloadsModel {
         guard let userID = account.session?.userID else { return }
         loadRecords()
         do {
-            if try await account.client?.canDownload() == false {
+            if try await account.ask({ try await $0.canDownload() }) == false {
                 errorMessage = "Your library doesn't allow downloads. The person who looks after it can turn them on."
                 return
             }
@@ -143,10 +147,10 @@ final class DownloadsModel {
     }
 
     private func episodes(in season: JellyfinItem) async throws -> [JellyfinItem] {
-        guard let client = account.client else { return [] }
         var episodes: [JellyfinItem] = []
         while true {
-            let page = try await client.itemPage(parentID: season.id, startIndex: episodes.count, limit: 100)
+            let start = episodes.count
+            let page = try await account.ask { try await $0.itemPage(parentID: season.id, startIndex: start, limit: 100) }
             episodes += page.items
             guard !page.items.isEmpty, episodes.count < page.totalRecordCount else { return episodes }
         }
@@ -293,9 +297,13 @@ final class DownloadsModel {
         transfer.resume()
     }
 
-    private func hasRoom(for bytes: Int64) -> Bool {
+    nonisolated static func freeBytes() -> Int64? {
         let values = try? URL.homeDirectory.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
-        guard let free = values?.volumeAvailableCapacityForImportantUsage else { return true }
+        return values?.volumeAvailableCapacityForImportantUsage
+    }
+
+    private func hasRoom(for bytes: Int64) -> Bool {
+        guard let free = freeBytes() else { return true }
         let promised = records.filter { transfers[$0.id] != nil }
             .map { max(0, ($0.expectedBytes ?? 0) - $0.receivedBytes) }
             .reduce(0, +)
@@ -478,7 +486,7 @@ final class DownloadsModel {
         }
         for record in finished {
             do {
-                if let userData = try await client.item(id: record.item.id).userData, userData != record.item.userData {
+                if let userData = try await account.ask({ try await $0.item(id: record.item.id).userData }), userData != record.item.userData {
                     apply(ItemChange(itemID: record.item.id, userData: userData))
                 }
             } catch JellyfinClientError.requestFailed(404) {

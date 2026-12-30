@@ -13,6 +13,8 @@ final class StubServer: @unchecked Sendable {
         var failure: URLError?
         /// The connection stays open without an answer.
         var isSilent = false
+        /// The answer comes when this opens.
+        var gate: Gate?
     }
 
     private static let identifierHeader = "X-Stub-Server"
@@ -89,6 +91,15 @@ private final class StubProtocol: URLProtocol, @unchecked Sendable {
     override func startLoading() {
         let reply = StubServer.reply(to: request)
         guard reply?.isSilent != true else { return }
+        if let gate = reply?.gate {
+            gate.pass { [weak self] in self?.send(reply) }
+        } else {
+            send(reply)
+        }
+    }
+
+    private func send(_ reply: StubServer.Reply?) {
+        guard !hasStopped else { return }
         guard let reply,
               let url = request.url,
               reply.failure == nil,
@@ -101,7 +112,10 @@ private final class StubProtocol: URLProtocol, @unchecked Sendable {
         client?.urlProtocolDidFinishLoading(self)
     }
 
-    override func stopLoading() {}
+    /// Only used where requests load.
+    private var hasStopped = false
+
+    override func stopLoading() { hasStopped = true }
 }
 
 final class MemoryCredentials: CredentialDataStoring, @unchecked Sendable {
@@ -121,6 +135,40 @@ final class MemoryCredentials: CredentialDataStoring, @unchecked Sendable {
     }
     func save(_ data: Data) throws { lock.withLock { self.data = data } }
     func delete() throws { lock.withLock { data = nil } }
+}
+
+/// Holds answers back until the test has done something else first. Other tests' answers don't wait.
+final class Gate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var isOpen = false
+    private var waiting: [() -> Void] = []
+
+    /// Whether a request is waiting.
+    var isReached: Bool { lock.withLock { !waiting.isEmpty } }
+
+    func open() {
+        let actions = lock.withLock {
+            isOpen = true
+            defer { waiting = [] }
+            return waiting
+        }
+        actions.forEach { $0() }
+    }
+
+    /// Runs the action where it was asked for, now or when the gate opens.
+    fileprivate func pass(_ action: @escaping () -> Void) {
+        nonisolated(unsafe) let runLoop = CFRunLoopGetCurrent()
+        let isOpen = lock.withLock {
+            if !self.isOpen {
+                waiting.append {
+                    CFRunLoopPerformBlock(runLoop, CFRunLoopMode.defaultMode.rawValue, action)
+                    CFRunLoopWakeUp(runLoop)
+                }
+            }
+            return self.isOpen
+        }
+        if isOpen { action() }
+    }
 }
 
 /// Waits for work the app starts in the background, such as telling the server about a sign-out.

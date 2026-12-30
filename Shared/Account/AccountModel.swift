@@ -27,7 +27,7 @@ final class AccountModel {
     private let makeClient: @MainActor (JellyfinSession) -> JellyfinClient
     private let locator: ServerLocator
     /// Asks the server whether the sign-in still works, before giving it up.
-    private var signInCheck: Task<Void, Never>?
+    private(set) var signInCheck: Task<Void, Never>?
     /// Whether saved sign-ins couldn't be read yet, which happens until the device is first unlocked.
     private var isWaitingForSavedSignIns = false
     /// Clears what belonged to the previous profile.
@@ -66,6 +66,22 @@ final class AccountModel {
         } catch {
             isWaitingForSavedSignIns = true
             errorMessage = UserFacingError.message(for: error)
+        }
+    }
+
+    // MARK: Asking the server
+
+    /// Asks the server something for whoever is signed in now. If someone else's profile opens before the answer comes,
+    /// it's dropped like a stopped request, because it isn't about them. Whatever was asked for still happens on the server.
+    func ask<Answer>(_ question: @MainActor (JellyfinClient) async throws -> Answer) async throws -> Answer {
+        guard let client else { throw CancellationError() }
+        let asked = revision
+        do {
+            let answer = try await question(client)
+            guard revision == asked else { throw CancellationError() }
+            return answer
+        } catch {
+            throw revision == asked ? error : CancellationError()
         }
     }
 

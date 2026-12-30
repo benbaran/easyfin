@@ -63,6 +63,27 @@ struct TitlePageModelTests {
     }
 
     @Test
+    func tappingTwiceChangesATitleOnce() async throws {
+        let gate = Gate()
+        let library = library()
+        let server = StubServer { request in
+            var reply = library.reply(request)
+            reply.gate = request.url?.path == "/UserPlayedItems/two" ? gate : nil
+            return reply
+        }
+        let appState = try signedInAppState(server: server)
+        let model = TitlePageModel(item: item("two", named: "Two", type: "Episode"))
+        let first = Task { await model.togglePlayed(appState: appState) }
+        #expect(await eventually { gate.isReached })
+        await model.toggleFavorite(appState: appState)
+        gate.open()
+        await first.value
+        #expect(!server.requestedPaths.contains { $0.hasPrefix("/UserFavoriteItems") })
+        #expect(server.requestedPaths.filter { $0 == "/UserPlayedItems/two" }.count == 1)
+        #expect(!model.isUpdating)
+    }
+
+    @Test
     func aTitleThatCannotLoadKeepsWhatTheListKnew() async throws {
         let appState = try signedInAppState(server: StubServer { _ in .init(status: 500) })
         let model = TitlePageModel(item: item("film", named: "Harbor", type: "Movie"))
@@ -132,6 +153,7 @@ struct TitlePageModelTests {
     private func signedInAppState(server: StubServer) throws -> AppState {
         let store = CredentialStore(dataStore: MemoryCredentials())
         try store.save(StubServer.session(user: "ana"))
-        return AppState(credentialStore: store) { server.client(for: $0) }
+        let defaults = try #require(UserDefaults(suiteName: "CinewispTests.\(UUID().uuidString)"))
+        return AppState(credentialStore: store, defaults: defaults) { server.client(for: $0) }
     }
 }

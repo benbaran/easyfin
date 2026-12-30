@@ -28,8 +28,7 @@ final class InvitationsModel {
 
     /// - Returns: `nil` when the library doesn't say.
     func isAllowed() async -> Bool? {
-        guard let client = account.client else { return nil }
-        return try? await client.canInvite()
+        try? await account.ask { try await $0.canInvite() }
     }
 
     /// Forgets the lists, because they belong to another library or another person.
@@ -42,7 +41,7 @@ final class InvitationsModel {
     var worksAnywhere: Bool { addresses.contains { !JellyfinURL.isHomeOnly($0) } }
 
     func load() async throws {
-        let members = try await account.client?.members() ?? []
+        let members = try await account.ask { try await $0.members() }
         let invited = members.filter { invitedIDs.contains($0.id) }
         waiting = invited.filter { !$0.hasJoined }
         joined = invited.filter(\.hasJoined)
@@ -51,9 +50,12 @@ final class InvitationsModel {
     func invite(_ typedName: String) async throws -> Invitation {
         guard let name = Invitation.accountName(from: typedName) else { throw InvitationError.nameNotAllowed }
         let password = Invitation.makeTemporaryPassword()
-        guard let client = account.client else { throw JellyfinClientError.unauthorized }
-        let member = try await client.addMember(named: name, password: password)
-        invitedIDs.insert(member.id)
+        let member = try await account.ask {
+            let member = try await $0.addMember(named: name, password: password)
+            // The account exists now, whoever is watching. Only what's remembered here can be removed later.
+            invitedIDs.insert(member.id)
+            return member
+        }
         waiting.append(member)
         return try invitation(for: member, password: password)
     }
@@ -64,7 +66,7 @@ final class InvitationsModel {
         // They may have joined since the list was loaded, and then the password is their own.
         try await load()
         guard waiting.contains(where: { $0.id == member.id }) else { throw InvitationError.alreadyJoined(member.name) }
-        try await account.client?.resetPassword(ofMember: member.id, to: password)
+        try await account.ask { try await $0.resetPassword(ofMember: member.id, to: password) }
         return try invitation(for: member, password: password)
     }
 
@@ -78,9 +80,9 @@ final class InvitationsModel {
 
     /// Deletes someone's account, and what the library remembers about them.
     func remove(_ member: LibraryMember) async throws {
-        guard invitedIDs.contains(member.id), let client = account.client else { return }
+        guard invitedIDs.contains(member.id) else { return }
         do {
-            try await client.removeMember(member.id)
+            try await account.ask { try await $0.removeMember(member.id) }
         } catch JellyfinClientError.requestFailed(404) {
             // Someone already removed it another way.
         }

@@ -7,10 +7,10 @@ struct RecentSearchesStoreTests {
     @Test
     func keepsTheNewestSearchesFirstWithoutRepeats() throws {
         try withStore { store, _ in
-            for search in ["one", "two", "three", "four", "five", "  Two ", "six", "  "] {
+            for search in ["one", "two", "three", "four", "five", "  TWO ", "six", "  "] {
                 store.remember(search, forProfile: "ana")
             }
-            #expect(store.searches(forProfile: "ana") == ["six", "Two", "five", "four", "three"])
+            #expect(store.searches(forProfile: "ana") == ["six", "TWO", "five", "four", "three"])
         }
     }
 

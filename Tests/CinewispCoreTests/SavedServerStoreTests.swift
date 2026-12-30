@@ -60,6 +60,19 @@ struct SavedServerStoreTests {
     }
 
     @Test
+    func onlyTheLatestAddressesAreKept() throws {
+        let (store, suiteName) = makeStore()
+        defer { UserDefaults.standard.removePersistentDomain(forName: suiteName) }
+        for number in 1...7 {
+            let address = try #require(URL(string: "http://192.168.1.\(number):8096"))
+            store.remember(DiscoveredServer(id: "home", name: "Home", address: address, version: nil))
+        }
+        let server = try #require(store.server(withID: "home"))
+        #expect(server.address.host() == "192.168.1.7")
+        #expect(server.previousAddresses?.compactMap { $0.host() } == ["192.168.1.6", "192.168.1.5", "192.168.1.4", "192.168.1.3"])
+    }
+
+    @Test
     func twoHomesCanUseTheSameAddress() throws {
         let (store, suiteName) = makeStore()
         defer { UserDefaults.standard.removePersistentDomain(forName: suiteName) }

@@ -369,12 +369,12 @@ struct PlaybackTroubleTests {
     @Test
     func aDownloadsPlaceIsSavedBeforeTheVideoIsClosed() async throws {
         let shelf = try await Shelf()
+        let defaults = UserDefaults(suiteName: "CinewispTests.\(UUID().uuidString)") ?? .standard
         let controller = PlaybackController(
             client: StubServer { _ in .init(failure: URLError(.notConnectedToInternet)) }.client(for: StubServer.session(user: "ana")),
             item: shelf.item,
-            preferencesStore: PlaybackPreferencesStore(
-                defaults: UserDefaults(suiteName: "CinewispTests.\(UUID().uuidString)") ?? .standard
-            ),
+            preferencesStore: PlaybackPreferencesStore(defaults: defaults),
+            copyStore: VideoCopyStore(defaults: defaults),
             localVideos: shelf,
             presentableMessage: { UserFacingError.message(for: $0) }
         )
@@ -543,9 +543,8 @@ private final class Theater {
             """)
         }
         self.library = library
-        preferences = PlaybackPreferencesStore(
-            defaults: UserDefaults(suiteName: "CinewispTests.\(UUID().uuidString)") ?? .standard
-        )
+        let defaults = UserDefaults(suiteName: "CinewispTests.\(UUID().uuidString)") ?? .standard
+        preferences = PlaybackPreferencesStore(defaults: defaults)
         let movie = Self.movie("movie", seconds: video.seconds, stoppedAt: resumesAt)
         // Nothing here depends on how fast the video goes, and everything waits for it.
         preferences.update { $0.playbackSpeed = speed }
@@ -554,6 +553,7 @@ private final class Theater {
             item: movie,
             queue: hasNextInPlaylist ? [movie, Self.movie("next", seconds: video.seconds)] : [],
             preferencesStore: preferences,
+            copyStore: VideoCopyStore(defaults: defaults),
             second: Self.second,
             isOffline: { isOffline },
             deviceLanguages: [],

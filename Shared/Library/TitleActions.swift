@@ -11,7 +11,6 @@ struct TitleActions: View {
     let model: TitlePageModel
     /// The copy of this title that plays, or `nil` to choose automatically.
     @State private var copyID: String?
-    private let copyStore = VideoCopyStore()
 
     var body: some View {
 #if os(tvOS)
@@ -172,7 +171,7 @@ struct TitleActions: View {
                 choices.contains { $0.id == copyID } ? copyID : nil
             } set: {
                 copyID = $0
-                copyStore.choose($0, for: model.item.id, userID: userID)
+                appState.choices.copies.choose($0, for: model.item.id, userID: userID)
             }
             Menu {
                 Picker("Version", selection: selection) {
@@ -192,7 +191,7 @@ struct TitleActions: View {
             .titleAction()
             .accessibilityIdentifier("versionButton")
             .task(id: model.item.id) {
-                copyID = copyStore.copyID(for: model.item.id, userID: userID)
+                copyID = appState.choices.copies.copyID(for: model.item.id, userID: userID)
             }
         }
     }

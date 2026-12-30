@@ -569,6 +569,7 @@ struct PlaybackControllerTests {
             queue: queue,
             fromBeginning: fromBeginning,
             preferencesStore: PlaybackPreferencesStore(defaults: defaults),
+            copyStore: VideoCopyStore(defaults: defaults),
             minute: minute,
             second: second,
             subtitleCheckPause: .milliseconds(10),

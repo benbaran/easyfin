@@ -22,6 +22,8 @@ If two devices differ in a line or two, keep one file and use `#if os(...)`. If 
 
 - **Screens** show things and pass on what someone chose. They don't talk to the server.
 - **Models** (`HomeModel`, `TitlePageModel`, `PlaylistsModel`) load, save, and decide. Each belongs to one feature, and has tests that need no screen.
+- **Asking the server** in a model goes through `account.ask`. It drops an answer that arrives after someone else's profile opened, so nobody sees another person's changes.
+- **Saved choices** come from `appState.choices`. Demo Mode and tests have storage of their own, so nothing may open `UserDefaults.standard` by itself.
 - **`AppState`** creates the models and connects them. A new feature gets its own model, not more code in `AppState`.
 - **`CinewispCore`** knows nothing about SwiftUI or which device it runs on.
 - **The three video players** stay separate. iPhone, Apple TV, and Mac each have their own controls, and `PlaybackController` holds what they share.
@@ -29,6 +31,15 @@ If two devices differ in a line or two, keep one file and use `#if os(...)`. If 
 ## Demo Mode and UI tests
 
 They use the same code as everyone else. `SampleServer` answers the app's requests in place of a media server, so a new request needs an answer in `SampleLibrary+Answers.swift`. Don't ask whether it's Demo Mode in a screen or model. `Simulation` covers the few things a simulator can't do, such as play a real video or use AirPlay.
+
+## What to test in a model
+
+Besides the usual path, test what goes wrong partway. `ProfileSwitchTests` has examples of the first, and `Gate` holds an answer back.
+
+- The answer comes after someone else's profile opened, or after the list was changed.
+- Someone taps twice.
+- The library doesn't answer, or refuses.
+- The device is full, or someone signs out.
 
 ## When a file grows
 

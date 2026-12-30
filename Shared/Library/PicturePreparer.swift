@@ -27,11 +27,12 @@ final class PicturePreparer {
     private var waiting: [Picture] = []
     private var finished: Set<String> = []
     private var waitingLibraries: [JellyfinItem] = []
-    private let filterStore = LibraryFilterStore()
+    private let filterStore: LibraryFilterStore
     private var work: Task<Void, Never>?
 
-    init(account: AccountModel, pause: Duration = .seconds(2)) {
+    init(account: AccountModel, filterStore: LibraryFilterStore, pause: Duration = .seconds(2)) {
         self.account = account
+        self.filterStore = filterStore
         self.pause = pause
     }
 

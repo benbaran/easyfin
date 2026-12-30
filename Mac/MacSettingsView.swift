@@ -15,9 +15,9 @@ struct MacSettingsView: View {
 
 private struct MacWatchingSettings: View {
     @Environment(AppState.self) private var appState
-    @State private var watching = WatchingSettings()
 
     var body: some View {
+        @Bindable var watching = appState.watching
         Form {
             Section {
                 Toggle("Play next episode automatically", isOn: $watching.autoplaysNextEpisode)

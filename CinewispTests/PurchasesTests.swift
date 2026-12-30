@@ -49,6 +49,19 @@ struct PurchasesTests {
     }
 
     @Test
+    func tappingBuyTwiceAsksAppleOnce() async throws {
+        let appState = try await makeAppState()
+        purchaseStore.waits = true
+        let first = Task { await appState.purchases.buy(.fullApp) }
+        #expect(await eventually { purchaseStore.askedToBuy == 1 })
+        #expect(await !appState.purchases.buy(.fullApp))
+        #expect(purchaseStore.askedToBuy == 1)
+        purchaseStore.waits = false
+        #expect(await first.value)
+        #expect(!appState.purchases.isWorking)
+    }
+
+    @Test
     func aVideoThatIsPlayingGoesOnWhenTheTrialEnds() async throws {
         purchaseStore.bought = [.trial: Self.daysFromNow(-29)]
         let appState = try await makeAppState()
@@ -157,6 +170,9 @@ private final class TestPurchaseStore: PurchaseStore {
     var accepts = true
     var isReachable = true
     var refusal: (any Error)?
+    /// Whether Apple's question stays open, for a few seconds at most.
+    var waits = false
+    private(set) var askedToBuy = 0
     private let announcements = AsyncStream<Void>.makeStream()
 
     var changes: AsyncStream<Void> { announcements.stream }
@@ -171,6 +187,8 @@ private final class TestPurchaseStore: PurchaseStore {
 
     func buy(_ item: StoreItem) async throws -> Bool {
         guard isReachable else { throw PurchaseError.unavailable }
+        askedToBuy += 1
+        for _ in 0..<500 where waits { try await Task.sleep(for: .milliseconds(10)) }
         if let refusal { throw refusal }
         if accepts { bought[item] = .now }
         return accepts

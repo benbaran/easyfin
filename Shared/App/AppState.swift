@@ -16,6 +16,8 @@ final class AppState {
 
     /// Stands in for what a made-up library can't do. Always `nil` in released apps.
     let simulation: (any Simulation)?
+    let choices: SavedChoices
+    let watching: WatchingSettings
     let servers: ServerFinder
     let account: AccountModel
     let playlists: PlaylistsModel
@@ -44,10 +46,13 @@ final class AppState {
         defaults: UserDefaults = .standard,
         locator: ServerLocator = ServerLocator(),
         purchaseStore: any PurchaseStore = ApplePurchaseStore(),
+        downloadFolder: URL? = nil,
         simulation: (any Simulation)? = nil,
         makeClient: @escaping @MainActor (JellyfinSession) -> JellyfinClient = { JellyfinClient(session: $0) }
     ) {
         self.simulation = simulation
+        choices = SavedChoices(defaults: defaults)
+        watching = WatchingSettings(store: choices.playback)
         purchases = PurchasesModel(purchaseStore: purchaseStore)
         servers = ServerFinder(defaults: defaults, locator: locator)
         account = AccountModel(
@@ -58,7 +63,7 @@ final class AppState {
             makeClient: makeClient
         )
         playlists = PlaylistsModel(account: account)
-        pictures = PicturePreparer(account: account)
+        pictures = PicturePreparer(account: account, filterStore: choices.filters)
         home = HomeModel(
             account: account, playlists: playlists, pictures: pictures, offersToSystemSearch: simulation == nil
         )
@@ -66,9 +71,8 @@ final class AppState {
 #if !os(tvOS)
         downloads = DownloadsModel(
             account: account,
-            defaults: defaults,
-            store: simulation == nil
-                ? .standard : DownloadStore(root: .temporaryDirectory.appending(path: UUID().uuidString)),
+            choices: choices,
+            store: downloadFolder.map(DownloadStore.init) ?? .standard,
             isSimulated: simulation != nil
         )
         actions.onChange = { [downloads] in downloads.apply($0) }
@@ -233,15 +237,17 @@ final class AppState {
     var titleToShow: JellyfinItem?
 
     func item(id: String) async throws -> JellyfinItem? {
-        try await client?.item(id: id)
+        guard client != nil else { return nil }
+        return try await account.ask { try await $0.item(id: id) }
     }
 
     /// Movies and shows first, because their names are shorter and what people usually mean.
     func titles(named name: String) async throws -> [JellyfinItem] {
         var found: [JellyfinItem] = []
         for group in [SearchGroup.movies, .shows, .episodes, .videos] {
-            if let client {
-                found += try await client.itemPage(searchTerm: name, itemTypes: group.itemTypes, limit: 10).items
+            guard client != nil else { break }
+            found += try await account.ask {
+                try await $0.itemPage(searchTerm: name, itemTypes: group.itemTypes, limit: 10).items
             }
         }
         return found
@@ -277,6 +283,8 @@ final class AppState {
                 action(item)
             }
             account.errorMessage = nil
+        } catch is CancellationError {
+            // Someone else is watching now.
         } catch {
             account.errorMessage = "That video isn't available right now. Open it from Home instead."
         }
@@ -317,6 +325,8 @@ final class AppState {
             queue: queue,
             fromBeginning: fromBeginning,
             isShuffled: isShuffled,
+            preferencesStore: choices.playback,
+            copyStore: choices.copies,
             localVideos: localVideos,
             simulation: simulation,
             findClient: { [weak self] in
@@ -366,14 +376,17 @@ final class AppState {
     }
 
     /// Starts a title without opening its page. A show starts with the episode someone would watch next.
-    func playFromCard(_ item: JellyfinItem) {
+    @discardableResult
+    func playFromCard(_ item: JellyfinItem) -> Task<Void, Never>? {
         guard item.type == "Series" else {
             play(item)
-            return
+            return nil
         }
-        actions.perform { [weak self] _ in
-            guard let self, let client else { return }
-            if let episode = try await client.episodeToPlay(in: item, seasons: try await client.seasons(for: item.id)) {
+        return actions.perform { [weak self] _ in
+            guard let self else { return }
+            if let episode = try await account.ask({
+                try await $0.episodeToPlay(in: item, seasons: try await $0.seasons(for: item.id))
+            }) {
                 play(episode)
             }
         }

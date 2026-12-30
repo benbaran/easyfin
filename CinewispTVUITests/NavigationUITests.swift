@@ -81,7 +81,7 @@ final class NavigationUITests: XCTestCase {
         app.terminate()
 
         app.launchArguments = [
-            "-ui-testing", "-ui-testing-keep-saved-servers", "-ui-testing-server-unavailable",
+            "-ui-testing", "-ui-testing-keep-saved-choices", "-ui-testing-server-unavailable",
             "-ApplePersistenceIgnoreState", "YES"
         ]
         app.launch()
@@ -95,7 +95,7 @@ final class NavigationUITests: XCTestCase {
         app.terminate()
 
         app.launchArguments = [
-            "-ui-testing", "-ui-testing-keep-saved-servers", "-ui-testing-no-local-discovery",
+            "-ui-testing", "-ui-testing-keep-saved-choices", "-ui-testing-no-local-discovery",
             "-ApplePersistenceIgnoreState", "YES"
         ]
         app.launch()

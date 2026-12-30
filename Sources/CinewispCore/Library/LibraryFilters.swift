@@ -97,7 +97,7 @@ public struct LibraryFilterOptions: Equatable, Sendable {
 public final class LibraryFilterStore: @unchecked Sendable {
     private let defaults: UserDefaults
 
-    public init(defaults: UserDefaults = .standard) {
+    public init(defaults: UserDefaults) {
         self.defaults = defaults
     }
 
