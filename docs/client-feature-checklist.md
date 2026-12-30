@@ -480,42 +480,63 @@ Work through these groups in order; mark items complete only after verification.
 
 ## Mac version (after 1.0.2)
 
-The same Cinewisp for Macs: one name, one App Store page, one purchase, and one set of source code, built with Mac Catalyst. A trial build on macOS 27.3 needed only project settings, opened a real library, and played a film on a Roku TV that refuses the iPad version.
+A native Mac app in this project: the same Cinewisp, with one name, one App Store page, and shared code, but screens made for a Mac. The iPad app on a Mac can't send videos to every TV. A Mac Catalyst copy could, but the owner found it a poor Mac app.
+
+A trial compile of the iPhone and iPad code for macOS found no errors in the shared `CinewispCore` code, and 83 errors in 20 of the app's 55 files. Most are in the player, the video picture, and the shared styles. Fixing them will reveal more.
 
 ### 1. First, 1.0.2 for iPhone and iPad
 
 - [x] Confirm AirPlay from an iPhone to a real TV. The owner tried build 174 with a Roku TV.
 - [ ] Release 1.0.2 with the AirPlay fixes.
 
-### 2. Build it properly
+### 2. Get it running
 
-- [ ] Add the Mac to the app and widget targets, keeping the iPhone app's bundle identifier.
-- [ ] Turn on the App Sandbox, which the Mac App Store requires. Allow only network access and the shared App Group, then check that finding a library on the home network still works.
-- [ ] Set the App Store category and check the icon in the Dock and in Finder.
-- [ ] Build the Mac version on every pull request, and run the app unit tests on it.
+- [ ] Add a macOS app target with the iPhone app's bundle identifier, so both can share an App Store page.
+- [ ] Share models, playback, and screens where they suit a Mac. Keep what differs in Mac files instead of adding conditions everywhere.
+- [ ] Turn on the App Sandbox, which the Mac App Store requires. Allow only what the app needs, then check that it still finds a library on the home network.
+- [ ] Build the Mac app on every pull request, and run the unit tests on it.
 
-### 3. Make it feel at home on a Mac
+### 3. Design it for a Mac
 
-- [ ] Check every screen in small, large, and full-screen windows, in light and dark mode. Set a sensible smallest window.
-- [ ] Use everything with only a mouse, and with only a keyboard. The player already has Space and the arrow keys; add Escape to leave the video and the usual menu commands.
-- [ ] Check sign-in, invitations, Picture in Picture, HDR, surround sound, and AirPlay with a real library.
-- [ ] Check downloads, including closing the window or quitting while one is running.
-- [ ] Check the widget, or leave it out of the first version.
-- [ ] Replace words that only suit a touch screen, such as "tap".
+The owner's verdict on the Mac Catalyst copy was that the interface didn't match what people expect from a Mac app. [Designing Cinewisp for the Mac](mac-app-design.md) has the research and the decisions.
 
-### 4. Sell it once
+- [x] Research Apple's guidance and similar Mac apps.
+- [ ] Use a sidebar instead of tabs, and fill the width of the window with columns.
+- [ ] Put every command in the menu bar, with the usual shortcuts, and the common ones in right-click menus.
+- [ ] Use Mac text sizes and controls, and menus and popovers instead of iPad sheets.
+- [ ] Search from the toolbar, with ⌘F.
+- [ ] Add a separate Settings window, opened with ⌘,.
+- [ ] Remember the window's size and place, and the place on each page.
+
+### 4. Build the player
+
+- [ ] Play in one window of its own, with full screen, Picture in Picture, and controls that step aside.
+- [ ] Support the space bar, the arrow keys, and swiping with two fingers to skip.
+- [ ] Offer the same subtitles, audio, chapters, speed, quality, and sleep timer as on an iPhone.
+- [ ] Send videos to a TV with AirPlay, and keep browsing meanwhile. A native test window played on the Roku TV that refused the iPad app.
+- [ ] Go through the list at the end of the design guide, then let the owner try a copy before going on.
+
+### 5. Check the rest
+
+- [ ] Sign-in, invitations, profiles, and music with a real library.
+- [ ] Downloads, including quitting while one is running.
+- [ ] The widget, or leave it out of the first version.
+- [ ] VoiceOver, larger text, light and dark mode, and words that only suit a touch screen.
+- [ ] Mac UI tests and Demo Mode.
+
+### 6. Sell it once
 
 - [ ] Find out whether the existing purchases carry over to the Mac. Apple's pages disagree on whether a Mac version needs its own.
 - [ ] Test the free trial, buying, restoring, and Family Sharing with a sandbox account.
 
-### 5. Release it
+### 7. Release it
 
 - [ ] Extend the archive, signing, TestFlight, and release scripts to the Mac.
 - [ ] Prepare Mac screenshots and text for the same App Store page.
 - [ ] Add the Mac to the App Store record. Once both versions are approved, the Mac can't be removed from it again, so this needs the owner's explicit approval.
 - [ ] Test through TestFlight on a Mac, then submit for review.
 
-**Exit criteria:** someone who bought Cinewisp on an iPhone can install it on a Mac, sign in, watch, and send a film to a TV, without paying again or reading instructions.
+**Exit criteria:** it feels like it was made for a Mac, and someone who bought Cinewisp on an iPhone can install it, sign in, watch, and send a film to a TV, without paying again or reading instructions.
 
 ## Verified Jellyfin references
 
