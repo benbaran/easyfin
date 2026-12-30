@@ -67,10 +67,12 @@ extension PlaybackController {
     /// made with.
     private func playOriginalSound(_ track: PlaybackTrack) async -> Bool {
         guard let plan = playbackPlan, plan.isOriginal, !isMusic, let playerItem = player?.currentItem,
-              let position = plan.audioTracks.firstIndex(of: track),
-              let group = try? await playerItem.asset.loadMediaSelectionGroup(for: .audible),
-              playerItem === player?.currentItem, track.index == selectedAudioIndex,
-              // Only then is it certain which is which.
+              let position = plan.audioTracks.firstIndex(of: track) else { return false }
+        let group = try? await playerItem.asset.loadMediaSelectionGroup(for: .audible)
+        // Someone may choose another before this one is here.
+        guard track.index == selectedAudioIndex else { return true }
+        // With as many as the library lists, it's certain which is which.
+        guard let group, playerItem === player?.currentItem,
               group.options.count == plan.audioTracks.count, group.options[position].isPlayable else { return false }
         playerItem.select(group.options[position], in: group)
         playbackPlan?.selectedAudioIndex = track.index
@@ -132,11 +134,11 @@ extension PlaybackController {
         among tracks: [PlaybackTrack],
         in playerItem: AVPlayerItem
     ) async -> Bool {
-        guard let group = try? await playerItem.asset.loadMediaSelectionGroup(for: .legible) else { return false }
+        let group = try? await playerItem.asset.loadMediaSelectionGroup(for: .legible)
         guard isStillWanted(track?.index ?? -1, in: playerItem) else { return true }
         // The library lists them in the same order. A stream can also hold captions that it knows nothing about.
-        let options = group.options.filter { $0.mediaType == .subtitle }
-        guard options.count == tracks.count else { return false }
+        guard let group, case let options = group.options.filter({ $0.mediaType == .subtitle }),
+              options.count == tracks.count else { return false }
         drawnSubtitles.stop()
         let option = track.flatMap { tracks.firstIndex(of: $0) }.map { options[$0] }
         shownSubtitles = option.map { (group, $0) }
@@ -147,10 +149,11 @@ extension PlaybackController {
     /// Draws the words over the video, where the player can't show them.
     private func drawSubtitles(_ index: Int) async -> Bool {
         // Whatever the app draws stays on this device.
-        guard !isOnTelevision, let playerItem = player?.currentItem, let plan = playbackPlan, let source = plan.mediaSourceID,
-              let words = try? await client.subtitleData(itemID: plan.itemID, mediaSourceID: source, index: index) else { return false }
+        guard !isOnTelevision, let playerItem = player?.currentItem,
+              let plan = playbackPlan, let source = plan.mediaSourceID else { return false }
+        let words = try? await client.subtitleData(itemID: plan.itemID, mediaSourceID: source, index: index)
         guard isStillWanted(index, in: playerItem), let player else { return true }
-        guard !isOnTelevision else { return false }
+        guard let words, !isOnTelevision else { return false }
         shownSubtitles = nil
         if plan.holdsTextSubtitles, let group = try? await playerItem.asset.loadMediaSelectionGroup(for: .legible) {
             guard isStillWanted(index, in: playerItem) else { return true }

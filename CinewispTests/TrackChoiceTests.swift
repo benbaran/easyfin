@@ -105,6 +105,23 @@ struct TrackChoiceTests {
         controller.stop()
     }
 
+    @Test
+    func onlyTheLastChoiceCounts() async throws {
+        let gate = Gate()
+        let theater = try await Theater(.original, hasWords: false, wordsAfter: gate)
+        let controller = theater.controller
+        let track = try #require(controller.playbackPlan?.subtitleTracks.first)
+        let first = Task { await controller.chooseSubtitles(track) }
+        #expect(await eventually { theater.wordRequests == 1 })
+        await controller.chooseSubtitles(nil)
+        gate.open()
+        await first.value
+        #expect(controller.selectedSubtitleIndex == -1)
+        #expect(!controller.drawnSubtitles.isRunning)
+        #expect(theater.openings == 1)
+        controller.stop()
+    }
+
     /// What the app draws stays on this device.
     @Test
     func subtitlesFollowTheVideoToATV() async throws {
@@ -228,7 +245,7 @@ private final class Theater {
     {"Type":"Subtitle","Index":6,"Language":"fra","IsTextSubtitleStream":false}
     """
 
-    init(_ source: Source, hasWords: Bool = true, minute: Duration = .seconds(60)) async throws {
+    init(_ source: Source, hasWords: Bool = true, wordsAfter gate: Gate? = nil, minute: Duration = .seconds(60)) async throws {
         let lists = [(3, "eng", "English"), (4, "spa", "Spanish"), (5, "eng", "With sounds")].map { index, language, name in
             """
             #EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="\(name)",DEFAULT=NO,FORCED=NO,AUTOSELECT=YES,\
@@ -254,7 +271,8 @@ private final class Theater {
         let library = StubServer { request in
             let path = request.url?.path ?? ""
             if path.hasSuffix(".vtt") {
-                return hasWords ? .init(json: "WEBVTT\n\n00:00.000 --> 00:10.000\nHello") : .init(status: 500)
+                let reply = hasWords ? StubServer.Reply(json: "WEBVTT\n\n00:00.000 --> 00:10.000\nHello") : .init(status: 500)
+                return reply.held(by: gate)
             }
             if path.hasSuffix("Playing/Progress") {
                 reports.record(request)
