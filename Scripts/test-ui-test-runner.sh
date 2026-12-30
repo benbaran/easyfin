@@ -274,14 +274,14 @@ if [[ "$action" == test-without-building && ! -f "$derived_data/prepared-build" 
 fi
 if [[ "$scheme" == Cinewisp ]]; then
     manifest="$derived_data/Build/Products/Debug-iphonesimulator/Cinewisp.app/PrivacyInfo.xcprivacy"
-    source="$MOCK_REPO/Cinewisp/PrivacyInfo.xcprivacy"
+    source="$MOCK_REPO/iOS/PrivacyInfo.xcprivacy"
     extension="$(dirname "$manifest")/PlugIns/CinewispWidget.appex/PrivacyInfo.xcprivacy"
     extension_source="$MOCK_REPO/CinewispWidget/PrivacyInfo.xcprivacy"
 else
     manifest="$derived_data/Build/Products/Debug-appletvsimulator/CinewispTV.app/PrivacyInfo.xcprivacy"
-    source="$MOCK_REPO/CinewispTopShelf/PrivacyInfo.xcprivacy"
+    source="$MOCK_REPO/tvOS/PrivacyInfo.xcprivacy"
     extension="$(dirname "$manifest")/PlugIns/CinewispTopShelf.appex/PrivacyInfo.xcprivacy"
-    extension_source="$source"
+    extension_source="$MOCK_REPO/CinewispTopShelf/PrivacyInfo.xcprivacy"
 fi
 mkdir -p "$(dirname "$extension")"
 cp "$extension_source" "$extension"

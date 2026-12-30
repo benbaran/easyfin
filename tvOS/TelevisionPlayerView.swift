@@ -1,4 +1,3 @@
-#if os(tvOS)
 import AVKit
 import CinewispCore
 import SwiftUI
@@ -255,4 +254,3 @@ struct TelevisionPlayerView: UIViewControllerRepresentable {
         return prompts
     }
 }
-#endif

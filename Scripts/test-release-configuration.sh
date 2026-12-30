@@ -8,18 +8,18 @@ trap 'rm -rf "$test_dir"' EXIT
 
 prepare_case() {
     fixture="$test_dir/$1"
-    mkdir -p "$fixture/Cinewisp/Assets.xcassets" "$fixture/CinewispTopShelf" "$fixture/CinewispWidget" \
+    mkdir -p "$fixture/iOS/Assets.xcassets" "$fixture/tvOS/Assets.xcassets" "$fixture/CinewispTopShelf" "$fixture/CinewispWidget" \
         "$fixture/Cinewisp.xcodeproj" "$fixture/Sources/CinewispCore"
     cp "$repo_root/Cinewisp.xcodeproj/project.pbxproj" "$fixture/Cinewisp.xcodeproj/"
     plutil -convert xml1 "$fixture/Cinewisp.xcodeproj/project.pbxproj"
-    cp "$repo_root/Cinewisp/Cinewisp.entitlements" "$repo_root/Cinewisp/CinewispTV.entitlements" "$fixture/Cinewisp/"
+    cp "$repo_root/iOS/Cinewisp.entitlements" "$repo_root/iOS/Info.plist" "$fixture/iOS/"
+    cp "$repo_root/tvOS/CinewispTV.entitlements" "$repo_root/tvOS/Info.plist" "$fixture/tvOS/"
     cp "$repo_root/CinewispTopShelf/CinewispTopShelf.entitlements" "$fixture/CinewispTopShelf/"
-    cp "$repo_root/Cinewisp/Info-iOS.plist" "$repo_root/Cinewisp/Info-tvOS.plist" "$fixture/Cinewisp/"
     cp "$repo_root/CinewispTopShelf/Info.plist" "$fixture/CinewispTopShelf/"
     cp "$repo_root/CinewispWidget/Info.plist" "$repo_root/CinewispWidget/CinewispWidget.entitlements" "$fixture/CinewispWidget/"
     cp "$repo_root/Sources/CinewispCore/TopShelfStore.swift" "$fixture/Sources/CinewispCore/"
-    cp -R "$repo_root/Cinewisp/Assets.xcassets/AppIcon.appiconset" \
-        "$repo_root/Cinewisp/Assets.xcassets/TVAppIcon.brandassets" "$fixture/Cinewisp/Assets.xcassets/"
+    cp -R "$repo_root/iOS/Assets.xcassets/AppIcon.appiconset" "$fixture/iOS/Assets.xcassets/"
+    cp -R "$repo_root/tvOS/Assets.xcassets/TVAppIcon.brandassets" "$fixture/tvOS/Assets.xcassets/"
 }
 
 expect_failure() {
@@ -78,11 +78,11 @@ ruby -rjson -e '
   data = JSON.parse(File.read(path))
   data.fetch("assets").reject! { |asset| asset["size"] == "1280x768" }
   File.write(path, JSON.generate(data))
-' "$fixture/Cinewisp/Assets.xcassets/TVAppIcon.brandassets/Contents.json"
+' "$fixture/tvOS/Assets.xcassets/TVAppIcon.brandassets/Contents.json"
 expect_failure "Missing 1280x768 Apple TV icon stack."
 
 prepare_case flat-icon
-stack="$fixture/Cinewisp/Assets.xcassets/TVAppIcon.brandassets/App Icon.imagestack"
+stack="$fixture/tvOS/Assets.xcassets/TVAppIcon.brandassets/App Icon.imagestack"
 cp "$stack/Back.imagestacklayer/Content.imageset/"*.png "$stack/Middle.imagestacklayer/Content.imageset/"
 expect_failure "Apple TV icon layers must differ"
 
@@ -92,7 +92,7 @@ ruby -rjson -e '
   data = JSON.parse(File.read(path))
   data.fetch("assets").reject! { |asset| asset["role"] == "top-shelf-image-wide" }
   File.write(path, JSON.generate(data))
-' "$fixture/Cinewisp/Assets.xcassets/TVAppIcon.brandassets/Contents.json"
+' "$fixture/tvOS/Assets.xcassets/TVAppIcon.brandassets/Contents.json"
 expect_failure "Missing 2320x720 Apple TV top-shelf-image-wide."
 
 prepare_case missing-4k-top-shelf-image
@@ -101,12 +101,12 @@ ruby -rjson -e '
   data = JSON.parse(File.read(path))
   data.fetch("images").reject! { |image| image["scale"] == "2x" }
   File.write(path, JSON.generate(data))
-' "$fixture/Cinewisp/Assets.xcassets/TVAppIcon.brandassets/Top Shelf Image Wide.imageset/Contents.json"
+' "$fixture/tvOS/Assets.xcassets/TVAppIcon.brandassets/Top Shelf Image Wide.imageset/Contents.json"
 expect_failure "Missing 2x Apple TV top-shelf-image-wide."
 
 prepare_case wrong-size
-cp "$fixture/Cinewisp/Assets.xcassets/TVAppIcon.brandassets/App Icon.imagestack/Front.imagestacklayer/Content.imageset/Layer.png" \
-    "$fixture/Cinewisp/Assets.xcassets/TVAppIcon.brandassets/App Icon - Large.imagestack/Front.imagestacklayer/Content.imageset/Layer.png"
+cp "$fixture/tvOS/Assets.xcassets/TVAppIcon.brandassets/App Icon.imagestack/Front.imagestacklayer/Content.imageset/Layer.png" \
+    "$fixture/tvOS/Assets.xcassets/TVAppIcon.brandassets/App Icon - Large.imagestack/Front.imagestacklayer/Content.imageset/Layer.png"
 expect_failure "Icon image must be 1280x768"
 
 prepare_case transparent-ios-icon
@@ -119,7 +119,7 @@ ruby -rzlib -e '
   png = "\x89PNG\r\n\x1a\n".b + chunk.call("IHDR", header) +
     chunk.call("IDAT", Zlib.deflate(pixels)) + chunk.call("IEND", "")
   File.binwrite(ARGV.fetch(0), png)
-' "$fixture/Cinewisp/Assets.xcassets/AppIcon.appiconset/AppIcon-iOS.png"
+' "$fixture/iOS/Assets.xcassets/AppIcon.appiconset/AppIcon-iOS.png"
 expect_failure "Icon image must have no alpha"
 
 prepare_case separate-tv-identifier
@@ -133,11 +133,11 @@ plutil -replace objects.90000000000000000000000A.buildSettings.PRODUCT_BUNDLE_ID
 expect_failure "CinewispTopShelf Release must use io.github.benbaran.easyfin.topshelf for the shared App Store listing."
 
 prepare_case old-display-name
-/usr/libexec/PlistBuddy -c 'Set :CFBundleDisplayName Previous App' "$fixture/Cinewisp/Info-tvOS.plist"
+/usr/libexec/PlistBuddy -c 'Set :CFBundleDisplayName Previous App' "$fixture/tvOS/Info.plist"
 expect_failure "CinewispTV Debug must use Cinewisp as its display name."
 
 prepare_case separate-tv-name
-/usr/libexec/PlistBuddy -c 'Set :CFBundleName CinewispTV' "$fixture/Cinewisp/Info-tvOS.plist"
+/usr/libexec/PlistBuddy -c 'Set :CFBundleName CinewispTV' "$fixture/tvOS/Info.plist"
 expect_failure "CinewispTV Debug must use Cinewisp as its bundle name, the same on every platform."
 
 echo "Release configuration validation tests passed."

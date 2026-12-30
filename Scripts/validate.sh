@@ -34,7 +34,7 @@ if [[ "$mode" == all || "$mode" == core ]]; then
     swiftlint lint --strict
 
     echo "==> Checking App Transport Security settings"
-    for plist in Cinewisp/Info-iOS.plist Cinewisp/Info-tvOS.plist CinewispMac/Info.plist; do
+    for plist in iOS/Info.plist tvOS/Info.plist Mac/Info.plist; do
         if [[ "$(
             /usr/libexec/PlistBuddy -c \
                 "Print :NSAppTransportSecurity:NSAllowsLocalNetworking" \
@@ -56,9 +56,9 @@ if [[ "$mode" == all || "$mode" == core ]]; then
     for permission in app-sandbox network.client network.server; do
         if [[ "$(
             /usr/libexec/PlistBuddy -c "Print :com.apple.security.$permission" \
-                CinewispMac/CinewispMac.entitlements 2>/dev/null
+                Mac/CinewispMac.entitlements 2>/dev/null
         )" != "true" ]]; then
-            echo "CinewispMac/CinewispMac.entitlements must allow com.apple.security.$permission." >&2
+            echo "Mac/CinewispMac.entitlements must allow com.apple.security.$permission." >&2
             exit 1
         fi
     done

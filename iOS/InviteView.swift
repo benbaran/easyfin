@@ -1,4 +1,3 @@
-#if os(iOS)
 import CinewispCore
 import SwiftUI
 
@@ -340,4 +339,3 @@ struct AcceptInvitationView: View {
         }
     }
 }
-#endif

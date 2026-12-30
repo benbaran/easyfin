@@ -26,9 +26,9 @@ xcodebuild "$action" \
     ${result_args[@]+"${result_args[@]}"} \
     CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= CODE_SIGN_ENTITLEMENTS= \
     COMPILER_INDEX_STORE_ENABLE=NO
-bash Scripts/check-declared-apis.sh Cinewisp/PrivacyInfo.xcprivacy macos Cinewisp CinewispMac Sources
+bash Scripts/check-declared-apis.sh Mac/PrivacyInfo.xcprivacy macos Mac Shared Sources
 manifest="$derived_data/Build/Products/Debug/Cinewisp.app/Contents/Resources/PrivacyInfo.xcprivacy"
-if ! cmp -s <(plutil -convert json -o - Cinewisp/PrivacyInfo.xcprivacy) <(plutil -convert json -o - "$manifest"); then
+if ! cmp -s <(plutil -convert json -o - Mac/PrivacyInfo.xcprivacy) <(plutil -convert json -o - "$manifest"); then
     echo "The Mac app's privacy manifest is missing or differs from its source: $manifest" >&2
     exit 1
 fi

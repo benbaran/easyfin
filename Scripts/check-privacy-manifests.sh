@@ -35,16 +35,18 @@ declares() {
 }
 
 if [[ "$mode" == all || "$mode" == ios ]]; then
-    declares Cinewisp/PrivacyInfo.xcprivacy ios Cinewisp Sources
+    declares iOS/PrivacyInfo.xcprivacy ios iOS iOSAndTV Shared Sources
+    # The widget and the Top Shelf link the shared package too.
     declares CinewispWidget/PrivacyInfo.xcprivacy ios CinewispWidget Sources
-    check_manifest "$repo_root/Cinewisp/PrivacyInfo.xcprivacy" \
+    check_manifest "$repo_root/iOS/PrivacyInfo.xcprivacy" \
         "$derived_data/ios/Build/Products/Debug-iphonesimulator/Cinewisp.app/PrivacyInfo.xcprivacy"
     check_manifest "$repo_root/CinewispWidget/PrivacyInfo.xcprivacy" \
         "$derived_data/ios/Build/Products/Debug-iphonesimulator/Cinewisp.app/PlugIns/CinewispWidget.appex/PrivacyInfo.xcprivacy"
 fi
 if [[ "$mode" == all || "$mode" == tvos ]]; then
-    declares CinewispTopShelf/PrivacyInfo.xcprivacy tvos Cinewisp CinewispTopShelf Sources
-    check_manifest "$repo_root/CinewispTopShelf/PrivacyInfo.xcprivacy" \
+    declares tvOS/PrivacyInfo.xcprivacy tvos tvOS iOSAndTV Shared Sources
+    declares CinewispTopShelf/PrivacyInfo.xcprivacy tvos CinewispTopShelf Sources
+    check_manifest "$repo_root/tvOS/PrivacyInfo.xcprivacy" \
         "$derived_data/tvos/Build/Products/Debug-appletvsimulator/CinewispTV.app/PrivacyInfo.xcprivacy"
     check_manifest "$repo_root/CinewispTopShelf/PrivacyInfo.xcprivacy" \
         "$derived_data/tvos/Build/Products/Debug-appletvsimulator/CinewispTV.app/PlugIns/CinewispTopShelf.appex/PrivacyInfo.xcprivacy"

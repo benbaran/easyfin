@@ -1,4 +1,3 @@
-#if os(iOS)
 import CinewispCore
 import SwiftUI
 
@@ -116,4 +115,3 @@ struct ApproveDeviceForm: View {
         }
     }
 }
-#endif
