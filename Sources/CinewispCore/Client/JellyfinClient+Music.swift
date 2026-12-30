@@ -1,0 +1,62 @@
+import Foundation
+
+/// Artists, albums, and songs.
+extension JellyfinClient {
+    public func musicArtistPage(
+        startIndex: Int = 0,
+        limit: Int = ItemPages.defaultPageSize
+    ) async throws -> ItemsResponse {
+        try await request(
+            path: "Artists",
+            query: [
+                "userId": session.userID,
+                "startIndex": String(startIndex),
+                "limit": String(limit),
+                "sortBy": "SortName",
+                "sortOrder": "Ascending"
+            ]
+        )
+    }
+
+    public func musicAlbumPage(
+        artistID: String? = nil,
+        startIndex: Int = 0,
+        limit: Int = ItemPages.defaultPageSize
+    ) async throws -> ItemsResponse {
+        var query = [
+            "startIndex": String(startIndex),
+            "limit": String(limit),
+            "userId": session.userID,
+            "includeItemTypes": "MusicAlbum",
+            "recursive": "true",
+            "sortBy": "SortName",
+            "sortOrder": "Ascending"
+        ]
+        if let artistID {
+            query["artistIds"] = artistID
+        }
+        return try await request(path: "Items", query: query)
+    }
+
+    public func musicSongPage(
+        albumID: String? = nil,
+        startIndex: Int = 0,
+        limit: Int = ItemPages.defaultPageSize,
+        isRandom: Bool = false
+    ) async throws -> ItemsResponse {
+        let order = albumID == nil ? "SortName" : "ParentIndexNumber,IndexNumber,SortName"
+        var query = [
+            "startIndex": String(startIndex),
+            "limit": String(limit),
+            "userId": session.userID,
+            "includeItemTypes": "Audio",
+            "recursive": "true",
+            "sortBy": isRandom ? "Random" : order,
+            "sortOrder": "Ascending"
+        ]
+        if let albumID {
+            query["parentId"] = albumID
+        }
+        return try await request(path: "Items", query: query)
+    }
+}

@@ -9,7 +9,7 @@ trap 'rm -rf "$test_dir"' EXIT
 prepare_case() {
     fixture="$test_dir/$1"
     mkdir -p "$fixture/iOS/Assets.xcassets" "$fixture/tvOS/Assets.xcassets" "$fixture/CinewispTopShelf" "$fixture/CinewispWidget" \
-        "$fixture/Cinewisp.xcodeproj" "$fixture/Sources/CinewispCore"
+        "$fixture/Cinewisp.xcodeproj" "$fixture/Sources/CinewispCore/Library"
     cp "$repo_root/Cinewisp.xcodeproj/project.pbxproj" "$fixture/Cinewisp.xcodeproj/"
     plutil -convert xml1 "$fixture/Cinewisp.xcodeproj/project.pbxproj"
     cp "$repo_root/iOS/Cinewisp.entitlements" "$repo_root/iOS/Info.plist" "$fixture/iOS/"
@@ -17,7 +17,7 @@ prepare_case() {
     cp "$repo_root/CinewispTopShelf/CinewispTopShelf.entitlements" "$fixture/CinewispTopShelf/"
     cp "$repo_root/CinewispTopShelf/Info.plist" "$fixture/CinewispTopShelf/"
     cp "$repo_root/CinewispWidget/Info.plist" "$repo_root/CinewispWidget/CinewispWidget.entitlements" "$fixture/CinewispWidget/"
-    cp "$repo_root/Sources/CinewispCore/TopShelfStore.swift" "$fixture/Sources/CinewispCore/"
+    cp "$repo_root/Sources/CinewispCore/Library/TopShelfStore.swift" "$fixture/Sources/CinewispCore/Library/"
     cp -R "$repo_root/iOS/Assets.xcassets/AppIcon.appiconset" "$fixture/iOS/Assets.xcassets/"
     cp -R "$repo_root/tvOS/Assets.xcassets/TVAppIcon.brandassets" "$fixture/tvOS/Assets.xcassets/"
 }

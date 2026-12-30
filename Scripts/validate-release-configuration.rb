@@ -73,7 +73,7 @@ teams = []
     )
     teams << team
     entitlements = plist(File.join(root, settings.fetch("CODE_SIGN_ENTITLEMENTS")))
-    source = File.read(File.join(root, "Sources/CinewispCore/TopShelfStore.swift"))
+    source = File.read(File.join(root, "Sources/CinewispCore/Library/TopShelfStore.swift"))
     group = source[/static let appGroupIdentifier = "([^"]+)"/, 1]
     check(group, "Cannot find the shared Top Shelf App Group identifier.")
     check(

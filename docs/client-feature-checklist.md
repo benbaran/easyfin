@@ -548,7 +548,7 @@ One pull request for each group, in this order. Nothing changes for the people w
 
 - [x] Link `CinewispCore` as the package it is, instead of compiling its files into every app one by one.
 - [x] Sort the app's code into `Shared` (by feature), `iOSAndTV`, `iOS`, `tvOS`, and `Mac` folders that Xcode follows by itself. The folder decides which apps get a file.
-- [ ] Split `Style.swift`, `PlaybackController.swift`, `JellyfinClient.swift`, and its tests by purpose, and move code out of files where nobody would look for it.
+- [x] Split `Style.swift`, `PlaybackController.swift`, `JellyfinClient.swift`, and its tests by purpose, and move code out of files where nobody would look for it.
 - [ ] Give the title page its own model, as Home and Search have, and share how iPhone and Mac settings are saved.
 - [ ] Let Demo Mode and UI tests use a pretend server behind the normal connection, instead of asking "is this Demo Mode?" throughout the app.
 - [ ] Limit the size of files in the automatic checks, keep build settings in one shared file, and add a one-page guide to where code belongs.
