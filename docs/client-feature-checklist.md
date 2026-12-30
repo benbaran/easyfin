@@ -51,6 +51,7 @@ This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, a
 
 - [x] Add AirPlay.
   - [x] Say so when a TV refuses a video, instead of converting it for nothing.
+  - [x] Leave a video alone that starts on a TV. The app saw no picture on its own screen and converted the video after five seconds.
   - [ ] AirPlay from a Mac. macOS 27.3 refused every video from the iPad app, even Apple's own test stream, on a Roku TV that played the same stream from a Mac Catalyst app. It needs a Mac version.
 - [x] Add Picture-in-Picture on supported iOS and iPadOS devices.
 - [x] Replace the system's iPhone and iPad video controls with Cinewisp's own: play, 10-second skips, a timeline with chapter marks, subtitles, audio, chapters, small window, and fill screen. Controls hide after four seconds of playback, but not while paused or with VoiceOver or Switch Control.

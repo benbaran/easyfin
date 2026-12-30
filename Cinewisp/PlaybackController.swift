@@ -1288,10 +1288,10 @@ final class PlaybackController {
             }
         }
         screenObserver = player.observe(\.isExternalPlaybackActive, options: [.new]) { [weak self] observed, _ in
-            let isOnAnotherScreen = observed.isExternalPlaybackActive
             Task { @MainActor in
                 guard let self, observed === self.player else { return }
-                await self.movedToAnotherScreen(isOnAnotherScreen)
+                // Changes may arrive out of order, so only the current state counts.
+                await self.movedToAnotherScreen(observed.isExternalPlaybackActive)
             }
         }
         itemStatusObserver = player.currentItem?.observe(\.status, options: [.initial, .new]) { [weak self, weak player] item, _ in
