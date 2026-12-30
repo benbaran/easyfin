@@ -282,6 +282,68 @@ final class PlaybackUITests: UITestCase {
         XCTAssertTrue(elapsed.waitForLabel("6:00"))
     }
 
+    /// While a TV shows the video, this screen is its remote: it stays, and only offers what works there.
+    @MainActor
+    func testPlayerBecomesARemoteForTheTV() {
+        continueAfterFailure = false
+        let app = launchApp(signedIn: true, extraArguments: ["-ui-testing-on-tv"])
+        openSampleMovie(in: app)
+        XCTAssertTrue(app.staticTexts["Playing on Living Room TV"].exists)
+        assertPlayerControlsFit(in: app)
+        app.buttons["playPauseButton"].tap()
+        XCTAssertFalse(app.buttons["playPauseButton"].waitForNonExistence(timeout: 6))
+        app.buttons["subtitlesButton"].tap()
+        XCTAssertTrue(app.buttons["subtitle-track-4"].appears(within: 5))
+        XCTAssertFalse(app.buttons["Subtitle Size"].exists)
+        app.buttons["subtitle-track-4"].tap()
+
+        defer { XCUIDevice.shared.orientation = .portrait }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let landscape = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in app.frame.width > app.frame.height },
+            object: app
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [landscape], timeout: 5), .completed)
+        // On iOS 18, XCTest can't tell whether the named Audio button can be tapped, so this taps it instead.
+        assertPlayerControlsFit(in: app, checksTapping: false)
+        XCTAssertFalse(app.buttons["fillScreenButton"].exists)
+        XCTAssertFalse(app.buttons["smallWindowButton"].exists)
+        app.buttons["audioButton"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(app.buttons["Director's commentary"].appears(within: 5))
+    }
+
+    /// Closing the player leaves the video on the TV, so someone can look for what to watch next.
+    @MainActor
+    func testBrowsingWhileTheTVPlays() {
+        continueAfterFailure = false
+        let app = launchApp(signedIn: true, extraArguments: ["-ui-testing-on-tv"])
+        openSampleMovie(in: app)
+        app.buttons["playPauseButton"].tap()
+        app.buttons["Close player"].tap()
+
+        let bar = app.buttons["mini-player"]
+        XCTAssertTrue(bar.appears(within: 10))
+        XCTAssertTrue(bar.label.contains("On Living Room TV"), bar.label)
+        XCTAssertEqual(app.buttons["mini-player-play-pause"].label, "Pause")
+        app.tabBars.buttons["Browse"].tap()
+        XCTAssertTrue(bar.appears(within: 5))
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+
+        bar.tap()
+        XCTAssertTrue(app.staticTexts["Playing on Living Room TV"].appears(within: 5))
+        app.buttons["Close player"].tap()
+        XCTAssertTrue(app.buttons["mini-player-stop"].appears(within: 5))
+        app.buttons["mini-player-stop"].tap()
+        XCTAssertTrue(bar.waitForNonExistence(timeout: 5))
+
+        // Anything else takes its place.
+        app.tabBars.buttons["Home"].tap()
+        openSampleMovie(in: app)
+        XCTAssertTrue(app.staticTexts["Playing on Living Room TV"].exists)
+    }
+
     @MainActor
     func testSubtitlesAndAudioAreOneTapAway() {
         continueAfterFailure = false
@@ -516,7 +578,7 @@ final class PlaybackUITests: UITestCase {
     }
 
     @MainActor
-    private func assertPlayerControlsFit(in app: XCUIApplication) {
+    private func assertPlayerControlsFit(in app: XCUIApplication, checksTapping: Bool = true) {
         assertControlsFit([
             app.buttons["Close player"],
             app.otherElements["airPlayButton"],
@@ -527,17 +589,17 @@ final class PlaybackUITests: UITestCase {
             app.buttons["subtitlesButton"],
             app.buttons["audioButton"],
             app.buttons["trackMenuButton"]
-        ], in: app)
+        ], in: app, checksTapping: checksTapping)
     }
 
     @MainActor
-    private func assertControlsFit(_ controls: [XCUIElement], in app: XCUIApplication) {
+    private func assertControlsFit(_ controls: [XCUIElement], in app: XCUIApplication, checksTapping: Bool = true) {
         for (index, control) in controls.enumerated() {
             XCTAssertTrue(control.exists)
             XCTAssertGreaterThanOrEqual(control.frame.width, 43.99)
             XCTAssertGreaterThanOrEqual(control.frame.height, 44)
             XCTAssertTrue(app.frame.contains(control.frame), "\(control.identifier) is outside the screen")
-            if control.isEnabled {
+            if checksTapping, control.isEnabled {
                 XCTAssertTrue(control.isHittable)
             }
             for other in controls.dropFirst(index + 1) {

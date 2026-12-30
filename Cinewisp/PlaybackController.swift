@@ -99,6 +99,10 @@ final class PlaybackController {
     private var playerStatusObserver: NSKeyValueObservation?
     private var screenObserver: NSKeyValueObservation?
     private var subtitlePlaylistLoader: SubtitlePlaylistLoader?
+    /// Whether a TV shows the video over AirPlay, so this device is free for something else.
+    private(set) var isOnTelevision = AppState.samples?.televisionName != nil
+    /// What the TV is called, as in the list of AirPlay devices.
+    private(set) var televisionName = AppState.samples?.televisionName
     /// Whether the video must play without `SubtitlePlaylist`, because of AirPlay or an earlier problem.
     private var usesServerSubtitlePlaylists = false
     private var preparationGeneration = PlaybackPreparationGeneration()
@@ -1132,6 +1136,7 @@ final class PlaybackController {
             if currentPlaybackSeconds > brokeOffSeconds + 10 {
                 reconnections = 0
             }
+            noteTelevision(for: player)
             checkPicture(of: player)
 #if os(iOS)
             // Apple TV's player finds its own.
@@ -1291,6 +1296,7 @@ final class PlaybackController {
             Task { @MainActor in
                 guard let self, observed === self.player else { return }
                 // Changes may arrive out of order, so only the current state counts.
+                self.noteTelevision(for: observed)
                 await self.movedToAnotherScreen(observed.isExternalPlaybackActive)
             }
         }
@@ -1302,6 +1308,21 @@ final class PlaybackController {
                     self.handlePlaybackFailure(error)
                 }
             }
+        }
+    }
+
+    /// Another video needs a moment to reach the TV, so only a player that's already playing can say that it's not there.
+    private func noteTelevision(for player: AVPlayer) {
+        guard AppState.samples == nil, !isMusic else { return }
+        let isActive = player.isExternalPlaybackActive
+        let name = isActive
+            ? AVAudioSession.sharedInstance().currentRoute.outputs.first { $0.portType == .airPlay }?.portName
+            : nil
+        if isActive != isOnTelevision {
+            isOnTelevision = isActive
+        }
+        if name != televisionName {
+            televisionName = name
         }
     }
 

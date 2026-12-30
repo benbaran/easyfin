@@ -123,7 +123,7 @@ private struct ItemMenu: ViewModifier {
 #if os(tvOS)
     /// The remote's Play button starts the highlighted title. Music that's playing keeps the button for itself.
     private var playCommand: (() -> Void)? {
-        guard appState.minimizedMusic == nil, item.type != "Audio", item.isPlayable || item.type == "Series" else { return nil }
+        guard appState.minimizedPlayback == nil, item.type != "Audio", item.isPlayable || item.type == "Series" else { return nil }
         return { appState.playFromCard(item) }
     }
 #endif

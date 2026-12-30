@@ -1,7 +1,7 @@
 import SwiftUI
 
 #if os(iOS)
-/// Keeps music within reach while the person browses.
+/// Keeps music, or a video on a TV, within reach while the person browses.
 struct MiniPlayerView: View {
     @Environment(AppState.self) private var appState
     let controller: PlaybackController
@@ -19,8 +19,8 @@ struct MiniPlayerView: View {
                     VStack(alignment: .leading) {
                         Text(controller.item.name)
                             .font(.subheadline.weight(.semibold))
-                        if let artist = controller.item.nowPlayingArtist {
-                            Text(artist)
+                        if let detail {
+                            Text(detail)
                                 .font(.caption)
                                 .foregroundStyle(Style.detail)
                         }
@@ -31,7 +31,7 @@ struct MiniPlayerView: View {
                 .contentShape(Rectangle())
             }
             .accessibilityElement(children: .combine)
-            .accessibilityHint("Opens the music player")
+            .accessibilityHint(controller.isMusic ? "Opens the music player" : "Opens the video player")
             .accessibilityIdentifier("mini-player")
             Button {
                 controller.togglePlayback()
@@ -45,9 +45,9 @@ struct MiniPlayerView: View {
             .disabled(controller.player == nil)
             .accessibilityIdentifier("mini-player-play-pause")
             Button {
-                appState.stopPlayback()
+                appState.finishPlayback()
             } label: {
-                Label("Stop Music", systemImage: "xmark")
+                Label(controller.isMusic ? "Stop Music" : "Stop Video", systemImage: "xmark")
                     .tapTarget()
             }
             .accessibilityIdentifier("mini-player-stop")
@@ -58,6 +58,27 @@ struct MiniPlayerView: View {
         .modifier(MiniPlayerBackground())
         // The controls stay the same size so they always fit; the full player follows the text size.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .onChange(of: controller.isOnTelevision) { _, isOnTelevision in
+            // Otherwise the video would go on here without a picture.
+            if !controller.isMusic, !isOnTelevision, controller.isPlaying {
+                controller.togglePlayback()
+            }
+        }
+        .onChange(of: needsPlayer) { _, needsPlayer in
+            if needsPlayer {
+                appState.showPlayer()
+            }
+        }
+    }
+
+    private var detail: String? {
+        guard !controller.isMusic else { return controller.item.nowPlayingArtist }
+        return controller.isOnTelevision ? "On \(controller.televisionName ?? "your TV")" : controller.item.episodeLabel
+    }
+
+    /// Only the full player counts down to the next episode, and explains problems.
+    private var needsPlayer: Bool {
+        !controller.isMusic && (controller.autoplayEpisode != nil || controller.errorMessage != nil)
     }
 }
 
@@ -96,8 +117,8 @@ extension View {
     func systemMiniPlayer(for appState: AppState) -> some View {
 #if os(iOS) && compiler(>=6.2.1)
         if #available(iOS 26.1, *) {
-            tabViewBottomAccessory(isEnabled: appState.minimizedMusic != nil) {
-                if let controller = appState.minimizedMusic {
+            tabViewBottomAccessory(isEnabled: appState.minimizedPlayback != nil) {
+                if let controller = appState.minimizedPlayback {
                     MiniPlayerView(controller: controller)
                 }
             }
@@ -109,11 +130,11 @@ extension View {
 #endif
     }
 
-    /// Shows the mini player above the tab bar while music plays. Closing the player on Apple TV stops music instead.
+    /// Shows the mini player above the tab bar while something plays. Closing the player on Apple TV stops music instead.
     func miniPlayer(for appState: AppState) -> some View {
 #if os(iOS)
         safeAreaInset(edge: .bottom, spacing: 0) {
-            if !MiniPlayerView.isAttachedToTabBar, let controller = appState.minimizedMusic {
+            if !MiniPlayerView.isAttachedToTabBar, let controller = appState.minimizedPlayback {
                 MiniPlayerView(controller: controller)
             }
         }

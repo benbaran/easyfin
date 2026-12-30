@@ -48,6 +48,14 @@ struct VideoPlayerView: View {
                 if controller.isBuffering || controller.shownWait != nil {
                     PlaybackWaitView(controller: controller)
                         .belowPlayerCenter()
+                } else if controller.isOnTelevision {
+                    Label("Playing on \(controller.televisionName ?? "your TV")", systemImage: "tv")
+                        .font(.headline)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal)
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .belowPlayerCenter()
                 }
             }
             VStack(spacing: Style.spacing) {
@@ -116,7 +124,7 @@ struct VideoPlayerView: View {
     private var hidingConditions: HidingConditions {
         HidingConditions(
             canHide: showsControls && controller.isPlaying && !controller.isBuffering && scrubSeconds == nil
-                && !picture.isOnAnotherScreen && !isVoiceOverOn && !isSwitchControlOn,
+                && !controller.isOnTelevision && !isVoiceOverOn && !isSwitchControlOn,
             presses: presses
         )
     }
@@ -130,12 +138,28 @@ struct VideoPlayerView: View {
             VideoPictureView(picture: picture)
                 .ignoresSafeArea()
                 .accessibilityHidden(true)
-            if picture.isOnAnotherScreen {
-                Label("Playing on your other screen", systemImage: "tv")
-                    .font(.headline)
-                    .padding(.bottom, Style.playerCenterClearance)
-            }
         }
+        if controller.isOnTelevision {
+            scene
+        }
+    }
+
+    /// Fills this screen while a TV shows the video. The size comes from the screen, because a picture that fills it
+    /// would stretch everything else.
+    private var scene: some View {
+        Color.black
+            .overlay {
+                AuthenticatedArtworkImage(
+                    client: controller.client,
+                    item: controller.item,
+                    type: "Backdrop",
+                    maxWidth: Style.scenePictureWidth
+                )
+                .opacity(0.5)
+            }
+            .clipped()
+            .ignoresSafeArea()
+            .accessibilityHidden(true)
     }
 
     private var shade: some View {
@@ -155,9 +179,10 @@ struct VideoPlayerView: View {
     private var topBar: some View {
         HStack(alignment: .top, spacing: Style.spacing) {
             Button(action: close) {
-                Label("Close player", systemImage: "xmark")
+                Label("Close player", systemImage: controller.isOnTelevision ? "chevron.down" : "xmark")
                     .playerControl()
             }
+            .accessibilityHint(controller.isOnTelevision ? "The video keeps playing on the TV" : "")
             VStack(alignment: .leading, spacing: 0) {
                 Text(controller.item.name)
                     .font(.headline)
@@ -255,6 +280,7 @@ struct VideoPlayerView: View {
     private var shownSeconds: Double { scrubSeconds ?? controller.currentPlaybackSeconds }
 
     /// Names are easier to understand than pictures alone, so they show whenever there's room.
+    /// iOS 18 doesn't always find where to press a menu in this row on its own, so each says it.
     private func options(showsNames: Bool) -> some View {
         HStack(spacing: Style.spacing) {
             if !controller.playbackContext.chapters.isEmpty {
@@ -264,15 +290,17 @@ struct VideoPlayerView: View {
                     Label("Chapters", systemImage: "list.bullet")
                         .playerControl(showsName: showsNames)
                 }
+                .accessibilityActivationPoint(.center)
                 .accessibilityIdentifier("chaptersButton")
             }
             if controller.offersSubtitles {
                 Menu {
-                    SubtitlesMenu(controller: controller)
+                    SubtitlesMenu(controller: controller, changesSize: !controller.isOnTelevision)
                 } label: {
                     Label("Subtitles", systemImage: "captions.bubble")
                         .playerControl(showsName: showsNames)
                 }
+                .accessibilityActivationPoint(.center)
                 .accessibilityIdentifier("subtitlesButton")
             }
             // One language is nothing to choose from.
@@ -283,20 +311,24 @@ struct VideoPlayerView: View {
                     Label("Audio", systemImage: "person.wave.2")
                         .playerControl(showsName: showsNames)
                 }
+                .accessibilityActivationPoint(.center)
                 .accessibilityIdentifier("audioButton")
             }
             PlaybackOptionsMenu(controller: controller, showsName: showsNames)
-            if picture.canFloat {
+                .accessibilityActivationPoint(.center)
+            // On a TV, neither of these would change anything.
+            if picture.canFloat, !controller.isOnTelevision {
                 Button {
                     picture.toggleFloatingWindow()
                 } label: {
                     Label("Small Window", systemImage: "pip.enter")
                         .playerControl(showsName: showsNames)
                 }
+                .accessibilityActivationPoint(.center)
                 .accessibilityIdentifier("smallWindowButton")
             }
             // An upright screen would cut off most of the picture.
-            if isWide {
+            if isWide, !controller.isOnTelevision {
                 Button {
                     presses += 1
                     picture.fillsScreen.toggle()
@@ -309,6 +341,7 @@ struct VideoPlayerView: View {
                     )
                     .playerControl(showsName: showsNames)
                 }
+                .accessibilityActivationPoint(.center)
                 .accessibilityIdentifier("fillScreenButton")
             }
         }

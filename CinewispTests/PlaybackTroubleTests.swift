@@ -199,7 +199,8 @@ struct PlaybackTroubleTests {
         let theater = try await Theater(Situation("previews", .file) { _ in .none }, speed: 1, hasPreviews: true)
         #expect(await theater.eventuallyWithinAMinute { theater.requestedPreviews == 4 })
         await theater.controller.loadPreview(at: 7)
-        #expect(theater.controller.previewImage != nil)
+        // The last one may still be on its way. It appears as soon as it arrives.
+        #expect(await theater.eventuallyWithinAMinute { theater.controller.previewImage != nil })
         #expect(theater.requestedPreviews == 4)
         #expect(await theater.playsToTheEnd())
         theater.close()

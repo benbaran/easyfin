@@ -67,6 +67,8 @@ protocol SampleContent: AnyObject {
     var failsPlaybackAfterSeeking: Bool { get }
     /// A wait to explain, because sample videos never need one.
     var playbackWait: PlaybackWait? { get }
+    /// The TV that seems to show the video, because simulators can't use AirPlay.
+    var televisionName: String? { get }
     /// How many episodes start by themselves before asking whether anyone is still watching.
     var unattendedEpisodeLimit: Int { get }
     func nextEpisode(after item: JellyfinItem) -> JellyfinItem?

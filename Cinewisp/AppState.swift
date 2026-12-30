@@ -305,6 +305,10 @@ final class AppState {
             return
         }
         playback?.stop()
+        if let playback, !playback.isMusic {
+            // It was still playing on a TV.
+            showProgress(of: playback)
+        }
         playback = PlaybackController(
             client: client,
             item: item,
@@ -372,10 +376,9 @@ final class AppState {
         }
     }
 
-    /// Music that's playing while its full screen is closed.
-    var minimizedMusic: PlaybackController? {
-        guard !isPlayerPresented, let playback, playback.isMusic else { return nil }
-        return playback
+    /// Music, or a video on a TV, that goes on while its full screen is closed.
+    var minimizedPlayback: PlaybackController? {
+        isPlayerPresented ? nil : playback
     }
 
     func showPlayer() {
@@ -385,10 +388,19 @@ final class AppState {
     func closePlayer() {
         isPlayerPresented = false
 #if os(iOS)
-        if let playback, playback.isMusic, playback.errorMessage == nil { return }
+        if let playback, playback.isMusic || playback.isOnTelevision, playback.errorMessage == nil { return }
 #endif
+        finishPlayback()
+    }
+
+    /// Ends playback for good, and shows what was watched everywhere.
+    func finishPlayback() {
         let watched = playback
         stopPlayback()
+        showProgress(of: watched)
+    }
+
+    private func showProgress(of watched: PlaybackController?) {
         Task {
             // Asking sooner would show where the previous visit stopped.
             await watched?.stopReport?.value

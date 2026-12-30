@@ -8,14 +8,12 @@ import SwiftUI
 @Observable
 final class VideoPicture {
     private(set) var canFloat = false
-    private(set) var isOnAnotherScreen = false
     /// Fills the screen by cutting off the edges of the picture.
     var fillsScreen = false {
         didSet { view.playerLayer.videoGravity = fillsScreen ? .resizeAspectFill : .resizeAspect }
     }
 
-    /// Whether the viewer can see something, here or elsewhere. Asks the player itself, because `isOnAnotherScreen`
-    /// follows a moment later, and a video that seems invisible is converted.
+    /// Whether the viewer can see something, here or elsewhere.
     var isVisible: Bool {
         view.playerLayer.isReadyForDisplay || view.playerLayer.player?.isExternalPlaybackActive == true || floatingWindow?.isPictureInPictureActive == true
     }
@@ -23,20 +21,12 @@ final class VideoPicture {
     fileprivate let view = PlayerLayerView()
     private var floatingWindow: AVPictureInPictureController?
     private var floatObserver: NSKeyValueObservation?
-    private var screenObserver: NSKeyValueObservation?
 
     func show(_ player: AVPlayer) {
         guard view.playerLayer.player !== player else { return }
         player.allowsExternalPlayback = true
         player.usesExternalPlaybackWhileExternalScreenIsActive = true
         view.playerLayer.player = player
-        screenObserver = player.observe(\.isExternalPlaybackActive, options: [.initial, .new]) { [weak self] player, _ in
-            Task { @MainActor in
-                // Changes may arrive out of order, so only the current state counts.
-                guard let self, self.view.playerLayer.player === player else { return }
-                self.isOnAnotherScreen = player.isExternalPlaybackActive
-            }
-        }
         prepareFloatingWindow()
     }
 
