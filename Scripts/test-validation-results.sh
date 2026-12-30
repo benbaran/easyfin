@@ -5,14 +5,14 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 checker="$repo_root/Scripts/check-validation-results.sh"
 
-pull_request="false success skipped success success success success success success success skipped pull_request"
-nightly="false success skipped success success success success success success skipped success schedule"
-docs_only="true success success skipped skipped skipped skipped skipped skipped skipped skipped pull_request"
+pull_request="false success skipped success success success success success success success skipped success pull_request"
+nightly="false success skipped success success success success success success skipped success success schedule"
+docs_only="true success success skipped skipped skipped skipped skipped skipped skipped skipped skipped pull_request"
 for results in "$pull_request" "$nightly" "${nightly/schedule/workflow_dispatch}" "$docs_only"; do
     read -r -a arguments <<<"$results"
     bash "$checker" "${arguments[@]}" >/dev/null
     # Any other result for any job must be rejected.
-    for index in {1..10}; do
+    for index in {1..11}; do
         for result in success failure cancelled skipped; do
             [[ "${arguments[index]}" == "$result" ]] && continue
             changed=("${arguments[@]}")
@@ -89,6 +89,14 @@ abort "Release archives must use the Xcode 27 runner" unless jobs.fetch("release
   upload = steps.find { |step| step["uses"].to_s.start_with?("actions/upload-artifact@") }
   abort "#{name}: retain results after any phase failure" unless upload && upload["if"] == "failure()"
 end
+mac = jobs.fetch("mac")
+%w[build-for-testing test-without-building].each do |action|
+  step = mac.fetch("steps").find { |item| item["run"] == "./Scripts/test-mac.sh #{action}" }
+  abort "mac: missing #{action}" unless step
+  abort "mac: #{action} must not skip or ignore failure" if step["if"] || step["continue-on-error"]
+end
+abort "mac: must run on every change to the app" unless
+  mac["if"] == "needs.changes.outputs.docs_only == 'false'" && !mac["continue-on-error"]
 ipad = jobs.fetch("ipad")
 unless ipad["if"] == "needs.changes.outputs.docs_only == 'false' && github.event_name != 'pull_request'" &&
     !ipad["continue-on-error"]

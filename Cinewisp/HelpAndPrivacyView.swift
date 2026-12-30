@@ -4,7 +4,7 @@ import CoreImage.CIFilterBuiltins
 import UIKit
 #endif
 
-private enum HelpResource: CaseIterable {
+enum HelpResource: CaseIterable {
     case support
     case privacy
 
@@ -33,6 +33,7 @@ struct HelpAndPrivacyButton: View {
             Label("Help & Privacy", systemImage: "questionmark.circle")
                 .tapTarget()
         }
+        .textButton()
         .accessibilityIdentifier("helpAndPrivacyButton")
         .popup(isPresented: $isPresented) {
             HelpAndPrivacyView()
@@ -40,7 +41,7 @@ struct HelpAndPrivacyButton: View {
     }
 }
 
-#if os(iOS)
+#if !os(tvOS)
 /// The two pages, each opening in the browser. They belong in a list.
 struct HelpAndPrivacyLinks: View {
     var body: some View {
@@ -89,7 +90,7 @@ private struct HelpAndPrivacyView: View {
 #endif
 
     var body: some View {
-#if os(iOS)
+#if !os(tvOS)
         NavigationStack {
             PageList {
                 HelpAndPrivacyLinks()

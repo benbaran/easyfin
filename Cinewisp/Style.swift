@@ -53,6 +53,50 @@ enum Style {
     static let playButtonSize: CGFloat = 120
     static let waitWidth: CGFloat = 900
     static let wideWaitWidth: CGFloat = 900
+#elseif os(macOS)
+    // A Mac's text is smaller, and a pointer needs less room than a finger.
+    static let margin: CGFloat = 20
+    static let topSpacing: CGFloat = 16
+    static let sectionSpacing: CGFloat = 28
+    static let headingSpacing: CGFloat = 10
+    static let captionSpacing: CGFloat = 6
+    static let labelInset: CGFloat = 10
+    static let groupSpacing: CGFloat = 14
+    static let cardSpacing: CGFloat = 16
+    static let rowSpacing: CGFloat = 10
+    static let cornerRadius: CGFloat = 8
+    static let wideCardWidth: CGFloat = 220
+    static let posterWidth: CGFloat = 140
+    static let libraryWidth: CGFloat = 200
+    static let thumbnailSize: CGFloat = 36
+    static let readableWidth: CGFloat = 420
+    static let buttonHeight: CGFloat = 18
+    static let iconButtonSize: CGFloat = 28
+    static let logoSize: CGFloat = 56
+    static let actionWidth: CGFloat = 280
+    static let messageButtonWidth: CGFloat = 200
+    static let panelPadding: CGFloat = 20
+    static let portraitSize: CGFloat = 92
+    static let listWidth: CGFloat = 760
+    static let queueSpacing: CGFloat = 0
+    static let profilePictureSize: CGFloat = 96
+    static let albumCoverSize: CGFloat = 200
+    static let numberWidth: CGFloat = 24
+    static let titleLogoWidth: CGFloat = 340
+    static let titleLogoHeight: CGFloat = 110
+    static let heroHeight: CGFloat = 380
+    static let shortestHero: CGFloat = 260
+    static let overviewWidth: CGFloat = 700
+    static let playButtonSize: CGFloat = 60
+    static let waitWidth: CGFloat = 400
+    static let wideWaitWidth: CGFloat = 760
+    static let previewWidth: CGFloat = 200
+    static let playerCenterClearance: CGFloat = 110
+    /// A short list or form in a sheet or popover.
+    static let popupWidth: CGFloat = 440
+    static let popupHeight: CGFloat = 460
+    static let shortPopupHeight: CGFloat = 280
+    static let volumeWidth: CGFloat = 90
 #else
     static let margin: CGFloat = 16
     /// Above the first row. With the space below the buttons there, it's as wide as the margin.
@@ -109,9 +153,15 @@ enum Style {
     static let accent = Color.primary
 
     /// Words on a button filled with the accent color.
+#if os(macOS)
+    static let onAccent = Color(nsColor: NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .black : .white
+    })
+#else
     static let onAccent = Color(uiColor: UIColor { traits in
         traits.userInterfaceStyle == .dark ? .black : .white
     })
+#endif
 
     /// For less important text. The system's secondary color is too faint for small text.
     static let detail = Color.primary.opacity(0.7)
@@ -120,6 +170,9 @@ enum Style {
     /// Behind every page, and behind every row or group on one.
     static let page = Color(.systemBackground)
     static let row = Color(.secondarySystemBackground)
+#elseif os(macOS)
+    static let page = Color(nsColor: .windowBackgroundColor)
+    static let row = Color(nsColor: .controlBackgroundColor)
 #endif
 
     static let artworkBackground = LinearGradient(
@@ -228,6 +281,9 @@ struct CardRow<Heading: View, Cards: View>: View {
             .contentMargins(.horizontal, Style.margin, for: .scrollContent)
             // Lets the highlighted card grow past the edge of its row.
             .scrollClipDisabled()
+#if os(macOS)
+            .sidewaysArrows()
+#endif
         }
 #if os(tvOS)
         .focusSection()
@@ -611,11 +667,28 @@ struct LibraryCard: View {
 
 /// A list in the colors of every other page. The system's own would turn the page gray and the rows white.
 struct PageList<Rows: View>: View {
+    /// On a Mac, movies and songs fill the page, while choices look like the ones in System Settings.
+    var showsTitles = false
     @ViewBuilder let rows: Rows
 
     var body: some View {
 #if os(tvOS)
         List { rows }
+#elseif os(macOS)
+        if showsTitles {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: Style.tightSpacing) { rows }
+                    .buttonStyle(RowButtonStyle())
+                    .padding(.horizontal, Style.margin)
+                    .padding(.vertical, Style.topSpacing)
+            }
+        } else {
+            Form {
+                Group { rows }
+                    .buttonStyle(RowButtonStyle())
+            }
+            .formStyle(.grouped)
+        }
 #else
         List {
             Group { rows }
@@ -627,6 +700,58 @@ struct PageList<Rows: View>: View {
 #endif
     }
 }
+
+#if os(macOS)
+private struct ShortPopupKey: PreferenceKey {
+    static let defaultValue = false
+
+    static func reduce(value: inout Bool, nextValue: () -> Bool) {
+        value = value || nextValue()
+    }
+}
+
+private struct PopupSize: ViewModifier {
+    @State private var isShort = false
+
+    func body(content: Content) -> some View {
+        content
+            .frame(minWidth: Style.popupWidth, minHeight: isShort ? Style.shortPopupHeight : Style.popupHeight)
+            .onPreferenceChange(ShortPopupKey.self) { [$isShort] in $isShort.wrappedValue = $0 }
+    }
+}
+
+/// A row that does something, highlighted under the pointer. A Mac would draw a small button inside the row.
+struct RowButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Row(configuration: configuration)
+    }
+
+    private struct Row: View {
+        @Environment(\.isEnabled) private var isEnabled
+        @State private var isPointedAt = false
+        let configuration: Configuration
+
+        var body: some View {
+            configuration.label
+                .foregroundStyle(foreground)
+                .frame(maxWidth: .infinity, minHeight: Style.buttonHeight, alignment: .leading)
+                .contentShape(Rectangle())
+                .background {
+                    RoundedRectangle(cornerRadius: Style.cornerRadius / 2)
+                        .fill(.quaternary)
+                        .opacity(isEnabled && (isPointedAt || configuration.isPressed) ? 1 : 0)
+                        .padding(.horizontal, -Style.tightSpacing)
+                }
+                .onHover { isPointedAt = $0 }
+        }
+
+        private var foreground: Color {
+            if !isEnabled { return Style.detail }
+            return configuration.role == .destructive ? .red : .primary
+        }
+    }
+}
+#endif
 
 extension Section where Parent == ListHeading, Content: View, Footer == EmptyView {
     /// A group in a list, with a heading that's easy to read.
@@ -742,7 +867,7 @@ struct FormButton: View {
                 Text(title).actionLabel(fillsRow: true)
             }
         }
-#if os(iOS)
+#if !os(tvOS)
         .prominentButton()
         .listRowBackground(Color.clear)
         .listRowInsets(EdgeInsets())
@@ -765,7 +890,7 @@ struct ListAction: Identifiable {
     }
 }
 
-#if os(iOS)
+#if !os(tvOS)
 private struct ButtonLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: Style.tightSpacing * 2) {
@@ -782,6 +907,16 @@ struct ListActions: View {
     let actions: [ListAction]
 
     var body: some View {
+#if os(macOS)
+        HStack(spacing: Style.rowSpacing) { buttons }
+            .padding(.vertical, Style.tightSpacing)
+#else
+        rows
+#endif
+    }
+
+#if !os(macOS)
+    private var rows: some View {
         Section {
 #if os(tvOS)
             ForEach(actions) { action in
@@ -794,22 +929,25 @@ struct ListActions: View {
             let layout = dynamicTypeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(spacing: Style.rowSpacing))
                 : AnyLayout(HStackLayout(spacing: Style.rowSpacing))
-            layout {
-                ForEach(actions) { action in
-                    if action.id == actions.first?.id {
-                        button(action).prominentButton()
-                    } else {
-                        button(action).quietButton()
-                    }
-                }
-            }
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets())
+            layout { buttons }
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
 #endif
         }
     }
+#endif
 
-#if os(iOS)
+#if !os(tvOS)
+    private var buttons: some View {
+        ForEach(actions) { action in
+            if action.id == actions.first?.id {
+                button(action).prominentButton()
+            } else {
+                button(action).quietButton()
+            }
+        }
+    }
+
     private func button(_ action: ListAction) -> some View {
         Button(action: action.perform) {
             Label(action.title, systemImage: action.systemImage)
@@ -817,7 +955,11 @@ struct ListActions: View {
                 .labelStyle(ButtonLabelStyle())
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
+#if os(macOS)
+                .actionLabel()
+#else
                 .actionLabel(fillsRow: true)
+#endif
         }
         .accessibilityIdentifier(action.id)
     }
@@ -899,7 +1041,7 @@ private struct ProfileButton: ViewModifier {
 }
 #endif
 
-#if os(iOS)
+#if !os(tvOS)
 /// A style instead of a modifier, so it knows about a button that's turned off before it gets its style too.
 private struct ProminentButtonStyle: PrimitiveButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
@@ -908,18 +1050,35 @@ private struct ProminentButtonStyle: PrimitiveButtonStyle {
 
     private struct ProminentButton: View {
         @Environment(\.isEnabled) private var isEnabled
+#if os(macOS)
+        @Environment(\.appearsActive) private var appearsActive
+#endif
         let configuration: Configuration
 
         var body: some View {
+#if os(macOS)
+            // A Mac only takes the color of the words from the words themselves, and grays the button in a window
+            // that's behind another one.
+            Button(role: configuration.role, action: configuration.trigger) {
+                configuration.label
+                    .foregroundStyle(!isEnabled ? Style.detail : appearsActive ? Style.onAccent : .primary)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(Style.accent)
+            .controlSize(.large)
+#else
             Button(configuration)
                 .buttonStyle(.borderedProminent)
                 .tint(Style.accent)
                 // White words would disappear on the pale button that can't be used yet.
                 .foregroundStyle(isEnabled ? Style.onAccent : Style.detail)
+#endif
         }
     }
 }
+#endif
 
+#if os(iOS)
 /// Where the large picture at the start of a page is, so the top of the screen can match what's behind it.
 @MainActor
 @Observable
@@ -1201,6 +1360,64 @@ private struct RowLabelStyle: LabelStyle {
 }
 #endif
 
+#if os(macOS)
+/// Arrows at both ends of a row while the pointer is on it. Many mice can't scroll sideways.
+private struct SidewaysArrows: ViewModifier {
+    private struct Reach: Equatable {
+        var offset: CGFloat = 0
+        var width: CGFloat = 0
+        var end: CGFloat = 0
+    }
+
+    @State private var position = ScrollPosition(edge: .leading)
+    @State private var reach = Reach()
+    @State private var isPointedAt = false
+
+    func body(content: Content) -> some View {
+        content
+            .scrollPosition($position)
+            .onScrollGeometryChange(for: Reach.self) { geometry in
+                Reach(
+                    offset: geometry.contentOffset.x + geometry.contentInsets.leading,
+                    width: geometry.containerSize.width,
+                    // The container's width already leaves out the margins.
+                    end: geometry.contentSize.width - geometry.containerSize.width
+                )
+            } action: { _, new in reach = new }
+            .overlay(alignment: .leading) {
+                if isPointedAt, reach.offset > 1 {
+                    arrow("Previous", systemImage: "chevron.backward", by: -1)
+                }
+            }
+            .overlay(alignment: .trailing) {
+                if isPointedAt, reach.offset < reach.end - 1 {
+                    arrow("Next", systemImage: "chevron.forward", by: 1)
+                }
+            }
+            .onHover { isPointedAt = $0 }
+    }
+
+    private func arrow(_ title: String, systemImage: String, by direction: CGFloat) -> some View {
+        Button {
+            // A part of what's visible stays, so nobody loses their place.
+            let target = min(max(reach.offset + direction * reach.width * 0.8, 0), reach.end)
+            withAnimation { position.scrollTo(x: target) }
+        } label: {
+            Label(title, systemImage: systemImage)
+                .floatingControl()
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, Style.tightSpacing)
+    }
+}
+
+extension View {
+    fileprivate func sidewaysArrows() -> some View {
+        modifier(SidewaysArrows())
+    }
+}
+#endif
+
 extension Optional where Wrapped == ButtonRole {
     /// Removes something from a row in a list. Red is too faint on Apple TV's white highlighted row.
     static var removalRow: ButtonRole? {
@@ -1223,7 +1440,7 @@ extension View {
     @ViewBuilder
     func continuesBehindSideBar() -> some View {
 #if compiler(>=6.2)
-        if #available(iOS 26.0, tvOS 26.0, *) {
+        if #available(iOS 26.0, tvOS 26.0, macOS 26.0, *) {
             backgroundExtensionEffect()
         } else {
             self
@@ -1244,6 +1461,8 @@ extension View {
         fullScreenCover(isPresented: isPresented, onDismiss: onDismiss) {
             content().opaqueScreen()
         }
+#elseif os(macOS)
+        sheet(isPresented: isPresented, onDismiss: onDismiss) { content().popupSize() }
 #else
         sheet(isPresented: isPresented, onDismiss: onDismiss) { content().fadesAtTop() }
 #endif
@@ -1264,6 +1483,8 @@ extension View {
         fullScreenCover(item: item) {
             content($0).opaqueScreen()
         }
+#elseif os(macOS)
+        sheet(item: item) { content($0).popupSize() }
 #else
         sheet(item: item) { content($0).fadesAtTop() }
 #endif
@@ -1283,6 +1504,13 @@ extension View {
 #else
         self
 #endif
+    }
+#endif
+
+#if os(macOS)
+    /// Sheets on a Mac are only as large as what's in them, and a list has no size of its own.
+    func popupSize() -> some View {
+        modifier(PopupSize())
     }
 #endif
 
@@ -1319,6 +1547,13 @@ extension View {
     }
 #endif
 
+#if os(macOS)
+    /// Names the window. The large picture reaches up behind the toolbar.
+    func pictureTitle(_ title: String) -> some View {
+        navigationTitle(title)
+    }
+#endif
+
     /// Belongs on a large picture that starts at the very top of the screen.
     @ViewBuilder
     func reachesTopOfScreen() -> some View {
@@ -1336,6 +1571,8 @@ extension View {
     func mainTitle(_ title: String, hasTopPicture: Bool = false) -> some View {
 #if os(tvOS)
         toolbar(.hidden, for: .navigationBar)
+#elseif os(macOS)
+        navigationTitle(title)
 #else
         navigationTitle(title)
             .toolbarTitleDisplayMode(.inline)
@@ -1345,7 +1582,7 @@ extension View {
 #endif
     }
 
-#if os(iOS)
+#if !os(tvOS)
     /// Hides a title that the screen already makes obvious. Back buttons and VoiceOver still use it.
     @ViewBuilder
     func hidesTitle() -> some View {
@@ -1384,6 +1621,8 @@ extension View {
             .frame(maxWidth: Style.listWidth)
             .frame(maxWidth: .infinity)
             .preference(key: CenteredRowsKey.self, value: true)
+#elseif os(macOS)
+        self
 #else
         contentMargins(.top, Style.topSpacing, for: .scrollContent)
             .listSectionSpacing(Style.groupSpacing)
@@ -1404,6 +1643,13 @@ extension View {
     ) -> some View {
 #if os(tvOS)
         modifier(TVScreenTitle(title: title, showsButton: showsButton, button: button()))
+#elseif os(macOS)
+        navigationTitle(title)
+            .toolbar {
+                if showsButton {
+                    ToolbarItem(placement: .primaryAction, content: button)
+                }
+            }
 #else
         navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
@@ -1422,6 +1668,8 @@ extension View {
 #if os(iOS)
         presentationDetents([.medium, .large])
             .presentationBackground(Style.page)
+#elseif os(macOS)
+        preference(key: ShortPopupKey.self, value: true)
 #else
         self
 #endif
@@ -1441,7 +1689,7 @@ extension View {
     /// A thin line that shows where a white picture ends on a white page.
     @ViewBuilder
     func pictureEdge(_ outline: some Shape) -> some View {
-#if os(iOS)
+#if !os(tvOS)
         overlay { outline.stroke(Color.primary.opacity(0.15), lineWidth: 1).clipShape(outline) }
 #else
         self
@@ -1479,8 +1727,12 @@ extension View {
             .tint(.white)
 #else
         buttonStyle(.bordered)
+#if os(macOS)
+            .controlSize(.large)
+#else
             .tint(.gray)
             .foregroundStyle(.primary)
+#endif
 #endif
     }
 
@@ -1508,12 +1760,15 @@ extension View {
                     .strokeBorder(Color(.systemGray))
                     .allowsHitTesting(false)
             }
+#elseif os(macOS)
+        textFieldStyle(.roundedBorder)
+            .controlSize(.large)
 #else
         self
 #endif
     }
 
-#if os(iOS)
+#if !os(tvOS)
     /// A large picture that still leaves room for what's below it, also when the screen is wide and short.
     func heroHeight(_ scale: CGFloat) -> some View {
         containerRelativeFrame(.vertical) { height, _ in
@@ -1531,11 +1786,16 @@ extension View {
     /// The label of a full-size button.
     /// - Parameter fillsRow: Makes the button as wide as the fields above it in a list.
     func actionLabel(fillsRow: Bool = false) -> some View {
+#if os(macOS)
+        // Buttons on a Mac are as wide as their words, unless they stand below each other.
+        frame(minWidth: fillsRow ? nil : Style.iconButtonSize * 2, maxWidth: fillsRow ? .infinity : nil, minHeight: Style.buttonHeight)
+#else
         font(.headline)
             .frame(maxWidth: fillsRow ? .infinity : Style.actionWidth, minHeight: Style.buttonHeight)
+#endif
     }
 
-#if os(iOS)
+#if !os(tvOS)
     /// A round button that floats over a player's screen.
     func floatingControl() -> some View {
         labelStyle(.iconOnly)
@@ -1570,9 +1830,30 @@ extension View {
     }
 #endif
 
+    /// Something few people need, which shouldn't look like the buttons that matter.
+    @ViewBuilder
+    func textButton() -> some View {
+#if os(macOS)
+        buttonStyle(.borderless)
+#else
+        self
+#endif
+    }
+
+    /// Fills the window and centers what's in it, unless that's too tall. Other devices start at the top.
+    @ViewBuilder
+    func centeredInWindow() -> some View {
+#if os(macOS)
+        frame(maxWidth: .infinity)
+            .containerRelativeFrame(.vertical, alignment: .center) { height, _ in height }
+#else
+        self
+#endif
+    }
+
     /// Makes a small label easy to tap without making it look bigger.
     func tapTarget(alignment: Alignment = .center) -> some View {
-#if os(iOS)
+#if !os(tvOS)
         frame(minWidth: Style.iconButtonSize, minHeight: Style.iconButtonSize, alignment: alignment)
             .contentShape([.interaction, .accessibility], Rectangle())
 #else

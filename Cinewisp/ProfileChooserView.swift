@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 
 /// Asks who's watching when the app opens on a device that several people share.
 struct ProfileChooserView: View {
@@ -100,14 +99,14 @@ private struct ProfileCard: View {
 struct ProfilePicture: View {
     @Environment(AppState.self) private var appState
     let profile: SavedProfile
-    @State private var picture: UIImage?
+    @State private var picture: PlatformImage?
 
     var body: some View {
         Circle()
             .fill(Style.artworkBackground)
             .overlay {
                 if let picture = newPicture ?? picture {
-                    Image(uiImage: picture)
+                    Image(platformImage: picture)
                         .resizable()
                         .scaledToFill()
                 } else {
@@ -124,11 +123,11 @@ struct ProfilePicture: View {
             .task(id: profile.id) {
                 guard AppState.samples == nil else { return }
                 let session = profile.session.using(appState.account.address(of: profile))
-                picture = (try? await JellyfinClient(session: session).profilePictureData()).flatMap(UIImage.init(data:))
+                picture = (try? await JellyfinClient(session: session).profilePictureData()).flatMap(PlatformImage.init(data:))
             }
     }
     /// Chosen a moment ago, so it shows before the library sends it back.
-    private var newPicture: UIImage? {
-        appState.account.newPictures[profile.id].flatMap(UIImage.init(data:))
+    private var newPicture: PlatformImage? {
+        appState.account.newPictures[profile.id].flatMap(PlatformImage.init(data:))
     }
 }

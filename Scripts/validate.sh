@@ -34,7 +34,7 @@ if [[ "$mode" == all || "$mode" == core ]]; then
     swiftlint lint --strict
 
     echo "==> Checking App Transport Security settings"
-    for plist in Cinewisp/Info-iOS.plist Cinewisp/Info-tvOS.plist; do
+    for plist in Cinewisp/Info-iOS.plist Cinewisp/Info-tvOS.plist CinewispMac/Info.plist; do
         if [[ "$(
             /usr/libexec/PlistBuddy -c \
                 "Print :NSAppTransportSecurity:NSAllowsLocalNetworking" \
@@ -47,6 +47,18 @@ if [[ "$mode" == all || "$mode" == core ]]; then
             "Print :NSAppTransportSecurity:NSAllowsArbitraryLoads" \
             "$plist" >/dev/null 2>&1; then
             echo "$plist must not allow arbitrary cleartext HTTP loads." >&2
+            exit 1
+        fi
+    done
+
+    echo "==> Checking what the Mac app may do"
+    # Without these, macOS silently keeps the app from finding a library and hearing back from it.
+    for permission in app-sandbox network.client network.server; do
+        if [[ "$(
+            /usr/libexec/PlistBuddy -c "Print :com.apple.security.$permission" \
+                CinewispMac/CinewispMac.entitlements 2>/dev/null
+        )" != "true" ]]; then
+            echo "CinewispMac/CinewispMac.entitlements must allow com.apple.security.$permission." >&2
             exit 1
         fi
     done
@@ -266,6 +278,8 @@ fi
 bash "$repo_root/Scripts/check-privacy-manifests.sh" "$derived_data" "$privacy_mode"
 
 if [[ "$mode" == all ]]; then
+    # Only built here. Its tests would take over the pointer and the keyboard.
+    bash "$repo_root/Scripts/test-mac.sh" build-for-testing
     bash "$repo_root/Scripts/validate-release.sh"
     echo "All Cinewisp validation checks passed."
 else

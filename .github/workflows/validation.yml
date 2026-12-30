@@ -303,6 +303,37 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
 
+  mac:
+    name: Mac UI tests
+    needs: changes
+    if: needs.changes.outputs.docs_only == 'false'
+    runs-on: ${{ needs.changes.outputs.ui_runner }}
+    env:
+      DEVELOPER_DIR: ${{ needs.changes.outputs.ui_developer_dir }}
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build Mac app and UI tests
+        timeout-minutes: 10
+        env:
+          CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
+        run: ./Scripts/test-mac.sh build-for-testing
+      - name: Run Mac UI tests
+        timeout-minutes: 15
+        env:
+          CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
+          CINEWISP_UI_TEST_RESULTS_DIR: ${{ runner.temp }}/cinewisp-ui-results
+        run: ./Scripts/test-mac.sh test-without-building
+      - name: Upload failed Mac test results
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mac-ui-test-results
+          path: ${{ runner.temp }}/cinewisp-ui-results/
+          retention-days: 7
+          if-no-files-found: warn
+
   smoke:
     name: Xcode 27 smoke test
     needs: changes
@@ -366,7 +397,7 @@ jobs:
   validate:
     name: Validate iOS and Apple TV
     if: always()
-    needs: [changes, docs, core, ios_1, ios_2, ios_rest, ipad, tvos, release, smoke]
+    needs: [changes, docs, core, ios_1, ios_2, ios_rest, ipad, tvos, mac, release, smoke]
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -384,11 +415,12 @@ jobs:
           TVOS_RESULT: ${{ needs.tvos.result }}
           RELEASE_RESULT: ${{ needs.release.result }}
           SMOKE_RESULT: ${{ needs.smoke.result }}
+          MAC_RESULT: ${{ needs.mac.result }}
         run: >-
           bash ./Scripts/check-validation-results.sh
           "$DOCS_ONLY" "$CHANGES_RESULT" "$DOCS_RESULT" "$CORE_RESULT"
           "$IOS_1_RESULT" "$IOS_2_RESULT" "$IOS_REST_RESULT" "$TVOS_RESULT"
-          "$RELEASE_RESULT" "$SMOKE_RESULT" "$IPAD_RESULT" "$GITHUB_EVENT_NAME"
+          "$RELEASE_RESULT" "$SMOKE_RESULT" "$IPAD_RESULT" "$MAC_RESULT" "$GITHUB_EVENT_NAME"
 
   report_nightly:
     name: Report nightly result

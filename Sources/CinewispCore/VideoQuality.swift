@@ -29,7 +29,11 @@ public enum VideoQuality: String, Codable, CaseIterable, Identifiable, Sendable 
 #if os(tvOS)
             return "Best picture your connection allows."
 #else
+#if os(macOS)
+            return "Best picture, or less data in Low Data Mode and on a personal hotspot."
+#else
             return "Best picture on Wi-Fi, less data on cellular or in Low Data Mode."
+#endif
 #endif
         case .saveData:
             return "Uses less data everywhere. The picture may be less sharp."

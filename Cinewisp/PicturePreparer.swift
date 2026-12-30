@@ -1,4 +1,4 @@
-import UIKit
+import Foundation
 
 /// Saves pictures before someone reaches them, whenever nothing else needs the connection.
 @MainActor

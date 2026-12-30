@@ -1,4 +1,4 @@
-.PHONY: demo install-hooks test ui-test validate validate-release
+.PHONY: demo demo-mac install-hooks test ui-test validate validate-release
 
 validate:
 	./Scripts/validate.sh
@@ -20,3 +20,6 @@ install-hooks:
 
 demo:
 	./Scripts/demo.sh
+
+demo-mac:
+	./Scripts/demo-mac.sh

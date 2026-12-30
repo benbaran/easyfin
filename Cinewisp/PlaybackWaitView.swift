@@ -2,14 +2,14 @@ import SwiftUI
 
 /// Says why nothing is moving, and offers a way to speed it up when there is one.
 struct PlaybackWaitView: View {
-#if os(iOS)
+#if !os(tvOS)
     @Environment(\.verticalSizeClass) private var verticalSizeClass
 #endif
     let controller: PlaybackController
 
     var body: some View {
         layout {
-#if os(iOS)
+#if !os(tvOS)
             // As wide as the button on the other side, so the words stay below the spinner.
             if isShort, title != nil, controller.offersLowerQuality {
                 LowerQualityButton(controller: controller).hidden()
@@ -30,7 +30,7 @@ struct PlaybackWaitView: View {
                 .multilineTextAlignment(.center)
                 .accessibilityElement(children: .combine)
             }
-#if os(iOS)
+#if !os(tvOS)
             if controller.offersLowerQuality {
                 LowerQualityButton(controller: controller)
             }
@@ -51,7 +51,7 @@ struct PlaybackWaitView: View {
 
     /// Whether the timeline is close below, as on an iPhone held sideways.
     private var isShort: Bool {
-#if os(iOS)
+#if !os(tvOS)
         verticalSizeClass == .compact
 #else
         false
@@ -84,7 +84,7 @@ struct LowerQualityButton: View {
                 Text("Lower Quality").actionLabel()
             } else {
                 Text("Lower Quality")
-#if os(iOS)
+#if !os(tvOS)
                     .frame(minHeight: Style.buttonHeight)
 #endif
             }

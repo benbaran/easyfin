@@ -178,7 +178,7 @@ private struct ItemMenu: ViewModifier {
                 Label("Add to Playlist", systemImage: "text.badge.plus")
             }
         }
-#if os(iOS)
+#if !os(tvOS)
         DownloadMenuItem(item: item)
 #endif
         if isInContinueWatching {

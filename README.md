@@ -4,7 +4,7 @@
 [![Tests](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fbenbaran%2Feasyfin%2Fbadges%2Ftests.json)](https://github.com/benbaran/easyfin/actions/workflows/validation.yml?query=branch%3Amain)
 [![Test coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fbenbaran%2Feasyfin%2Fbadges%2Fcoverage.json)](https://github.com/benbaran/easyfin/actions/workflows/validation.yml?query=branch%3Amain)
 
-A native SwiftUI Jellyfin client for iPhone, iPad, and Apple TV.
+A native SwiftUI Jellyfin client for iPhone, iPad, and Apple TV. A Mac version is being built and isn't released yet; [its design guide](docs/mac-app-design.md) explains how it works.
 
 The app, Xcode project, targets, schemes, and `CinewispCore` module use Cinewisp names. The GitHub repository address, Apple bundle identifiers, App Group, saved-session keys, and playback links remain unchanged for compatibility.
 
@@ -43,13 +43,13 @@ The app, Xcode project, targets, schemes, and `CinewispCore` module use Cinewisp
 
 - Xcode 27.2 or newer for the validated development and release toolchain
 - A Jellyfin server
-- iOS/iPadOS 17+ or tvOS 17+
+- iOS/iPadOS 17+ or tvOS 17+, or macOS 15+ for the unreleased Mac version
 - Automatic UDP discovery works only when signed with Apple’s multicast networking entitlement; personal-team builds still support bounded HTTP discovery, manual entry, and Quick Connect
 - Cleartext HTTP is allowed for local-network servers. HTTPS is required for arbitrary internet hosts.
 
 ## Run
 
-Open [Cinewisp.xcodeproj](Cinewisp.xcodeproj) in Xcode, select either `Cinewisp` or `CinewispTV`, choose a simulator or device, and run.
+Open [Cinewisp.xcodeproj](Cinewisp.xcodeproj) in Xcode, select `Cinewisp`, `CinewispTV`, or `CinewispMac`, choose a simulator or device, and run. The Mac app shares the screens in `Cinewisp` that suit a Mac; its windows, sidebar, menus, and player are in `CinewispMac`.
 
 The connection screen searches for a server each time it opens and remembers servers it finds, even before sign-in. A temporarily unavailable server stays saved for another try but is not automatically selected. You can enter details instead while the search continues. Manual entry accepts a hostname, IP address with port, or full URL. Without `http://` or `https://`, a domain name is tried securely first, and a local name or IP address with HTTP. Apple allows HTTP only for IP addresses, `.local` names, and names without a dot, so a domain name needs HTTPS.
 
@@ -60,6 +60,8 @@ For a live, credential-free walkthrough of the latest features, run:
 ```sh
 make demo
 ```
+
+For the same sample library in the Mac app, run `make demo-mac`.
 
 Demo Mode resets a dedicated simulator and uses local fixture data for server confirmation, sign-in, home rails, music browsing, and playback controls. Playback is simulated; it does not play audio or video. The sample library exists only in Debug builds; release checks confirm that archived apps don't contain it.
 
@@ -81,7 +83,7 @@ Feature-branch pushes do not run local builds or tests. Required validation runs
 make validate
 ```
 
-The validation gate checks patch whitespace, runs SwiftLint, enforces at least 85% line coverage for the testable `CinewispCore` sources, runs the iOS and Apple TV UI tests, checks their bundled privacy manifests, and creates unsigned Release archives for both platforms. Locally, the UI suites run concurrently on separate simulators. GitHub Actions runs pull request UI tests on the `macos-15` runner with Xcode 16.4 and the iOS and tvOS 18.5 simulators, which is considerably faster than the Xcode 27 runner. Pull requests also run one browse-and-play smoke test with Xcode 27.2 and iOS 27.2. A nightly run, and any manually triggered run, repeats the UI tests with Xcode 27.2 and the 27.2 simulators and adds a job for the iPad-only tests, which pull requests skip; problems specific to iOS or tvOS 27 can therefore surface there after merge. Core checks and release archives always use Xcode 27.2. Validation normally runs core, three complementary iPhone test groups, Apple TV checks, and release archives as parallel jobs with separate logs; the required `Validate iOS and Apple TV` check passes only when every job that applies succeeds. New iPhone tests automatically run in group 3, along with the app's unit tests in `CinewispTests`. The platform-specific Keychain and UDP adapters are excluded from coverage because they require device integration rather than unit-testable logic.
+The validation gate checks patch whitespace, runs SwiftLint, enforces at least 85% line coverage for the testable `CinewispCore` sources, runs the iOS and Apple TV UI tests, checks their bundled privacy manifests, builds the Mac app, and creates unsigned Release archives for iPhone and Apple TV. Locally, the UI suites run concurrently on separate simulators. GitHub Actions runs pull request UI tests on the `macos-15` runner with Xcode 16.4 and the iOS and tvOS 18.5 simulators, which is considerably faster than the Xcode 27 runner. Pull requests also run one browse-and-play smoke test with Xcode 27.2 and iOS 27.2. A nightly run, and any manually triggered run, repeats the UI tests with Xcode 27.2 and the 27.2 simulators and adds a job for the iPad-only tests, which pull requests skip; problems specific to iOS or tvOS 27 can therefore surface there after merge. Core checks and release archives always use Xcode 27.2. Validation normally runs core, three complementary iPhone test groups, Apple TV checks, Mac UI tests, and release archives as parallel jobs with separate logs; the required `Validate iOS and Apple TV` check passes only when every job that applies succeeds. New iPhone tests automatically run in group 3, along with the app's unit tests in `CinewispTests`. The platform-specific Keychain and UDP adapters are excluded from coverage because they require device integration rather than unit-testable logic.
 
 Each GitHub UI job shows separate build, simulator preparation, test, and privacy-check steps, with phase durations and results in the job summary. `build-for-testing` and `test-without-building` share the same build directory within that job; tests do not rebuild the app. Xcode also reports build timings. Building has a ten-minute limit, preparation five minutes, and testing twenty minutes, within a forty-minute job limit. The iPhone groups get thirty-five minutes for testing and fifty-five for the job, because nightly and manually triggered runs use slower machines. A timeout fails the required check; it does not retry or skip tests. When any UI-job phase fails, CI uploads its Xcode result bundle as a seven-day workflow artifact if one was produced. A timeout or early failure may leave no usable bundle. The tests use demo fixtures; do not put real credentials or private server details in them.
 
@@ -102,6 +104,7 @@ make test                                                             # lint, co
 make ui-test TEST=ConnectionUITests/testManualAddressLoginCompletes   # one iPhone UI test
 make ui-test PLATFORM=tvos                                            # all Apple TV UI tests
 make ui-test PLATFORM=ipad                                            # iPad-only UI tests (named testIPad...)
+./Scripts/test-mac.sh                                                 # Mac UI tests; they move the pointer and type
 ```
 
 Local UI runs keep their build output in `.build/ui-validation` and leave their simulators running, so later runs skip a full rebuild and simulator startup. Delete that folder for a clean build, and run `xcrun simctl shutdown all` to stop every running simulator. Do not run two local UI validations in the same checkout at once.
