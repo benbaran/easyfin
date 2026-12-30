@@ -15,7 +15,7 @@ public protocol ServerDiscoveryTransport: Sendable {
     func responses(timeout: TimeInterval) async throws -> [ServerDiscoveryReply]
 }
 
-public final class ServerDiscovery: @unchecked Sendable {
+public final class ServerDiscovery: Sendable {
     private let transport: any ServerDiscoveryTransport
     private let urlSession: URLSession
     private let localCandidates: @Sendable () -> [URL]

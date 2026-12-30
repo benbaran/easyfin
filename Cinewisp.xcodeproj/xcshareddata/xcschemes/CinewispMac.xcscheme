@@ -10,6 +10,9 @@
    <TestAction buildConfiguration="Debug" selectedDebuggerIdentifier="Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier="Xcode.DebuggerFoundation.Launcher.LLDB" shouldUseLaunchSchemeArgsEnv="YES">
       <Testables>
          <TestableReference skipped="NO">
+            <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="AC0000000000000000000F10" BuildableName="CinewispMacTests.xctest" BlueprintName="CinewispMacTests" ReferencedContainer="container:Cinewisp.xcodeproj"/>
+         </TestableReference>
+         <TestableReference skipped="NO">
             <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="AC0000000000000000000F00" BuildableName="CinewispMacUITests.xctest" BlueprintName="CinewispMacUITests" ReferencedContainer="container:Cinewisp.xcodeproj"/>
          </TestableReference>
       </Testables>

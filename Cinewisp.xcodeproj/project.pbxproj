@@ -61,6 +61,13 @@
 			remoteGlobalIDString = AC000000000000000000001C;
 			remoteInfo = CinewispMac;
 		};
+		AC0000000000000000000F18 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 800000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AC000000000000000000001C;
+			remoteInfo = CinewispMac;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
@@ -75,6 +82,7 @@
 		2000000000000000000000C9 /* CinewispWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CinewispWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		AC0000000000000000000023 /* Cinewisp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Cinewisp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		AC0000000000000000000F06 /* CinewispMacUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CinewispMacUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		AC0000000000000000000F16 /* CinewispMacTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CinewispMacTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		C0F1C0F10000000000000000 /* Shared.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Shared.xcconfig; sourceTree = "<group>"; };
 		C0F1C0F10000000000000001 /* Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
 		C0F1C0F10000000000000002 /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
@@ -270,6 +278,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		AC0000000000000000000F15 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -305,6 +320,7 @@
 				2000000000000000000000C9 /* CinewispWidget.appex */,
 				200000000000000000000026 /* CinewispTVUITests.xctest */,
 				AC0000000000000000000F06 /* CinewispMacUITests.xctest */,
+				AC0000000000000000000F16 /* CinewispMacTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -529,6 +545,26 @@
 			productReference = AC0000000000000000000F06 /* CinewispMacUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		AC0000000000000000000F10 /* CinewispMacTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AC0000000000000000000F11 /* Build configuration list for PBXNativeTarget "CinewispMacTests" */;
+			buildPhases = (
+				AC0000000000000000000F15 /* Frameworks */,
+				AC0000000000000000000F14 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				AC0000000000000000000F19 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				C00000000000000000000308 /* CinewispTests */,
+			);
+			name = CinewispMacTests;
+			productName = CinewispMacTests;
+			productReference = AC0000000000000000000F16 /* CinewispMacTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -564,6 +600,7 @@
 				500000000000000000000005 /* CinewispTVUITests */,
 				AC000000000000000000001C /* CinewispMac */,
 				AC0000000000000000000F00 /* CinewispMacUITests */,
+				AC0000000000000000000F10 /* CinewispMacTests */,
 			);
 		};
 /* End PBXProject section */
@@ -692,6 +729,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		AC0000000000000000000F14 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -724,6 +768,11 @@
 			isa = PBXTargetDependency;
 			target = AC000000000000000000001C /* CinewispMac */;
 			targetProxy = AC0000000000000000000F08 /* PBXContainerItemProxy */;
+		};
+		AC0000000000000000000F19 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = AC000000000000000000001C /* CinewispMac */;
+			targetProxy = AC0000000000000000000F18 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -1054,6 +1103,20 @@
 			};
 			name = Debug;
 		};
+		AC0000000000000000000F12 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = C0F1C0F10000000000000005 /* Mac.xcconfig */;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 6AL74BDQ9V;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.benbaran.easyfin.mactests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Cinewisp.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Cinewisp";
+			};
+			name = Debug;
+		};
 		AC0000000000000000000F03 /* Release */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = C0F1C0F10000000000000005 /* Mac.xcconfig */;
@@ -1064,6 +1127,20 @@
 				PRODUCT_BUNDLE_IDENTIFIER = io.github.benbaran.easyfin.macuitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TEST_TARGET_NAME = CinewispMac;
+			};
+			name = Release;
+		};
+		AC0000000000000000000F13 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = C0F1C0F10000000000000005 /* Mac.xcconfig */;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 6AL74BDQ9V;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.benbaran.easyfin.mactests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Cinewisp.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Cinewisp";
 			};
 			name = Release;
 		};
@@ -1156,6 +1233,15 @@
 			buildConfigurations = (
 				AC0000000000000000000F02 /* Debug */,
 				AC0000000000000000000F03 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AC0000000000000000000F11 /* Build configuration list for PBXNativeTarget "CinewispMacTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AC0000000000000000000F12 /* Debug */,
+				AC0000000000000000000F13 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

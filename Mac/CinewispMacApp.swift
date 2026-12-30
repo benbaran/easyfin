@@ -36,6 +36,7 @@ struct CinewispMacApp: App {
             }
         }
         .defaultSize(width: 1_180, height: 760)
+        .defaultLaunchBehavior(Self.isRunningUnitTests ? .suppressed : .automatic)
         .commands {
             MacCommands(appState: appState, navigation: navigation, player: player)
         }
@@ -60,7 +61,7 @@ struct CinewispMacApp: App {
         }
     }
 
-    private static var isRunningUnitTests: Bool {
+    fileprivate static var isRunningUnitTests: Bool {
 #if DEBUG
         NSClassFromString("XCTestCase") != nil
 #else
@@ -70,6 +71,13 @@ struct CinewispMacApp: App {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        // Tests of the app's code need no window, so they stay out of the way.
+        if CinewispMacApp.isRunningUnitTests {
+            NSApp.setActivationPolicy(.prohibited)
+        }
+    }
+
     /// Downloads and music go on without a window. The Dock icon opens it again.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 }

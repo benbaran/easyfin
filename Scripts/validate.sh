@@ -76,6 +76,9 @@ if [[ "$mode" == all || "$mode" == core ]]; then
     echo "==> Testing required validation results"
     bash "$repo_root/Scripts/test-validation-results.sh"
 
+    echo "==> Testing app coverage reporting"
+    bash "$repo_root/Scripts/test-app-coverage.sh"
+
     echo "==> Testing nightly result reporting"
     bash "$repo_root/Scripts/test-report-nightly.sh"
     bash "$repo_root/Scripts/test-publish-badges.sh"

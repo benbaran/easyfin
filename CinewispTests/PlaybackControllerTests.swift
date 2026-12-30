@@ -3,7 +3,6 @@ import AVFoundation
 @testable import CinewispCore
 import Foundation
 import Testing
-import UIKit
 
 @MainActor
 struct PlaybackControllerTests {
@@ -521,13 +520,7 @@ struct PlaybackControllerTests {
     @Test
     func previewsChangeWithinOnePictureSheetWithoutLoadingItAgain() async throws {
         // One sheet holds two moments side by side: red, then blue.
-        let sheet = UIGraphicsImageRenderer(size: CGSize(width: 20, height: 10), format: .init(for: .init(displayScale: 1)))
-            .pngData { context in
-                UIColor.red.setFill()
-                context.fill(CGRect(x: 0, y: 0, width: 10, height: 10))
-                UIColor.blue.setFill()
-                context.fill(CGRect(x: 10, y: 0, width: 10, height: 10))
-            }
+        let sheet = TestPicture.png(width: 20, height: 10, colors: [TestPicture.red, TestPicture.blue])
         let media = mediaServer()
         let server = StubServer { request in
             let path = request.url?.path ?? ""
@@ -546,10 +539,9 @@ struct PlaybackControllerTests {
         await controller.prepare()
         #expect(await eventually { controller.playbackContext.trickplay != nil })
         await controller.loadPreview(at: 0)
-        let first = try #require(controller.previewImage?.pngData())
+        #expect(TestPicture.isMostly(TestPicture.red, controller.previewImage))
         await controller.loadPreview(at: 15)
-        let second = try #require(controller.previewImage?.pngData())
-        #expect(first != second)
+        #expect(TestPicture.isMostly(TestPicture.blue, controller.previewImage))
         #expect(server.requestedPaths.filter { $0.hasSuffix("0.jpg") }.count == 1)
         controller.stop()
     }

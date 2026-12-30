@@ -562,8 +562,8 @@ From a review of the code and the tests in December 2026, in this order.
 - [x] Test what goes wrong partway: late answers, double taps, a full device, and signing out.
 - [x] Split `DownloadsModel` and `AppState` by purpose.
 - [x] Move the last server requests out of screens and into models, and check that automatically.
-- [ ] Run the app's tests on the Mac too, before the slower UI tests, and report how much of the app they reach.
-- [ ] Share one definition among the iPhone test jobs, and let the compiler check thread safety wherever it can.
+- [x] Run the app's tests on the Mac too, before the slower UI tests, and report how much of the app they reach.
+- [x] Share one definition among the iPhone test jobs, and let the compiler check thread safety wherever it can.
 - [ ] Check the app's requests against a real Jellyfin server every night.
 - [ ] Photograph every main screen on each device every night, so a change in layout is easy to spot.
 - [ ] Replace fixed pauses in tests, and limit how long one test may take.

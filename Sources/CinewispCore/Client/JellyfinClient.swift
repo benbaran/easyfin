@@ -3,7 +3,7 @@ import Foundation
 import FoundationNetworking
 #endif
 
-public final class JellyfinClient: @unchecked Sendable {
+public final class JellyfinClient: Sendable {
     /// Jellyfin 10.12 and later disable the legacy `X-Emby-*` and `X-MediaBrowser-Token`
     /// headers by default, so every request uses the standard `Authorization` header.
     static let authorizationHeaderName = "Authorization"

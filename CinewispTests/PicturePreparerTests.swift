@@ -2,13 +2,12 @@
 @testable import CinewispCore
 import Foundation
 import Testing
-import UIKit
 
 @MainActor
 struct PicturePreparerTests {
     private let folder: URL
     private let cache: ArtworkCache
-    nonisolated private static let picture = UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1)).pngData { _ in }
+    nonisolated private static let picture = TestPicture.png(width: 1, height: 1)
 
     init() {
         folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
