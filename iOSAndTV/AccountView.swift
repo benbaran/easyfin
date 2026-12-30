@@ -11,9 +11,7 @@ struct AccountView: View {
     /// Whether this person manages the library. Without an answer, that may well be the case.
     @State private var managesLibrary: Bool?
 #endif
-    @State private var autoplaysNextEpisode = true
-    @State private var videoQuality: VideoQuality = .automatic
-    private let preferencesStore = PlaybackPreferencesStore()
+    @State private var watching = WatchingSettings()
 
     var body: some View {
         NavigationStack {
@@ -55,15 +53,12 @@ struct AccountView: View {
                 }
 
                 Section {
-                    Toggle(isOn: $autoplaysNextEpisode) {
+                    Toggle(isOn: $watching.autoplaysNextEpisode) {
                         Label("Play Next Episode Automatically", systemImage: "play.square.stack")
                     }
                     .tint(.green)
                     .accessibilityIdentifier("autoplay-toggle")
-                    .onChange(of: autoplaysNextEpisode) { _, isOn in
-                        preferencesStore.update { $0.autoplaysNextEpisode = isOn }
-                    }
-                    Picker(selection: $videoQuality) {
+                    Picker(selection: $watching.videoQuality) {
                         ForEach(VideoQuality.allCases) { quality in
                             Text(quality.title).tag(quality)
                         }
@@ -75,9 +70,6 @@ struct AccountView: View {
                     .pickerStyle(.navigationLink)
 #endif
                     .accessibilityIdentifier("video-quality-picker")
-                    .onChange(of: videoQuality) { _, quality in
-                        preferencesStore.update { $0.videoQuality = quality }
-                    }
                     if appState.account.server != nil {
                         NavigationLink {
                             AwayAddressView()
@@ -89,7 +81,7 @@ struct AccountView: View {
                 } header: {
                     ListHeading(title: "Watching")
                 } footer: {
-                    Text("Video Quality: \(videoQuality.explanation)").foregroundStyle(Style.detail)
+                    Text("Video Quality: \(watching.videoQuality.explanation)").foregroundStyle(Style.detail)
                 }
 
                 PurchaseSection()
@@ -130,11 +122,7 @@ struct AccountView: View {
                 }
             }
 #endif
-            .onAppear {
-                let preferences = preferencesStore.load()
-                autoplaysNextEpisode = preferences.autoplaysNextEpisode
-                videoQuality = preferences.videoQuality
-            }
+            .onAppear { watching.reload() }
             .alert(
                 "Sign out of all profiles?",
                 isPresented: $isConfirmingSignOut
