@@ -59,9 +59,19 @@ struct TelevisionPlayerView: UIViewControllerRepresentable {
         var content: Content?
         var player: AVPlayer?
         private let onPlaybackBarChange: (Bool) -> Void
+        private let onFloat: (Bool) -> Void
 
-        init(onPlaybackBarChange: @escaping (Bool) -> Void) {
+        init(onPlaybackBarChange: @escaping (Bool) -> Void, onFloat: @escaping (Bool) -> Void) {
             self.onPlaybackBarChange = onPlaybackBarChange
+            self.onFloat = onFloat
+        }
+
+        func playerViewControllerDidStartPictureInPicture(_ playerViewController: AVPlayerViewController) {
+            onFloat(true)
+        }
+
+        func playerViewControllerDidStopPictureInPicture(_ playerViewController: AVPlayerViewController) {
+            onFloat(false)
         }
 
         func playerViewController(
@@ -74,7 +84,7 @@ struct TelevisionPlayerView: UIViewControllerRepresentable {
     }
 
     func makeCoordinator() -> Coordinator {
-        Coordinator { isPlaybackBarVisible = $0 }
+        Coordinator { isPlaybackBarVisible = $0 } onFloat: { [weak controller] in controller?.isFloating = $0 }
     }
 
     func makeUIViewController(context: Context) -> AVPlayerViewController {

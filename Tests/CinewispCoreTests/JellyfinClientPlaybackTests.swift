@@ -195,6 +195,60 @@ extension JellyfinClientTests {
         #expect(subtitles == [["Format": "vtt", "Method": "Hls"]])
     }
 
+    /// The server takes the first that fits, and a stream must still hold its words.
+    @Test
+    func offersToShowTheWordsOfOriginalsOnlyAfterThoseInsideAStream() throws {
+        let data = try JSONEncoder().encode(DeviceProfile(showsSubtitlesOfOriginals: true))
+        let profile = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let subtitles = try #require(profile["SubtitleProfiles"] as? [[String: String]])
+        #expect(subtitles.map { $0["Method"] } == ["Hls", "External"])
+    }
+
+    @Test
+    func anOriginalStaysAsItIsWhenTheAppChoosesItsLanguage() async throws {
+        let requests = LockedValue(0)
+        server.reply = { request in
+            requests.mutate { $0 += 1 }
+            return response(to: request, json: """
+            {"PlaySessionId":"play","MediaSources":[{"Id":"source","Container":"mp4","SupportsDirectPlay":true,"MediaStreams":[
+              {"Type":"Audio","Index":1,"IsDefault":true},{"Type":"Audio","Index":2},
+              {"Type":"Subtitle","Index":3,"IsTextSubtitleStream":true,"IsExternal":true},
+              {"Type":"Subtitle","Index":4,"IsTextSubtitleStream":true}
+            ]}]}
+            """)
+        }
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+        let plan = try await client.playbackPlan(for: playbackItem(), audioStreamIndex: 2, choosesOriginalTracks: true)
+        #expect(plan.isOriginal)
+        #expect(plan.needsSoundChoice)
+        #expect(plan.selectedAudioIndex == 2)
+        #expect(plan.subtitleTracks.map(\.isExternal) == [true, false])
+        let first = try await client.playbackPlan(for: playbackItem(), audioStreamIndex: 1, choosesOriginalTracks: true)
+        #expect(!first.needsSoundChoice)
+        #expect(requests.value == 2)
+    }
+
+    @Test
+    func aStreamThatNobodyWatchesYetIsKeptOrThrownAway() async throws {
+        let requests = LockedValue<[String]>([])
+        server.reply = { request in
+            requests.mutate { $0.append("\(request.httpMethod ?? "") \(request.url?.path ?? "")") }
+            #expect(request.url?.query()?.contains("playSessionId=play") == true)
+            return response(to: request, json: "{}")
+        }
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+        for method in ["Transcode", "DirectPlay"] {
+            let plan = PlaybackPlan(
+                itemID: "movie", url: try #require(URL(string: "http://localhost/video")), mediaSourceID: nil, playSessionID: "play",
+                playMethod: method, startTimeTicks: 0
+            )
+            try await client.keepReady(plan)
+            try await client.discard(plan)
+        }
+        // There's nothing to keep for a file that's sent as it is.
+        #expect(requests.value == ["POST /Sessions/Playing/Ping", "DELETE /Videos/ActiveEncodings"])
+    }
+
     @Test(arguments: [
         SubtitleChoice(requested: nil, serverDefault: nil, codecs: [DeviceScreen.current.streamedCodecs]),
         SubtitleChoice(requested: -1, serverDefault: 3, codecs: [DeviceScreen.current.streamedCodecs]),

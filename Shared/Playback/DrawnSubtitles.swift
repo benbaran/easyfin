@@ -9,7 +9,7 @@ import Observation
 @Observable
 final class DrawnSubtitles {
     private(set) var text: String?
-    private var cues: SubtitleCues?
+    private(set) var cues: SubtitleCues?
     @ObservationIgnored private var observer: (player: AVPlayer, token: Any)?
 
     /// Whether there are any words to draw.

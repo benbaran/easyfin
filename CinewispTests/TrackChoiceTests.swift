@@ -1,4 +1,4 @@
-import AVFoundation
+@preconcurrency import AVFoundation
 @testable import Cinewisp
 @testable import CinewispCore
 import Foundation
@@ -13,7 +13,7 @@ struct TrackChoiceTests {
 
     @Test
     func subtitlesOfAStreamChangeWhileItPlays() async throws {
-        let theater = try await Theater(.stream)
+        let theater = try await MovieTheater(.stream)
         let controller = theater.controller
         let player = try #require(controller.player)
         let tracks = try #require(controller.playbackPlan).subtitleTracks
@@ -39,7 +39,7 @@ struct TrackChoiceTests {
 
     @Test
     func subtitlesOfAStreamMoveWithoutOpeningItAgain() async throws {
-        let theater = try await Theater(.stream)
+        let theater = try await MovieTheater(.stream)
         let controller = theater.controller
         let track = try #require(controller.playbackPlan?.subtitleTracks.first)
         await controller.chooseSubtitles(track)
@@ -63,7 +63,7 @@ struct TrackChoiceTests {
     /// The library draws them into the picture.
     @Test
     func subtitlesMadeOfPicturesNeedAnotherStream() async throws {
-        let theater = try await Theater(.stream)
+        let theater = try await MovieTheater(.stream)
         let controller = theater.controller
         let pictures = try #require(controller.playbackPlan?.subtitleTracks.first { !$0.isText })
         await controller.chooseSubtitles(pictures)
@@ -79,7 +79,7 @@ struct TrackChoiceTests {
 
     @Test
     func theAppDrawsTheSubtitlesOfAnOriginal() async throws {
-        let theater = try await Theater(.original)
+        let theater = try await MovieTheater(.original)
         let controller = theater.controller
         let track = try #require(controller.playbackPlan?.subtitleTracks.first)
         await controller.chooseSubtitles(track)
@@ -96,7 +96,7 @@ struct TrackChoiceTests {
 
     @Test
     func wordsThatCannotBeReadComeFromAnotherStream() async throws {
-        let theater = try await Theater(.original, hasWords: false)
+        let theater = try await MovieTheater(.original, hasWords: false)
         let controller = theater.controller
         let track = try #require(controller.playbackPlan?.subtitleTracks.first)
         await controller.chooseSubtitles(track)
@@ -108,7 +108,7 @@ struct TrackChoiceTests {
     @Test
     func onlyTheLastChoiceCounts() async throws {
         let gate = Gate()
-        let theater = try await Theater(.original, hasWords: false, wordsAfter: gate)
+        let theater = try await MovieTheater(.original, hasWords: false, wordsAfter: gate)
         let controller = theater.controller
         let track = try #require(controller.playbackPlan?.subtitleTracks.first)
         let first = Task { await controller.chooseSubtitles(track) }
@@ -125,7 +125,7 @@ struct TrackChoiceTests {
     /// What the app draws stays on this device.
     @Test
     func subtitlesFollowTheVideoToATV() async throws {
-        let theater = try await Theater(.original)
+        let theater = try await MovieTheater(.original)
         let controller = theater.controller
         let track = try #require(controller.playbackPlan?.subtitleTracks.first)
         await controller.chooseSubtitles(track)
@@ -137,8 +137,20 @@ struct TrackChoiceTests {
     }
 
     @Test
+    func theLanguageFollowsTheVideoToATV() async throws {
+        let theater = try await MovieTheater(.original)
+        let controller = theater.controller
+        let french = try #require(controller.playbackPlan?.audioTracks.last)
+        await controller.chooseAudio(french)
+        await controller.movedToAnotherScreen(true)
+        #expect(controller.playbackPlan?.isOriginal == false)
+        #expect(controller.selectedAudioIndex == french.index)
+        controller.stop()
+    }
+
+    @Test
     func theLanguageOfAnOriginalChangesWhileItPlays() async throws {
-        let theater = try await Theater(.original)
+        let theater = try await MovieTheater(.original)
         let controller = theater.controller
         let player = try #require(controller.player)
         let tracks = try #require(controller.playbackPlan).audioTracks
@@ -155,11 +167,130 @@ struct TrackChoiceTests {
         controller.stop()
     }
 
+    // MARK: An original starts with every choice
+
+    @Test
+    func anOriginalStartsInAnotherLanguage() async throws {
+        let theater = try await MovieTheater(.original, languages: PlaybackLanguages(audio: "fra", subtitles: .off))
+        let plan = try #require(theater.controller.playbackPlan)
+        #expect(plan.isOriginal)
+        #expect(plan.needsSoundChoice)
+        #expect(theater.controller.selectedAudioIndex == 2)
+        #expect(try await theater.hears(1))
+        #expect(theater.stops == 0)
+        theater.controller.stop()
+    }
+
+    /// The file has fewer languages than the library lists, so it's unclear which is which.
+    @Test
+    func aLanguageThePlayerCannotFindComesFromAStream() async throws {
+        let theater = try await MovieTheater(.originalPicture, languages: PlaybackLanguages(audio: "fra", subtitles: .off))
+        #expect(await eventually { theater.controller.playbackPlan?.isOriginal == false })
+        #expect(theater.controller.selectedAudioIndex == 2)
+        #expect(theater.controller.errorMessage == nil)
+        theater.controller.stop()
+    }
+
+    @Test(arguments: [true, false])
+    func anOriginalStartsWithSubtitles(hasWords: Bool) async throws {
+        let languages = PlaybackLanguages(subtitles: .language("spa"))
+        let theater = try await MovieTheater(.originalPicture, languages: languages, hasWords: hasWords)
+        let controller = theater.controller
+        // Without words, a stream has to bring them.
+        #expect(await eventually { hasWords ? controller.drawnSubtitles.isRunning : controller.playbackPlan?.isOriginal == false })
+        #expect(controller.playbackPlan?.isOriginal == hasWords)
+        #expect(controller.selectedSubtitleIndex == 4)
+        #expect(theater.wordRequests == 1)
+        controller.stop()
+    }
+
+    // MARK: The small window
+
+    @Test
+    func wordsBecomePartOfThePicture() async throws {
+        let file = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).mp4")
+        defer { try? FileManager.default.removeItem(at: file) }
+        try await TestVideo.shared.value.file.write(to: file)
+        let asset = AVURLAsset(url: file)
+        let photographer = AVAssetImageGenerator(asset: asset)
+        photographer.requestedTimeToleranceBefore = .zero
+        photographer.requestedTimeToleranceAfter = .zero
+        #expect(try await !Self.hasWords(photographer.image(at: CMTime(value: 2, timescale: 1)).image))
+
+        let cues = SubtitleCues("WEBVTT\n\n00:01.000 --> 00:03.000\nHello")
+        photographer.videoComposition = await WordsInPicture.composition(for: asset, cues: cues, delay: 1, percentOfPicture: 4.5)
+        #expect(photographer.videoComposition != nil)
+        // They come a second later than the file says.
+        #expect(try await !Self.hasWords(photographer.image(at: CMTime(value: 3, timescale: 2)).image))
+        #expect(try await Self.hasWords(photographer.image(at: CMTime(value: 3, timescale: 1)).image))
+    }
+
+    @Test
+    func theVideoGoesOnWhenTheSmallWindowOpensAndCloses() async throws {
+        let theater = try await MovieTheater(.originalPicture)
+        let controller = theater.controller
+        let player = try #require(controller.player), item = try #require(player.currentItem)
+        await controller.chooseSubtitles(try #require(controller.playbackPlan?.subtitleTracks.first))
+        #expect(controller.drawnSubtitles.isRunning)
+        #expect(item.videoComposition == nil)
+        #expect(await eventually { item.currentTime().seconds > 1 })
+
+        for isFloating in [true, false] {
+            let place = item.currentTime().seconds
+            controller.isFloating = isFloating
+            #expect(await eventually { (item.videoComposition != nil) == isFloating && controller.pendingSeeks == 0 })
+            #expect((controller.subtitleText == nil) || !isFloating)
+            #expect(await eventually { item.currentTime().seconds > place + 0.5 })
+            #expect(player.rate > 0)
+        }
+        // Someone who changes their mind right away doesn't stop the video either.
+        for isFloating in [true, false, true, false] {
+            controller.isFloating = isFloating
+            await Task.yield()
+        }
+        await controller.showWordsInSmallWindow()
+        #expect(item.videoComposition == nil)
+        #expect(player.rate > 0)
+        #expect(controller.player === player)
+        #expect(theater.openings == 1)
+        controller.stop()
+    }
+
+    @Test
+    func movedWordsOfAStreamStayInTheSmallWindow() async throws {
+        let theater = try await MovieTheater(.stream)
+        let controller = theater.controller
+        await controller.chooseSubtitles(try #require(controller.playbackPlan?.subtitleTracks[1]))
+        await controller.updateSubtitleDelay(2)
+        #expect(await theater.shownPosition() == nil)
+        controller.isFloating = true
+        await controller.showWordsInSmallWindow()
+        #expect(await theater.shownPosition() == 1)
+        controller.isFloating = false
+        await controller.showWordsInSmallWindow()
+        #expect(await theater.shownPosition() == nil)
+        #expect(controller.drawnSubtitles.isRunning)
+        controller.stop()
+    }
+
+    /// Each picture of the test video has a single shade, so anything else in it was added.
+    private static func hasWords(_ picture: CGImage) throws -> Bool {
+        var shades = [UInt8](repeating: 0, count: picture.width * picture.height)
+        try shades.withUnsafeMutableBytes { bytes in
+            let context = try #require(CGContext(
+                data: bytes.baseAddress, width: picture.width, height: picture.height, bitsPerComponent: 8, bytesPerRow: picture.width,
+                space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue
+            ))
+            context.draw(picture, in: CGRect(x: 0, y: 0, width: picture.width, height: picture.height))
+        }
+        return Int(shades.max() ?? 0) - Int(shades.min() ?? 0) > 60
+    }
+
     // MARK: Quality
 
     @Test
     func onlyAnotherPictureOpensTheVideoAgain() async throws {
-        let theater = try await Theater(.stream)
+        let theater = try await MovieTheater(.stream)
         let controller = theater.controller
         try #require(controller.maxBitrate == VideoQuality.unlimitedBitrate)
         // Both ask for the best on this connection.
@@ -176,7 +307,7 @@ struct TrackChoiceTests {
     /// The library already sends all there is.
     @Test
     func anOriginalCannotGetBetter() async throws {
-        let theater = try await Theater(.original)
+        let theater = try await MovieTheater(.original)
         let controller = theater.controller
         await controller.updateVideoQuality(.saveData)
         #expect(theater.openings == 2)
@@ -191,7 +322,7 @@ struct TrackChoiceTests {
     /// It used to blame the connection.
     @Test
     func openingAgainIsNotCalledASlowConnection() async throws {
-        let theater = try await Theater(.silentStream)
+        let theater = try await MovieTheater(.silentStream)
         let controller = theater.controller
         controller.hasPlayed = true
         controller.isOpening = false
@@ -206,7 +337,7 @@ struct TrackChoiceTests {
     /// The server throws a converted video away when it hears nothing for a minute.
     @Test
     func aPausedVideoIsKeptReady() async throws {
-        let theater = try await Theater(.silentStream, minute: .milliseconds(200))
+        let theater = try await MovieTheater(.silentStream, minute: .milliseconds(200))
         let controller = theater.controller
         #expect(theater.pauseReports == 0)
         controller.togglePlayback()
@@ -216,125 +347,5 @@ struct TrackChoiceTests {
         controller.togglePlayback()
         controller.stop()
         #expect(controller.pauseReports == nil)
-    }
-}
-
-/// A library with one movie, sent in different ways.
-@MainActor
-private final class Theater {
-    enum Source {
-        case original, stream
-        /// Nothing of it ever arrives.
-        case silentStream
-    }
-
-    let controller: PlaybackController
-    private let library: StubServer
-    private let media: VideoServer
-    private let reports: Reports
-
-    var openings: Int { library.requestedPaths.count { $0.hasSuffix("PlaybackInfo") } }
-    var stops: Int { library.requestedPaths.count { $0.hasSuffix("Playing/Stopped") } }
-    var wordRequests: Int { library.requestedPaths.count { $0.hasSuffix(".vtt") } }
-    var pauseReports: Int { reports.paused }
-
-    private nonisolated static let subtitles = """
-    {"Type":"Subtitle","Index":3,"Language":"eng","IsTextSubtitleStream":true},
-    {"Type":"Subtitle","Index":4,"Language":"spa","IsTextSubtitleStream":true},
-    {"Type":"Subtitle","Index":5,"Language":"eng","Title":"With sounds","IsTextSubtitleStream":true},
-    {"Type":"Subtitle","Index":6,"Language":"fra","IsTextSubtitleStream":false}
-    """
-
-    init(_ source: Source, hasWords: Bool = true, wordsAfter gate: Gate? = nil, minute: Duration = .seconds(60)) async throws {
-        let lists = [(3, "eng", "English"), (4, "spa", "Spanish"), (5, "eng", "With sounds")].map { index, language, name in
-            """
-            #EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="\(name)",DEFAULT=NO,FORCED=NO,AUTOSELECT=YES,\
-            URI="words\(index).m3u8",LANGUAGE="\(language)"
-            """
-        }
-        let listOfStreams = """
-        #EXTM3U
-        \(lists.joined(separator: "\n"))
-        #EXT-X-STREAM-INF:BANDWIDTH=100000,CODECS="avc1.42C00A",RESOLUTION=64x64,SUBTITLES="subs"
-        main.m3u8
-
-        """
-        let media = try await VideoServer(
-            video: try await TestVideo.shared.value,
-            pages: ["/master.m3u8": Data(listOfStreams.utf8), "/Videos/movie/stream": try await TestVideo.twoLanguages.value],
-            trouble: { _ in source == .silentStream ? .silence : .none }
-        )
-        self.media = media
-        let reports = Reports()
-        self.reports = reports
-        let address = media.address("/master.m3u8")
-        let library = StubServer { request in
-            let path = request.url?.path ?? ""
-            if path.hasSuffix(".vtt") {
-                let reply = hasWords ? StubServer.Reply(json: "WEBVTT\n\n00:00.000 --> 00:10.000\nHello") : .init(status: 500)
-                return reply.held(by: gate)
-            }
-            if path.hasSuffix("Playing/Progress") {
-                reports.record(request)
-            }
-            guard path.hasSuffix("PlaybackInfo") else { return .init(json: StubServer.items([])) }
-            return .init(json: """
-            {"PlaySessionId":"play","MediaSources":[{
-              "Id":"source","Container":"mp4","SupportsDirectPlay":\(source == .original),"SupportsTranscoding":true,
-              "TranscodingUrl":"\(address)?SegmentContainer=mp4&TranscodeReasons=ContainerNotSupported","DefaultAudioStreamIndex":1,"MediaStreams":[
-                {"Type":"Audio","Index":1,"Language":"eng","IsDefault":true},{"Type":"Audio","Index":2,"Language":"fra"},
-                \(Self.subtitles)
-              ]
-            }]}
-            """)
-        }
-        self.library = library
-        let defaults = UserDefaults(suiteName: "CinewispTests.\(UUID().uuidString)") ?? .standard
-        let preferences = PlaybackPreferencesStore(defaults: defaults)
-        preferences.update { $0.languages.subtitles = .off }
-        controller = PlaybackController(
-            client: library.client(for: StubServer.session(user: "ana", address: media.address(""))),
-            item: JellyfinItem(
-                id: "movie", name: "Movie", type: "Movie", overview: nil, productionYear: nil, seriesID: nil,
-                runTimeTicks: 80_000_000, imageTags: nil, backdropImageTags: nil, userData: nil
-            ),
-            preferencesStore: preferences,
-            copyStore: VideoCopyStore(defaults: defaults),
-            minute: minute,
-            second: .milliseconds(200),
-            deviceLanguages: [],
-            presentableMessage: { UserFacingError.message(for: $0) }
-        )
-        await controller.prepare()
-    }
-
-    deinit { media.stop() }
-
-    /// Which of the subtitles the player shows, counted from the first.
-    func shownPosition() async -> Int? {
-        guard let item = controller.player?.currentItem,
-              let group = try? await item.asset.loadMediaSelectionGroup(for: .legible),
-              let option = item.currentMediaSelection.selectedMediaOption(in: group) else { return nil }
-        return group.options.firstIndex(of: option)
-    }
-
-    func heardPosition() async throws -> Int? {
-        let item = try #require(controller.player?.currentItem)
-        let group = try #require(try await item.asset.loadMediaSelectionGroup(for: .audible))
-        try #require(group.options.count == 2)
-        return item.currentMediaSelection.selectedMediaOption(in: group).flatMap(group.options.firstIndex)
-    }
-}
-
-/// What the server hears about a paused video.
-private final class Reports: @unchecked Sendable {
-    private let lock = NSLock()
-    private var count = 0
-
-    var paused: Int { lock.withLock { count } }
-
-    func record(_ request: URLRequest) {
-        guard request.jsonBody?["IsPaused"] as? Bool == true else { return }
-        lock.withLock { count += 1 }
     }
 }

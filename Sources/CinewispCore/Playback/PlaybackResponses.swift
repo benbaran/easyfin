@@ -182,6 +182,7 @@ struct MediaStream: Decodable {
     let isDefault: Bool?
     let isForced: Bool?
     let isText: Bool?
+    let isExternal: Bool?
     let width: Int?
     let height: Int?
 
@@ -195,6 +196,7 @@ struct MediaStream: Decodable {
         case isDefault = "IsDefault"
         case isForced = "IsForced"
         case isText = "IsTextSubtitleStream"
+        case isExternal = "IsExternal"
         case width = "Width"
         case height = "Height"
     }

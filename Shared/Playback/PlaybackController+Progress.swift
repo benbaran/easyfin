@@ -69,6 +69,7 @@ extension PlaybackController {
                 load: previewLoader
             )
 #endif
+            openNextEpisodeIfNeeded()
             // The viewer went back with the system's controls.
             finishedItemID = nil
             lastItemBeforeSleepID = nil
@@ -164,10 +165,11 @@ extension PlaybackController {
     /// AirPlay sends the other screen straight to the server, so it can't use playlists that this app corrected.
     func movedToAnotherScreen(_ isOnAnotherScreen: Bool) async {
         let hasOwnPlaylists = subtitlePlaylistLoader != nil && !usesServerSubtitlePlaylists
-        // Whatever the app draws stays on this device.
-        let losesSubtitles = drawnSubtitles.isRunning && !isLocal
+        // Whatever the app draws stays on this device, and not every TV finds the words and languages in a file.
+        let hasSubtitles = drawnSubtitles.isRunning || playbackPlan?.isOriginal == true && (selectedSubtitleIndex ?? -1) >= 0
+        let losesChoices = !isLocal && (hasSubtitles || choseOriginalSound)
         usesServerSubtitlePlaylists = isOnAnotherScreen
-        if isOnAnotherScreen, hasOwnPlaylists || losesSubtitles {
+        if isOnAnotherScreen, hasOwnPlaylists || losesChoices {
             await switchTracks(audioIndex: selectedAudioIndex, subtitleIndex: selectedSubtitleIndex)
         }
     }

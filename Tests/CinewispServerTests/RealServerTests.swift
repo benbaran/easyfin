@@ -258,6 +258,35 @@ struct RealServerTests {
     }
 
     @Test
+    func anOriginalStaysAsItIsWithSubtitlesAndAnotherLanguage() async throws {
+        let client = try await server.signIn()
+        let show = try #require(try await client.itemPage(searchTerm: "Harbor Lights", itemTypes: ["Series"]).items.first)
+        let season = try #require(try await client.seasons(for: show.id).last)
+        let episode = try #require(try await client.itemPage(parentID: season.id).items.first)
+        let tracks = try await client.tracks(of: episode.id)
+        let french = try #require(tracks.audio.first { $0.language == "fra" })
+        let spanish = try #require(tracks.subtitles.first { $0.language == "spa" })
+        let plan = try await client.playbackPlan(
+            for: episode, audioStreamIndex: french.index, subtitleStreamIndex: spanish.index, mediaSourceID: episode.id,
+            choosesOriginalTracks: true
+        )
+        #expect(plan.isOriginal)
+        #expect(plan.needsSoundChoice)
+        #expect(try await server.canPlay(plan, client))
+        #expect(try await server.languages(.audible, in: plan, client) == ["en", "fr"])
+        #expect(try await server.languages(.legible, in: plan, client) == ["en", "es"])
+
+        // A TV gets a stream with both, and so does a stream that's opened ahead of time.
+        let stream = try await client.playbackPlan(
+            for: episode, audioStreamIndex: french.index, subtitleStreamIndex: spanish.index, mediaSourceID: episode.id
+        )
+        #expect(!stream.isOriginal)
+        #expect(try await server.canPlay(stream, client))
+        try await client.keepReady(stream)
+        try await client.discard(stream)
+    }
+
+    @Test
     func aVideoCanBeDownloaded() async throws {
         let client = try await server.signIn()
         #expect(try await client.canDownload())
@@ -295,7 +324,9 @@ private struct RealServer {
     ) async throws -> [String?] {
         let asset = AVURLAsset(url: plan.url, options: ["AVURLAssetHTTPHeaderFieldsKey": client.mediaRequestHeaders])
         let group = try await asset.loadMediaSelectionGroup(for: kind)
-        return (group?.options ?? []).map { $0.locale?.language.languageCode?.identifier(.alpha2) }
+        // The player adds an option for only the foreign parts of each language in a file.
+        let options = (group?.options ?? []).filter { !$0.hasMediaCharacteristic(.containsOnlyForcedSubtitles) }
+        return options.map { $0.locale?.language.languageCode?.identifier(.alpha2) }
     }
 
     /// Whether Apple's own player gets a picture or sound out of what the server sends.

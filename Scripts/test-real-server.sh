@@ -73,6 +73,11 @@ for episode in "01/S01E01" "01/S01E02" "02/S02E01"; do
     cp "$media/Movies/Quiet Harbor (2021)/Quiet Harbor (2021).mp4" \
         "$media/Shows/Harbor Lights/Season ${episode%/*}/Harbor Lights ${episode#*/}.mp4"
 done
+# This one also holds its own words.
+ffmpeg "${picture[@]}" "${sound[@]}" -i "$work_dir/words.srt" -map 0:v -map 1:a -map 2:a -map 3:s -map 3:s \
+    -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac -c:s mov_text -metadata:s:a:0 language=eng \
+    -metadata:s:a:1 language=fra -metadata:s:s:0 language=eng -metadata:s:s:1 language=spa -movflags +faststart \
+    "$media/Shows/Harbor Lights/Season 02/Harbor Lights S02E01.mp4"
 for track in 1 2 3; do
     ffmpeg -f lavfi -i "sine=frequency=$((track * 220)):duration=5" -metadata title="Song $track" -metadata track="$track" \
         -metadata artist="The Testers" -metadata album_artist="The Testers" -metadata album="First Album" \

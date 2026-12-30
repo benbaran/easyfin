@@ -158,7 +158,7 @@ struct PlaybackControllerTests {
             // The server puts new subtitles first, and needs a moment to notice them.
             let isAdded = path == "/Items/episode-1" && checks.next() > 2
             let streams = isAdded ? """
-            {"Type":"Subtitle","Index":0,"Language":"fra","IsTextSubtitleStream":true},
+            {"Type":"Subtitle","Index":0,"Language":"fra","IsTextSubtitleStream":true,"IsExternal":true},
             {"Type":"Audio","Index":2,"Language":"eng"},{"Type":"Audio","Index":3,"Language":"jpn"}
             """ : """
             {"Type":"Audio","Index":1,"Language":"eng"},{"Type":"Audio","Index":2,"Language":"jpn"}

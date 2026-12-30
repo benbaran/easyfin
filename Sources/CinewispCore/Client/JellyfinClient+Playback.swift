@@ -9,6 +9,8 @@ extension JellyfinClient {
     ///   - expectedLanguages: What to start with otherwise. Without these, the library decides.
     ///   - usesServerSubtitlePlaylists: Whether subtitles must work without `SubtitlePlaylist`, such as over
     ///     AirPlay. The server then has to convert more videos.
+    ///   - choosesOriginalTracks: Whether the app picks the sound and shows the words of an original file by itself.
+    ///     The server then sends more videos as they are. See `PlaybackPlan.needsSoundChoice`.
     ///   - convertsVideo: Whether to make a new picture and sound even if the original should play, because it didn't.
     public func playbackPlan(
         for item: JellyfinItem,
@@ -21,6 +23,7 @@ extension JellyfinClient {
         expectedLanguages: ExpectedLanguages? = nil,
         maxBitrate: Int = VideoQuality.unlimitedBitrate,
         usesServerSubtitlePlaylists: Bool = false,
+        choosesOriginalTracks: Bool = false,
         convertsVideo: Bool = false
     ) async throws -> PlaybackPlan {
         var requestBody = PlaybackInfoRequest(
@@ -32,7 +35,8 @@ extension JellyfinClient {
             audioStreamIndex: audioStreamIndex,
             subtitleStreamIndex: subtitleStreamIndex,
             deviceProfile: DeviceProfile(
-                usesServerSubtitlePlaylists: usesServerSubtitlePlaylists && (subtitleStreamIndex ?? -1) >= 0
+                usesServerSubtitlePlaylists: usesServerSubtitlePlaylists && (subtitleStreamIndex ?? -1) >= 0,
+                showsSubtitlesOfOriginals: choosesOriginalTracks
             )
         )
         if convertsVideo {
@@ -61,11 +65,12 @@ extension JellyfinClient {
                     mediaSourceID: source.id,
                     maxBitrate: maxBitrate,
                     usesServerSubtitlePlaylists: usesServerSubtitlePlaylists,
+                    choosesOriginalTracks: choosesOriginalTracks,
                     convertsVideo: convertsVideo
                 )
             }
         }
-        if let source = response.mediaSources.first,
+        if !choosesOriginalTracks, let source = response.mediaSources.first,
            source.supportsDirectPlay == true,
            let audioIndex = source.audioIndexUnavailableInDirectPlay(requested: audioStreamIndex) {
             // The original file always starts with its own default audio, so ask the server to
@@ -83,60 +88,68 @@ extension JellyfinClient {
         }
 
         for source in response.mediaSources {
-            if source.supportsDirectPlay == true,
-               let url = directPlayURL(
-                   itemID: item.id,
-                   isAudio: item.type == "Audio",
-                   source: source,
-                   playSessionID: response.playSessionId,
-                   startTimeTicks: requestBody.startTimeTicks
-               ) {
-                return playbackPlan(
-                    itemID: item.id,
-                    url: url,
-                    source: source,
-                    playMethod: "DirectPlay",
-                    context: PlaybackPlanContext(
-                        playSessionID: response.playSessionId,
-                        startTimeTicks: requestBody.startTimeTicks,
-                        audioIndex: requestBody.audioStreamIndex,
-                        subtitleIndex: subtitleStreamIndex
-                    )
-                )
-            }
-            // Prefer the stream the server prepared: the original container may not play on Apple devices.
-            let isDirectStream = source.supportsDirectStream == true
-            let preparedURL = isDirectStream || source.supportsTranscoding == true
-                ? source.transcodingUrl.flatMap(resolvedMediaURL)
-                : nil
-            let originalURL = isDirectStream && source.isAppleContainer
-                ? directPlayURL(
-                    itemID: item.id,
-                    isAudio: item.type == "Audio",
-                    source: source,
-                    playSessionID: response.playSessionId,
-                    startTimeTicks: requestBody.startTimeTicks,
-                    static: false
-                )
-                : nil
-            if let url = preparedURL ?? originalURL {
-                return playbackPlan(
-                    itemID: item.id,
-                    url: url,
-                    source: source,
-                    playMethod: isDirectStream ? "DirectStream" : "Transcode",
-                    context: PlaybackPlanContext(
-                        playSessionID: response.playSessionId,
-                        startTimeTicks: requestBody.startTimeTicks,
-                        audioIndex: requestBody.audioStreamIndex,
-                        subtitleIndex: subtitleStreamIndex,
-                        subtitles: preparedURL.map { _ in source.preparedSubtitles(subtitleStreamIndex, usesServerSubtitlePlaylists) },
-                        isConverted: preparedURL != nil && (convertsVideo || source.needsVideoConversion)
-                    )
-                )
+            if let plan = playbackPlan(
+                for: item, source: source, playSessionID: response.playSessionId, request: requestBody,
+                usesServerSubtitlePlaylists: usesServerSubtitlePlaylists
+            ) {
+                return plan
             }
         }
         throw JellyfinClientError.noCompatiblePlayback
+    }
+
+    /// - Returns: `nil` if the server offers no way to play this copy.
+    private func playbackPlan(
+        for item: JellyfinItem,
+        source: MediaSourceInfo,
+        playSessionID: String?,
+        request: PlaybackInfoRequest,
+        usesServerSubtitlePlaylists: Bool
+    ) -> PlaybackPlan? {
+        var context = PlaybackPlanContext(
+            playSessionID: playSessionID,
+            startTimeTicks: request.startTimeTicks,
+            audioIndex: request.audioStreamIndex,
+            subtitleIndex: request.subtitleStreamIndex
+        )
+        if source.supportsDirectPlay == true,
+           let url = directPlayURL(
+               itemID: item.id,
+               isAudio: item.type == "Audio",
+               source: source,
+               playSessionID: playSessionID,
+               startTimeTicks: request.startTimeTicks
+           ) {
+            context.needsSoundChoice = source.audioIndexUnavailableInDirectPlay(requested: request.audioStreamIndex) != nil
+            return playbackPlan(itemID: item.id, url: url, source: source, playMethod: "DirectPlay", context: context)
+        }
+        // Prefer the stream the server prepared: the original container may not play on Apple devices.
+        let isDirectStream = source.supportsDirectStream == true
+        let preparedURL = isDirectStream || source.supportsTranscoding == true
+            ? source.transcodingUrl.flatMap(resolvedMediaURL)
+            : nil
+        let originalURL = isDirectStream && source.isAppleContainer
+            ? directPlayURL(
+                itemID: item.id,
+                isAudio: item.type == "Audio",
+                source: source,
+                playSessionID: playSessionID,
+                startTimeTicks: request.startTimeTicks,
+                static: false
+            )
+            : nil
+        guard let url = preparedURL ?? originalURL else { return nil }
+        if preparedURL != nil {
+            context.subtitles = source.preparedSubtitles(request.subtitleStreamIndex, usesServerSubtitlePlaylists)
+            context.isConverted = !request.allowVideoStreamCopy || source.needsVideoConversion
+        }
+        return playbackPlan(
+            itemID: item.id,
+            url: url,
+            source: source,
+            playMethod: isDirectStream ? "DirectStream" : "Transcode",
+            context: context
+        )
     }
 
     func playbackInfo(
@@ -270,6 +283,24 @@ extension JellyfinClient {
         try await Self.performRequest(request, with: urlSession)
     }
 
+    /// Asks the server to keep a stream that nobody watches yet. It throws one away after a minute without news.
+    public func keepReady(_ plan: PlaybackPlan) async throws {
+        guard let session = plan.playSessionID, !plan.isOriginal else { return }
+        try await send("POST", path: "Sessions/Playing/Ping", query: ["playSessionId": session])
+    }
+
+    /// Lets the server throw away a stream that nobody will watch.
+    public func discard(_ plan: PlaybackPlan) async throws {
+        guard let session = plan.playSessionID, !plan.isOriginal else { return }
+        try await send("DELETE", path: "Videos/ActiveEncodings", query: ["deviceId": Self.stableDeviceID(), "playSessionId": session])
+    }
+
+    private func send(_ method: String, path: String, query: [String: String]) async throws {
+        var request = authenticatedRequest(path: path, query: query)
+        request.httpMethod = method
+        try await Self.performRequest(request, with: urlSession)
+    }
+
     private func reportPlayback(
         path: String,
         plan: PlaybackPlan,
@@ -342,6 +373,7 @@ extension JellyfinClient {
             selectedSubtitleIndex: context.subtitleIndex ?? source.defaultSubtitleStreamIndex,
             needsSubtitleCorrection: context.subtitles?.needCorrection == true,
             holdsTextSubtitles: context.subtitles?.holdEveryText == true,
+            needsSoundChoice: context.needsSoundChoice,
             isConverted: context.isConverted,
             duration: source.runTimeTicks.map { Double($0) / 10_000_000 }
         )
@@ -358,7 +390,8 @@ extension JellyfinClient {
             name: name,
             isDefault: stream.isDefault == true,
             language: stream.language,
-            isText: stream.isText == true
+            isText: stream.isText == true,
+            isExternal: stream.isExternal == true
         )
     }
 
@@ -391,5 +424,6 @@ extension JellyfinClient {
         let subtitleIndex: Int?
         var subtitles: PreparedSubtitles?
         var isConverted = false
+        var needsSoundChoice = false
     }
 }

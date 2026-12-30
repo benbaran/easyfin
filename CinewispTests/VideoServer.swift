@@ -107,7 +107,7 @@ final class VideoServer: @unchecked Sendable {
             return
         }
         var status = 200
-        var headers = ["Accept-Ranges: bytes", "Content-Type: \(path.hasSuffix("m3u8") ? "application/vnd.apple.mpegurl" : "video/mp4")"]
+        var headers = ["Accept-Ranges: bytes", "Content-Type: \(Self.contentType(of: path))"]
         switch trouble {
         case .silence: return
         case .status(let code):
@@ -140,6 +140,11 @@ final class VideoServer: @unchecked Sendable {
         default:
             send(status: status, headers: headers, body: content, on: connection)
         }
+    }
+
+    private static func contentType(of path: String) -> String {
+        if path.hasSuffix("m3u8") { return "application/vnd.apple.mpegurl" }
+        return path.hasSuffix("vtt") ? "text/vtt" : "video/mp4"
     }
 
     private func content(at path: String) -> Data? {

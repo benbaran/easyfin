@@ -84,6 +84,7 @@ struct VideoPlayerView: View {
             if let player {
                 picture.show(player)
                 controller.hasPicture = { [picture] in picture.isVisible }
+                picture.onFloat = { [weak controller] in controller?.isFloating = $0 }
             }
         }
         .onChange(of: controller.isPlaying) { _, isPlaying in

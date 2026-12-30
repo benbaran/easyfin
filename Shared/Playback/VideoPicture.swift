@@ -18,9 +18,12 @@ final class VideoPicture {
         view.playerLayer.isReadyForDisplay || view.playerLayer.player?.isExternalPlaybackActive == true || floatingWindow?.isPictureInPictureActive == true
     }
 
+    /// Hears whenever the small window opens or closes.
+    @ObservationIgnored var onFloat: @MainActor (Bool) -> Void = { _ in }
+
     fileprivate let view = PlayerLayerView()
     private var floatingWindow: AVPictureInPictureController?
-    private var floatObserver: NSKeyValueObservation?
+    private var floatObservers: [NSKeyValueObservation] = []
 
     func show(_ player: AVPlayer) {
         guard view.playerLayer.player !== player else { return }
@@ -47,15 +50,21 @@ final class VideoPicture {
 #if os(iOS)
         floatingWindow?.canStartPictureInPictureAutomaticallyFromInline = true
 #endif
-        floatObserver = floatingWindow?.observe(
-            \.isPictureInPicturePossible,
-            options: [.initial, .new]
-        ) { [weak self] window, _ in
-            let isPossible = window.isPictureInPicturePossible
-            Task { @MainActor in
-                self?.canFloat = isPossible
+        guard let floatingWindow else { return }
+        floatObservers = [
+            floatingWindow.observe(\.isPictureInPicturePossible, options: [.initial, .new]) { [weak self] window, _ in
+                let isPossible = window.isPictureInPicturePossible
+                Task { @MainActor in self?.canFloat = isPossible }
+            },
+            floatingWindow.observe(\.isPictureInPictureActive) { [weak self] _, _ in
+                // Changes may arrive out of order, so only the current state counts.
+                Task { @MainActor in self?.noteFloating() }
             }
-        }
+        ]
+    }
+
+    private func noteFloating() {
+        onFloat(floatingWindow?.isPictureInPictureActive == true)
     }
 }
 
