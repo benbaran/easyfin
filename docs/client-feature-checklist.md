@@ -52,14 +52,13 @@ This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, a
 - [x] Add AirPlay.
   - [x] Say so when a TV refuses a video, instead of converting it for nothing.
   - [x] Leave a video alone that starts on a TV. The app saw no picture on its own screen and converted the video after five seconds.
-  - [ ] AirPlay from a Mac. macOS 27.3 refused every video from the iPad app, even Apple's own test stream, on a Roku TV that played the same stream from a Mac Catalyst app. It needs a Mac version.
+  - [ ] AirPlay from a Mac. macOS 27.3 refused every video from the iPad app, even Apple's own test stream, on a Roku TV that played the same stream from a Mac Catalyst app. It needs the [Mac version](#mac-version-after-102).
 - [x] Add Picture-in-Picture on supported iOS and iPadOS devices.
 - [x] Replace the system's iPhone and iPad video controls with Cinewisp's own: play, 10-second skips, a timeline with chapter marks, subtitles, audio, chapters, small window, and fill screen. Controls hide after four seconds of playback, but not while paused or with VoiceOver or Switch Control.
 - [ ] Verify the new player with AirPlay, HDR video, and Picture-in-Picture on physical devices.
-- [ ] Offer the iPad version on Macs with Apple silicon. It isn't available there yet.
+- [x] Try the iPad version on a Mac with Apple silicon. It can't send videos to every TV, so Macs get [their own version](#mac-version-after-102) instead, and the iPad version stays unavailable there.
   - [x] Open the free trial and the playlist picker on a Mac, where both crashed the app.
   - [x] Show the icons in lists in the app's own color. On a Mac they were blue.
-  - [ ] Check mouse, keyboard, AirPlay to a TV, and playback from a real library by hand. Apple's UI tests don't run there.
 - [x] Move Apple TV's chapters, subtitles, audio, speed, video quality, Skip, and Next Episode into the system player's own playback bar, which hides while a video plays. This replaces the buttons that stayed over the video and the "Choose a moment" panel.
 - [ ] Verify the Apple TV playback bar with a Siri Remote on a physical Apple TV.
 - [x] Add Now Playing metadata and lock-screen/Control Center remote commands.
@@ -475,6 +474,45 @@ Work through these groups in order; mark items complete only after verification.
 - [x] Review data sent to media servers and complete App Store privacy disclosures.
 - [x] Prepare screenshots, descriptions, and other required store metadata.
 - [x] Prepare authorized review media and working App Review access.
+
+## Mac version (after 1.0.2)
+
+The same Cinewisp for Macs: one name, one App Store page, one purchase, and one set of source code, built with Mac Catalyst. A trial build on macOS 27.3 needed only project settings, opened a real library, and played a film on a Roku TV that refuses the iPad version.
+
+### 1. First, 1.0.2 for iPhone and iPad
+
+- [x] Confirm AirPlay from an iPhone to a real TV. The owner tried build 174 with a Roku TV.
+- [ ] Release 1.0.2 with the AirPlay fixes.
+
+### 2. Build it properly
+
+- [ ] Add the Mac to the app and widget targets, keeping the iPhone app's bundle identifier.
+- [ ] Turn on the App Sandbox, which the Mac App Store requires. Allow only network access and the shared App Group, then check that finding a library on the home network still works.
+- [ ] Set the App Store category and check the icon in the Dock and in Finder.
+- [ ] Build the Mac version on every pull request, and run the app unit tests on it.
+
+### 3. Make it feel at home on a Mac
+
+- [ ] Check every screen in small, large, and full-screen windows, in light and dark mode. Set a sensible smallest window.
+- [ ] Use everything with only a mouse, and with only a keyboard. The player already has Space and the arrow keys; add Escape to leave the video and the usual menu commands.
+- [ ] Check sign-in, invitations, Picture in Picture, HDR, surround sound, and AirPlay with a real library.
+- [ ] Check downloads, including closing the window or quitting while one is running.
+- [ ] Check the widget, or leave it out of the first version.
+- [ ] Replace words that only suit a touch screen, such as "tap".
+
+### 4. Sell it once
+
+- [ ] Find out whether the existing purchases carry over to the Mac. Apple's pages disagree on whether a Mac version needs its own.
+- [ ] Test the free trial, buying, restoring, and Family Sharing with a sandbox account.
+
+### 5. Release it
+
+- [ ] Extend the archive, signing, TestFlight, and release scripts to the Mac.
+- [ ] Prepare Mac screenshots and text for the same App Store page.
+- [ ] Add the Mac to the App Store record. Once both versions are approved, the Mac can't be removed from it again, so this needs the owner's explicit approval.
+- [ ] Test through TestFlight on a Mac, then submit for review.
+
+**Exit criteria:** someone who bought Cinewisp on an iPhone can install it on a Mac, sign in, watch, and send a film to a TV, without paying again or reading instructions.
 
 ## Verified Jellyfin references
 
