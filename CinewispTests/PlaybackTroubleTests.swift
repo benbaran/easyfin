@@ -618,7 +618,8 @@ private final class Theater {
         let length = controller.player?.currentItem?.duration.seconds ?? 0
         return """
         At \(controller.currentPlaybackSeconds) of \(length) seconds, playing: \(controller.isPlaying), \
-        buffering: \(controller.isBuffering), waiting: \(controller.waiting.wait.map(String.init(describing:)) ?? "no"), opening again: \(controller.isReconnecting), \
+        buffering: \(controller.isBuffering), waiting: \(controller.waiting.wait.map(String.init(describing:)) ?? "no"), \
+        opening again: \(controller.isReconnecting), \
         problem: \(controller.errorMessage ?? "none"), last requests: \(media.requestedPaths.suffix(8))
         """
     }

@@ -27,15 +27,28 @@ def image(path, width, height, opaque: false)
   check(!opaque || properties["hasAlpha"] == "no", "Icon image must have no alpha: #{path}")
 end
 
+def settings_file(path)
+  File.readlines(path).filter_map { |line| line.match(/\A([A-Z_]+) = (.*)$/)&.captures }.to_h
+end
+
 objects = plist(File.join(root, "Cinewisp.xcodeproj/project.pbxproj")).fetch("objects")
 project = objects.values.find { |object| object["isa"] == "PBXProject" }
-shared = objects.fetch(project.fetch("buildConfigurationList")).fetch("buildConfigurations").map do |identifier|
-  objects.fetch(identifier).fetch("buildSettings").values_at("MARKETING_VERSION", "CURRENT_PROJECT_VERSION")
-end
+shared = settings_file(File.join(root, "Config/Shared.xcconfig"))
 check(
-  shared.uniq.length == 1 && shared.first.first.to_s.match?(/\A\d+(\.\d+){1,2}\z/) && shared.first.last,
-  "The project must set one MARKETING_VERSION and CURRENT_PROJECT_VERSION for every configuration."
+  shared["MARKETING_VERSION"].to_s.match?(/\A\d+(\.\d+){1,2}\z/) && !shared["CURRENT_PROJECT_VERSION"].to_s.empty?,
+  "Config/Shared.xcconfig must set one MARKETING_VERSION and CURRENT_PROJECT_VERSION for every configuration."
 )
+objects.fetch(project.fetch("buildConfigurationList")).fetch("buildConfigurations").each do |identifier|
+  configuration = objects.fetch(identifier)
+  name = configuration.fetch("name")
+  file = objects[configuration["baseConfigurationReference"]]
+  check(file && file["path"] == "#{name}.xcconfig", "The project's #{name} settings must come from Config/#{name}.xcconfig.")
+  check(
+    File.read(File.join(root, "Config/#{name}.xcconfig")).include?('#include "Shared.xcconfig"'),
+    "Config/#{name}.xcconfig must include Shared.xcconfig."
+  )
+  check(configuration.fetch("buildSettings").empty?, "The project's #{name} settings belong in Config, not in the project file.")
+end
 teams = []
 %w[Cinewisp CinewispTV CinewispTopShelf CinewispWidget].each do |name|
   target = objects.values.find { |object| object["isa"] == "PBXNativeTarget" && object["name"] == name }

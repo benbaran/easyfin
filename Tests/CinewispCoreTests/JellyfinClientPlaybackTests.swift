@@ -62,7 +62,10 @@ extension JellyfinClientTests {
         URLProtocolStub.handler = { request in
             response(
                 to: request,
-                json: #"{"PlaySessionId":"session","MediaSources":[{"Id":"source","SupportsDirectPlay":false,"SupportsTranscoding":true,"TranscodingUrl":"/Audio/song/stream.mp3"}]}"#
+                json: #"""
+                    {"PlaySessionId":"session","MediaSources":[{"Id":"source","SupportsDirectPlay":false,\#
+                    "SupportsTranscoding":true,"TranscodingUrl":"/Audio/song/stream.mp3"}]}
+                    """#
             )
         }
         defer { URLProtocolStub.handler = nil }

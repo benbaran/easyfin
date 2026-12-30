@@ -16,11 +16,22 @@ included:
 excluded:
   - .build
 
-disabled_rules:
-  - file_length
-  - function_body_length
-  - line_length
-  - type_body_length
+# When a file or type reaches its limit, split it by purpose. See docs/where-code-belongs.md.
+# The test folders allow longer files, because one file often covers a whole feature.
+file_length:
+  warning: 600
+  error: 600
+  ignore_comment_only_lines: true
+type_body_length:
+  warning: 500
+  error: 500
+function_body_length:
+  warning: 110
+  error: 110
+line_length:
+  warning: 160
+  error: 160
+  ignores_urls: true
 
 identifier_name:
   min_length: 2

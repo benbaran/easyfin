@@ -85,5 +85,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version="$(sed -n 's/.*MARKETING_VERSION = \(.*\);/\1/p' Cinewisp.xcodeproj/project.pbxproj | sort -u)"
+          version="$(sed -n 's/^MARKETING_VERSION = //p' Config/Shared.xcconfig)"
           bash ./Scripts/publish-release.sh "$version" "$(bash ./Scripts/build-number.sh)"

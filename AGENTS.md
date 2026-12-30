@@ -40,6 +40,7 @@ Dependabot pull requests may be automatically rebase-requested when stale and ma
 - When a change cannot be practically automated (for example, device-only UI or Apple entitlement behavior), document the manual verification and reason in the pull request.
 - Preserve existing behavior unless the requested change intentionally alters it.
 - Reuse shared code and existing project patterns instead of duplicating logic.
+- Put new code where [docs/where-code-belongs.md](docs/where-code-belongs.md) says, and split a file that reaches a size limit instead of raising the limit.
 - Keep changes type-safe and avoid broad exception handling or silent failures.
 - Do not commit credentials, tokens, private server URLs, or generated build artifacts.
 - Keep third-party GitHub Actions pinned to immutable commit SHAs; Dependabot may update them through pull requests.

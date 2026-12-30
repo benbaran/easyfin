@@ -185,7 +185,9 @@ struct AppStateTests {
             let path = request.url?.path ?? ""
             if path.hasSuffix("QuickConnect/Connect") {
                 defer { isBack.set() }
-                return isBack.isSet ? .init(json: #"{"Authenticated":true,"Secret":"secret","Code":"123456"}"#) : .init(failure: URLError(.networkConnectionLost))
+                return isBack.isSet
+                    ? .init(json: #"{"Authenticated":true,"Secret":"secret","Code":"123456"}"#)
+                    : .init(failure: URLError(.networkConnectionLost))
             }
             return .init(json: #"{"Id":"server","ServerName":"Home","Version":"12.4.0"}"#)
         }

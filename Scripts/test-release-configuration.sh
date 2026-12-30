@@ -9,9 +9,10 @@ trap 'rm -rf "$test_dir"' EXIT
 prepare_case() {
     fixture="$test_dir/$1"
     mkdir -p "$fixture/iOS/Assets.xcassets" "$fixture/tvOS/Assets.xcassets" "$fixture/CinewispTopShelf" "$fixture/CinewispWidget" \
-        "$fixture/Cinewisp.xcodeproj" "$fixture/Sources/CinewispCore/Library"
+        "$fixture/Cinewisp.xcodeproj" "$fixture/Config" "$fixture/Sources/CinewispCore/Library"
     cp "$repo_root/Cinewisp.xcodeproj/project.pbxproj" "$fixture/Cinewisp.xcodeproj/"
     plutil -convert xml1 "$fixture/Cinewisp.xcodeproj/project.pbxproj"
+    cp "$repo_root/Config/"*.xcconfig "$fixture/Config/"
     cp "$repo_root/iOS/Cinewisp.entitlements" "$repo_root/iOS/Info.plist" "$fixture/iOS/"
     cp "$repo_root/tvOS/CinewispTV.entitlements" "$repo_root/tvOS/Info.plist" "$fixture/tvOS/"
     cp "$repo_root/CinewispTopShelf/CinewispTopShelf.entitlements" "$fixture/CinewispTopShelf/"
@@ -43,6 +44,19 @@ prepare_case missing-team
 plutil -remove objects.900000000000000000000009.buildSettings.DEVELOPMENT_TEAM \
     "$fixture/Cinewisp.xcodeproj/project.pbxproj"
 expect_failure "CinewispTopShelf Debug must have a signing team."
+
+prepare_case missing-version
+sed -i '' '/^MARKETING_VERSION/d' "$fixture/Config/Shared.xcconfig"
+expect_failure "Config/Shared.xcconfig must set one MARKETING_VERSION"
+
+prepare_case settings-in-project
+plutil -replace objects.$(ruby -rjson -ropen3 -e '
+  objects = JSON.parse(Open3.capture2("plutil", "-convert", "json", "-o", "-", ARGV.fetch(0)).first).fetch("objects")
+  project = objects.values.find { |object| object["isa"] == "PBXProject" }
+  puts objects.fetch(project.fetch("buildConfigurationList")).fetch("buildConfigurations").first
+' "$fixture/Cinewisp.xcodeproj/project.pbxproj").buildSettings.MARKETING_VERSION \
+    -string 2.0 "$fixture/Cinewisp.xcodeproj/project.pbxproj"
+expect_failure "settings belong in Config, not in the project file."
 
 prepare_case own-version
 plutil -replace objects.900000000000000000000004.buildSettings.MARKETING_VERSION \

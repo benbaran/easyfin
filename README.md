@@ -117,12 +117,15 @@ Failures that the app handles quietly, such as a request that didn't finish, are
 
 ## Project structure
 
+[`docs/where-code-belongs.md`](docs/where-code-belongs.md) explains in one page where to put new code.
+
 - `Shared/` — Screens, playback, and app state for every device, in a folder for each feature
 - `iOSAndTV/` — What iPhone, iPad, and Apple TV have in common, but not the Mac
 - `iOS/`, `tvOS/`, `Mac/` — What belongs to one device, with its icon and settings
 - `CinewispTopShelf/` — tvOS Top Shelf extension and deep-link provider
 - `CinewispWidget/` — Continue Watching widget for iPhone and iPad
 - `Sources/CinewispCore/` — Jellyfin API models, client, and Keychain storage, in a local package that every app links
+- `Config/` — Build settings, including the version, for every app and extension
 - `Tests/CinewispCoreTests/` — URL, model, and decoding tests
 - `Cinewisp.xcodeproj/` — The apps, their extensions, and their tests. Xcode follows the folders above, so a new file only has to be saved in the right one
 - [`docs/client-feature-checklist.md`](docs/client-feature-checklist.md) — Product and implementation roadmap
@@ -143,7 +146,7 @@ These API declarations do not complete App Store privacy disclosures. Before sub
 
 ### Versions and release notes
 
-The version is set once, as `MARKETING_VERSION` in the project's build settings, and shared by both apps and their extensions. Local builds use build number 1. Builds for TestFlight use `Scripts/build-number.sh`, which counts the changes on `main`, so numbers only grow and can be traced to a commit.
+The version is set once, as `MARKETING_VERSION` in `Config/Shared.xcconfig`, and shared by both apps and their extensions. Local builds use build number 1. Builds for TestFlight use `Scripts/build-number.sh`, which counts the changes on `main`, so numbers only grow and can be traced to a commit.
 
 After a build is uploaded, `Scripts/publish-release.sh VERSION BUILD` tags its commit (for example, `v1.0-120`) and publishes a GitHub prerelease listing the pull requests since the previous one. Dependency updates are left out of the notes.
 
