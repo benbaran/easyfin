@@ -6,6 +6,7 @@ import SwiftUI
 /// and everything hides while the video plays.
 struct TelevisionPlayerView: UIViewControllerRepresentable {
     let player: AVPlayer
+    @Binding private var isPlaybackBarVisible: Bool
     private let controller: PlaybackController
     private let content: Content
 
@@ -29,8 +30,9 @@ struct TelevisionPlayerView: UIViewControllerRepresentable {
         let offersLowerQuality: Bool
     }
 
-    init(player: AVPlayer, controller: PlaybackController) {
+    init(player: AVPlayer, controller: PlaybackController, isPlaybackBarVisible: Binding<Bool>) {
         self.player = player
+        _isPlaybackBarVisible = isPlaybackBarVisible
         self.controller = controller
         let offersNextEpisode = controller.shouldPromptForNextEpisode && controller.autoplayEpisode == nil
         content = Content(
@@ -53,15 +55,41 @@ struct TelevisionPlayerView: UIViewControllerRepresentable {
         )
     }
 
-    final class Coordinator {
+    final class Coordinator: NSObject, AVPlayerViewControllerDelegate {
         var content: Content?
         var player: AVPlayer?
+        private let onPlaybackBarChange: (Bool) -> Void
+        private let onFloat: (Bool) -> Void
+
+        init(onPlaybackBarChange: @escaping (Bool) -> Void, onFloat: @escaping (Bool) -> Void) {
+            self.onPlaybackBarChange = onPlaybackBarChange
+            self.onFloat = onFloat
+        }
+
+        func playerViewControllerDidStartPictureInPicture(_ playerViewController: AVPlayerViewController) {
+            onFloat(true)
+        }
+
+        func playerViewControllerDidStopPictureInPicture(_ playerViewController: AVPlayerViewController) {
+            onFloat(false)
+        }
+
+        func playerViewController(
+            _ playerViewController: AVPlayerViewController,
+            willTransitionToVisibilityOfTransportBar visible: Bool,
+            with coordinator: any AVPlayerViewControllerAnimationCoordinator
+        ) {
+            onPlaybackBarChange(visible)
+        }
     }
 
-    func makeCoordinator() -> Coordinator { Coordinator() }
+    func makeCoordinator() -> Coordinator {
+        Coordinator { isPlaybackBarVisible = $0 } onFloat: { [weak controller] in controller?.isFloating = $0 }
+    }
 
     func makeUIViewController(context: Context) -> AVPlayerViewController {
         let viewController = AVPlayerViewController()
+        viewController.delegate = context.coordinator
         viewController.appliesPreferredDisplayCriteriaAutomatically = true
         // Cinewisp's own menus remember these choices and use the server's names for them.
         viewController.speeds = []

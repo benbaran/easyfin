@@ -5,6 +5,7 @@ import Foundation
 import Testing
 
 @MainActor
+@Suite(.timeLimit(.minutes(2)))
 struct PlaybackControllerTests {
     private let defaults = UserDefaults(suiteName: "CinewispTests.\(UUID().uuidString)") ?? .standard
 
@@ -25,13 +26,10 @@ struct PlaybackControllerTests {
 
     @Test
     func thePictureNeverWaitsForTheServerToNoteTheStart() async {
-        let answer = DispatchSemaphore(value: 0)
+        let answer = Gate()
         let media = mediaServer()
         let server = StubServer { request in
-            if request.url?.path == "/Sessions/Playing" {
-                _ = answer.wait(timeout: .now() + 5)
-            }
-            return media.reply(request)
+            try media.reply(request).held(by: request.url?.path == "/Sessions/Playing" ? answer : nil)
         }
         let controller = makeController(server: server, queue: [Self.episode(1)])
         await controller.prepare()
@@ -41,41 +39,39 @@ struct PlaybackControllerTests {
         #expect(await eventually { server.requestedPaths.contains("/Sessions/Playing") })
         controller.stop()
         #expect(!server.requestedPaths.contains("/Sessions/Playing/Stopped"))
-        answer.signal()
+        answer.open()
         #expect(await eventually { server.requestedPaths.contains("/Sessions/Playing/Stopped") })
     }
 
     @Test
     func closingWhileTheServerIsAnsweringNeverStartsTheSound() async {
-        let server = mediaServer(answerDelay: 0.5)
+        let answer = Gate()
+        let server = mediaServer(answersAfter: answer)
         let controller = makeController(server: server, queue: [Self.episode(1)])
         let preparation = Task { await controller.prepare() }
         #expect(await eventually { server.requestedPaths.contains { $0.hasSuffix("PlaybackInfo") } })
         controller.stop()
+        answer.open()
         await preparation.value
         #expect(controller.player == nil)
         #expect(!server.requestedPaths.contains("/Sessions/Playing"))
     }
 
     @Test
-    func closingWhileTheSoundChangesNeverStartsTheVideoAgain() async throws {
+    func closingWhileTheSubtitlesChangeNeverStartsTheVideoAgain() async throws {
         let media = mediaServer()
-        let isClosed = DispatchSemaphore(value: 0)
+        let isClosed = Gate()
         let server = StubServer { request in
-            if request.url?.path == "/Sessions/Playing/Stopped" {
-                _ = isClosed.wait(timeout: .now() + 20)
-            }
-            return media.reply(request)
+            try media.reply(request).held(by: request.url?.path == "/Sessions/Playing/Stopped" ? isClosed : nil)
         }
         let controller = makeController(server: server, queue: [Self.episode(1)])
         await controller.prepare()
-        let track = try #require(controller.playbackPlan?.audioTracks.first)
-        let change = Task { await controller.chooseAudio(track) }
+        let track = try #require(controller.playbackPlan?.subtitleTracks.first)
+        let change = Task { await controller.chooseSubtitles(track) }
         #expect(await eventually { server.requestedPaths.contains("/Sessions/Playing/Stopped") })
         controller.stop()
         // Closing also reports where the video stopped, so both answers may leave now.
-        isClosed.signal()
-        isClosed.signal()
+        isClosed.open()
         await change.value
         #expect(controller.player == nil)
         #expect(server.requestedPaths.filter { $0.hasSuffix("PlaybackInfo") }.count == 1)
@@ -89,7 +85,7 @@ struct PlaybackControllerTests {
             if request.url?.path == "/Sessions/Playing/Stopped" {
                 positions.record(request)
             }
-            return media.reply(request)
+            return try media.reply(request)
         }
         let item = Self.episode(1).copy(userData: UserData(playbackPositionTicks: 100_000_000, played: false))
         let controller = makeController(server: server, queue: [item])
@@ -105,7 +101,7 @@ struct PlaybackControllerTests {
         let server = StubServer { request in
             request.url?.path.hasSuffix("PlaybackInfo") == true && attempts.next() == 1
                 ? .init(status: 500)
-                : working.reply(request)
+                : try working.reply(request)
         }
         let controller = makeController(server: server, queue: [Self.episode(1)])
         await controller.prepare()
@@ -147,8 +143,9 @@ struct PlaybackControllerTests {
         controller.stop()
     }
 
-    @Test
-    func foundSubtitlesAreAddedAndShown() async throws {
+    /// An original goes on with them. A stream has to open again, because it was made with the old numbers.
+    @Test(arguments: [false, true])
+    func foundSubtitlesAreAddedAndShown(isOriginal: Bool) async throws {
         let checks = Attempts()
         let server = StubServer { request in
             let path = request.url?.path ?? ""
@@ -161,7 +158,7 @@ struct PlaybackControllerTests {
             // The server puts new subtitles first, and needs a moment to notice them.
             let isAdded = path == "/Items/episode-1" && checks.next() > 2
             let streams = isAdded ? """
-            {"Type":"Subtitle","Index":0,"Language":"fra","IsTextSubtitleStream":true},
+            {"Type":"Subtitle","Index":0,"Language":"fra","IsTextSubtitleStream":true,"IsExternal":true},
             {"Type":"Audio","Index":2,"Language":"eng"},{"Type":"Audio","Index":3,"Language":"jpn"}
             """ : """
             {"Type":"Audio","Index":1,"Language":"eng"},{"Type":"Audio","Index":2,"Language":"jpn"}
@@ -170,7 +167,7 @@ struct PlaybackControllerTests {
                 return .init(json: #"{"MediaStreams":[\#(streams)]}"#)
             }
             return .init(json: """
-            {"MediaSources":[{"Id":"source","Container":"mkv","SupportsDirectPlay":false,"SupportsTranscoding":true,
+            {"MediaSources":[{"Id":"source","Container":"mkv","SupportsDirectPlay":\(isOriginal),"SupportsTranscoding":true,
             "TranscodingUrl":"\(StubServer.silentAddress)/master.m3u8","DefaultAudioStreamIndex":2,"MediaStreams":[\(streams)]}],
             "Items":[],"TotalRecordCount":0}
             """)
@@ -181,10 +178,13 @@ struct PlaybackControllerTests {
         #expect(controller.offersSubtitles)
 
         let match = try #require(try await controller.findSubtitles(in: "fra").first)
+        let openings = server.requestedPaths.count { $0.hasSuffix("PlaybackInfo") }
         try await controller.addSubtitles(match, in: "fra")
         #expect(server.requestedPaths.contains("/Items/episode-1/RemoteSearch/Subtitles/found"))
         #expect(controller.selectedSubtitleIndex == 0)
         #expect(controller.selectedAudioIndex == 3)
+        #expect(controller.drawnSubtitles.isRunning == isOriginal)
+        #expect((server.requestedPaths.count { $0.hasSuffix("PlaybackInfo") } == openings) == isOriginal)
         #expect(controller.preferredSubtitleLanguage == "fra")
         controller.stop()
     }
@@ -270,7 +270,7 @@ struct PlaybackControllerTests {
         let media = mediaServer()
         let server = StubServer { request in
             request.url?.path == "/UserItems/episode-1/UserData"
-                ? .init(json: #"{"PlaybackPositionTicks":200000000}"#) : media.reply(request)
+                ? .init(json: #"{"PlaybackPositionTicks":200000000}"#) : try media.reply(request)
         }
         let item = Self.episode(1).copy(userData: UserData(playbackPositionTicks: 100_000_000, played: false))
         let controller = makeController(server: server, queue: [item])
@@ -283,7 +283,7 @@ struct PlaybackControllerTests {
     func aServerThatDoesNotSayWhereSomeoneStoppedHardlyDelaysTheVideo() async {
         let media = mediaServer()
         let server = StubServer { request in
-            request.url?.path.hasSuffix("UserData") == true ? .init(isSilent: true) : media.reply(request)
+            request.url?.path.hasSuffix("UserData") == true ? .init(isSilent: true) : try media.reply(request)
         }
         let item = Self.episode(1).copy(userData: UserData(playbackPositionTicks: 100_000_000, played: false))
         let controller = makeController(server: server, queue: [item], second: .milliseconds(100))
@@ -371,20 +371,21 @@ struct PlaybackControllerTests {
         #expect(await eventually { controller.autoplayEpisode != nil })
         controller.setSleepTimer(.minutes(15))
         controller.setSleepTimer(.off)
-        try? await Task.sleep(for: .milliseconds(600))
-        #expect(controller.autoplayEpisode != nil)
+        #expect(await stays(for: .milliseconds(600)) { controller.autoplayEpisode != nil })
         controller.stop()
     }
 
     @Test
     func theSleepTimerStopsAVideoThatIsStillGettingReady() async {
-        let server = mediaServer(answerDelay: 1)
+        let answer = Gate()
+        let server = mediaServer(answersAfter: answer)
         let controller = makeController(server: server, queue: [Self.episode(1)], minute: .milliseconds(1))
         let preparation = Task { await controller.prepare() }
         #expect(await eventually { server.requestedPaths.contains { $0.hasSuffix("PlaybackInfo") } })
         controller.setSleepTimer(.minutes(15))
+        #expect(await eventually { controller.sleepTimer == .off })
+        answer.open()
         await preparation.value
-        #expect(controller.sleepTimer == .off)
         #expect(controller.player?.rate == 0)
         #expect(!controller.isPlaying)
         controller.stop()
@@ -419,8 +420,7 @@ struct PlaybackControllerTests {
         await controller.prepare()
         controller.setRepeatMode(.one)
         endCurrentItem(of: controller)
-        try? await Task.sleep(for: .milliseconds(200))
-        #expect(controller.item.id == "song-1")
+        #expect(await stays(for: .milliseconds(200)) { controller.item.id == "song-1" })
 
         controller.setRepeatMode(.all)
         await controller.playMusicTrack(at: 2)
@@ -446,8 +446,7 @@ struct PlaybackControllerTests {
         await controller.prepare()
         #expect(await eventually { controller.nextEpisode != nil })
         endCurrentItem(of: controller)
-        try? await Task.sleep(for: .milliseconds(100))
-        #expect(controller.autoplayEpisode == nil)
+        #expect(await stays(for: .milliseconds(200)) { controller.autoplayEpisode == nil })
         #expect(controller.shouldPromptForNextEpisode)
         controller.stop()
     }
@@ -533,7 +532,7 @@ struct PlaybackControllerTests {
                 "ThumbnailCount":2,"Interval":10000}}}}
                 """)
             }
-            return media.reply(request)
+            return try media.reply(request)
         }
         let controller = makeController(server: server, queue: [Self.episode(1)])
         await controller.prepare()
@@ -583,7 +582,7 @@ struct PlaybackControllerTests {
                   let start = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?
                     .first(where: { $0.name == "startItemId" })?.value,
                   let number = Int(start.dropFirst("episode-".count)) else {
-                return media.reply(request)
+                return try media.reply(request)
             }
             return .init(json: """
             {"Items":[
@@ -594,11 +593,10 @@ struct PlaybackControllerTests {
         }
     }
 
-    private func mediaServer(answerDelay: TimeInterval = 0) -> StubServer {
+    private func mediaServer(answersAfter gate: Gate? = nil) -> StubServer {
         StubServer { request in
             let path = request.url?.path ?? ""
             if path.hasSuffix("PlaybackInfo") {
-                Thread.sleep(forTimeInterval: answerDelay)
                 return .init(json: """
                 {"PlaySessionId":"play","MediaSources":[{
                   "Id":"source","Container":"mp4","SupportsDirectPlay":true,
@@ -607,7 +605,7 @@ struct PlaybackControllerTests {
                     {"Type":"Subtitle","Index":2,"Language":"spa"}
                   ]
                 }]}
-                """)
+                """).held(by: gate)
             }
             if path.hasSuffix("Episodes") {
                 return .init(json: StubServer.items(["episode-1", "episode-2"], type: "Episode"))

@@ -31,7 +31,7 @@ extension JellyfinClientTests {
 
     @Test
     func negotiatesAudioPlaybackUsingAudioStream() async throws {
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             #expect(request.url?.path == "/Items/song/PlaybackInfo")
             let body = try #require(request.bodyData())
             let payload = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
@@ -45,7 +45,6 @@ extension JellyfinClientTests {
                 json: #"{"PlaySessionId":"session","MediaSources":[{"Id":"source","Container":"mp3","SupportsDirectPlay":true}]}"#
             )
         }
-        defer { URLProtocolStub.handler = nil }
         let song = JellyfinItem(
             id: "song", name: "Song", type: "Audio", overview: nil, productionYear: nil,
             runTimeTicks: nil, imageTags: nil, backdropImageTags: nil, userData: nil
@@ -59,7 +58,7 @@ extension JellyfinClientTests {
 
     @Test
     func usesServerTranscodeForUnsupportedAudio() async throws {
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             response(
                 to: request,
                 json: #"""
@@ -68,7 +67,6 @@ extension JellyfinClientTests {
                     """#
             )
         }
-        defer { URLProtocolStub.handler = nil }
         let song = JellyfinItem(
             id: "song", name: "Song", type: "Audio", overview: nil, productionYear: nil,
             runTimeTicks: nil, imageTags: nil, backdropImageTags: nil, userData: nil
@@ -82,7 +80,7 @@ extension JellyfinClientTests {
 
     @Test
     func negotiatesDirectPlayBeforeTranscoding() async throws {
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             #expect(request.url?.path == "/Items/movie-id/PlaybackInfo")
             #expect(request.httpMethod == "POST")
             let body = try #require(request.bodyData())
@@ -122,7 +120,6 @@ extension JellyfinClientTests {
                 """
             )
         }
-        defer { URLProtocolStub.handler = nil }
 
         let plan = try await JellyfinClient(
             session: session(),
@@ -152,7 +149,7 @@ extension JellyfinClientTests {
 
     @Test(arguments: [(requested: 2, serverDefault: 1), (requested: nil, serverDefault: 2)] as [(requested: Int?, serverDefault: Int)])
     func preparesAStreamWhenTheChosenAudioIsNotTheFileDefault(requested: Int?, serverDefault: Int) async throws {
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             let body = try #require(request.bodyData())
             let payload = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
             let allowsDirectPlay = payload["EnableDirectPlay"] as? Bool == true
@@ -181,7 +178,6 @@ extension JellyfinClientTests {
                 """
             )
         }
-        defer { URLProtocolStub.handler = nil }
 
         let plan = try await JellyfinClient(session: session(), urlSession: stubbedURLSession())
             .playbackPlan(for: playbackItem(), audioStreamIndex: requested)
@@ -199,6 +195,60 @@ extension JellyfinClientTests {
         #expect(subtitles == [["Format": "vtt", "Method": "Hls"]])
     }
 
+    /// The server takes the first that fits, and a stream must still hold its words.
+    @Test
+    func offersToShowTheWordsOfOriginalsOnlyAfterThoseInsideAStream() throws {
+        let data = try JSONEncoder().encode(DeviceProfile(showsSubtitlesOfOriginals: true))
+        let profile = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let subtitles = try #require(profile["SubtitleProfiles"] as? [[String: String]])
+        #expect(subtitles.map { $0["Method"] } == ["Hls", "External"])
+    }
+
+    @Test
+    func anOriginalStaysAsItIsWhenTheAppChoosesItsLanguage() async throws {
+        let requests = LockedValue(0)
+        server.reply = { request in
+            requests.mutate { $0 += 1 }
+            return response(to: request, json: """
+            {"PlaySessionId":"play","MediaSources":[{"Id":"source","Container":"mp4","SupportsDirectPlay":true,"MediaStreams":[
+              {"Type":"Audio","Index":1,"IsDefault":true},{"Type":"Audio","Index":2},
+              {"Type":"Subtitle","Index":3,"IsTextSubtitleStream":true,"IsExternal":true},
+              {"Type":"Subtitle","Index":4,"IsTextSubtitleStream":true}
+            ]}]}
+            """)
+        }
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+        let plan = try await client.playbackPlan(for: playbackItem(), audioStreamIndex: 2, choosesOriginalTracks: true)
+        #expect(plan.isOriginal)
+        #expect(plan.needsSoundChoice)
+        #expect(plan.selectedAudioIndex == 2)
+        #expect(plan.subtitleTracks.map(\.isExternal) == [true, false])
+        let first = try await client.playbackPlan(for: playbackItem(), audioStreamIndex: 1, choosesOriginalTracks: true)
+        #expect(!first.needsSoundChoice)
+        #expect(requests.value == 2)
+    }
+
+    @Test
+    func aStreamThatNobodyWatchesYetIsKeptOrThrownAway() async throws {
+        let requests = LockedValue<[String]>([])
+        server.reply = { request in
+            requests.mutate { $0.append("\(request.httpMethod ?? "") \(request.url?.path ?? "")") }
+            #expect(request.url?.query()?.contains("playSessionId=play") == true)
+            return response(to: request, json: "{}")
+        }
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+        for method in ["Transcode", "DirectPlay"] {
+            let plan = PlaybackPlan(
+                itemID: "movie", url: try #require(URL(string: "http://localhost/video")), mediaSourceID: nil, playSessionID: "play",
+                playMethod: method, startTimeTicks: 0
+            )
+            try await client.keepReady(plan)
+            try await client.discard(plan)
+        }
+        // There's nothing to keep for a file that's sent as it is.
+        #expect(requests.value == ["POST /Sessions/Playing/Ping", "DELETE /Videos/ActiveEncodings"])
+    }
+
     @Test(arguments: [
         SubtitleChoice(requested: nil, serverDefault: nil, codecs: [DeviceScreen.current.streamedCodecs]),
         SubtitleChoice(requested: -1, serverDefault: 3, codecs: [DeviceScreen.current.streamedCodecs]),
@@ -210,7 +260,7 @@ extension JellyfinClientTests {
     ])
     fileprivate func subtitlesOnlyChangeTheVideoWhenTheServerMustTimeThem(_ choice: SubtitleChoice) async throws {
         let requestedCodecs = LockedValue<[String]>([])
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             let body = try #require(request.bodyData())
             let payload = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
             let profile = try #require(payload["DeviceProfile"] as? [String: Any])
@@ -236,7 +286,6 @@ extension JellyfinClientTests {
                 """
             )
         }
-        defer { URLProtocolStub.handler = nil }
 
         let plan = try await JellyfinClient(session: session(), urlSession: stubbedURLSession()).playbackPlan(
             for: playbackItem(),
@@ -248,9 +297,36 @@ extension JellyfinClientTests {
         #expect(plan.needsSubtitleCorrection == choice.isCorrected)
     }
 
+    /// The server lists every text subtitle in a stream, unless it draws others into the picture.
+    @Test(arguments: [
+        (requested: -1, usesServerPlaylists: false, isHeld: true, isCorrected: true),
+        (requested: 3, usesServerPlaylists: false, isHeld: true, isCorrected: true),
+        (requested: 4, usesServerPlaylists: false, isHeld: false, isCorrected: true),
+        // Without subtitles, a stream for a TV is of the kind whose lists aren't in time.
+        (requested: -1, usesServerPlaylists: true, isHeld: false, isCorrected: false),
+        (requested: 3, usesServerPlaylists: true, isHeld: true, isCorrected: false)
+    ])
+    func knowsWhichSubtitlesCanChangeWhileAVideoPlays(
+        requested: Int, usesServerPlaylists: Bool, isHeld: Bool, isCorrected: Bool
+    ) async throws {
+        server.reply = { request in
+            response(to: request, json: """
+            {"MediaSources":[{"Id":"source-id","SupportsDirectPlay":false,"SupportsTranscoding":true,
+            "TranscodingUrl":"/Videos/movie-id/master.m3u8","MediaStreams":[
+            {"Type":"Subtitle","Index":3,"IsTextSubtitleStream":true},{"Type":"Subtitle","Index":4,"IsTextSubtitleStream":false}]}]}
+            """)
+        }
+        let plan = try await JellyfinClient(session: session(), urlSession: stubbedURLSession()).playbackPlan(
+            for: playbackItem(), subtitleStreamIndex: requested, usesServerSubtitlePlaylists: usesServerPlaylists
+        )
+        #expect(plan.holdsTextSubtitles == isHeld)
+        #expect(plan.needsSubtitleCorrection == isCorrected)
+        #expect(!plan.isOriginal)
+    }
+
     @Test
     func resolvesTranscodedPlaybackUnderServerBasePath() async throws {
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             response(
                 to: request,
                 json: """
@@ -269,7 +345,6 @@ extension JellyfinClientTests {
                 """
             )
         }
-        defer { URLProtocolStub.handler = nil }
 
         let baseURL = try #require(URL(string: "https://jellyfin.example/media"))
         let client = JellyfinClient(
@@ -290,7 +365,6 @@ extension JellyfinClientTests {
     @Test(arguments: ["mkv", "mp4"])
     func directStreamUsesThePreparedStream(container: String) async throws {
         stubDirectStream(container: container, transcodingURL: #""/Videos/movie-id/master.m3u8?PlaySessionId=session-id""#)
-        defer { URLProtocolStub.handler = nil }
 
         let plan = try await JellyfinClient(session: session(), urlSession: stubbedURLSession())
             .playbackPlan(for: playbackItem())
@@ -301,7 +375,6 @@ extension JellyfinClientTests {
 
     @Test
     func directStreamFallsBackToTheOriginalOnlyWhenAppleDevicesCanPlayIt() async throws {
-        defer { URLProtocolStub.handler = nil }
         let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
 
         stubDirectStream(container: "mov,mp4,m4a", transcodingURL: "null")
@@ -318,7 +391,7 @@ extension JellyfinClientTests {
     }
 
     private func stubDirectStream(container: String, transcodingURL: String) {
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             #expect(request.url?.path == "/Items/movie-id/PlaybackInfo")
             return response(
                 to: request,
@@ -343,13 +416,12 @@ extension JellyfinClientTests {
 
     @Test
     func rejectsPlaybackInfoErrorAsNoCompatiblePlayback() async {
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             response(
                 to: request,
                 json: #"{"ErrorCode":"NoCompatibleStream","MediaSources":[]}"#
             )
         }
-        defer { URLProtocolStub.handler = nil }
 
         let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
 
@@ -364,10 +436,9 @@ extension JellyfinClientTests {
         (404, "", .titleMissing)
     ])
     func saysWhyTheLibraryRefusesToPlay(status: Int, code: String, expected: JellyfinClientError) async {
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             response(to: request, status: status, json: #"{"ErrorCode":"\#(code)","MediaSources":[]}"#)
         }
-        defer { URLProtocolStub.handler = nil }
         let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
         await #expect(throws: expected) {
             try await client.playbackPlan(for: playbackItem())
@@ -378,14 +449,13 @@ extension JellyfinClientTests {
     @Test
     func convertsAVideoThatDidNotPlay() async throws {
         let requested = RequestBodies()
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             requested.record(request)
             return response(to: request, json: """
             {"MediaSources":[{"Id":"source","Container":"mp4","RunTimeTicks":600000000,"SupportsTranscoding":true,
             "TranscodingUrl":"/master.m3u8?TranscodeReasons=ContainerNotSupported"}]}
             """)
         }
-        defer { URLProtocolStub.handler = nil }
         let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
         let repackaged = try await client.playbackPlan(for: playbackItem())
         #expect(!repackaged.isConverted)
@@ -412,7 +482,7 @@ extension JellyfinClientTests {
         LanguageCase(languages: PlaybackLanguages(audio: "fra", subtitles: .language("fra")))
     ])
     func startsWithTheLanguagesPickedBefore(expected: LanguageCase) async throws {
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             let payload = try JSONSerialization.jsonObject(with: #require(request.bodyData())) as? [String: Any]
             let isFollowUp = payload?["AudioStreamIndex"] != nil || payload?["SubtitleStreamIndex"] != nil
             #expect(payload?["MaxStreamingBitrate"] as? Int == VideoQuality.dataSavingBitrate)
@@ -432,7 +502,6 @@ extension JellyfinClientTests {
             }]}
             """)
         }
-        defer { URLProtocolStub.handler = nil }
 
         let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
         let plan = try await client.playbackPlan(

@@ -5,7 +5,7 @@ import Testing
 
 /// Demo Mode and UI tests are only worth something if the pretend server answers like a real one.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .timeLimit(.minutes(2)))
 struct SampleServerTests {
     private let library = SampleLibrary()
     private let appState: AppState

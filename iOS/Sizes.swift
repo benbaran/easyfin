@@ -48,6 +48,7 @@ extension Style {
     static let previewWidth: CGFloat = 176
     /// Lifts a message above the play button.
     static let playerCenterClearance: CGFloat = 140
+    static let subtitleInset = tightSpacing
 
     /// Behind every page, and behind every row or group on one.
     static let page = Color(.systemBackground)

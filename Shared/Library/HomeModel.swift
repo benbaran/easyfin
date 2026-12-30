@@ -37,6 +37,10 @@ final class HomeModel {
     private let playlists: PlaylistsModel
     private let pictures: PicturePreparer
     private var loadGeneration = RequestGeneration()
+    /// `nil` where nothing may stay behind, as in Demo Mode and tests.
+    private let store: HomeStore?
+    /// Whether everything here is from the last time, and the library wasn't asked yet.
+    private(set) var showsSavedHome = false
     private let topShelfStore: TopShelfStore
     /// Made-up titles have no place among someone's real ones.
     private let offersToSystemSearch: Bool
@@ -65,12 +69,14 @@ final class HomeModel {
         playlists: PlaylistsModel,
         pictures: PicturePreparer,
         topShelfStore: TopShelfStore = TopShelfStore(),
+        store: HomeStore? = nil,
         offersToSystemSearch: Bool = true
     ) {
         self.account = account
         self.playlists = playlists
         self.pictures = pictures
         self.topShelfStore = topShelfStore
+        self.store = store
         self.offersToSystemSearch = offersToSystemSearch
     }
 
@@ -90,6 +96,7 @@ final class HomeModel {
             await loadRows(generation)
         }
         await loadRecommendations(generation)
+        save(generation)
         if loadGeneration.isCurrent(generation), offersToSystemSearch {
             SystemSearch.offer(titles)
         }
@@ -101,8 +108,36 @@ final class HomeModel {
 
     /// Someone else is watching, or nobody is.
     func loadForNewProfile() {
+        showSavedHome()
         profileLoad = account.session == nil ? nil : Task { await load() }
     }
+
+    /// Fills Home with what it showed last, until the library answers.
+    func showSavedHome() {
+        guard libraries.isEmpty, let profileID, let saved = store?.home(forProfile: profileID) else { return }
+        showsSavedHome = true
+        libraries = saved.libraries
+        resumeItems = saved.resumeItems
+        nextUpItems = saved.nextUpItems
+        recentlyAdded = saved.recentlyAdded.map { RecentlyAdded(library: $0.library, items: $0.items) }
+        recommendedItems = saved.recommendedItems
+        featuredCollections = saved.featuredCollections
+    }
+
+    /// Only what the library just confirmed is worth keeping.
+    private func save(_ generation: UInt64) {
+        guard loadGeneration.isCurrent(generation), hasLoadedLibraries, librariesErrorMessage == nil, let profileID else { return }
+        store?.save(SavedHome(
+            libraries: libraries,
+            resumeItems: resumeItems,
+            nextUpItems: nextUpItems,
+            recentlyAdded: recentlyAdded.map { SavedHome.Row(library: $0.library, items: $0.items) },
+            recommendedItems: recommendedItems,
+            featuredCollections: featuredCollections
+        ), forProfile: profileID)
+    }
+
+    private var profileID: String? { account.session.map { SavedProfile.identifier(for: $0) } }
 
     /// Everything someone can reach from Home, starting with what's closest.
     private func preparePictures() {
@@ -115,7 +150,7 @@ final class HomeModel {
 
     /// Loads whatever is missing. It finishes even when the screen that asked is gone, because other screens wait for it.
     func loadIfNeeded() async {
-        guard !isLoading, libraries.isEmpty || resumeItems.isEmpty || nextUpItems.isEmpty || recentlyAdded.isEmpty else { return }
+        guard !isLoading, showsSavedHome || libraries.isEmpty || resumeItems.isEmpty || nextUpItems.isEmpty || recentlyAdded.isEmpty else { return }
         await Task { await load() }.value
     }
 
@@ -149,13 +184,14 @@ final class HomeModel {
     /// Updates the rows that change after watching something.
     func loadProgress() async {
         // Starting something shorter would end a full load, and leave its rows empty.
-        guard !isLoading else {
+        guard !isLoading, !showsSavedHome else {
             await load()
             return
         }
         let generation = loadGeneration.begin()
         await loadResumeItems(generation)
         await loadNextUpItems(generation)
+        save(generation)
         await updateTopShelf(generation)
     }
 
@@ -172,6 +208,7 @@ final class HomeModel {
     func clear() {
         _ = loadGeneration.begin()
         isLoading = false
+        showsSavedHome = false
         libraries = []
         hasLoadedLibraries = false
         librariesErrorMessage = nil
@@ -199,6 +236,7 @@ final class HomeModel {
             let result = try await client.libraries()
             guard loadGeneration.isCurrent(generation) else { return }
             libraries = result
+            showsSavedHome = false
             librariesErrorMessage = nil
             hasLoadedLibraries = true
         } catch {

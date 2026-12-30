@@ -82,6 +82,7 @@ private struct MacPlayerView: View {
         .onChange(of: controller.player, initial: true) { _, player in
             model.use(player)
             controller.hasPicture = { [picture = model.picture] in picture.isVisible }
+            model.picture.onFloat = { [weak controller] in controller?.isFloating = $0 }
         }
         .onChange(of: controller.isPlaying) { showsControls = true }
         .task {
@@ -123,7 +124,7 @@ private struct MacPlayerView: View {
                     .accessibilityHidden(true)
             }
             if let text = controller.subtitleText {
-                DownloadedSubtitlesView(
+                DrawnSubtitlesView(
                     text: text,
                     appearance: controller.subtitleAppearance,
                     pictureSize: pictureSize,

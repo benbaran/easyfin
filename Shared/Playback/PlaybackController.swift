@@ -45,8 +45,20 @@ final class PlaybackController {
     /// Whether the library makes a new picture and sound, because the original didn't play.
     var convertsVideo = false
     var isQualityLowered = false
+    /// The largest video the library was asked for when this one opened.
+    private(set) var openedBitrate = 0
+    /// Whether the player finds the languages and words of an original by itself. Otherwise the library makes a stream.
+    var usesOriginalTracks = true
+    /// Whether the player was told to use another language than the one it would start with.
+    var choseOriginalSound = false
+    /// The next episode, opened during the last minute of this one.
+    var nextOpening: NextEpisodeOpening?
     /// Whether any of this video was shown.
     var hasPlayed = false
+    /// Whether the video opens, for the first time or again, and hasn't started yet.
+    var isOpening = false
+    /// Tells the server that a paused video is still wanted.
+    var pauseReports: Task<Void, Never>?
     var pausedAt: ContinuousClock.Instant?
     var resumesAfterInterruption = false
     /// Whether the picture is visible somewhere. Only the screen that shows the video knows.
@@ -95,20 +107,29 @@ final class PlaybackController {
     var preparationGeneration = PlaybackPreparationGeneration()
     let remoteControls = PlaybackRemoteControls()
     let preferencesStore: PlaybackPreferencesStore
-    private let copyStore: VideoCopyStore
+    let copyStore: VideoCopyStore
     weak var localVideos: (any LocalVideos)?
     /// Whether the video plays from this device.
     private(set) var isLocal = false
     let drawnSubtitles = DrawnSubtitles()
+    /// Whether the video plays in a small window over other apps, where only the picture itself shows.
+    var isFloating = false {
+        didSet {
+            guard isFloating != oldValue else { return }
+            Task { await showWordsInSmallWindow() }
+        }
+    }
+    /// The latest change to the picture of the small window. Each waits for the one before it.
+    var smallWindowChange: Task<Void, Never>?
     let presentableMessage: @MainActor (Error) -> String?
     /// Tests use a shorter one.
     let minute: Duration
     let second: Duration
     let subtitleCheckPause: Duration
     /// What the device is set to, such as "pt-BR".
-    private let deviceLanguages: [String]
+    let deviceLanguages: [String]
     /// Asked once, because hardly anyone changes this while watching.
-    private var accountLanguages: AccountLanguages?
+    var accountLanguages: AccountLanguages?
     let audioSession: PlaybackAudioSession
     private(set) var client: JellyfinClient
     /// Finds the server again after a problem, because it may answer at another address now.
@@ -163,7 +184,8 @@ final class PlaybackController {
     var currentPlaylistIndex: Int { queue.index }
     var isMusic: Bool { item.type == "Audio" }
     var previewImage: PlatformImage? { previews.image }
-    var subtitleText: String? { drawnSubtitles.text }
+    /// The small window has its own.
+    var subtitleText: String? { isFloating ? nil : drawnSubtitles.text }
 
     /// Ends playback for good. A video that's still being prepared won't start afterwards.
     func stop() {
@@ -171,6 +193,7 @@ final class PlaybackController {
         endReconnection()
         isPreparing = false
         setSleepTimer(.off)
+        forgetNextEpisode()
         stopPlayer()
     }
 
@@ -182,6 +205,7 @@ final class PlaybackController {
         endReconnection()
         reconnections = 0
         convertsVideo = false
+        usesOriginalTracks = true
         await preparePlayback(
             audioStreamIndex: selectedAudioIndex,
             subtitleStreamIndex: selectedSubtitleIndex,
@@ -198,6 +222,7 @@ final class PlaybackController {
     ) async {
         let generation = preparationGeneration.begin()
         stopPlayer()
+        isOpening = true
         isPreparing = true
         defer {
             if preparationGeneration.isCurrent(generation) {
@@ -221,7 +246,20 @@ final class PlaybackController {
         }
         do {
             try audioSession.activate(forMusic: isMusic)
+            isLocal = localVideos?.video(for: item) != nil
+            openedBitrate = maxBitrate
+            let isFresh = audioStreamIndex == nil && subtitleStreamIndex == nil && startTimeTicks == nil && mediaSourceID == nil
+            let openedEarly = isFresh && !searchesForServer ? await takeNextEpisode() : nil
+            guard preparationGeneration.isCurrent(generation) else {
+                openedEarly.map(discard)
+                return
+            }
+            if let openedEarly {
+                start(openedEarly)
+                return
+            }
             let plan = try await requestPlan(
+                for: item,
                 audioStreamIndex: audioStreamIndex,
                 subtitleStreamIndex: subtitleStreamIndex,
                 startTimeTicks: startTimeTicks,
@@ -230,106 +268,69 @@ final class PlaybackController {
             guard preparationGeneration.isCurrent(generation) else { return }
             if let simulation {
                 simulate(plan, with: simulation)
-                return
+            } else {
+                start(open(plan, subtitleDelay: subtitleDelay))
             }
-            let nextPlayer = makePlayer(for: plan)
-            player = nextPlayer
-            playbackPlan = plan
-            selectedAudioIndex = plan.selectedAudioIndex
-            selectedSubtitleIndex = plan.selectedSubtitleIndex
-            currentPlaybackSeconds = Double(plan.startTimeTicks) / 10_000_000
-            isPlaying = true
-            watchProgress(of: nextPlayer)
-            if !isMusic {
-                loadPlaybackContext(for: item.id)
-                checkSubtitlePermission()
-                Task { await showLocalSubtitles(for: plan) }
-            }
-            startRemoteControls(for: nextPlayer)
-            loadNextEpisode(for: plan.itemID)
-            startReport = Task { [client] in
-                try? await client.reportPlaybackStarted(plan)
-            }
-            startPlaying(nextPlayer)
         } catch {
-            guard preparationGeneration.isCurrent(generation) else { return }
-            if isReconnecting, Self.isConnectionProblem(error) {
-                // The library may only be restarting. The wait ends when it takes too long.
-                reconnect(after: second * 3)
-                return
+            if preparationGeneration.isCurrent(generation) {
+                explainMissingPlan(error)
             }
-            endReconnection()
-            errorMessage = message(for: error)
         }
     }
 
-    /// Someone may have watched further on another device since this list was loaded. Starting at the old place would
-    /// also save it over the new one.
-    private func latestPosition() async -> Int64? {
-        guard !isMusic, localVideos?.video(for: item) == nil else { return nil }
-        // The place from the list is better than a long wait.
-        return await answerSoon { [client, item] in try await client.position(of: item.id) } ?? nil
-    }
-
-    private func answerSoon<Answer: Sendable>(_ ask: @escaping @Sendable () async throws -> Answer) async -> Answer? {
-        let question = Task { try? await ask() }
-        let limit = Task { [second] in
-            try await Task.sleep(for: second * 2)
-            question.cancel()
+    private func explainMissingPlan(_ error: Error) {
+        if isReconnecting, Self.isConnectionProblem(error) {
+            // The library may only be restarting. The wait ends when it takes too long.
+            reconnect(after: second * 3)
+            return
         }
-        defer { limit.cancel() }
-        return await question.value
+        endReconnection()
+        errorMessage = message(for: error)
     }
 
-    /// What to start with when nobody picked a language in the app.
-    private func expectedLanguages(besides chosen: PlaybackLanguages) async -> ExpectedLanguages? {
-        guard !isMusic, chosen.audio == nil else { return nil }
-        if accountLanguages == nil {
-            accountLanguages = await answerSoon { [client] in try await client.accountLanguages() }
+    private func start(_ video: OpenedVideo) {
+        let plan = video.plan
+        let nextPlayer = video.player
+        nextPlayer.defaultRate = playbackSpeed
+        nextPlayer.currentItem?.textStyleRules = subtitleStyleRules
+        subtitlePlaylistLoader = video.playlistLoader
+        player = nextPlayer
+        playbackPlan = plan
+        selectedAudioIndex = plan.selectedAudioIndex
+        selectedSubtitleIndex = plan.selectedSubtitleIndex
+        currentPlaybackSeconds = Double(plan.startTimeTicks) / 10_000_000
+        isPlaying = true
+        if plan.startTimeTicks > 0, abs(nextPlayer.currentTime().seconds - currentPlaybackSeconds) > 1 {
+            move(nextPlayer, to: currentPlaybackSeconds)
         }
-        return ExpectedLanguages(device: deviceLanguages, account: accountLanguages ?? AccountLanguages())
-    }
-
-    private func requestPlan(
-        audioStreamIndex: Int?,
-        subtitleStreamIndex: Int?,
-        startTimeTicks: Int64?,
-        mediaSourceID: String?
-    ) async throws -> PlaybackPlan {
-        let preferences = preferencesStore.load()
-        let local = localVideos?.video(for: item)
-        isLocal = local != nil
-        if let local {
-            return PlaybackPlan(
-                itemID: item.id,
-                url: local.url,
-                mediaSourceID: local.mediaSourceID,
-                playSessionID: nil,
-                playMethod: "DirectPlay",
-                startTimeTicks: startTimeTicks ?? item.userData?.playbackPositionTicks ?? 0,
-                subtitleTracks: local.subtitles,
-                selectedSubtitleIndex: subtitleStreamIndex ?? preferences.languages.subtitleIndex(in: local.subtitles)
-            )
+        if !isMusic {
+            loadPlaybackContext(for: item.id)
+            checkSubtitlePermission()
         }
-        async let expected = expectedLanguages(besides: preferences.languages)
-        let latestPosition = startTimeTicks == nil ? await latestPosition() : nil
-        return try await client.playbackPlan(
-            for: item,
-            startTimeTicks: startTimeTicks ?? latestPosition,
-            audioStreamIndex: audioStreamIndex,
-            subtitleStreamIndex: subtitleStreamIndex,
-            mediaSourceID: mediaSourceID,
-            preferredCopyID: copyStore.copyID(for: item.id, userID: client.session.userID),
-            languages: isMusic ? PlaybackLanguages() : preferences.languages,
-            expectedLanguages: await expected,
-            maxBitrate: maxBitrate,
-            usesServerSubtitlePlaylists: usesServerSubtitlePlaylists,
-            convertsVideo: convertsVideo
-        )
+        startRemoteControls(for: nextPlayer)
+        loadNextEpisode(for: plan.itemID)
+        watchProgress(of: nextPlayer)
+        Task { await startSubtitles(for: plan) }
+        startReport = Task { [client] in
+            try? await client.reportPlaybackStarted(plan)
+        }
+        if plan.needsSoundChoice {
+            // Nobody should hear another language first.
+            isBuffering = true
+            Task { await startInChosenLanguage(nextPlayer) }
+        } else {
+            startPlaying(nextPlayer)
+        }
     }
 
-    var maxBitrate: Int {
-        videoQuality.maxBitrate(isDataLimited: NetworkConditions.shared.isDataLimited)
+    private func startInChosenLanguage(_ player: AVPlayer) async {
+        let isFound = await selectOriginalSound(selectedAudioIndex)
+        guard player === self.player else { return }
+        if isFound || !usesOriginalTracks {
+            startPlaying(player)
+        } else {
+            await openAsStream()
+        }
     }
 
     private func simulate(_ plan: PlaybackPlan, with simulation: any Simulation) {
@@ -374,40 +375,6 @@ final class PlaybackController {
         )
     }
 
-    /// The player starts loading right away. Nothing here waits, because every wait delays the picture.
-    private func makePlayer(for plan: PlaybackPlan) -> AVPlayer {
-        let holdsOpening = plan.resumesMP4Stream && !isMusic && !usesServerSubtitlePlaylists
-        let appPlaylist = plan.needsSubtitleCorrection || holdsOpening ? SubtitlePlaylist.appURL(for: plan.url) : nil
-        var options: [String: Any] = ["AVURLAssetHTTPHeaderFieldsKey": client.mediaRequestHeaders]
-        if appPlaylist != nil {
-            options[AVURLAssetHTTPUserAgentKey] = SubtitlePlaylistLoader.userAgent
-        }
-        let asset = AVURLAsset(url: appPlaylist ?? plan.url, options: options)
-        if appPlaylist != nil {
-            // The asset doesn't keep its delegate.
-            subtitlePlaylistLoader = SubtitlePlaylistLoader(
-                headers: client.mediaRequestHeaders,
-                delay: subtitleDelay,
-                resumeSeconds: holdsOpening ? Double(plan.startTimeTicks) / 10_000_000 : 0
-            )
-            asset.resourceLoader.setDelegate(subtitlePlaylistLoader, queue: SubtitlePlaylistLoader.queue)
-        }
-        let playerItem = AVPlayerItem(asset: asset)
-        playerItem.textStyleRules = subtitleStyleRules
-        let player = AVPlayer(playerItem: playerItem)
-        player.defaultRate = playbackSpeed
-        if !isMusic {
-            // The viewer's choices in this app decide the tracks, not the device language.
-            player.appliesMediaSelectionCriteriaAutomatically = false
-            let showsOwnSubtitles = isLocal
-            Task { await selectSubtitles(for: plan, in: asset, playerItem: playerItem, areShownByApp: showsOwnSubtitles) }
-        }
-        if plan.startTimeTicks > 0 {
-            move(player, to: Double(plan.startTimeTicks) / 10_000_000)
-        }
-        return player
-    }
-
     var isConverted: Bool { convertsVideo || playbackPlan?.isConverted == true }
 
     private func loadPlaybackContext(for itemID: String) {
@@ -432,9 +399,12 @@ final class PlaybackController {
         observers.stop()
         audioSession.stopWatching()
         drawnSubtitles.stop()
+        pauseReports?.cancel()
+        pauseReports = nil
         pausedAt = nil
         secondsWithoutPicture = 0
         shownSubtitles = nil
+        choseOriginalSound = false
         subtitlePlaylistLoader?.stop()
         subtitlePlaylistLoader = nil
         isBuffering = false

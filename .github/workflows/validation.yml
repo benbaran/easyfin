@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+env:
+  # Nightly and manual runs keep pictures of every main screen.
+  CINEWISP_PHOTOGRAPHS: ${{ github.event_name != 'pull_request' && '1' || '' }}
+
 concurrency:
   group: validation-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -127,6 +131,19 @@ jobs:
         env:
           CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
         run: ./Scripts/validate.sh ${{ matrix.mode }} privacy
+      - name: Save pictures of every main screen
+        if: github.event_name != 'pull_request' && matrix.mode == 'ios-rest'
+        run: >-
+          bash ./Scripts/export-photographs.sh "$RUNNER_TEMP/cinewisp-ui-results/ios.xcresult"
+          "$RUNNER_TEMP/photographs"
+      - name: Keep the pictures
+        if: github.event_name != 'pull_request' && matrix.mode == 'ios-rest'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: photographs-iphone
+          path: ${{ runner.temp }}/photographs/
+          retention-days: 30
+          if-no-files-found: error
       - name: Upload failed iPhone test results
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -172,6 +189,19 @@ jobs:
         env:
           CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
         run: ./Scripts/validate.sh ipad privacy
+      - name: Save pictures of every main screen
+        if: github.event_name != 'pull_request'
+        run: >-
+          bash ./Scripts/export-photographs.sh "$RUNNER_TEMP/cinewisp-ui-results/ipad.xcresult"
+          "$RUNNER_TEMP/photographs"
+      - name: Keep the pictures
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: photographs-ipad
+          path: ${{ runner.temp }}/photographs/
+          retention-days: 30
+          if-no-files-found: error
       - name: Upload failed iPad test results
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -217,6 +247,19 @@ jobs:
         env:
           CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
         run: ./Scripts/validate.sh tvos privacy
+      - name: Save pictures of every main screen
+        if: github.event_name != 'pull_request'
+        run: >-
+          bash ./Scripts/export-photographs.sh "$RUNNER_TEMP/cinewisp-ui-results/tvos.xcresult"
+          "$RUNNER_TEMP/photographs"
+      - name: Keep the pictures
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: photographs-apple-tv
+          path: ${{ runner.temp }}/photographs/
+          retention-days: 30
+          if-no-files-found: error
       - name: Upload failed Apple TV test results
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -255,6 +298,19 @@ jobs:
           CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
           CINEWISP_UI_TEST_RESULTS_DIR: ${{ runner.temp }}/cinewisp-ui-results
         run: ./Scripts/test-mac.sh test-ui
+      - name: Save pictures of every main screen
+        if: github.event_name != 'pull_request'
+        run: >-
+          bash ./Scripts/export-photographs.sh "$RUNNER_TEMP/cinewisp-ui-results/mac.xcresult"
+          "$RUNNER_TEMP/photographs"
+      - name: Keep the pictures
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: photographs-mac
+          path: ${{ runner.temp }}/photographs/
+          retention-days: 30
+          if-no-files-found: error
       - name: Upload failed Mac test results
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -263,6 +319,24 @@ jobs:
           path: ${{ runner.temp }}/cinewisp-ui-results/
           retention-days: 7
           if-no-files-found: warn
+
+  server:
+    name: Real Jellyfin server
+    needs: changes
+    # Pull requests skip this to stay fast. It notices when a new version of Jellyfin answers differently.
+    if: needs.changes.outputs.docs_only == 'false' && github.event_name != 'pull_request'
+    runs-on: xcode-27
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the newest Jellyfin server
+        run: brew install --cask jellyfin
+      - name: Check the app's requests against it
+        timeout-minutes: 10
+        run: ./Scripts/test-real-server.sh
 
   smoke:
     name: Xcode 27 smoke test
@@ -327,7 +401,7 @@ jobs:
   validate:
     name: Validate iOS and Apple TV
     if: always()
-    needs: [changes, docs, core, ios, ipad, tvos, mac, release, smoke]
+    needs: [changes, docs, core, ios, ipad, tvos, mac, release, smoke, server]
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -343,12 +417,13 @@ jobs:
           TVOS_RESULT: ${{ needs.tvos.result }}
           RELEASE_RESULT: ${{ needs.release.result }}
           SMOKE_RESULT: ${{ needs.smoke.result }}
+          SERVER_RESULT: ${{ needs.server.result }}
           MAC_RESULT: ${{ needs.mac.result }}
         run: >-
           bash ./Scripts/check-validation-results.sh
           "$DOCS_ONLY" "$CHANGES_RESULT" "$DOCS_RESULT" "$CORE_RESULT"
           "$IOS_RESULT" "$TVOS_RESULT" "$RELEASE_RESULT" "$SMOKE_RESULT"
-          "$IPAD_RESULT" "$MAC_RESULT" "$GITHUB_EVENT_NAME"
+          "$IPAD_RESULT" "$SERVER_RESULT" "$MAC_RESULT" "$GITHUB_EVENT_NAME"
 
   report_nightly:
     name: Report nightly result
@@ -373,7 +448,7 @@ jobs:
   publish_badges:
     name: Update README badges
     if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: [core, ios, ipad, tvos, mac, release]
+    needs: [core, ios, ipad, tvos, mac, server, release]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -391,6 +466,8 @@ jobs:
           IPAD_RESULT: ${{ needs.ipad.result }}
           TVOS_RESULT: ${{ needs.tvos.result }}
           MAC_RESULT: ${{ needs.mac.result }}
+          SERVER_RESULT: ${{ needs.server.result }}
         run: >-
           bash ./Scripts/publish-badges.sh "$COVERAGE" "$BUILD_RESULT"
           "$CORE_RESULT" "$IOS_RESULT" "$IPAD_RESULT" "$TVOS_RESULT" "$MAC_RESULT"
+          "$SERVER_RESULT"

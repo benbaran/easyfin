@@ -4,6 +4,7 @@ import Foundation
 import Testing
 
 @MainActor
+@Suite(.timeLimit(.minutes(2)))
 struct LibraryListModelTests {
     @Test
     func aLibraryRemembersItsFiltersAndAsksWithThem() async throws {
@@ -50,7 +51,7 @@ struct LibraryListModelTests {
     func aListWorksWithoutFilterOptions() async throws {
         let library = library()
         let appState = try makeAppState(StubServer { request in
-            request.url?.path.hasPrefix("/Years") == true ? .init(status: 500) : library.reply(request)
+            request.url?.path.hasPrefix("/Years") == true ? .init(status: 500) : try library.reply(request)
         })
         let model = LibraryListModel(parentID: "movies", initialFilters: .defaults, isSeason: false)
         await model.open(appState: appState)

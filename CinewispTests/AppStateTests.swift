@@ -4,6 +4,7 @@ import Foundation
 import Testing
 
 @MainActor
+@Suite(.timeLimit(.minutes(2)))
 struct AppStateTests {
     private let store = CredentialStore(dataStore: MemoryCredentials())
 
@@ -136,7 +137,7 @@ struct AppStateTests {
         let library = homeServer()
         let appState = try makeAppState(server: StubServer { request in
             let isRejected = request.value(forHTTPHeaderField: "Authorization")?.contains("token-ben") == true
-            return isRejected ? .init(status: 401) : library.reply(request)
+            return isRejected ? .init(status: 401) : try library.reply(request)
         })
         await appState.home.load()
         #expect(await eventually { appState.account.savedProfiles.map(\.session.userID) == ["ana"] })
@@ -164,14 +165,15 @@ struct AppStateTests {
     func leavingHomeWhileItLoadsStillFillsTheOtherScreens() async throws {
         try store.save(StubServer.session(user: "ana"))
         let library = homeServer()
+        let answers = Gate()
         let server = StubServer { request in
-            Thread.sleep(forTimeInterval: 0.2)
-            return library.reply(request)
+            try library.reply(request).held(by: answers)
         }
         let appState = try makeAppState(server: server)
         let screen = Task { await appState.home.loadIfNeeded() }
         #expect(await eventually { !server.requestedPaths.isEmpty })
         screen.cancel()
+        answers.open()
         #expect(await eventually { appState.home.hasLoadedLibraries && !appState.home.isLoading })
         #expect(appState.home.libraries.map(\.name) == ["Movies"])
         #expect(appState.home.librariesErrorMessage == nil)
@@ -205,7 +207,7 @@ struct AppStateTests {
         await appState.home.load()
         #expect(appState.home.librariesErrorMessage != nil)
         #expect(await eventually { server.requestedPaths.contains("/Users/Me") })
-        try await Task.sleep(for: .milliseconds(100))
+        await appState.account.signInCheck?.value
         #expect(appState.account.session?.userID == "ana")
         #expect(try store.load()?.userID == "ana")
     }
@@ -476,14 +478,16 @@ struct AppStateTests {
     func refreshingProgressNeverCutsAFullLoadShort() async throws {
         try store.save(StubServer.session(user: "ana"))
         let library = homeServer()
-        // Slow enough to be seen loading.
+        let answers = Gate()
         let appState = try makeAppState(server: StubServer { request in
-            Thread.sleep(forTimeInterval: 0.2)
-            return library.reply(request)
+            try library.reply(request).held(by: answers)
         })
         let load = Task { await appState.home.load() }
         #expect(await eventually { appState.home.isLoading })
-        await appState.home.loadProgress()
+        let progress = Task { await appState.home.loadProgress() }
+        await Task.yield()
+        answers.open()
+        await progress.value
         await load.value
         #expect(appState.home.hasLoadedLibraries)
         #expect(!appState.home.isLoading)

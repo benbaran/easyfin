@@ -8,22 +8,21 @@ final class TitlePageModel {
     /// Longer seasons continue on their own page.
     private static let episodeLimit = 100
 
-    /// The title as the list knew it, until everything about it arrives.
-    private(set) var item: JellyfinItem
-    private(set) var similarItems: [JellyfinItem] = []
-    private(set) var seasons: [JellyfinItem] = []
-    /// The season someone is watching, with its episodes.
-    private(set) var season: JellyfinItem?
-    private(set) var episodes: [JellyfinItem] = []
-    private(set) var extras: [JellyfinItem] = []
+    private var page: TitlePage
     private(set) var isUpdating = false
     private(set) var errorMessage: String?
-    /// The episode a show's Play button starts.
-    private var episodeToPlay: JellyfinItem?
 
     init(item: JellyfinItem) {
-        self.item = item
+        page = TitlePage(item: item)
     }
+
+    var item: JellyfinItem { page.item }
+    var similarItems: [JellyfinItem] { page.similarItems }
+    var seasons: [JellyfinItem] { page.seasons }
+    var season: JellyfinItem? { page.season }
+    var episodes: [JellyfinItem] { page.episodes }
+    var extras: [JellyfinItem] { page.extras }
+    private var episodeToPlay: JellyfinItem? { page.episodeToPlay }
 
     var isShow: Bool { item.type == "Series" }
     var isPlayed: Bool { item.userData?.played == true }
@@ -51,10 +50,17 @@ final class TitlePageModel {
 
     func load(appState: AppState) async {
         guard let client = appState.client else { return }
+        if let kept = appState.titlePages.page(for: item.id) {
+            page = kept
+        }
+        let revision = appState.account.revision
         do {
             try await loadDetails(with: client)
             errorMessage = nil
             await loadEpisodes(with: client)
+            if !Task.isCancelled, appState.account.revision == revision {
+                appState.titlePages.keep(page)
+            }
         } catch {
             show(error, appState: appState)
         }
@@ -63,11 +69,11 @@ final class TitlePageModel {
     /// Shows a change that was made here or anywhere else in the app.
     func apply(_ change: ItemChange) {
         if change.itemID == item.id {
-            item = item.copy(userData: change.userData)
+            page.item = item.copy(userData: change.userData)
         }
-        similarItems = similarItems.applying(change)
-        seasons = seasons.applying(change)
-        episodes = episodes.applying(change)
+        page.similarItems = similarItems.applying(change)
+        page.seasons = seasons.applying(change)
+        page.episodes = episodes.applying(change)
     }
 
     /// Marks the title as watched, or as not watched.
@@ -102,15 +108,15 @@ final class TitlePageModel {
         async let details = client.item(id: itemID)
         async let similar = client.similarItems(to: itemID)
         async let extras = client.extras(for: itemID)
-        item = try await details
-        similarItems = try await similar
-        self.extras = await extras
+        page.item = try await details
+        page.similarItems = try await similar
+        page.extras = await extras
         if isShow {
             let found = try await client.seasons(for: itemID)
-            seasons = found
-            episodeToPlay = try await client.episodeToPlay(in: item, seasons: found)
+            page.seasons = found
+            page.episodeToPlay = try await client.episodeToPlay(in: item, seasons: found)
         } else if let seriesID = item.seriesID, item.type == "Episode" {
-            seasons = try await client.seasons(for: seriesID)
+            page.seasons = try await client.seasons(for: seriesID)
         }
     }
 
@@ -118,8 +124,8 @@ final class TitlePageModel {
     private func loadEpisodes(with client: JellyfinClient) async {
         let number = isShow ? episodeToPlay?.parentIndexNumber : item.parentIndexNumber
         guard let current = seasons.first(where: { $0.indexNumber == number }) ?? seasons.first else { return }
-        guard let page = try? await client.itemPage(parentID: current.id, limit: Self.episodeLimit), !Task.isCancelled else { return }
-        season = current
-        episodes = page.items
+        guard let list = try? await client.itemPage(parentID: current.id, limit: Self.episodeLimit), !Task.isCancelled else { return }
+        page.season = current
+        page.episodes = list.items
     }
 }

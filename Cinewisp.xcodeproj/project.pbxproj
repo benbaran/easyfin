@@ -190,6 +190,17 @@
 			path = CinewispTests;
 			sourceTree = "<group>";
 		};
+		C00000000000000000000312 /* CinewispUITestSupport */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = CinewispUITestSupport;
+			sourceTree = "<group>";
+		};
+		C00000000000000000000313 /* TestSupport */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			name = TestSupport;
+			path = Tests/TestSupport;
+			sourceTree = "<group>";
+		};
 		C00000000000000000000309 /* CinewispUITests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = CinewispUITests;
@@ -300,9 +311,11 @@
 				C00000000000000000000306 /* CinewispWidget */,
 				C00000000000000000000307 /* CinewispTopShelf */,
 				C00000000000000000000308 /* CinewispTests */,
+				C00000000000000000000313 /* TestSupport */,
 				C00000000000000000000309 /* CinewispUITests */,
 				C00000000000000000000310 /* CinewispTVUITests */,
 				C00000000000000000000311 /* CinewispMacUITests */,
+				C00000000000000000000312 /* CinewispUITestSupport */,
 				20000000000000000000000F /* Package.swift */,
 				400000000000000000000004 /* Products */,
 			);
@@ -409,6 +422,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				C00000000000000000000309 /* CinewispUITests */,
+				C00000000000000000000312 /* CinewispUITestSupport */,
 			);
 			name = CinewispUITests;
 			productName = CinewispUITests;
@@ -429,6 +443,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				C00000000000000000000308 /* CinewispTests */,
+				C00000000000000000000313 /* TestSupport */,
 			);
 			name = CinewispTests;
 			productName = CinewispTests;
@@ -472,6 +487,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				C00000000000000000000310 /* CinewispTVUITests */,
+				C00000000000000000000312 /* CinewispUITestSupport */,
 			);
 			name = CinewispTVUITests;
 			productName = CinewispTVUITests;
@@ -539,6 +555,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				C00000000000000000000311 /* CinewispMacUITests */,
+				C00000000000000000000312 /* CinewispUITestSupport */,
 			);
 			name = CinewispMacUITests;
 			productName = CinewispMacUITests;
@@ -559,6 +576,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				C00000000000000000000308 /* CinewispTests */,
+				C00000000000000000000313 /* TestSupport */,
 			);
 			name = CinewispMacTests;
 			productName = CinewispMacTests;

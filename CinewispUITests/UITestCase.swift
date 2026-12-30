@@ -141,12 +141,6 @@ extension XCUIElement {
         value(forKey: "hasKeyboardFocus") as? Bool ?? false
     }
 
-    /// `waitForExistence` pauses for about a second even when the element is already there.
-    @MainActor
-    func appears(within timeout: TimeInterval) -> Bool {
-        exists || waitForExistence(timeout: timeout)
-    }
-
     /// Taps once this has stopped moving. A popup slides up when the keyboard opens, and a tap meanwhile can miss it.
     @MainActor
     func tapWhenStill() {

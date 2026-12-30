@@ -5,6 +5,7 @@ import Testing
 
 /// Someone else opens their profile while the library still works on what the previous person asked for.
 @MainActor
+@Suite(.timeLimit(.minutes(2)))
 struct ProfileSwitchTests {
     private let store = CredentialStore(dataStore: MemoryCredentials())
     private let gate = Gate()

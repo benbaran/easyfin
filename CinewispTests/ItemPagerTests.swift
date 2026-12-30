@@ -4,6 +4,7 @@ import Foundation
 import Testing
 
 @MainActor
+@Suite(.timeLimit(.minutes(2)))
 struct ItemPagerTests {
     private let appState = AppState(
         credentialStore: CredentialStore(dataStore: MemoryCredentials()),

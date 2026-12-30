@@ -94,7 +94,8 @@ struct DeviceProfile: Encodable {
     let transcodingProfiles: [TranscodingProfile]
 
     /// HEVC needs MP4 segments, but the server's own subtitle playlists are only in time with TS segments.
-    init(usesServerSubtitlePlaylists: Bool = false, screen: DeviceScreen = .current) {
+    /// - Parameter showsSubtitlesOfOriginals: Whether the app shows the words of a file that's sent as it is.
+    init(usesServerSubtitlePlaylists: Bool = false, showsSubtitlesOfOriginals: Bool = false, screen: DeviceScreen = .current) {
         let transcodingProfiles = [
             TranscodingProfile(
                 type: "Video",
@@ -109,10 +110,12 @@ struct DeviceProfile: Encodable {
             ),
             Self.audioTranscodingProfile
         ]
-        // AVPlayer can't load separate subtitle files, so text subtitles must be part of the stream.
+        // AVPlayer can't load separate subtitle files, so text subtitles must be part of a stream. The server takes the
+        // first one that fits, and only an original has no place for the first.
+        let streamed = [SubtitleProfile(format: "vtt", method: "Hls")]
         self.init(
             transcodingProfiles: transcodingProfiles,
-            subtitleProfiles: [SubtitleProfile(format: "vtt", method: "Hls")],
+            subtitleProfiles: showsSubtitlesOfOriginals ? streamed + [SubtitleProfile(format: "vtt", method: "External")] : streamed,
             screen: screen
         )
     }

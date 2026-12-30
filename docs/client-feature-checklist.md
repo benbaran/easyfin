@@ -42,6 +42,16 @@ This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, a
 - [ ] Check the waiting messages on a physical iPhone and Apple TV with a slow server, a phone call, and Wi-Fi turned off during a video.
 - [x] Add audio track selection.
 - [x] Add subtitle track selection, including external and embedded subtitles.
+- [x] Keep a video playing while someone changes it. The app used to open it again for every choice, so the library started over and the screen blamed a slow connection.
+  - [x] Turn subtitles on, off, or to another language. A stream already holds every text subtitle, and the app draws the words over an original file.
+  - [x] Show subtitles earlier or later.
+  - [x] Change the language of an original file, which already holds them all.
+  - [x] Leave the video alone when a choice changes nothing: the same language again, or a quality that sends the same video.
+  - [x] Keep a paused video ready for half an hour. Jellyfin threw a converted one away after a minute without news.
+  - [x] Say that the video is getting ready when it must open again: for subtitles made of pictures, another language or a smaller picture in a stream, subtitles found for a stream, and a move to a TV.
+  - [x] Start an original file in someone's preferred language or with subtitles as it is, instead of asking the library for a stream. The player shows words inside the file by itself, and the app draws those in files of their own. Checked against a real Jellyfin 12.4 server.
+  - [x] Show the words that the app draws in the small window too. They become part of the picture while the window is open. A stream shows its own words there, without a changed timing.
+  - [ ] Check the words in the small window on a physical iPhone, iPad, and Apple TV, also while the app is in the background. Simulators have no small window.
 - [ ] Offer bitrate and network-quality preferences.
 - [x] Add playback-focused unit tests and integration fixtures.
 
@@ -204,8 +214,9 @@ Apple TV's remote-friendly controls rather than copying iPhone toolbar layouts.
 - [x] Add a next-episode prompt near the end of an episode.
 - [x] Offer three subtitle sizes: Standard, Larger, and Largest. The device's own settings decide the color of the box behind the words, which stays readable over white, black, and busy pictures.
 - [x] Keep subtitles and 10-second skip buttons in the small window, checked on iPad.
-- [ ] Show the subtitles of downloaded videos in the small window and over AirPlay. The app draws them itself, so they only appear on the device.
-- [x] Show subtitles earlier or later, up to 5 seconds, from the Subtitles menu. The server counts their times from another moment, so this works for text subtitles without converting the video; not over AirPlay.
+- [x] Show the subtitles of downloaded videos in the small window.
+- [ ] Show the subtitles of downloaded videos over AirPlay. The app draws them itself, so they only appear on the device.
+- [x] Show subtitles earlier or later, up to 5 seconds, from the Subtitles menu. The server counts their times from another moment, so the app draws text subtitles itself once they move; not over AirPlay.
 - [ ] Add an audio timing offset if the playback engine supports one.
 - [x] Tell the server which H.264 and HEVC videos Apple devices can show, so 10-bit H.264, 4:2:2 color, and interlaced videos are converted instead of playing as sound over a black screen. HEVC files labeled `hev1` are only repackaged.
 - [x] Play AV1 without conversion on devices that decode it in hardware.
@@ -335,9 +346,9 @@ before changing behavior. Work already planned in other phases is not repeated h
   - [x] Wait while a video plays or any picture on screen is loading, load one at a time, and don't use mobile data, Low Data Mode, or Low Power Mode for it.
   - [x] Load the small pictures for dragging through a video ahead of time, once the video itself has plenty ready.
   - [x] Keep the pictures that were used last when the cache is full.
-  - [ ] Show the last Home right away at launch, and refresh it afterwards.
-  - [ ] Prepare the next episode during the last minute, so it starts without a wait.
-  - [ ] Keep a title's details and seasons for a few minutes, so its page opens at once.
+  - [x] Show the last Home right away at launch, and refresh it afterwards. Each profile has its own, which goes away with the profile.
+  - [x] Prepare the next episode during the last minute, so it starts without a wait. Not while saving data, on a TV over AirPlay, or when nobody seems to be watching.
+  - [x] Keep a title's details and seasons for a few minutes, so its page opens at once. Watching or marking anything on it loads it again.
 - [x] Allow HEVC in the streaming profile to avoid unnecessary H.264 conversion, with or without subtitles. Jellyfin 12.4.0 times its text subtitles for TS streams, so Cinewisp corrects the subtitle playlists of MP4 streams itself; verified against that server. Over AirPlay, and after a playback problem, it asks for H.264 TS streams instead. HDR behavior remains part of Phase 4.
 
 ### Feature additions
@@ -497,7 +508,7 @@ A trial compile of the iPhone and iPad code for macOS found no errors in the sha
 - [x] Check that a sign-in survives an update of the sandboxed app, and that the sandbox lets the app hear back from a library.
 - [ ] Check with the real app that it finds a library on the home network.
 - [x] Build the Mac app and run its own UI tests on every pull request.
-- [ ] Run the app's unit tests on the Mac too. They run on an iPhone simulator today.
+- [x] Run the app's unit tests on the Mac too, before those on an iPhone simulator.
 
 ### 3. Design it for a Mac
 
@@ -564,10 +575,10 @@ From a review of the code and the tests in December 2026, in this order.
 - [x] Move the last server requests out of screens and into models, and check that automatically.
 - [x] Run the app's tests on the Mac too, before the slower UI tests, and report how much of the app they reach.
 - [x] Share one definition among the iPhone test jobs, and let the compiler check thread safety wherever it can.
-- [ ] Check the app's requests against a real Jellyfin server every night.
-- [ ] Photograph every main screen on each device every night, so a change in layout is easy to spot.
-- [ ] Replace fixed pauses in tests, and limit how long one test may take.
-- [ ] Split the Apple TV UI tests by feature, and share one pretend server design among the tests.
+- [x] Check the app's requests against a real Jellyfin server every night.
+- [x] Photograph every main screen on each device every night, so a change in layout is easy to spot.
+- [x] Replace fixed pauses in tests, and limit how long one test may take.
+- [x] Split the Apple TV UI tests by feature, and share one pretend server design among the tests.
 
 ## Verified Jellyfin references
 

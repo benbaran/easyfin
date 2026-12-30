@@ -11,7 +11,7 @@ final class AppState {
 #if DEBUG
         if let library = SampleLibrary.requestedAtLaunch() { return library.makeAppState() }
 #endif
-        return AppState()
+        return AppState(homeStore: .standard)
     }
 
     /// Stands in for what a made-up library can't do. Always `nil` in released apps.
@@ -22,6 +22,7 @@ final class AppState {
     let account: AccountModel
     let playlists: PlaylistsModel
     let home: HomeModel
+    let titlePages = TitlePages()
     let pictures: PicturePreparer
     let actions: ItemActions
     let nowPlaying: NowPlaying
@@ -41,6 +42,7 @@ final class AppState {
         locator: ServerLocator = ServerLocator(),
         purchaseStore: any PurchaseStore = ApplePurchaseStore(),
         downloadFolder: URL? = nil,
+        homeStore: HomeStore? = nil,
         simulation: (any Simulation)? = nil,
         makeClient: @escaping @MainActor (JellyfinSession) -> JellyfinClient = { JellyfinClient(session: $0) }
     ) {
@@ -53,13 +55,14 @@ final class AppState {
             credentialStore: credentialStore,
             servers: servers,
             recentSearches: RecentSearchesStore(defaults: defaults),
+            homeStore: homeStore,
             locator: locator,
             makeClient: makeClient
         )
         playlists = PlaylistsModel(account: account)
         pictures = PicturePreparer(account: account, filterStore: choices.filters)
         home = HomeModel(
-            account: account, playlists: playlists, pictures: pictures, offersToSystemSearch: simulation == nil
+            account: account, playlists: playlists, pictures: pictures, store: homeStore, offersToSystemSearch: simulation == nil
         )
         actions = ItemActions(account: account, home: home)
 #if !os(tvOS)
@@ -70,7 +73,6 @@ final class AppState {
             store: downloadStore,
             transfers: simulation?.transfers(for: downloadStore) ?? SystemTransfers(store: downloadStore)
         )
-        actions.onChange = { [downloads] in downloads.apply($0) }
 #endif
 #if os(tvOS)
         let localVideos: (any LocalVideos)? = nil
@@ -85,6 +87,7 @@ final class AppState {
 #if os(iOS)
         invitations = InvitationsModel(account: account, defaults: defaults)
 #endif
+        actions.onChange = { [weak self] in self?.noteChange($0) }
         pictures.canWork = { [weak self] in self?.hasTimeForPictures ?? false }
         account.onChange = { [weak self] in
             guard let self else { return }
@@ -92,6 +95,7 @@ final class AppState {
             outsideRequests.clear()
             pictures.clear()
             home.clear()
+            titlePages.clear()
             playlists.clear()
             actions.clear()
 #if os(iOS)
@@ -100,6 +104,14 @@ final class AppState {
             // However someone new became the current profile, Home and the widget are theirs now.
             home.loadForNewProfile()
         }
+        home.showSavedHome()
+    }
+
+    private func noteChange(_ change: ItemChange) {
+        titlePages.forget(showing: change.itemID)
+#if !os(tvOS)
+        downloads.apply(change)
+#endif
     }
 
     var client: JellyfinClient? { account.client }

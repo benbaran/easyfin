@@ -49,4 +49,8 @@ extension Style {
     static let playButtonSize: CGFloat = 120
     static let waitWidth: CGFloat = 900
     static let wideWaitWidth: CGFloat = 900
+    /// Some TVs cut off the edges of the picture.
+    static let subtitleInset: CGFloat = 60
+    /// Lifts words above the playback bar.
+    static let playerCenterClearance: CGFloat = 300
 }

@@ -8,7 +8,7 @@ import Testing
 extension JellyfinClientTests {
     @Test
     func forgetsWherePlaybackStopped() async throws {
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             #expect(request.url?.path == "/UserItems/film/UserData")
             #expect(request.url?.query() == "userId=user-id")
             #expect(request.httpMethod == "POST")
@@ -17,14 +17,13 @@ extension JellyfinClientTests {
             #expect(try JSONSerialization.jsonObject(with: body) as? [String: Int] == ["PlaybackPositionTicks": 0])
             return response(to: request, json: #"{"PlaybackPositionTicks":0,"Played":false,"IsFavorite":true}"#)
         }
-        defer { URLProtocolStub.handler = nil }
         let result = try await JellyfinClient(session: session(), urlSession: stubbedURLSession()).forgetPosition(of: "film")
         #expect(result == UserData(playbackPositionTicks: 0, played: false, isFavorite: true))
     }
 
     @Test
     func findsEverythingWithAPerson() async throws {
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             let query = request.url?.query() ?? ""
             #expect(request.url?.path == "/Items")
             #expect(query.contains("personIds=person"))
@@ -32,14 +31,13 @@ extension JellyfinClientTests {
             #expect(query.contains("includeItemTypes=Movie"))
             return response(to: request, json: #"{"Items":[{"Id":"film","Name":"Film"}],"TotalRecordCount":1}"#)
         }
-        defer { URLProtocolStub.handler = nil }
         let page = try await JellyfinClient(session: session(), urlSession: stubbedURLSession()).itemPage(personID: "person", itemTypes: ["Movie"])
         #expect(page.items.map(\.id) == ["film"])
     }
 
     @Test
     func loadsLibrariesItemsAndDetails() async throws {
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             #expect(request.value(forHTTPHeaderField: "Authorization")?.contains("Token=\"secret token\"") == true)
             #expect(request.value(forHTTPHeaderField: "X-Emby-Authorization") == nil)
             #expect(request.value(forHTTPHeaderField: "X-MediaBrowser-Token") == nil)
@@ -95,7 +93,6 @@ extension JellyfinClientTests {
                 return response(to: request, status: 404)
             }
         }
-        defer { URLProtocolStub.handler = nil }
 
         let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
         #expect(try await client.libraries().map(\.id) == ["movie-id"])
@@ -128,7 +125,7 @@ extension JellyfinClientTests {
 
     @Test(arguments: [true, false])
     func findsTheEpisodeAfterTheCurrentOne(hasFollowingEpisode: Bool) async throws {
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             #expect(request.url?.path == "/Shows/series-id/Episodes")
             #expect(request.url?.query()?.contains("startItemId=episode-1") == true)
             let following = hasFollowingEpisode ? #",{"Id":"episode-2","Name":"Second","Type":"Episode"}"# : ""
@@ -137,7 +134,6 @@ extension JellyfinClientTests {
                 json: #"{"Items":[{"Id":"episode-1","Name":"First","Type":"Episode"}\#(following)],"TotalRecordCount":2}"#
             )
         }
-        defer { URLProtocolStub.handler = nil }
 
         let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
         let current = JellyfinItem(
@@ -150,7 +146,7 @@ extension JellyfinClientTests {
 
     @Test
     func genresFromEveryLibraryOpenMoviesAndShows() async throws {
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             let query = request.url?.query() ?? ""
             #expect(query.contains("includeItemTypes=Movie,Series"))
             if request.url?.path == "/Items" {
@@ -159,7 +155,6 @@ extension JellyfinClientTests {
             }
             return response(to: request, json: #"{"Items":[{"Id":"a","Name":"Adventure"}],"TotalRecordCount":1}"#)
         }
-        defer { URLProtocolStub.handler = nil }
         let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
         #expect(try await client.genres() == ["Adventure"])
         #expect(try await client.itemPage(filters: LibraryFilters(genre: "Adventure")).items.count == 1)
@@ -176,15 +171,14 @@ extension JellyfinClientTests {
         let show = item("show", "Series")
         let seasons = [item("specials", "Season", index: 0), item("one", "Season", index: 1)]
         let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
-        defer { URLProtocolStub.handler = nil }
 
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             #expect(request.url?.query()?.contains("seriesId=show") == true)
             return response(to: request, json: #"{"Items":[{"Id":"next","Name":"Next"}],"TotalRecordCount":1}"#)
         }
         #expect(try await client.episodeToPlay(in: show, seasons: seasons)?.id == "next")
 
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             guard request.url?.path == "/Shows/show/Episodes" else {
                 return response(to: request, json: #"{"Items":[],"TotalRecordCount":0}"#)
             }
@@ -197,7 +191,7 @@ extension JellyfinClientTests {
 
     @Test
     func leavesOutLibrariesTheAppCannotShow() async throws {
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             response(to: request, json: """
             {"Items":[
               {"Id":"movies","Name":"Movies","CollectionType":"movies"},
@@ -208,7 +202,6 @@ extension JellyfinClientTests {
             ],"TotalRecordCount":5}
             """)
         }
-        defer { URLProtocolStub.handler = nil }
         let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
         #expect(try await client.libraries().map(\.id) == ["movies", "mixed"])
     }
@@ -229,14 +222,13 @@ extension JellyfinClientTests {
 
     @Test
     func searchesOneKindOfItemAtATime() async throws {
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             let query = request.url?.query() ?? ""
             #expect(query.contains("searchTerm=light"))
             #expect(query.contains("includeItemTypes=MusicArtist,MusicAlbum,Audio"))
             #expect(query.contains("recursive=true"))
             return response(to: request, json: #"{"Items":[],"TotalRecordCount":0}"#)
         }
-        defer { URLProtocolStub.handler = nil }
 
         let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
         #expect(try await client.itemPage(searchTerm: "light", itemTypes: SearchGroup.music.itemTypes).items.isEmpty)
@@ -247,13 +239,12 @@ extension JellyfinClientTests {
 
     @Test
     func requestsOnePageAtATime() async throws {
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             let query = request.url?.query() ?? ""
             #expect(query.contains("startIndex=100"))
             #expect(query.contains("limit=50"))
             return response(to: request, json: #"{"Items":[],"TotalRecordCount":120}"#)
         }
-        defer { URLProtocolStub.handler = nil }
 
         let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
         #expect(try await client.itemPage(startIndex: 100, limit: 50).totalRecordCount == 120)
@@ -264,7 +255,7 @@ extension JellyfinClientTests {
 
     @Test
     func updatesUserStateAndLoadsRelatedItems() async throws {
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             switch request.url?.path {
             case "/UserPlayedItems/movie-id":
                 #expect(request.httpMethod == "POST")
@@ -288,7 +279,6 @@ extension JellyfinClientTests {
                 return response(to: request, status: 404)
             }
         }
-        defer { URLProtocolStub.handler = nil }
 
         let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
         #expect(try await client.setPlayed(true, for: "movie-id").played == true)
@@ -299,7 +289,7 @@ extension JellyfinClientTests {
 
     @Test
     func listsTrailersAndExtrasThatAreWorthWatching() async {
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             switch request.url?.path {
             case "/Items/film/LocalTrailers":
                 response(to: request, json: #"[{"Id":"t","Name":"Trailer","Type":"Trailer","ExtraType":"Trailer"}]"#)
@@ -316,7 +306,6 @@ extension JellyfinClientTests {
                 response(to: request, status: 500)
             }
         }
-        defer { URLProtocolStub.handler = nil }
 
         let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
         let extras = await client.extras(for: "film")
@@ -333,7 +322,7 @@ extension JellyfinClientTests {
 
     @Test
     func appliesLibraryFiltersAndLoadsFilterOptions() async throws {
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             if request.url?.path == "/Items" {
                 let query = request.url?.query() ?? ""
                 #expect(query.contains("genres=Adventure"))
@@ -353,7 +342,6 @@ extension JellyfinClientTests {
                     : itemsJSON
             )
         }
-        defer { URLProtocolStub.handler = nil }
 
         let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
         let filters = LibraryFilters(
@@ -374,7 +362,7 @@ extension JellyfinClientTests {
 
     @Test
     func loadsLatestMediaAndFeaturedCollections() async throws {
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             if request.url?.path == "/Items/Latest" {
                 #expect(request.url?.query()?.contains("parentId=library-id") == true)
                 return response(
@@ -388,7 +376,6 @@ extension JellyfinClientTests {
                 json: #"{"Items":[{"Id":"collection-id","Name":"Favorites","Type":"BoxSet"}],"TotalRecordCount":1}"#
             )
         }
-        defer { URLProtocolStub.handler = nil }
 
         let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
         #expect(try await client.latestItems(in: "library-id").first?.id == "latest-id")
@@ -397,7 +384,7 @@ extension JellyfinClientTests {
 
     @Test
     func managesPlaylistsWithJellyfinContracts() async throws {
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             switch (request.httpMethod, request.url?.path) {
             case ("GET", "/Items"):
                 #expect(request.url?.query()?.contains("includeItemTypes=Playlist") == true)
@@ -438,7 +425,6 @@ extension JellyfinClientTests {
                 return response(to: request, status: 500)
             }
         }
-        defer { URLProtocolStub.handler = nil }
 
         let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
         #expect(try await client.playlists().first?.id == "playlist")
@@ -456,7 +442,7 @@ extension JellyfinClientTests {
 
     @Test
     func browsesMusicWithArtistAndAlbumScopes() async throws {
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             let url = try #require(request.url)
             let components = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false))
             let query = Dictionary(uniqueKeysWithValues: (components.queryItems ?? []).map {
@@ -485,7 +471,6 @@ extension JellyfinClientTests {
                 return response(to: request, status: 404)
             }
         }
-        defer { URLProtocolStub.handler = nil }
         let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
         #expect(try await client.musicArtistPage().items.first?.name == "Artist")
         #expect(try await client.musicAlbumPage(artistID: "artist").items.first?.name == "Album")
@@ -496,7 +481,7 @@ extension JellyfinClientTests {
 
     @Test
     func browsesAllMusicAndHandlesEmptyLibraries() async throws {
-        URLProtocolStub.handler = { request in
+        server.reply = { request in
             let url = try #require(request.url)
             let components = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false))
             let query = Dictionary(uniqueKeysWithValues: (components.queryItems ?? []).map {
@@ -509,7 +494,6 @@ extension JellyfinClientTests {
             #expect(query["sortBy"] == "SortName")
             return response(to: request, json: #"{"Items":[],"TotalRecordCount":0}"#)
         }
-        defer { URLProtocolStub.handler = nil }
         let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
         #expect(try await client.musicAlbumPage().items.isEmpty)
         #expect(try await client.musicSongPage().items.isEmpty)

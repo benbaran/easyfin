@@ -4,6 +4,7 @@ import Foundation
 import Testing
 
 @MainActor
+@Suite(.timeLimit(.minutes(2)))
 struct TitlePageModelTests {
     @Test
     func aShowOpensAtTheEpisodeSomeoneIsWatching() async throws {
@@ -67,7 +68,7 @@ struct TitlePageModelTests {
         let gate = Gate()
         let library = library()
         let server = StubServer { request in
-            var reply = library.reply(request)
+            var reply = try library.reply(request)
             reply.gate = request.url?.path == "/UserPlayedItems/two" ? gate : nil
             return reply
         }

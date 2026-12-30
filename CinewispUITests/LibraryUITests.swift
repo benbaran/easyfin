@@ -528,7 +528,7 @@ final class LibraryUITests: UITestCase {
     @MainActor
     func testDownloadingASeasonThatCanBePaused() {
         continueAfterFailure = false
-        let app = launchApp(signedIn: true)
+        let app = launchApp(signedIn: true, extraArguments: ["-ui-testing-slow-downloads"])
         let show = app.buttons["recently-added-demo-series"]
         XCTAssertTrue(app.buttons["continue-watching-demo-movie"].appears(within: 10))
         scrollTo(show, in: app)
@@ -545,12 +545,12 @@ final class LibraryUITests: UITestCase {
         openDownloads(in: app)
         let control = app.buttons["download-control-demo-episode"]
         XCTAssertTrue(control.appears(within: 5))
-        if control.label == "Pause" {
-            control.tap()
-            XCTAssertTrue(app.staticTexts["Paused"].appears(within: 5) || control.label == "Resume Download")
-            control.tap()
-        }
-        XCTAssertTrue(control.waitForNonExistence(timeout: 20))
+        XCTAssertTrue(control.waitForLabel(containing: "Pause"))
+        control.tap()
+        XCTAssertTrue(control.waitForLabel(containing: "Resume Download"))
+        XCTAssertTrue(app.staticTexts["Paused"].exists)
+        control.tap()
+        XCTAssertTrue(control.waitForLabel(containing: "Pause"))
     }
 
     @MainActor

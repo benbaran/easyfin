@@ -39,6 +39,16 @@ if [[ -n "${CINEWISP_UI_TEST_RESULTS_DIR:-}" ]]; then
     mkdir -p "$CINEWISP_UI_TEST_RESULTS_DIR"
 fi
 
+# One test that hangs ends by itself, and the others still run.
+time_limits=()
+if [[ "$action" != build-for-testing ]]; then
+    time_limits=(-test-timeouts-enabled YES -default-test-execution-time-allowance 300 -maximum-test-execution-time-allowance 300)
+fi
+# The tests see a variable with this prefix, without it.
+if [[ -n "${CINEWISP_PHOTOGRAPHS:-}" ]]; then
+    export TEST_RUNNER_CINEWISP_PHOTOGRAPHS="$CINEWISP_PHOTOGRAPHS"
+fi
+
 run_ios() {
     # Recorded durations balance these groups. Everything not listed, including new tests, runs in ios-rest.
     local -a group_1=(
@@ -101,6 +111,7 @@ run_ios() {
         -showBuildTimingSummary \
         "${selections[@]}" \
         ${result_args[@]+"${result_args[@]}"} \
+        ${time_limits[@]+"${time_limits[@]}"} \
         ${architecture_args[@]+"${architecture_args[@]}"} \
         CODE_SIGNING_ALLOWED=NO \
         COMPILER_INDEX_STORE_ENABLE=NO
@@ -123,6 +134,7 @@ run_tvos() {
         -showBuildTimingSummary \
         "-only-testing:CinewispTVUITests${CINEWISP_UI_TEST:+/$CINEWISP_UI_TEST}" \
         ${result_args[@]+"${result_args[@]}"} \
+        ${time_limits[@]+"${time_limits[@]}"} \
         ${architecture_args[@]+"${architecture_args[@]}"} \
         CODE_SIGNING_ALLOWED=NO \
         COMPILER_INDEX_STORE_ENABLE=NO
