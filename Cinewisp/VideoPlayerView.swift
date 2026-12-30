@@ -1,4 +1,5 @@
 #if os(iOS)
+import CinewispCore
 import SwiftUI
 
 /// A video with its controls, which step aside while it plays. A tap brings them back.

@@ -1,3 +1,4 @@
+import CinewispCore
 import Foundation
 import TVServices
 

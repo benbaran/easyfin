@@ -1,4 +1,5 @@
 @preconcurrency import AVFoundation
+import CinewispCore
 import CoreMedia
 import Observation
 

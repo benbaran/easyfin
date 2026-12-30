@@ -1,3 +1,4 @@
+import CinewispCore
 import SwiftUI
 
 /// Asks who's watching when the app opens on a device that several people share.

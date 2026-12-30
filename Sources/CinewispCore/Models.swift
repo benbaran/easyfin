@@ -538,6 +538,11 @@ public struct JellyfinStudio: Codable, Equatable, Hashable, Sendable, Identifiab
     public let id: String
     public let name: String
 
+    public init(id: String, name: String) {
+        self.id = id
+        self.name = name
+    }
+
     public enum CodingKeys: String, CodingKey {
         case id = "Id"
         case name = "Name"
@@ -550,6 +555,14 @@ public struct JellyfinPerson: Codable, Equatable, Hashable, Sendable, Identifiab
     public let role: String?
     public let type: String?
     public let primaryImageTag: String?
+
+    public init(id: String, name: String?, role: String?, type: String?, primaryImageTag: String?) {
+        self.id = id
+        self.name = name
+        self.role = role
+        self.type = type
+        self.primaryImageTag = primaryImageTag
+    }
 
     public enum CodingKeys: String, CodingKey {
         case id = "Id"
@@ -602,6 +615,11 @@ extension Array where Element == JellyfinPerson {
 public struct ItemsResponse: Codable, Sendable {
     public let items: [JellyfinItem]
     public let totalRecordCount: Int
+
+    public init(items: [JellyfinItem], totalRecordCount: Int) {
+        self.items = items
+        self.totalRecordCount = totalRecordCount
+    }
 
     public enum CodingKeys: String, CodingKey {
         case items = "Items"

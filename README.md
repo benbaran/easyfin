@@ -120,7 +120,7 @@ Failures that the app handles quietly, such as a request that didn't finish, are
 - `Cinewisp/` — Shared SwiftUI application screens and AVKit playback
 - `CinewispTopShelf/` — tvOS Top Shelf extension and deep-link provider
 - `CinewispWidget/` — Continue Watching widget for iPhone and iPad
-- `Sources/CinewispCore/` — Jellyfin API models, client, and Keychain storage
+- `Sources/CinewispCore/` — Jellyfin API models, client, and Keychain storage, in a local package that every app links
 - `Tests/CinewispCoreTests/` — URL, model, and decoding tests
 - `Cinewisp.xcodeproj/` — iOS and tvOS application targets
 - [`docs/client-feature-checklist.md`](docs/client-feature-checklist.md) — Product and implementation roadmap

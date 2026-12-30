@@ -1,3 +1,4 @@
+import CinewispCore
 import SwiftUI
 
 /// Finds titles for a playlist without leaving it. Choosing a title adds it right away.

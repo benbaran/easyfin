@@ -1,5 +1,6 @@
 #if os(tvOS)
 import AVKit
+import CinewispCore
 import SwiftUI
 
 /// Apple's own TV player, with Cinewisp's choices in its playback bar. The remote works as it does in other apps,

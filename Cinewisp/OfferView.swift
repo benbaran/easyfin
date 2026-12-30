@@ -1,3 +1,4 @@
+import CinewispCore
 import SwiftUI
 
 /// Explains the free trial before it starts, and offers the app once it's over.

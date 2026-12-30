@@ -1,3 +1,4 @@
+import CinewispCore
 import SwiftUI
 
 /// What to continue, what's new, and what someone may like. The library itself is in the sidebar.

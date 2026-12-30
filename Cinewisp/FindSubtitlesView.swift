@@ -1,3 +1,4 @@
+import CinewispCore
 import SwiftUI
 
 /// Looks for subtitles elsewhere and adds the chosen ones to the video. Closes by itself once they show.

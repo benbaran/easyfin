@@ -1,4 +1,5 @@
 import AVFoundation
+import CinewispCore
 import Foundation
 
 /// Stands in for a media library in Demo Mode and UI tests. Only debug builds contain an implementation.

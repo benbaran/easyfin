@@ -1,4 +1,5 @@
 #if os(iOS)
+import CinewispCore
 import Foundation
 import Observation
 

@@ -542,6 +542,17 @@ The owner's verdict on the Mac Catalyst copy was that the interface didn't match
 
 **Exit criteria:** it feels like it was made for a Mac, and someone who bought Cinewisp on an iPhone can install it, sign in, watch, and send a film to a TV, without paying again or reading instructions.
 
+## Project organization (after the Mac app merges)
+
+One pull request for each group, in this order. Nothing changes for the people who use the app, and every existing test has to pass.
+
+- [x] Link `CinewispCore` as the package it is, instead of compiling its files into every app one by one.
+- [ ] Sort the app's code into `Shared` (by feature), `iOS`, `tvOS`, and `Mac` folders that Xcode follows by itself.
+- [ ] Split `Style.swift`, `PlaybackController.swift`, `JellyfinClient.swift`, and its tests by purpose, and move code out of files where nobody would look for it.
+- [ ] Give the title page its own model, as Home and Search have, and share how iPhone and Mac settings are saved.
+- [ ] Let Demo Mode and UI tests use a pretend server behind the normal connection, instead of asking "is this Demo Mode?" throughout the app.
+- [ ] Limit the size of files in the automatic checks, keep build settings in one shared file, and add a one-page guide to where code belongs.
+
 ## Verified Jellyfin references
 
 - [Stable Jellyfin OpenAPI specification](https://api.jellyfin.org/openapi/jellyfin-openapi-stable.json)

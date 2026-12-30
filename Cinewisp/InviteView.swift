@@ -1,4 +1,5 @@
 #if os(iOS)
+import CinewispCore
 import SwiftUI
 
 /// Invites someone, or says who can when this profile doesn't manage the library.

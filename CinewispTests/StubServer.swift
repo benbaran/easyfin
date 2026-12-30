@@ -1,4 +1,5 @@
 @testable import Cinewisp
+@testable import CinewispCore
 import Foundation
 
 /// Answers requests in place of a real server. Each one is separate, so tests can run side by side.

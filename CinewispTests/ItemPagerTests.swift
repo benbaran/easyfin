@@ -1,4 +1,5 @@
 @testable import Cinewisp
+@testable import CinewispCore
 import Foundation
 import Testing
 

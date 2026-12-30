@@ -1,4 +1,5 @@
 import AppIntents
+import CinewispCore
 import SwiftUI
 
 @main

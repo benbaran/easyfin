@@ -1,3 +1,4 @@
+import CinewispCore
 import SwiftUI
 
 struct HomeView: View {

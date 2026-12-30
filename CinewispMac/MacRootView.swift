@@ -1,3 +1,4 @@
+import CinewispCore
 import SwiftUI
 
 /// Everything in the main window: signing in, choosing a profile, or the library.

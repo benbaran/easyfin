@@ -1,3 +1,4 @@
+import CinewispCore
 import SwiftUI
 
 /// Counts down to the next episode after one ends, with a clear way to stop it.

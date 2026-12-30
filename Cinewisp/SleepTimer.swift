@@ -1,3 +1,4 @@
+import CinewispCore
 import SwiftUI
 
 /// When playback should stop by itself.
