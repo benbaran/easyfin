@@ -1,3 +1,5 @@
+// The system only plays a video in parts when a window shows it, and the Mac tests open none.
+#if os(iOS)
 import AVFoundation
 @testable import Cinewisp
 @testable import CinewispCore
@@ -513,7 +515,7 @@ private final class Theater {
         let original = media.address(situation.source == .file ? VideoServer.filePath : VideoServer.playlistPath)
         let sent = media.address(VideoServer.playlistPath)
         let conversion = canConvert ? converter.address(VideoServer.playlistPath) : original
-        let sheet = UIGraphicsImageRenderer(size: CGSize(width: 20, height: 10)).pngData { _ in }
+        let sheet = TestPicture.png(width: 20, height: 10)
         let library = StubServer { request in
             guard request.url?.path.hasSuffix("PlaybackInfo") == true else {
                 if !answersOtherQuestions, request.url?.path == "/Users/Me" {
@@ -655,3 +657,4 @@ private final class TVPlayer: AVPlayer, @unchecked Sendable {
     nonisolated(unsafe) var isOnTV = false
     override var isExternalPlaybackActive: Bool { isOnTV }
 }
+#endif

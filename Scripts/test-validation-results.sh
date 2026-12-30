@@ -5,14 +5,14 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 checker="$repo_root/Scripts/check-validation-results.sh"
 
-pull_request="false success skipped success success success success success success success skipped success pull_request"
-nightly="false success skipped success success success success success success skipped success success schedule"
-docs_only="true success success skipped skipped skipped skipped skipped skipped skipped skipped skipped pull_request"
+pull_request="false success skipped success success success success success skipped success pull_request"
+nightly="false success skipped success success success success skipped success success schedule"
+docs_only="true success success skipped skipped skipped skipped skipped skipped skipped pull_request"
 for results in "$pull_request" "$nightly" "${nightly/schedule/workflow_dispatch}" "$docs_only"; do
     read -r -a arguments <<<"$results"
     bash "$checker" "${arguments[@]}" >/dev/null
     # Any other result for any job must be rejected.
-    for index in {1..11}; do
+    for index in {1..9}; do
         for result in success failure cancelled skipped; do
             [[ "${arguments[index]}" == "$result" ]] && continue
             changed=("${arguments[@]}")
@@ -29,7 +29,7 @@ for results in "$pull_request" "$nightly" "${nightly/schedule/workflow_dispatch}
         exit 1
     fi
 done
-if bash "$checker" false success skipped success success success success >/dev/null 2>&1; then
+if bash "$checker" false success skipped success success success >/dev/null 2>&1; then
     echo "Expected validation to reject missing results." >&2
     exit 1
 fi
@@ -59,7 +59,11 @@ abort "Nightly validation must cover the release toolchain" unless workflow.fetc
 abort "Merged code was already validated on its pull request" if workflow.fetch(true).key?("push")
 abort "Pull requests must include an Xcode 27 smoke test" unless jobs.fetch("smoke")["runs-on"] == "xcode-27"
 abort "Release archives must use the Xcode 27 runner" unless jobs.fetch("release")["runs-on"] == "xcode-27"
-{ "ios_1" => "ios-1", "ios_2" => "ios-2", "ios_rest" => "ios-rest", "ipad" => "ipad", "tvos" => "tvos",
+iphone = jobs.fetch("ios").fetch("strategy")
+unless iphone.dig("matrix", "include").map { |group| group["mode"] } == %w[ios-1 ios-2 ios-rest] && iphone["fail-fast"] == false
+  abort "ios: every group of iPhone tests must run, and report even when another fails"
+end
+{ "ios" => "${{ matrix.mode }}", "ipad" => "ipad", "tvos" => "tvos",
   "smoke" => "ios" }.each do |name, mode|
   job = jobs.fetch(name)
   steps = job.fetch("steps")
@@ -90,7 +94,7 @@ abort "Release archives must use the Xcode 27 runner" unless jobs.fetch("release
   abort "#{name}: retain results after any phase failure" unless upload && upload["if"] == "failure()"
 end
 mac = jobs.fetch("mac")
-%w[build-for-testing test-without-building].each do |action|
+%w[build-for-testing test-app test-ui].each do |action|
   step = mac.fetch("steps").find { |item| item["run"] == "./Scripts/test-mac.sh #{action}" }
   abort "mac: missing #{action}" unless step
   abort "mac: #{action} must not skip or ignore failure" if step["if"] || step["continue-on-error"]

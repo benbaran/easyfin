@@ -2,7 +2,6 @@
 @testable import CinewispCore
 import Foundation
 import Testing
-import UIKit
 
 @MainActor
 struct AppStateTests {
@@ -443,12 +442,10 @@ struct AppStateTests {
             try await appState.account.setPicture(Data("text".utf8), of: ana)
         }
         #expect(sent.all.isEmpty)
-        let photo = UIGraphicsImageRenderer(size: CGSize(width: 800, height: 600)).pngData { context in
-            context.fill(CGRect(x: 0, y: 0, width: 800, height: 600))
-        }
+        let photo = TestPicture.png(width: 800, height: 600)
         try await appState.account.setPicture(photo, of: ana)
         #expect(sent.all == ["image/jpeg"])
-        let picture = try #require(appState.account.newPictures[ana.id].flatMap(UIImage.init(data:)))
+        let picture = try #require(appState.account.newPictures[ana.id].flatMap(PlatformImage.init(data:)))
         #expect(picture.size.width == picture.size.height)
     }
 
@@ -573,8 +570,13 @@ struct AppStateTests {
         let appState = try makeAppState(server: homeServer())
         appState.nowPlaying.play(item("song", type: "Audio"))
         let music = try #require(appState.nowPlaying.playback)
+#if os(macOS)
+        // Music plays along the bottom of the Mac's window from the start.
+        #expect(!appState.nowPlaying.isPlayerPresented)
+#else
         #expect(appState.nowPlaying.isPlayerPresented)
         #expect(appState.nowPlaying.minimizedPlayback == nil)
+#endif
 
         appState.nowPlaying.closePlayer()
         #expect(appState.nowPlaying.minimizedPlayback === music)
@@ -649,6 +651,7 @@ struct AppStateTests {
         #expect(appState.actions.latestChange?.userData.isFavorite == true)
     }
 
+#if os(iOS)
     @Test
     func homeSharesWhatToContinueWithTheWidget() async throws {
         try store.save(StubServer.session(user: "ana"))
@@ -674,6 +677,7 @@ struct AppStateTests {
         home.clear()
         #expect(shared.load() == nil)
     }
+#endif
 
     @Test
     func aProblemWithAMenuActionIsExplainedAndChangesNothing() async throws {

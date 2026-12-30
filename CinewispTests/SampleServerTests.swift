@@ -127,8 +127,9 @@ struct SampleServerTests {
         #expect(playlists.all.map(\.name) == ["Family Night"])
     }
 
+#if os(iOS)
     @Test
-    func peopleAreInvitedAndPasswordsChecked() async throws {
+    func peopleAreInvited() async throws {
         let invitations = appState.invitations
         #expect(await invitations.isAllowed() == true)
         try await invitations.load()
@@ -138,7 +139,11 @@ struct SampleServerTests {
         _ = try await invitations.inviteAgain(robin)
         try await invitations.cancel(robin)
         #expect(invitations.waiting.isEmpty)
+    }
+#endif
 
+    @Test
+    func passwordsAreChecked() async throws {
         let profile = try #require(appState.account.savedProfiles.first)
         await #expect(throws: ProfileChangeError.wrongPassword) {
             try await appState.account.changePassword(of: profile, from: "wrong", to: "long enough")

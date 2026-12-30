@@ -1,3 +1,4 @@
+#if os(iOS)
 @testable import Cinewisp
 @testable import CinewispCore
 import Foundation
@@ -229,3 +230,4 @@ private final class MemberList: @unchecked Sendable {
         }
     }
 }
+#endif

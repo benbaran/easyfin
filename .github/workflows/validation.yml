@@ -81,10 +81,21 @@ jobs:
         id: core
         run: ./Scripts/validate.sh core
 
-  ios_1:
-    name: iPhone UI tests (group 1)
+  ios:
+    name: iPhone UI tests (group ${{ matrix.group }})
     needs: changes
     if: needs.changes.outputs.docs_only == 'false'
+    strategy:
+      # Every group reports, so one run shows everything that needs fixing.
+      fail-fast: false
+      matrix:
+        include:
+          - group: 1
+            mode: ios-1
+          - group: 2
+            mode: ios-2
+          - group: 3
+            mode: ios-rest
     runs-on: ${{ needs.changes.outputs.ui_runner }}
     env:
       DEVELOPER_DIR: ${{ needs.changes.outputs.ui_developer_dir }}
@@ -99,116 +110,28 @@ jobs:
         timeout-minutes: 10
         env:
           CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
-        run: ./Scripts/validate.sh ios-1 build
+        run: ./Scripts/validate.sh ${{ matrix.mode }} build
       - name: Prepare iPhone simulator
         timeout-minutes: 8
         env:
           CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
-        run: ./Scripts/validate.sh ios-1 prepare
-      - name: Run iPhone UI tests (group 1)
+        run: ./Scripts/validate.sh ${{ matrix.mode }} prepare
+      - name: Run iPhone UI tests (group ${{ matrix.group }})
         id: ui_tests
         timeout-minutes: 35
         env:
           CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
           CINEWISP_UI_TEST_RESULTS_DIR: ${{ runner.temp }}/cinewisp-ui-results
-        run: ./Scripts/validate.sh ios-1 test
+        run: ./Scripts/validate.sh ${{ matrix.mode }} test
       - name: Check iPhone privacy manifests
         env:
           CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
-        run: ./Scripts/validate.sh ios-1 privacy
+        run: ./Scripts/validate.sh ${{ matrix.mode }} privacy
       - name: Upload failed iPhone test results
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: iphone-ui-test-results-1
-          path: ${{ runner.temp }}/cinewisp-ui-results/
-          retention-days: 7
-          if-no-files-found: warn
-
-  ios_2:
-    name: iPhone UI tests (group 2)
-    needs: changes
-    if: needs.changes.outputs.docs_only == 'false'
-    runs-on: ${{ needs.changes.outputs.ui_runner }}
-    env:
-      DEVELOPER_DIR: ${{ needs.changes.outputs.ui_developer_dir }}
-      CINEWISP_IOS_SIMULATOR_RUNTIME: ${{ needs.changes.outputs.ios_runtime }}
-    timeout-minutes: 55
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install development tools
-        run: brew bundle
-      - name: Build iPhone app and UI tests
-        timeout-minutes: 10
-        env:
-          CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
-        run: ./Scripts/validate.sh ios-2 build
-      - name: Prepare iPhone simulator
-        timeout-minutes: 8
-        env:
-          CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
-        run: ./Scripts/validate.sh ios-2 prepare
-      - name: Run iPhone UI tests (group 2)
-        id: ui_tests
-        timeout-minutes: 35
-        env:
-          CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
-          CINEWISP_UI_TEST_RESULTS_DIR: ${{ runner.temp }}/cinewisp-ui-results
-        run: ./Scripts/validate.sh ios-2 test
-      - name: Check iPhone privacy manifests
-        env:
-          CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
-        run: ./Scripts/validate.sh ios-2 privacy
-      - name: Upload failed iPhone test results
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: iphone-ui-test-results-2
-          path: ${{ runner.temp }}/cinewisp-ui-results/
-          retention-days: 7
-          if-no-files-found: warn
-
-  ios_rest:
-    name: iPhone UI tests (group 3)
-    needs: changes
-    if: needs.changes.outputs.docs_only == 'false'
-    runs-on: ${{ needs.changes.outputs.ui_runner }}
-    env:
-      DEVELOPER_DIR: ${{ needs.changes.outputs.ui_developer_dir }}
-      CINEWISP_IOS_SIMULATOR_RUNTIME: ${{ needs.changes.outputs.ios_runtime }}
-    timeout-minutes: 55
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install development tools
-        run: brew bundle
-      - name: Build iPhone app and UI tests
-        timeout-minutes: 10
-        env:
-          CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
-        run: ./Scripts/validate.sh ios-rest build
-      - name: Prepare iPhone simulator
-        timeout-minutes: 8
-        env:
-          CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
-        run: ./Scripts/validate.sh ios-rest prepare
-      - name: Run iPhone UI tests (group 3)
-        id: ui_tests
-        timeout-minutes: 35
-        env:
-          CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
-          CINEWISP_UI_TEST_RESULTS_DIR: ${{ runner.temp }}/cinewisp-ui-results
-        run: ./Scripts/validate.sh ios-rest test
-      - name: Check iPhone privacy manifests
-        env:
-          CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
-        run: ./Scripts/validate.sh ios-rest privacy
-      - name: Upload failed iPhone test results
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: iphone-ui-test-results-3
+          name: iphone-ui-test-results-${{ matrix.group }}
           path: ${{ runner.temp }}/cinewisp-ui-results/
           retention-days: 7
           if-no-files-found: warn
@@ -304,7 +227,8 @@ jobs:
           if-no-files-found: warn
 
   mac:
-    name: Mac UI tests
+    # The app tests answer within minutes here, long before the simulators finish.
+    name: App tests and Mac UI tests
     needs: changes
     if: needs.changes.outputs.docs_only == 'false'
     runs-on: ${{ needs.changes.outputs.ui_runner }}
@@ -319,12 +243,18 @@ jobs:
         env:
           CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
         run: ./Scripts/test-mac.sh build-for-testing
+      - name: Run app tests
+        timeout-minutes: 5
+        env:
+          CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
+          CINEWISP_UI_TEST_RESULTS_DIR: ${{ runner.temp }}/cinewisp-ui-results
+        run: ./Scripts/test-mac.sh test-app
       - name: Run Mac UI tests
         timeout-minutes: 15
         env:
           CINEWISP_UI_DERIVED_DATA: ${{ runner.temp }}/cinewisp-ui-build
           CINEWISP_UI_TEST_RESULTS_DIR: ${{ runner.temp }}/cinewisp-ui-results
-        run: ./Scripts/test-mac.sh test-without-building
+        run: ./Scripts/test-mac.sh test-ui
       - name: Upload failed Mac test results
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -397,7 +327,7 @@ jobs:
   validate:
     name: Validate iOS and Apple TV
     if: always()
-    needs: [changes, docs, core, ios_1, ios_2, ios_rest, ipad, tvos, mac, release, smoke]
+    needs: [changes, docs, core, ios, ipad, tvos, mac, release, smoke]
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -408,9 +338,7 @@ jobs:
           CHANGES_RESULT: ${{ needs.changes.result }}
           DOCS_RESULT: ${{ needs.docs.result }}
           CORE_RESULT: ${{ needs.core.result }}
-          IOS_1_RESULT: ${{ needs.ios_1.result }}
-          IOS_2_RESULT: ${{ needs.ios_2.result }}
-          IOS_REST_RESULT: ${{ needs.ios_rest.result }}
+          IOS_RESULT: ${{ needs.ios.result }}
           IPAD_RESULT: ${{ needs.ipad.result }}
           TVOS_RESULT: ${{ needs.tvos.result }}
           RELEASE_RESULT: ${{ needs.release.result }}
@@ -419,8 +347,8 @@ jobs:
         run: >-
           bash ./Scripts/check-validation-results.sh
           "$DOCS_ONLY" "$CHANGES_RESULT" "$DOCS_RESULT" "$CORE_RESULT"
-          "$IOS_1_RESULT" "$IOS_2_RESULT" "$IOS_REST_RESULT" "$TVOS_RESULT"
-          "$RELEASE_RESULT" "$SMOKE_RESULT" "$IPAD_RESULT" "$MAC_RESULT" "$GITHUB_EVENT_NAME"
+          "$IOS_RESULT" "$TVOS_RESULT" "$RELEASE_RESULT" "$SMOKE_RESULT"
+          "$IPAD_RESULT" "$MAC_RESULT" "$GITHUB_EVENT_NAME"
 
   report_nightly:
     name: Report nightly result
@@ -445,7 +373,7 @@ jobs:
   publish_badges:
     name: Update README badges
     if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: [core, ios_1, ios_2, ios_rest, ipad, tvos, release]
+    needs: [core, ios, ipad, tvos, mac, release]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -459,12 +387,10 @@ jobs:
           COVERAGE: ${{ needs.core.outputs.coverage }}
           BUILD_RESULT: ${{ needs.release.result }}
           CORE_RESULT: ${{ needs.core.result }}
-          IOS_1_RESULT: ${{ needs.ios_1.result }}
-          IOS_2_RESULT: ${{ needs.ios_2.result }}
-          IOS_REST_RESULT: ${{ needs.ios_rest.result }}
+          IOS_RESULT: ${{ needs.ios.result }}
           IPAD_RESULT: ${{ needs.ipad.result }}
           TVOS_RESULT: ${{ needs.tvos.result }}
+          MAC_RESULT: ${{ needs.mac.result }}
         run: >-
           bash ./Scripts/publish-badges.sh "$COVERAGE" "$BUILD_RESULT"
-          "$CORE_RESULT" "$IOS_1_RESULT" "$IOS_2_RESULT" "$IOS_REST_RESULT"
-          "$IPAD_RESULT" "$TVOS_RESULT"
+          "$CORE_RESULT" "$IOS_RESULT" "$IPAD_RESULT" "$TVOS_RESULT" "$MAC_RESULT"
