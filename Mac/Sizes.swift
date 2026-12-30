@@ -40,6 +40,7 @@ extension Style {
     static let wideWaitWidth: CGFloat = 760
     static let previewWidth: CGFloat = 200
     static let playerCenterClearance: CGFloat = 110
+    static let subtitleInset = tightSpacing
     /// A short list or form in a sheet or popover.
     static let popupWidth: CGFloat = 440
     static let popupHeight: CGFloat = 460

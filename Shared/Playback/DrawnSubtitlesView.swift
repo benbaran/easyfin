@@ -16,7 +16,7 @@ struct DrawnSubtitlesView: View {
             let height = pictureSize.width > 0
                 ? min(screen.height, screen.width * pictureSize.height / pictureSize.width)
                 : screen.height
-            let edge = (screen.height - height) / 2 + Style.tightSpacing
+            let edge = max((screen.height - height) / 2 + Style.tightSpacing, Style.subtitleInset)
             Text(text)
                 .font(.system(size: fontSize(for: height), weight: .medium))
                 .multilineTextAlignment(.center)
