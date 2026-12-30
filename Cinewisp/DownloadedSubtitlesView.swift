@@ -1,4 +1,5 @@
 #if !os(tvOS)
+import CinewispCore
 import SwiftUI
 
 /// What people say in a downloaded video, looking like the system's own subtitles.

@@ -1,4 +1,5 @@
 import AppIntents
+import CinewispCore
 import CoreSpotlight
 
 /// A movie, show, or video that Siri, Spotlight, and Shortcuts can name.

@@ -1,3 +1,4 @@
+import CinewispCore
 #if os(tvOS)
 import CoreImage.CIFilterBuiltins
 #endif

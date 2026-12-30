@@ -1,3 +1,4 @@
+import CinewispCore
 import SwiftUI
 
 /// Music, or a video on a TV, along the bottom of the window while someone browses.

@@ -1,4 +1,5 @@
 #if !os(tvOS)
+import CinewispCore
 import SwiftUI
 
 /// The timeline: tap or drag to any moment, with marks where chapters begin.

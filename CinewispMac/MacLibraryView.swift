@@ -1,3 +1,4 @@
+import CinewispCore
 import SwiftUI
 
 /// The sidebar with everything in the library, and the page that's open beside it.

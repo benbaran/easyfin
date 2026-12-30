@@ -1,3 +1,4 @@
+import CinewispCore
 import SwiftUI
 
 /// The name of a movie or show over its picture, drawn the way it is on its poster when the server has that.

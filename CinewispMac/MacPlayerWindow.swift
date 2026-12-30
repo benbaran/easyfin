@@ -1,3 +1,4 @@
+import CinewispCore
 import SwiftUI
 
 /// The window with the video. It closes with the video, and closing it ends the video unless a TV shows it.

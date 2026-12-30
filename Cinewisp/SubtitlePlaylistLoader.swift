@@ -1,4 +1,5 @@
 import AVFoundation
+import CinewispCore
 
 /// Hands the player the playlists that `SubtitlePlaylist` corrected.
 final class SubtitlePlaylistLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecked Sendable {

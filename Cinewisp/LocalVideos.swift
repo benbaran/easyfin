@@ -1,3 +1,4 @@
+import CinewispCore
 import Foundation
 
 /// A downloaded video, ready to play without the server.

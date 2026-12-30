@@ -1,3 +1,4 @@
+import CinewispCore
 import SwiftUI
 
 /// The app's own window for settings, opened with Command-comma like in every other app.

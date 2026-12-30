@@ -1,4 +1,5 @@
 import AVFoundation
+import CinewispCore
 import MediaPlayer
 
 /// Connects playback to the lock screen, Control Center, and headphones.

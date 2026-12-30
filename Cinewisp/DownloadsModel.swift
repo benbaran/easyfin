@@ -1,5 +1,6 @@
 #if !os(tvOS)
 import AVFoundation
+import CinewispCore
 import Foundation
 import Observation
 

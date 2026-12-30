@@ -1,4 +1,5 @@
 #if os(iOS)
+import CinewispCore
 import SwiftUI
 
 /// Asks before a scanned device signs in, over whatever is on the screen.

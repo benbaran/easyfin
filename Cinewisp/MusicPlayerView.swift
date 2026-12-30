@@ -1,3 +1,4 @@
+import CinewispCore
 import SwiftUI
 
 /// Now playing for music: artwork, controls, and the queue.

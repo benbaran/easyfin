@@ -1,4 +1,5 @@
 #if !os(tvOS)
+import CinewispCore
 import SwiftUI
 
 /// Videos saved on this device, in the order they were chosen. A tap plays one, with or without a connection.

@@ -1,3 +1,4 @@
+import CinewispCore
 import Observation
 
 /// Searches each kind of item separately, so a long list of episodes can't hide a movie.
