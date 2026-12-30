@@ -135,7 +135,7 @@ use standard controls and symbols, one prominent primary action, consistent acti
 
 Complete App Store readiness while keeping the compact-layout improvements queued.
 
-After 1.0.2, build the [Mac version](client-feature-checklist.md#mac-version-after-102) of the same app. It also brings AirPlay
+After 1.0.2, build a native [Mac version](client-feature-checklist.md#mac-version-after-102) of the same app. It also brings AirPlay
 from a Mac to TVs that refuse the iPad version.
 
 ## Project review follow-ups
