@@ -15,20 +15,17 @@ struct MacSettingsView: View {
 
 private struct MacWatchingSettings: View {
     @Environment(AppState.self) private var appState
-    @State private var preferences = PlaybackPreferencesStore().load()
-    private let store = PlaybackPreferencesStore()
+    @State private var watching = WatchingSettings()
 
     var body: some View {
         Form {
             Section {
-                Toggle("Play next episode automatically", isOn: $preferences.autoplaysNextEpisode)
-                    .onChange(of: preferences.autoplaysNextEpisode) { _, isOn in store.update { $0.autoplaysNextEpisode = isOn } }
-                Picker("Video quality", selection: $preferences.videoQuality) {
+                Toggle("Play next episode automatically", isOn: $watching.autoplaysNextEpisode)
+                Picker("Video quality", selection: $watching.videoQuality) {
                     ForEach(VideoQuality.allCases) { Text($0.title).tag($0) }
                 }
-                .onChange(of: preferences.videoQuality) { _, quality in store.update { $0.videoQuality = quality } }
             } footer: {
-                Text(preferences.videoQuality.explanation)
+                Text(watching.videoQuality.explanation)
                     .foregroundStyle(Style.detail)
             }
             Section {
@@ -42,7 +39,7 @@ private struct MacWatchingSettings: View {
             }
         }
         .settingsPage()
-        .onAppear { preferences = store.load() }
+        .onAppear { watching.reload() }
     }
 }
 
