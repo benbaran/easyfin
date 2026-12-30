@@ -52,6 +52,9 @@ This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, a
 - [x] Add AirPlay.
   - [x] Say so when a TV refuses a video, instead of converting it for nothing.
   - [x] Leave a video alone that starts on a TV. The app saw no picture on its own screen and converted the video after five seconds.
+  - [x] Turn the player into a remote while a TV shows the video: the TV's name, a scene from the video, and only controls that work there. The TV draws the subtitles itself, so their size and timing can't change.
+  - [x] Keep a video playing on a TV while someone browses. Closing the player leaves it in the small bar that music uses, and whatever they choose next plays on the TV.
+  - [ ] Check on a real TV which speeds it follows, and hide the choice where it does nothing.
   - [ ] AirPlay from a Mac. macOS 27.3 refused every video from the iPad app, even Apple's own test stream, on a Roku TV that played the same stream from a Mac Catalyst app. It needs the [Mac version](#mac-version-after-102).
 - [x] Add Picture-in-Picture on supported iOS and iPadOS devices.
 - [x] Replace the system's iPhone and iPad video controls with Cinewisp's own: play, 10-second skips, a timeline with chapter marks, subtitles, audio, chapters, small window, and fill screen. Controls hide after four seconds of playback, but not while paused or with VoiceOver or Switch Control.
