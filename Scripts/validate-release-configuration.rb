@@ -88,15 +88,14 @@ teams = []
 end
 check(teams.uniq.length == 1, "All shipping targets must use the same signing team.")
 
-catalog = File.join(root, "Cinewisp/Assets.xcassets")
-ios = File.join(catalog, "AppIcon.appiconset")
+ios = File.join(root, "iOS/Assets.xcassets/AppIcon.appiconset")
 entry = JSON.parse(File.read(File.join(ios, "Contents.json"))).fetch("images").find do |item|
   item["size"] == "1024x1024" && item["platform"] == "ios" && item["idiom"] == "universal"
 end
 check(entry, "Missing 1024x1024 iOS store icon.")
 image(File.join(ios, entry.fetch("filename")), 1024, 1024, opaque: true)
 
-tv = File.join(catalog, "TVAppIcon.brandassets")
+tv = File.join(root, "tvOS/Assets.xcassets/TVAppIcon.brandassets")
 assets = JSON.parse(File.read(File.join(tv, "Contents.json"))).fetch("assets")
 %w[400x240 1280x768].each do |size|
   entry = assets.find do |item|

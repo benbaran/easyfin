@@ -117,12 +117,14 @@ Failures that the app handles quietly, such as a request that didn't finish, are
 
 ## Project structure
 
-- `Cinewisp/` — Shared SwiftUI application screens and AVKit playback
+- `Shared/` — Screens, playback, and app state for every device, in a folder for each feature
+- `iOSAndTV/` — What iPhone, iPad, and Apple TV have in common, but not the Mac
+- `iOS/`, `tvOS/`, `Mac/` — What belongs to one device, with its icon and settings
 - `CinewispTopShelf/` — tvOS Top Shelf extension and deep-link provider
 - `CinewispWidget/` — Continue Watching widget for iPhone and iPad
 - `Sources/CinewispCore/` — Jellyfin API models, client, and Keychain storage, in a local package that every app links
 - `Tests/CinewispCoreTests/` — URL, model, and decoding tests
-- `Cinewisp.xcodeproj/` — iOS and tvOS application targets
+- `Cinewisp.xcodeproj/` — The apps, their extensions, and their tests. Xcode follows the folders above, so a new file only has to be saved in the right one
 - [`docs/client-feature-checklist.md`](docs/client-feature-checklist.md) — Product and implementation roadmap
 - [`docs/recommended-features.md`](docs/recommended-features.md) — Prioritized recommended feature summary
 

@@ -174,9 +174,9 @@ This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, a
 - [x] Verify profile switching on iPad with test fixtures, including tapping the center of a profile row.
 - [x] Apply a fixed accessible iOS Help toolbar dismissal, matching item-action widths, and native playlist editor actions with visible saving feedback; verify large-text Help and item actions plus playlist create/rename/cancel journeys on iPhone and iPad.
 - [x] Use one non-overlapping iPhone/iPad player control row with accessible icon labels and 44-point targets; verify video controls in portrait/landscape and compact iPhone music controls at normal and largest text sizes.
-- [x] Use one minimal, compact style on every iPhone, iPad, and Apple TV screen: shared spacing, corners, colors, cards, rows, panels, and buttons in `Cinewisp/Style.swift`, with readable secondary text in light and dark. New screens use these values instead of choosing their own.
+- [x] Use one minimal, compact style on every iPhone, iPad, and Apple TV screen: shared spacing, corners, colors, cards, rows, panels, and buttons in `Shared/Design/`, with readable secondary text in light and dark. New screens use these values instead of choosing their own.
 - [x] Review every screen against Apple's design and accessibility guidance: 44-point tap areas for small text buttons and the mini player, stronger accent contrast, visible names on player buttons, two-line card titles, and stacked layouts at the largest text sizes.
-- [x] Keep pages consistent automatically: SwiftLint rules reject spacing, padding, fonts, colors, titles, and button styles outside `Cinewisp/Style.swift`, and UI tests audit tap areas and spoken names on the main screens.
+- [x] Keep pages consistent automatically: SwiftLint rules reject spacing, padding, fonts, colors, titles, and button styles outside `Shared/Design/`, and UI tests audit tap areas and spoken names on the main screens.
 - [x] Walk through every screen on iPhone, iPad, and Apple TV again: popups fade below their title like pages do, hints sit below the field they explain, lists use outlined symbols, Details shows whether it's open, and Apple TV albums show their cover, artist, year, and song numbers like on iPhone.
 - [x] Open Sort & Filter and a playlist's Options on Apple TV. Menus in the system's own top bar didn't open there, so these buttons belong to the page, and tests open them with the remote.
 - [x] Sign in from the keyboard: its button goes from the name to the password, and then signs in.
@@ -547,7 +547,7 @@ The owner's verdict on the Mac Catalyst copy was that the interface didn't match
 One pull request for each group, in this order. Nothing changes for the people who use the app, and every existing test has to pass.
 
 - [x] Link `CinewispCore` as the package it is, instead of compiling its files into every app one by one.
-- [ ] Sort the app's code into `Shared` (by feature), `iOS`, `tvOS`, and `Mac` folders that Xcode follows by itself.
+- [x] Sort the app's code into `Shared` (by feature), `iOSAndTV`, `iOS`, `tvOS`, and `Mac` folders that Xcode follows by itself. The folder decides which apps get a file.
 - [ ] Split `Style.swift`, `PlaybackController.swift`, `JellyfinClient.swift`, and its tests by purpose, and move code out of files where nobody would look for it.
 - [ ] Give the title page its own model, as Home and Search have, and share how iPhone and Mac settings are saved.
 - [ ] Let Demo Mode and UI tests use a pretend server behind the normal connection, instead of asking "is this Demo Mode?" throughout the app.

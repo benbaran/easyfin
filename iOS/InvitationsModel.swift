@@ -1,4 +1,3 @@
-#if os(iOS)
 import CinewispCore
 import Foundation
 import Observation
@@ -126,4 +125,3 @@ final class InvitationsModel {
         )
     }
 }
-#endif

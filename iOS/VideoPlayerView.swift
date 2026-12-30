@@ -1,4 +1,3 @@
-#if os(iOS)
 import CinewispCore
 import SwiftUI
 
@@ -383,4 +382,3 @@ private struct SteppingAside: ViewModifier {
         }
     }
 }
-#endif
