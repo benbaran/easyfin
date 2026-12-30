@@ -1,8 +1,59 @@
 #if os(iOS)
 import SwiftUI
 
-/// Makes a link that helps someone get the app and join the library.
+/// Invites someone, or says who can when this profile doesn't manage the library.
 struct InviteView: View {
+    @Environment(AppState.self) private var appState
+    /// `nil` when the library didn't say.
+    @State private var isAllowed: Bool?
+    @State private var isChecking = true
+
+    /// - Parameter isAllowed: What the library said before, if anything.
+    init(isAllowed: Bool?) {
+        _isAllowed = State(initialValue: isAllowed)
+    }
+
+    var body: some View {
+        Group {
+            if isAllowed == true {
+                InvitationsView()
+            } else if isAllowed == false {
+                MessageView(
+                    "This profile can't invite people",
+                    systemImage: "person.badge.key",
+                    message: "Only the person who manages \(appState.account.server?.name ?? "your library") can. If that's you, "
+                        + "go back and switch to the profile you set it up with, or add it."
+                )
+                .accessibilityIdentifier("cannot-invite")
+            } else if isChecking {
+                LoadingStateView("Checking with your library…")
+            } else {
+                PrimaryErrorView(
+                    title: "Couldn't check with your library",
+                    message: "It isn't answering. Check your connection and try again."
+                ) {
+                    Task { await check() }
+                }
+            }
+        }
+        .screenTitle("Invite Someone")
+        .task {
+            // The answer may be different by now, unless it was already yes.
+            if isAllowed != true {
+                await check()
+            }
+        }
+    }
+
+    private func check() async {
+        isChecking = true
+        isAllowed = await appState.invitations.isAllowed() ?? isAllowed
+        isChecking = false
+    }
+}
+
+/// Makes a link that helps someone get the app and join the library.
+private struct InvitationsView: View {
     @Environment(AppState.self) private var appState
     @State private var name = ""
     @State private var ready: Invitation?
@@ -63,7 +114,6 @@ struct InviteView: View {
             }
         }
         .alignedRows()
-        .screenTitle("Invite Someone")
         .disabled(isWorking)
         .task {
             do {

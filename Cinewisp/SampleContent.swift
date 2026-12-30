@@ -19,7 +19,7 @@ protocol SampleContent: AnyObject {
     /// Everyone with an account, for inviting someone.
     var members: [LibraryMember] { get set }
     /// Whether the person who's signed in looks after the library, and can invite others.
-    var managesLibrary: Bool { get }
+    var managesLibrary: Bool? { get }
     func signIn(username: String, isAddingProfile: Bool) async throws -> JellyfinSession
     func quickConnect(at address: URL, isAddingProfile: Bool) async throws -> JellyfinSession
     func changePassword(from current: String) throws
