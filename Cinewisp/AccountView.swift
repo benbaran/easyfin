@@ -7,9 +7,8 @@ struct AccountView: View {
     @State private var isAddingProfile = false
     @State private var openProfileID: String?
 #if os(iOS)
-    @State private var canInvite = false
-    /// Whether someone else looks after the library, and so after this person's account.
-    @State private var isGuest = false
+    /// Whether this person manages the library. Without an answer, that may well be the case.
+    @State private var managesLibrary: Bool?
 #endif
     @State private var autoplaysNextEpisode = true
     @State private var videoQuality: VideoQuality = .automatic
@@ -43,10 +42,8 @@ struct AccountView: View {
                                 Label("Sign In Another Device", systemImage: "appletv")
                             }
                             .accessibilityIdentifier("approve-device")
-                        }
-                        if canInvite {
                             NavigationLink {
-                                InviteView()
+                                InviteView(isAllowed: managesLibrary)
                             } label: {
                                 Label("Invite Someone", systemImage: "envelope")
                             }
@@ -113,7 +110,7 @@ struct AccountView: View {
                         }
                     }
 #if os(iOS)
-                    if isGuest {
+                    if managesLibrary == false {
                         accountDeletion(session)
                     }
 #endif
@@ -150,10 +147,7 @@ struct AccountView: View {
             }
 #if os(iOS)
             .task(id: appState.account.revision) {
-                let isAllowed = await appState.invitations.isAllowed()
-                canInvite = isAllowed == true
-                // Without an answer, this may well be the person who looks after the library.
-                isGuest = isAllowed == false
+                managesLibrary = await appState.invitations.isAllowed()
             }
 #endif
             .fullScreenCover(isPresented: $isAddingProfile) {

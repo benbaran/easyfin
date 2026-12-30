@@ -139,10 +139,39 @@ final class ProfileUITests: UITestCase {
         openProfile(in: app)
         let ask = app.buttons["ask-to-delete-account"]
         scrollTo(ask, in: app)
-        XCTAssertFalse(app.buttons["invite-someone"].exists)
         attachScreenshot(named: "guest")
         ask.tap()
         XCTAssertTrue(app.otherElements["ActivityListView"].appears(within: 10))
+    }
+
+    @MainActor
+    func testInvitingExplainsWhoCan() {
+        continueAfterFailure = false
+        let app = launchApp(signedIn: true, extraArguments: ["-ui-testing-guest"])
+        openProfile(in: app)
+        let invite = app.buttons["invite-someone"]
+        XCTAssertTrue(invite.appears(within: 5))
+        invite.tap()
+        XCTAssertTrue(app.staticTexts["This profile can't invite people"].appears(within: 5))
+        XCTAssertFalse(app.textFields["inviteNameField"].exists)
+        attachScreenshot(named: "cannot-invite")
+    }
+
+    @MainActor
+    func testInvitingCanTryAgainWhenTheLibraryDoesNotAnswer() {
+        continueAfterFailure = false
+        let app = launchApp(signedIn: true, extraArguments: ["-ui-testing-unknown-permission"])
+        openProfile(in: app)
+        let invite = app.buttons["invite-someone"]
+        XCTAssertTrue(invite.appears(within: 5))
+        // Nobody may be told that they're only a guest.
+        XCTAssertFalse(app.buttons["ask-to-delete-account"].exists)
+        invite.tap()
+        let retry = app.buttons["Try Again"]
+        XCTAssertTrue(retry.appears(within: 5))
+        attachScreenshot(named: "no-answer")
+        retry.tap()
+        XCTAssertTrue(retry.appears(within: 5))
     }
 
     /// What the invitation page's button opens, for Sam and the library in Demo Mode.

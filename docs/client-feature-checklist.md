@@ -135,6 +135,7 @@ This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, a
 - [x] Sign in an Apple TV or another device from a signed-in iPhone or iPad: scan the picture on the TV, or type its code in Profile. The app always asks before signing the device in.
 - [x] Invite someone from Profile on iPhone and iPad, for people who manage the library. The app creates an ordinary account with a temporary password and makes a link to send. The link opens a web page that explains how to get the app, then opens the app, where the guest chooses their own password. That ends the temporary one, so the link stops working.
   - [x] Keep the details after the link's `#`, which browsers never send to the website, and check in tests that the page and the app read the same link.
+  - [x] Always show Invite Someone, and say who can invite people when this profile can't.
   - [x] List who hasn't joined yet, with a new link or a cancellation for each. Only accounts these invitations created can be changed or removed.
   - [x] List who joined, and delete someone's account there after asking. Accounts made elsewhere aren't listed. Guests can choose Ask to Delete My Account in Profile, which writes the message for them.
   - [x] Say when an invitation only works on the home Wi-Fi, and offer to set up watching away from home first.
