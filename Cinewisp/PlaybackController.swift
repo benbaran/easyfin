@@ -99,8 +99,13 @@ final class PlaybackController {
     private var playerStatusObserver: NSKeyValueObservation?
     private var screenObserver: NSKeyValueObservation?
     private var subtitlePlaylistLoader: SubtitlePlaylistLoader?
-    /// Whether the video must play without `SubtitlePlaylist`, because of AirPlay or an earlier problem.
+    /// Whether the video must play without `SubtitlePlaylist` because of an earlier problem.
     private var usesServerSubtitlePlaylists = false
+    /// Whether a TV shows the video over AirPlay. It loads the video itself, without this app's help.
+    private var isOnAnotherScreen = false
+    /// Whether the current player has an address that also works for a TV.
+    private var suitsAnotherScreen = false
+    private var isMovingToAnotherScreen = false
     private var preparationGeneration = PlaybackPreparationGeneration()
     private let remoteControls = PlaybackRemoteControls()
     private let preferencesStore: PlaybackPreferencesStore
@@ -366,7 +371,7 @@ final class PlaybackController {
             languages: isMusic ? PlaybackLanguages() : preferences.languages,
             expectedLanguages: await expected,
             maxBitrate: maxBitrate,
-            usesServerSubtitlePlaylists: usesServerSubtitlePlaylists,
+            usesServerSubtitlePlaylists: usesServerSubtitlePlaylists || isOnAnotherScreen,
             convertsVideo: convertsVideo
         )
     }
@@ -448,6 +453,10 @@ final class PlaybackController {
 
     /// The player starts loading right away. Nothing here waits, because every wait delays the picture.
     private func makePlayer(for plan: PlaybackPlan) -> AVPlayer {
+        suitsAnotherScreen = isOnAnotherScreen || plan.url.isFileURL
+        if suitsAnotherScreen {
+            return makePlayer(for: plan, asset: AVURLAsset(url: client.addressForAnotherScreen(plan.url)))
+        }
         let holdsOpening = plan.resumesMP4Stream && !isMusic && !usesServerSubtitlePlaylists
         let appPlaylist = plan.needsSubtitleCorrection || holdsOpening ? SubtitlePlaylist.appURL(for: plan.url) : nil
         var options: [String: Any] = ["AVURLAssetHTTPHeaderFieldsKey": client.mediaRequestHeaders]
@@ -464,6 +473,10 @@ final class PlaybackController {
             )
             asset.resourceLoader.setDelegate(subtitlePlaylistLoader, queue: SubtitlePlaylistLoader.queue)
         }
+        return makePlayer(for: plan, asset: asset)
+    }
+
+    private func makePlayer(for plan: PlaybackPlan, asset: AVURLAsset) -> AVPlayer {
         let playerItem = AVPlayerItem(asset: asset)
         playerItem.textStyleRules = subtitleStyleRules
         let player = AVPlayer(playerItem: playerItem)
@@ -590,19 +603,24 @@ final class PlaybackController {
     }
 
     /// Opens the video again where it broke off, and only bothers the viewer when that doesn't help.
-    private func handlePlaybackFailure(_ error: Error?) {
+    func handlePlaybackFailure(_ error: Error?) {
         // Nobody misses anything once the video is over.
         guard finishedItemID != item.id else { return }
-        Diagnostics.record("Playback", in: .playback, error: error)
         var problem = error as? PlaybackProblem
             ?? error.flatMap { PlaybackProblem(systemError: $0, isConverted: isConverted) }
+        if problem == .otherScreen, isMovingToAnotherScreen || !suitsAnotherScreen {
+            // The system may refuse the old address before it says that the video moved.
+            Task { await movedToAnotherScreen(true) }
+            return
+        }
+        Diagnostics.record("Playback", in: .playback, error: error)
         // The system may call the same gap an early end or a failure. Either way, skipping ahead helps.
         if problem == .conversionFailed, hasPlayed, isPartNotFound {
             problem = .partMissing
         }
         // Converting the same thing again rarely helps, but a lost connection may take more than one try.
         let limit = problem != nil && isConverted ? 1 : 2
-        guard AppState.samples == nil, !isLocal, reconnections < limit else {
+        guard AppState.samples == nil, !isLocal, problem != .otherScreen, reconnections < limit else {
             showFailure(problem ?? error)
             return
         }
@@ -1298,12 +1316,14 @@ final class PlaybackController {
         }
     }
 
-    /// AirPlay sends the other screen straight to the server, so it can't use playlists that this app corrected.
-    private func movedToAnotherScreen(_ isOnAnotherScreen: Bool) async {
-        usesServerSubtitlePlaylists = isOnAnotherScreen
-        if isOnAnotherScreen, subtitlePlaylistLoader != nil {
-            await switchTracks(audioIndex: selectedAudioIndex, subtitleIndex: selectedSubtitleIndex)
-        }
+    /// AirPlay sends the other screen straight to the server, so it can't use playlists that this app corrected,
+    /// or a sign-in that isn't in the address.
+    func movedToAnotherScreen(_ isOnAnotherScreen: Bool) async {
+        self.isOnAnotherScreen = isOnAnotherScreen
+        guard isOnAnotherScreen, !suitsAnotherScreen, !isMovingToAnotherScreen else { return }
+        isMovingToAnotherScreen = true
+        defer { isMovingToAnotherScreen = false }
+        await switchTracks(audioIndex: selectedAudioIndex, subtitleIndex: selectedSubtitleIndex)
     }
 
     private var isNearEnd: Bool {

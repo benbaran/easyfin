@@ -214,6 +214,51 @@ struct PlaybackTroubleTests {
         theater.close()
     }
 
+    // MARK: AirPlay
+
+    /// A TV loads the video itself, so it gets nothing that only this app knows.
+    @Test(arguments: [
+        Situation("the original to a TV", .file) { _ in .none },
+        Situation("a conversion to a TV", .converted) { _ in .none }
+    ])
+    func aVideoMovesToATVWithAnAddressThatWorksThere(situation: Situation) async throws {
+        let theater = try await Theater(situation, speed: 1)
+        let controller = theater.controller
+        #expect(await theater.eventuallyWithinAMinute { controller.hasPlayed })
+        #expect(!theater.media.requests.contains { $0.contains("ApiKey=") })
+
+        // The system often refuses the old address before it says that the video moved.
+        controller.handlePlaybackFailure(AVError(.externalPlaybackNotSupportedForAsset))
+        await controller.movedToAnotherScreen(true)
+        #expect(await theater.eventuallyWithinAMinute { theater.media.requests.contains { $0.contains("ApiKey=token") } })
+        let address = try #require((controller.player?.currentItem?.asset as? AVURLAsset)?.url)
+        #expect(address.scheme == "http")
+        let sent = theater.media.requests.filter { $0.contains("ApiKey=token") }
+        #expect(!sent.contains { $0.lowercased().contains("authorization:") })
+        #expect(controller.errorMessage == nil)
+        #expect(theater.conversions == 0)
+
+        // Once is enough.
+        let player = controller.player
+        await controller.movedToAnotherScreen(true)
+        #expect(controller.player === player)
+        #expect(await theater.playsToTheEnd())
+        theater.close()
+    }
+
+    @Test
+    func aTVThatCannotPlayTheVideoIsExplained() async throws {
+        let theater = try await Theater(Situation("refused by a TV", .converted) { _ in .none }, speed: 1)
+        let controller = theater.controller
+        #expect(await theater.eventuallyWithinAMinute { controller.hasPlayed })
+        await controller.movedToAnotherScreen(true)
+        controller.handlePlaybackFailure(AVError(.externalPlaybackNotSupportedForAsset))
+        #expect(controller.problem == .otherScreen)
+        #expect(controller.errorMessage == PlaybackProblem.otherScreen.errorDescription)
+        #expect(theater.conversions == 0)
+        theater.close()
+    }
+
     // MARK: Explains itself
 
     @Test(arguments: [

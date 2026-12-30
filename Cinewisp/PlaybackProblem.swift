@@ -13,6 +13,8 @@ enum PlaybackProblem: LocalizedError, Equatable {
     case partMissing
     case brokenDownload
     case subtitlesNotReady
+    /// Apple's player can't send this video to the TV.
+    case otherScreen
 
     var errorDescription: String? {
         switch self {
@@ -32,6 +34,8 @@ enum PlaybackProblem: LocalizedError, Equatable {
             "This download can't play. Delete it, then download it again."
         case .subtitlesNotReady:
             "Your library is still getting these subtitles ready. Look for them in the Subtitles menu in a minute."
+        case .otherScreen:
+            "This TV can't play this video over AirPlay. Turn off AirPlay to watch it here."
         }
     }
 
@@ -50,6 +54,8 @@ enum PlaybackProblem: LocalizedError, Equatable {
                             NSURLErrorBadServerResponse]
             guard refusals.contains(error.code) else { return nil }
             self = isConverted ? .conversionFailed : .fileUnavailable
+        case AVFoundationErrorDomain where error.code == AVError.externalPlaybackNotSupportedForAsset.rawValue:
+            self = .otherScreen
         case AVFoundationErrorDomain, "CoreMediaErrorDomain", NSOSStatusErrorDomain:
             self = isConverted ? .conversionFailed : .unreadable
         default:

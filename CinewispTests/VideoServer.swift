@@ -23,6 +23,7 @@ final class VideoServer: @unchecked Sendable {
     private let lock = NSLock()
     private var currentTrouble: @Sendable (String) -> Trouble
     private var paths: [String] = []
+    private var heads: [String] = []
     private var connections: [NWConnection] = []
     private var listener: NWListener?
     private(set) var port: UInt16 = 0
@@ -34,6 +35,8 @@ final class VideoServer: @unchecked Sendable {
     }
 
     var requestedPaths: [String] { lock.withLock { paths } }
+    /// Everything the player sent, with addresses and headers.
+    var requests: [String] { lock.withLock { heads } }
 
     func change(to trouble: @escaping @Sendable (String) -> Trouble) {
         lock.withLock { currentTrouble = trouble }
@@ -93,6 +96,7 @@ final class VideoServer: @unchecked Sendable {
         let path = String(target.prefix { $0 != "?" })
         let trouble = lock.withLock {
             paths.append(path)
+            heads.append(request)
             return currentTrouble(path)
         }
         guard var content = content(at: path) else {

@@ -50,6 +50,7 @@ This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, a
 ## Phase 2: Native Apple integration
 
 - [x] Add AirPlay.
+  - [x] Give a TV an address it can load by itself. AirPlay refused every video on a Roku TV, because the sign-in was in a header that only this app could send.
 - [x] Add Picture-in-Picture on supported iOS and iPadOS devices.
 - [x] Replace the system's iPhone and iPad video controls with Cinewisp's own: play, 10-second skips, a timeline with chapter marks, subtitles, audio, chapters, small window, and fill screen. Controls hide after four seconds of playback, but not while paused or with VoiceOver or Switch Control.
 - [ ] Verify the new player with AirPlay, HDR video, and Picture-in-Picture on physical devices.

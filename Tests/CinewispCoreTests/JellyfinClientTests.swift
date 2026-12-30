@@ -1188,6 +1188,21 @@ struct JellyfinClientTests {
     }
 
     @Test
+    func addsTheSignInToAddressesForAnotherScreen() throws {
+        let client = JellyfinClient(session: session())
+        func address(_ value: String) throws -> String {
+            client.addressForAnotherScreen(try #require(URL(string: value))).absoluteString
+        }
+
+        #expect(try address("https://library.test/Videos/a/stream") == "https://library.test/Videos/a/stream?ApiKey=secret%20token")
+        #expect(try address("https://library.test/a.m3u8?Tag=a%2Bb") == "https://library.test/a.m3u8?Tag=a%2Bb&ApiKey=secret%20token")
+        // The server already added it.
+        #expect(try address("https://library.test/a.m3u8?ApiKey=x") == "https://library.test/a.m3u8?ApiKey=x")
+        #expect(try address("https://library.test/a.m3u8?api_key=x") == "https://library.test/a.m3u8?api_key=x")
+        #expect(try address("file:///movie.mp4") == "file:///movie.mp4")
+    }
+
+    @Test
     func buildsAuthenticatedImageURLs() throws {
         let client = JellyfinClient(session: session())
         let movie = JellyfinItem(
