@@ -1,101 +1,5 @@
 import Foundation
 
-public struct RequestGeneration: Sendable, Equatable {
-    private var value: UInt64
-
-    public init() {
-        value = 0
-    }
-
-    public var current: UInt64 {
-        value
-    }
-
-    public mutating func begin() -> UInt64 {
-        value &+= 1
-        return value
-    }
-
-    public func isCurrent(_ generation: UInt64) -> Bool {
-        value == generation
-    }
-}
-
-public struct JellyfinSession: Codable, Equatable, Sendable {
-    public let serverURL: URL
-    public private(set) var accessToken: String
-    public let userID: String
-    public let username: String
-    /// Which server this belongs to. Two homes can use the same address. Early versions didn't save it.
-    public private(set) var serverID: String?
-    /// Where the server answers now, when that isn't where the person signed in.
-    private var otherAddress: URL?
-
-    public init(serverURL: URL, accessToken: String, userID: String, username: String) {
-        self.serverURL = serverURL
-        self.accessToken = accessToken
-        self.userID = userID
-        self.username = username
-    }
-
-    /// Where to send requests. `serverURL` stays the same, because it identifies the profile.
-    public var address: URL { otherAddress ?? serverURL }
-
-    public func at(_ server: DiscoveredServer) -> JellyfinSession {
-        var session = self
-        session.serverID = server.id
-        return session
-    }
-
-    /// For an address where someone else's server answers, which shouldn't see the sign-in.
-    public var withoutAccess: JellyfinSession {
-        var session = self
-        session.accessToken = ""
-        return session
-    }
-
-    public func using(_ address: URL) -> JellyfinSession {
-        var session = self
-        session.otherAddress = address == serverURL ? nil : address
-        return session
-    }
-}
-
-extension KeyedDecodingContainer where Key == JellyfinItem.CodingKeys {
-    /// Servers sometimes leave out a name, and one such title shouldn't hide all the others.
-    func decode(_ type: String.Type, forKey key: Key) throws -> String {
-        if key == .name {
-            return try decodeIfPresent(type, forKey: key) ?? "Untitled"
-        }
-        guard let value = try decodeIfPresent(type, forKey: key) else {
-            throw DecodingError.valueNotFound(type, .init(codingPath: codingPath + [key], debugDescription: "An item needs one."))
-        }
-        return value
-    }
-}
-
-public struct SavedProfile: Codable, Equatable, Identifiable, Sendable {
-    public let id: String
-    public let serverName: String
-    public let session: JellyfinSession
-    public let lastUsed: Date
-
-    public init(
-        serverName: String,
-        session: JellyfinSession,
-        lastUsed: Date = .now
-    ) {
-        self.id = Self.identifier(for: session)
-        self.serverName = serverName
-        self.session = session
-        self.lastUsed = lastUsed
-    }
-
-    public static func identifier(for session: JellyfinSession) -> String {
-        "\(session.serverURL.absoluteString)|\(session.userID)"
-    }
-}
-
 public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable {
     public let id: String
     public let name: String
@@ -490,50 +394,6 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
     }
 }
 
-/// Something that was just marked, or watched, so every screen that shows it can catch up.
-public struct ItemChange: Equatable, Sendable {
-    public let itemID: String
-    public let userData: UserData
-
-    public init(itemID: String, userData: UserData) {
-        self.itemID = itemID
-        self.userData = userData
-    }
-}
-
-extension Array where Element == JellyfinItem {
-    /// The same list with a change applied wherever its item appears.
-    public func applying(_ change: ItemChange) -> [JellyfinItem] {
-        map { $0.id == change.itemID ? $0.copy(userData: change.userData) : $0 }
-    }
-}
-
-public struct UserData: Codable, Equatable, Hashable, Sendable {
-    public let playbackPositionTicks: Int64?
-    public let played: Bool?
-    public let playedPercentage: Double?
-    public let isFavorite: Bool?
-
-    public init(
-        playbackPositionTicks: Int64?,
-        played: Bool?,
-        playedPercentage: Double? = nil,
-        isFavorite: Bool? = nil
-    ) {
-        self.playbackPositionTicks = playbackPositionTicks
-        self.played = played
-        self.playedPercentage = playedPercentage
-        self.isFavorite = isFavorite
-    }
-
-    public enum CodingKeys: String, CodingKey {
-        case playbackPositionTicks = "PlaybackPositionTicks"
-        case played = "Played"
-        case playedPercentage = "PlayedPercentage"
-        case isFavorite = "IsFavorite"
-    }
-}
-
 public struct JellyfinStudio: Codable, Equatable, Hashable, Sendable, Identifiable {
     public let id: String
     public let name: String
@@ -549,69 +409,6 @@ public struct JellyfinStudio: Codable, Equatable, Hashable, Sendable, Identifiab
     }
 }
 
-public struct JellyfinPerson: Codable, Equatable, Hashable, Sendable, Identifiable {
-    public let id: String
-    public let name: String?
-    public let role: String?
-    public let type: String?
-    public let primaryImageTag: String?
-
-    public init(id: String, name: String?, role: String?, type: String?, primaryImageTag: String?) {
-        self.id = id
-        self.name = name
-        self.role = role
-        self.type = type
-        self.primaryImageTag = primaryImageTag
-    }
-
-    public enum CodingKeys: String, CodingKey {
-        case id = "Id"
-        case name = "Name"
-        case role = "Role"
-        case type = "Type"
-        case primaryImageTag = "PrimaryImageTag"
-    }
-
-    /// The person as an item, so their picture loads like any other.
-    public var item: JellyfinItem {
-        JellyfinItem(
-            id: id, name: name ?? "Unknown", type: "Person", overview: nil, productionYear: nil, runTimeTicks: nil,
-            imageTags: primaryImageTag.map { ["Primary": $0] }, backdropImageTags: nil, userData: nil
-        )
-    }
-}
-
-extension JellyfinPerson {
-    /// Who they play, or how they helped.
-    public var credit: String {
-        role.flatMap { $0.isEmpty ? nil : $0 } ?? type ?? ""
-    }
-}
-
-extension Array where Element == JellyfinPerson {
-    /// Everyone once, with all their credits. The server lists someone again for each one.
-    public var credits: [JellyfinPerson] {
-        var order: [String] = []
-        var people: [String: JellyfinPerson] = [:]
-        for person in self {
-            guard let known = people[person.id] else {
-                order.append(person.id)
-                people[person.id] = person
-                continue
-            }
-            let credits = [known.credit, person.credit].filter { !$0.isEmpty }
-            people[person.id] = JellyfinPerson(
-                id: known.id,
-                name: known.name,
-                role: known.credit == person.credit ? known.credit : credits.joined(separator: ", "),
-                type: known.type,
-                primaryImageTag: known.primaryImageTag ?? person.primaryImageTag
-            )
-        }
-        return order.compactMap { people[$0] }
-    }
-}
-
 public struct ItemsResponse: Codable, Sendable {
     public let items: [JellyfinItem]
     public let totalRecordCount: Int
@@ -624,25 +421,5 @@ public struct ItemsResponse: Codable, Sendable {
     public enum CodingKeys: String, CodingKey {
         case items = "Items"
         case totalRecordCount = "TotalRecordCount"
-    }
-}
-
-struct AuthenticationResult: Codable {
-    let accessToken: String
-    let user: AuthenticatedUser
-
-    enum CodingKeys: String, CodingKey {
-        case accessToken = "AccessToken"
-        case user = "User"
-    }
-}
-
-struct AuthenticatedUser: Codable {
-    let id: String
-    let name: String
-
-    enum CodingKeys: String, CodingKey {
-        case id = "Id"
-        case name = "Name"
     }
 }

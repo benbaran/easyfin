@@ -1,0 +1,107 @@
+import SwiftUI
+
+struct ShortPopupKey: PreferenceKey {
+    static let defaultValue = false
+
+    static func reduce(value: inout Bool, nextValue: () -> Bool) {
+        value = value || nextValue()
+    }
+}
+
+struct PopupSize: ViewModifier {
+    @State private var isShort = false
+
+    func body(content: Content) -> some View {
+        content
+            .frame(minWidth: Style.popupWidth, minHeight: isShort ? Style.shortPopupHeight : Style.popupHeight)
+            .onPreferenceChange(ShortPopupKey.self) { [$isShort] in $isShort.wrappedValue = $0 }
+    }
+}
+
+/// A row that does something, highlighted under the pointer. A Mac would draw a small button inside the row.
+struct RowButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Row(configuration: configuration)
+    }
+
+    private struct Row: View {
+        @Environment(\.isEnabled) private var isEnabled
+        @State private var isPointedAt = false
+        let configuration: Configuration
+
+        var body: some View {
+            configuration.label
+                .foregroundStyle(foreground)
+                .frame(maxWidth: .infinity, minHeight: Style.buttonHeight, alignment: .leading)
+                .contentShape(Rectangle())
+                .background {
+                    RoundedRectangle(cornerRadius: Style.cornerRadius / 2)
+                        .fill(.quaternary)
+                        .opacity(isEnabled && (isPointedAt || configuration.isPressed) ? 1 : 0)
+                        .padding(.horizontal, -Style.tightSpacing)
+                }
+                .onHover { isPointedAt = $0 }
+        }
+
+        private var foreground: Color {
+            if !isEnabled { return Style.detail }
+            return configuration.role == .destructive ? .red : .primary
+        }
+    }
+}
+
+/// Arrows at both ends of a row while the pointer is on it. Many mice can't scroll sideways.
+struct SidewaysArrows: ViewModifier {
+    private struct Reach: Equatable {
+        var offset: CGFloat = 0
+        var width: CGFloat = 0
+        var end: CGFloat = 0
+    }
+
+    @State private var position = ScrollPosition(edge: .leading)
+    @State private var reach = Reach()
+    @State private var isPointedAt = false
+
+    func body(content: Content) -> some View {
+        content
+            .scrollPosition($position)
+            .onScrollGeometryChange(for: Reach.self) { geometry in
+                Reach(
+                    offset: geometry.contentOffset.x + geometry.contentInsets.leading,
+                    width: geometry.containerSize.width,
+                    // The container's width already leaves out the margins.
+                    end: geometry.contentSize.width - geometry.containerSize.width
+                )
+            } action: { _, new in reach = new }
+            .overlay(alignment: .leading) {
+                if isPointedAt, reach.offset > 1 {
+                    arrow("Previous", systemImage: "chevron.backward", by: -1)
+                }
+            }
+            .overlay(alignment: .trailing) {
+                if isPointedAt, reach.offset < reach.end - 1 {
+                    arrow("Next", systemImage: "chevron.forward", by: 1)
+                }
+            }
+            .onHover { isPointedAt = $0 }
+    }
+
+    private func arrow(_ title: String, systemImage: String, by direction: CGFloat) -> some View {
+        Button {
+            // A part of what's visible stays, so nobody loses their place.
+            let target = min(max(reach.offset + direction * reach.width * 0.8, 0), reach.end)
+            withAnimation { position.scrollTo(x: target) }
+        } label: {
+            Label(title, systemImage: systemImage)
+                .floatingControl()
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, Style.tightSpacing)
+    }
+}
+
+extension View {
+    func sidewaysArrows() -> some View {
+        modifier(SidewaysArrows())
+    }
+}

@@ -1,0 +1,89 @@
+@preconcurrency import AVFoundation
+import CinewispCore
+
+/// Notices waits that will not end by themselves.
+extension PlaybackController {
+    /// The system can wait forever for a video that stopped arriving, and never says why.
+    func watchWaiting() {
+        guard errorMessage == nil, isPreparing || isBuffering || isReconnecting else {
+            waiting.end()
+            return
+        }
+        waiting.begin { [weak self] in
+            self?.waitConditions ?? PlaybackWaitMonitor.Conditions()
+        } isLibraryAnswering: { [weak self] in
+            await self?.isLibraryAnswering() ?? true
+        } onTrouble: { [weak self] trouble in
+            self?.handle(trouble)
+        }
+    }
+
+    private var waitConditions: PlaybackWaitMonitor.Conditions {
+        let playerItem = player?.currentItem
+        return PlaybackWaitMonitor.Conditions(
+            hasPlayed: hasPlayed && !isReconnecting,
+            isConverting: isConverted,
+            isReconnecting: isReconnecting && !convertsVideo,
+            // Asking again while the library prepares the beginning would make it start over.
+            canOpenAgain: player != nil && !isLocal && (hasPlayed || playbackPlan?.playMethod == "DirectPlay"),
+            received: playerItem?.loadedTimeRanges.reduce(0) { $0 + $1.timeRangeValue.duration.seconds } ?? 0,
+            ready: secondsReady,
+            refusals: playerItem?.errorLog()?.events.count { Self.isRefusal($0) } ?? 0
+        )
+    }
+
+    private var secondsReady: Double {
+        // A paused video isn't held back by the system.
+        guard let player, isBuffering else { return 0 }
+        return secondsAhead(in: player)
+    }
+
+    /// How much of the video already arrived, from this moment on.
+    func secondsAhead(in player: AVPlayer) -> Double {
+        guard let ranges = player.currentItem?.loadedTimeRanges else { return 0 }
+        let now = player.currentTime()
+        return ranges.map(\.timeRangeValue).first { $0.containsTime(now) }.map { ($0.end - now).seconds } ?? 0
+    }
+
+    /// What to tell the viewer about the current wait.
+    var shownWait: PlaybackWait? { waiting.wait ?? AppState.samples?.playbackWait }
+
+    private func isLibraryAnswering() async -> Bool {
+        guard !isLocal, AppState.samples == nil else { return true }
+        let answer = Task { [client] in
+            do {
+                try await client.checkSignIn()
+                return true
+            } catch JellyfinClientError.transport, JellyfinClientError.notConnected {
+                return false
+            } catch {
+                return !(error is CancellationError)
+            }
+        }
+        let limit = Task { [second] in
+            try? await Task.sleep(for: second * 4)
+            answer.cancel()
+        }
+        defer { limit.cancel() }
+        return await answer.value
+    }
+
+    func handle(_ trouble: PlaybackWaitMonitor.Trouble) {
+        switch trouble {
+        case .heldBack:
+            player?.playImmediately(atRate: playbackSpeed)
+        case .refused:
+            handlePlaybackFailure(isConverted ? PlaybackProblem.conversionFailed : .fileUnavailable)
+        case .stuck:
+            guard reconnections < 2 else { return }
+            reconnections += 1
+            if !isMusic, reconnections == 2, waiting.wait != .unreachable {
+                convertsVideo = true
+            }
+            searchesForServer = true
+            reconnect()
+        case .tooSlow:
+            showFailure(isConverted && waiting.wait != .unreachable ? PlaybackProblem.conversionTooSlow : .tooSlow)
+        }
+    }
+}
