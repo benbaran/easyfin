@@ -84,7 +84,9 @@ extension PlaybackController {
             searchesForServer = true
             reconnect()
         case .tooSlow:
-            showFailure(isConverted && waiting.wait != .unreachable ? PlaybackProblem.conversionTooSlow : .tooSlow)
+            let problem = isConverted && waiting.wait != .unreachable ? PlaybackProblem.conversionTooSlow : .tooSlow
+            Diagnostics.record("Playback", in: .playback, error: problem)
+            showFailure(problem)
         }
     }
 }

@@ -47,7 +47,7 @@ struct PlaybackTroubleTests {
     ])
     func smallTroubleNeedsNoHelp(situation: Situation) async throws {
         let theater = try await Theater(situation)
-        #expect(await theater.playsToTheEnd())
+        #expect(await theater.playsToTheEnd(), theater.situationNow)
         #expect(theater.conversions == 0)
         theater.close()
     }
@@ -67,7 +67,7 @@ struct PlaybackTroubleTests {
     ])
     func convertsWhatCannotPlay(situation: Situation) async throws {
         let theater = try await Theater(situation)
-        #expect(await theater.playsToTheEnd())
+        #expect(await theater.playsToTheEnd(), theater.situationNow)
         #expect(theater.conversions > 0)
         theater.close()
     }
@@ -75,31 +75,31 @@ struct PlaybackTroubleTests {
     @Test
     func continuesWhenTheLibraryRestarts() async throws {
         let theater = try await Theater(Situation("restart", .parts) { Self.isLate($0) ? .delay(0.4) : .none }, canConvert: false)
-        #expect(await theater.eventuallyWithinAMinute { theater.controller.hasPlayed })
+        #expect(await theater.eventuallyWithinAMinute { theater.controller.hasPlayed }, theater.situationNow)
         theater.media.stop()
-        #expect(await theater.eventuallyWithinAMinute { theater.controller.waiting.wait != nil })
+        #expect(await theater.eventuallyWithinAMinute { theater.controller.waiting.wait != nil }, theater.situationNow)
         try await theater.media.start()
-        #expect(await theater.playsToTheEnd())
+        #expect(await theater.playsToTheEnd(), theater.situationNow)
         theater.close()
     }
 
     @Test
     func continuesAfterAPhoneCall() async throws {
         let theater = try await Theater(Situation("call", .file) { _ in .none })
-        #expect(await theater.eventuallyWithinAMinute { theater.controller.hasPlayed })
+        #expect(await theater.eventuallyWithinAMinute { theater.controller.hasPlayed }, theater.situationNow)
         // The system pauses the player itself.
         theater.controller.player?.pause()
         theater.announceCall(.began)
-        #expect(await theater.eventuallyWithinAMinute { !theater.controller.isPlaying })
+        #expect(await theater.eventuallyWithinAMinute { !theater.controller.isPlaying }, theater.situationNow)
         theater.announceCall(.ended)
-        #expect(await theater.playsToTheEnd())
+        #expect(await theater.playsToTheEnd(), theater.situationNow)
         theater.close()
     }
 
     @Test
     func staysPausedAfterAPhoneCallIfItWasPausedBefore() async throws {
         let theater = try await Theater(Situation("call", .file) { _ in .none })
-        #expect(await theater.eventuallyWithinAMinute { theater.controller.hasPlayed })
+        #expect(await theater.eventuallyWithinAMinute { theater.controller.hasPlayed }, theater.situationNow)
         theater.controller.togglePlayback()
         try await Task.sleep(for: .seconds(1.2))
         theater.announceCall(.began)
@@ -111,11 +111,11 @@ struct PlaybackTroubleTests {
     @Test
     func opensAgainWhenTheSystemsPlayerRestarts() async throws {
         let theater = try await Theater(Situation("reset", .file) { _ in .none })
-        #expect(await theater.eventuallyWithinAMinute { theater.controller.hasPlayed })
+        #expect(await theater.eventuallyWithinAMinute { theater.controller.hasPlayed }, theater.situationNow)
         let first = theater.controller.player
         theater.audioEvents.post(name: AVAudioSession.mediaServicesWereResetNotification, object: nil)
-        #expect(await theater.eventuallyWithinAMinute { theater.controller.player != nil && theater.controller.player !== first })
-        #expect(await theater.playsToTheEnd())
+        #expect(await theater.eventuallyWithinAMinute { theater.controller.player != nil && theater.controller.player !== first }, theater.situationNow)
+        #expect(await theater.playsToTheEnd(), theater.situationNow)
         theater.close()
     }
 
@@ -123,8 +123,8 @@ struct PlaybackTroubleTests {
     func aPictureThatNeverShowsIsConverted() async throws {
         let theater = try await Theater(Situation("black picture", .file) { _ in .none })
         theater.controller.hasPicture = { false }
-        #expect(await theater.eventuallyWithinAMinute { theater.controller.playbackPlan?.isConverted == true })
-        #expect(await theater.playsToTheEnd())
+        #expect(await theater.eventuallyWithinAMinute { theater.controller.playbackPlan?.isConverted == true }, theater.situationNow)
+        #expect(await theater.playsToTheEnd(), theater.situationNow)
         theater.close()
     }
 
@@ -141,7 +141,7 @@ struct PlaybackTroubleTests {
             }
             return passed < 7.5 ? .delay(7.5 - passed) : .none
         })
-        #expect(await theater.playsToTheEnd())
+        #expect(await theater.playsToTheEnd(), theater.situationNow)
         #expect(theater.conversions == 0)
         #expect(theater.media.requestedPaths.count { $0 == VideoServer.playlistPath } == 1)
         theater.close()
@@ -159,7 +159,7 @@ struct PlaybackTroubleTests {
             }
             return isFirst ? .delay(0.5) : .none
         }, resumesAt: 4)
-        #expect(await theater.playsToTheEnd())
+        #expect(await theater.playsToTheEnd(), theater.situationNow)
         #expect(theater.conversions == 0)
         let asked = theater.media.requestedPaths.filter { $0 != VideoServer.playlistPath }
         #expect(asked.first == "/part4.m4s")
@@ -184,7 +184,7 @@ struct PlaybackTroubleTests {
     @Test
     func aClosedVideoStopsLoadingAtOnce() async throws {
         let theater = try await Theater(Situation("closed", .converted) { $0.hasPrefix("/part") ? .delay(0.3) : .none }, speed: 1)
-        #expect(await theater.eventuallyWithinAMinute { theater.controller.hasPlayed })
+        #expect(await theater.eventuallyWithinAMinute { theater.controller.hasPlayed }, theater.situationNow)
         let player = theater.controller.player
         theater.controller.stop()
         try await Task.sleep(for: .milliseconds(100))
@@ -198,12 +198,12 @@ struct PlaybackTroubleTests {
     func picturesForDraggingAreReadyOnceTheVideoIs() async throws {
         // Pictures load one after another while the video plays, so it has to last long enough.
         let theater = try await Theater(Situation("previews", .file) { _ in .none }, speed: 1, hasPreviews: true)
-        #expect(await theater.eventuallyWithinAMinute { theater.requestedPreviews == 4 })
+        #expect(await theater.eventuallyWithinAMinute { theater.requestedPreviews == 4 }, theater.situationNow)
         await theater.controller.loadPreview(at: 7)
         // The last one may still be on its way. It appears as soon as it arrives.
-        #expect(await theater.eventuallyWithinAMinute { theater.controller.previewImage != nil })
+        #expect(await theater.eventuallyWithinAMinute { theater.controller.previewImage != nil }, theater.situationNow)
         #expect(theater.requestedPreviews == 4)
-        #expect(await theater.playsToTheEnd())
+        #expect(await theater.playsToTheEnd(), theater.situationNow)
         theater.close()
     }
 
@@ -225,7 +225,7 @@ struct PlaybackTroubleTests {
     func aTVThatCannotPlayTheVideoIsExplained(situation: Situation) async throws {
         let theater = try await Theater(situation, speed: 1)
         let controller = theater.controller
-        #expect(await theater.eventuallyWithinAMinute { controller.hasPlayed })
+        #expect(await theater.eventuallyWithinAMinute { controller.hasPlayed }, theater.situationNow)
         let conversions = theater.conversions
         controller.handlePlaybackFailure(AVError(.externalPlaybackNotSupportedForAsset))
         #expect(controller.problem == .otherScreen)
@@ -267,7 +267,7 @@ struct PlaybackTroubleTests {
     ])
     func saysWhatWentWrong(situation: Situation, problem: PlaybackProblem, title: String) async throws {
         let theater = try await Theater(situation, canConvert: false)
-        #expect(await theater.eventuallyWithinAMinute { theater.controller.errorMessage != nil })
+        #expect(await theater.eventuallyWithinAMinute { theater.controller.errorMessage != nil }, theater.situationNow)
         #expect(theater.controller.problem == problem)
         #expect(theater.controller.errorMessage == problem.errorDescription)
         #expect(theater.controller.errorTitle.hasSuffix(title))
@@ -278,7 +278,7 @@ struct PlaybackTroubleTests {
         theater.media.change { _ in .none }
         await theater.controller.prepare()
         #expect(theater.controller.errorMessage == nil)
-        #expect(await theater.playsToTheEnd())
+        #expect(await theater.playsToTheEnd(), theater.situationNow)
         theater.close()
     }
 
@@ -293,7 +293,7 @@ struct PlaybackTroubleTests {
         theater.media.change { _ in .none }
         await theater.controller.prepare()
         #expect(theater.controller.playbackPlan?.startTimeTicks == 40_000_000)
-        #expect(await theater.playsToTheEnd())
+        #expect(await theater.playsToTheEnd(), theater.situationNow)
         theater.close()
     }
 
@@ -301,13 +301,13 @@ struct PlaybackTroubleTests {
     func explainsALongConversionAndOffersLowerQuality() async throws {
         let theater = try await Theater(Situation("slow conversion", .converted) { $0.hasPrefix("/part") ? .silence : .none })
         let controller = theater.controller
-        #expect(await theater.eventuallyWithinAMinute { controller.waiting.wait == .converting })
-        #expect(await theater.eventuallyWithinAMinute { controller.offersLowerQuality })
+        #expect(await theater.eventuallyWithinAMinute { controller.waiting.wait == .converting }, theater.situationNow)
+        #expect(await theater.eventuallyWithinAMinute { controller.offersLowerQuality }, theater.situationNow)
         theater.media.change { _ in .none }
         await controller.lowerQuality()
         #expect(controller.videoQuality == .saveData)
         #expect(!controller.offersLowerQuality)
-        #expect(await theater.playsToTheEnd())
+        #expect(await theater.playsToTheEnd(), theater.situationNow)
         // The usual choice stays as it was.
         #expect(theater.preferences.load().videoQuality == .automatic)
         theater.close()
@@ -328,7 +328,7 @@ struct PlaybackTroubleTests {
     @Test
     func waitsForAsLongAsTheDeviceIsOffline() async throws {
         let theater = try await Theater(Situation("offline", .parts) { $0.hasPrefix("/part") ? .silence : .none }, isOffline: true)
-        #expect(await theater.eventuallyWithinAMinute { theater.controller.waiting.wait == .offline })
+        #expect(await theater.eventuallyWithinAMinute { theater.controller.waiting.wait == .offline }, theater.situationNow)
         #expect(await stays(for: Theater.second * 60) { theater.controller.errorMessage == nil })
         theater.close()
     }
@@ -346,7 +346,7 @@ struct PlaybackTroubleTests {
         await theater.controller.skipAhead()
         // Never past the end, however short the rest is.
         #expect(theater.controller.playbackPlan?.startTimeTicks == 30_000_000)
-        #expect(await theater.playsToTheEnd())
+        #expect(await theater.playsToTheEnd(), theater.situationNow)
         theater.close()
     }
 
@@ -386,7 +386,7 @@ struct PlaybackTroubleTests {
     @Test
     func closingStopsEveryAttempt() async throws {
         let theater = try await Theater(Situation("close", .file) { _ in .nonsense }, canConvert: false)
-        #expect(await theater.eventuallyWithinAMinute { theater.controller.isReconnecting })
+        #expect(await theater.eventuallyWithinAMinute { theater.controller.isReconnecting }, theater.situationNow)
         theater.controller.stop()
         // What was already on its way still arrives.
         try await Task.sleep(for: .milliseconds(500))
@@ -613,12 +613,15 @@ private final class Theater {
 
     /// What to look at when a test fails on another computer.
     var situationNow: Comment {
-        let length = controller.player?.currentItem?.duration.seconds ?? 0
+        let player = controller.player
+        let length = player?.currentItem?.duration.seconds ?? 0
         return """
         At \(controller.currentPlaybackSeconds) of \(length) seconds, playing: \(controller.isPlaying), \
         buffering: \(controller.isBuffering), waiting: \(controller.waiting.wait.map(String.init(describing:)) ?? "no"), \
         opening again: \(controller.isReconnecting), \
-        problem: \(controller.errorMessage ?? "none"), last requests: \(media.requestedPaths.suffix(8))
+        problem: \(controller.errorMessage ?? "none"), player: \(player?.timeControlStatus.rawValue ?? -1) at \
+        \(player?.currentTime().seconds ?? -1), video: \(player?.currentItem?.status.rawValue ?? -1), \
+        previews: \(controller.playbackContext.trickplay != nil), last requests: \(media.requestedPaths.suffix(8))
         """
     }
 
