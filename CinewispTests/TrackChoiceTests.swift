@@ -266,12 +266,11 @@ struct TrackChoiceTests {
         controller.isFloating = true
         await controller.showWordsInSmallWindow()
         if isPausedByViewer {
-            #expect(await eventually { controller.isPlaying && player.timeControlStatus == .playing })
-            controller.togglePlayback()
-        } else {
-            // What the player sometimes does by itself, just after the window opens.
-            player.pause()
+            let place = player.currentTime().seconds
+            #expect(await eventually { player.currentTime().seconds > place + 1.2 && player.timeControlStatus == .playing })
         }
+        // With the button of the window, or by itself, as the player sometimes does just after the window opens.
+        player.pause()
         controller.isFloating = false
         await controller.showWordsInSmallWindow()
         #expect(player.currentItem?.videoComposition == nil)
