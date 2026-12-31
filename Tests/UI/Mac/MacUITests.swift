@@ -120,17 +120,19 @@ final class MacUITests: MacTestCase {
 
     func testEverythingHasANameForVoiceOver() throws {
         let app = launchApp()
+        var problems: [String] = []
         for page in ["Home", "Movies", "Music", "Family Night", "Downloads"] {
             app.descendants(matching: .any)["sidebar-\(page)"].firstMatch.click()
             XCTAssertTrue(app.windows[page].waitForExistence(timeout: 10))
-            try audit(app)
+            problems += try problemsForVoiceOver(on: page, in: app)
         }
         app.descendants(matching: .any)["sidebar-Home"].firstMatch.click()
         openPlayer(in: app)
-        try audit(app)
+        problems += try problemsForVoiceOver(on: "Player", in: app)
         app.typeKey("w", modifierFlags: .command)
         openWatchingSettings(in: app)
-        try audit(app)
+        problems += try problemsForVoiceOver(on: "Settings", in: app)
+        XCTAssertEqual(problems, [])
     }
 
     func testSettingsHaveTheirOwnWindow() {
@@ -148,8 +150,14 @@ final class MacUITests: MacTestCase {
         XCTAssertTrue(app.windows["Home"].waitForExistence(timeout: 20))
     }
 
-    private func audit(_ app: XCUIApplication) throws {
-        try app.performAccessibilityAudit(for: [.sufficientElementDescription, .hitRegion, .parentChild])
+    private func problemsForVoiceOver(on page: String, in app: XCUIApplication) throws -> [String] {
+        var problems: [String] = []
+        try app.performAccessibilityAudit(for: [.sufficientElementDescription, .hitRegion, .parentChild]) { issue in
+            let element = issue.element.map { "\($0.elementType.rawValue) \($0.identifier) \($0.label) \($0.frame)" } ?? "unknown"
+            problems.append("\(page): \(issue.compactDescription): \(element)")
+            return true
+        }
+        return problems
     }
 
     private func openPlayer(in app: XCUIApplication) {
