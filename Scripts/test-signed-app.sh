@@ -26,6 +26,19 @@ chmod +x "$test_dir/bin/"*
 plist() {
     plutil -create xml1 "$1"
 }
+make_mac_app() {
+    mac="$test_dir/apps/mac/Cinewisp.app"
+    rm -rf "$mac"
+    mkdir -p "$mac/Contents"
+    plist "$mac/Contents/Info.plist"
+    plutil -insert CFBundleIdentifier -string io.github.benbaran.easyfin "$mac/Contents/Info.plist"
+    plist "$mac/signed.plist"
+    plutil -insert 'com\.apple\.application-identifier' -string TEAM.io.github.benbaran.easyfin "$mac/signed.plist"
+    for permission in 'app-sandbox' 'network\.client' 'network\.server'; do
+        plutil -insert "com\.apple\.security\.$permission" -bool true "$mac/signed.plist"
+    done
+    plist "$mac/Contents/embedded.provisionprofile"
+}
 make_bundle() {
     local bundle="$1" identifier="$2"
     mkdir -p "$bundle"
@@ -49,7 +62,7 @@ check() {
     PATH="$test_dir/bin:$PATH" bash "$repo_root/Scripts/check-signed-app.sh" "$1" >"$test_dir/output" 2>&1
 }
 expect_failure() {
-    if check "$tv"; then
+    if check "${2:-$tv}"; then
         echo "Expected the signed app check to fail: $1" >&2
         exit 1
     fi
@@ -102,6 +115,20 @@ expect_failure "CinewispTV.app has a profile limited to certain devices."
 prepare
 plutil -replace application-identifier -string TEAM.io.example.other "$shelf/signed.plist"
 expect_failure "CinewispTopShelf.appex is not signed as io.github.benbaran.easyfin.topshelf."
+
+make_mac_app
+check "$mac" || { cat "$test_dir/output" >&2; exit 1; }
+
+rm "$mac/Contents/embedded.provisionprofile"
+expect_failure "Cinewisp.app has no embedded profile." "$mac"
+
+make_mac_app
+plutil -remove 'com\.apple\.security\.app-sandbox' "$mac/signed.plist"
+expect_failure "Cinewisp.app is not signed for com.apple.security.app-sandbox." "$mac"
+
+make_mac_app
+plutil -insert 'com\.apple\.security\.get-task-allow' -bool true "$mac/signed.plist"
+expect_failure "Cinewisp.app is signed for development, not the App Store." "$mac"
 
 if bash "$repo_root/Scripts/install-signing.sh" ios "$test_dir/unused.keychain" >"$test_dir/output" 2>&1 ||
     ! grep -Fq "DISTRIBUTION_CERTIFICATE is missing" "$test_dir/output"; then

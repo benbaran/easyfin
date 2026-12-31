@@ -81,7 +81,7 @@ private struct MacPlayerView: View {
         .onChange(of: areControlsVisible) { _, isVisible in showWindowButtons(isVisible) }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)) { noteFullScreen($0, true) }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification)) { noteFullScreen($0, false) }
-        .onChange(of: controller.player, initial: true) { _, player in
+        .onChange(of: controller.player, initial: true) { [controller] _, player in
             model.use(player)
             controller.hasPicture = { [picture = model.picture] in picture.isVisible }
             model.picture.onFloat = { [weak controller] in controller?.isFloating = $0 }
