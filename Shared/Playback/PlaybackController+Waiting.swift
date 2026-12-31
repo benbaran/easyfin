@@ -29,6 +29,7 @@ extension PlaybackController {
             canOpenAgain: player != nil && !isLocal && (playbackPlan?.isOriginal == true || hasPlayed && (!isOpening || isReconnecting)),
             received: playerItem?.loadedTimeRanges.reduce(0) { $0 + $1.timeRangeValue.duration.seconds } ?? 0,
             ready: secondsReady,
+            isRestReady: isRestReady,
             refusals: playerItem?.errorLog()?.events.count { Self.isRefusal($0) } ?? 0
         )
     }
@@ -37,6 +38,11 @@ extension PlaybackController {
         // A paused video isn't held back by the system.
         guard let player, isBuffering else { return 0 }
         return secondsAhead(in: player)
+    }
+
+    private var isRestReady: Bool {
+        guard let player, let length = player.currentItem?.duration.seconds, length.isFinite, case let ready = secondsReady else { return false }
+        return ready > 0 && player.currentTime().seconds + ready >= length - 0.5
     }
 
     /// How much of the video already arrived, from this moment on.
@@ -84,7 +90,9 @@ extension PlaybackController {
             searchesForServer = true
             reconnect()
         case .tooSlow:
-            showFailure(isConverted && waiting.wait != .unreachable ? PlaybackProblem.conversionTooSlow : .tooSlow)
+            let problem = isConverted && waiting.wait != .unreachable ? PlaybackProblem.conversionTooSlow : .tooSlow
+            Diagnostics.record("Playback", in: .playback, error: problem)
+            showFailure(problem)
         }
     }
 }
