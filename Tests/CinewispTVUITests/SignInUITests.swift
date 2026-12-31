@@ -2,7 +2,7 @@ import CoreImage
 import XCTest
 
 /// Finding a library, signing in, and help.
-final class ConnectionUITests: TVTestCase {
+final class SignInUITests: TVTestCase {
     @MainActor
     func testHelpAndPrivacyBeforeAndAfterSignIn() throws {
         continueAfterFailure = false

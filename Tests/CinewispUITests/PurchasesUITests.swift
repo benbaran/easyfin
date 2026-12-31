@@ -1,7 +1,7 @@
 import XCTest
 
 /// The free trial, and the purchase after it.
-final class OfferUITests: UITestCase {
+final class PurchasesUITests: UITestCase {
     @MainActor
     func testTheTrialIsExplainedBeforeTheFirstVideo() {
         continueAfterFailure = false

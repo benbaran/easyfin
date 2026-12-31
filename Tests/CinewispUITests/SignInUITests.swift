@@ -1,7 +1,7 @@
 import UIKit
 import XCTest
 
-final class ConnectionUITests: UITestCase {
+final class SignInUITests: UITestCase {
     @MainActor
     func testHelpUsesAccessibleToolbarAtLargestTextSize() {
         let app = launchApp(extraArguments: [

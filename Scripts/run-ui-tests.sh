@@ -54,8 +54,8 @@ run_ios() {
     local -a group_1=(
         CinewispTests/PlaybackTroubleTests
         CinewispUITests/ProfileUITests
-        CinewispUITests/ConnectionUITests/testAPasswordIsAskedForWhenItIsNeeded
-        CinewispUITests/ConnectionUITests/testManualAddressLoginCompletes
+        CinewispUITests/SignInUITests/testAPasswordIsAskedForWhenItIsNeeded
+        CinewispUITests/SignInUITests/testManualAddressLoginCompletes
     )
     local -a group_2=(
         CinewispUITests/LibraryUITests
@@ -77,7 +77,7 @@ run_ios() {
         while IFS= read -r test_id; do
             selections+=("-only-testing:CinewispUITests/$test_id")
         done < <(
-            cd "$(dirname "${BASH_SOURCE[0]}")/../CinewispUITests" &&
+            cd "$(dirname "${BASH_SOURCE[0]}")/../Tests/CinewispUITests" &&
                 grep -oE 'func testIPad[A-Za-z0-9_]+' ./*.swift | sed -E 's|^\./(.*)\.swift:func |\1/|'
         )
         if [[ "${#selections[@]}" == 0 ]]; then

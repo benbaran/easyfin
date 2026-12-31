@@ -101,7 +101,7 @@ For quicker feedback while working, run only what you need:
 
 ```sh
 make test                                                             # lint, core tests, and script checks
-make ui-test TEST=ConnectionUITests/testManualAddressLoginCompletes   # one iPhone UI test
+make ui-test TEST=SignInUITests/testManualAddressLoginCompletes   # one iPhone UI test
 make ui-test PLATFORM=tvos                                            # all Apple TV UI tests
 make ui-test PLATFORM=ipad                                            # iPad-only UI tests (named testIPad...)
 ./Scripts/test-mac.sh build-for-testing                               # Builds the Mac app and its tests

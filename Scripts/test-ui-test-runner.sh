@@ -169,7 +169,7 @@ if [[ ! -s "$test_dir/long" ]] || ! cmp -s "$test_dir/long" "$test_dir/skipped" 
 fi
 # A misspelled or renamed test would otherwise be left out of its group without an error.
 while IFS=/ read -r target class test; do
-    file="$repo_root/$target/$class.swift"
+    file="$(find "$repo_root/Tests/$target" -name "$class.swift")"
     if [[ ! -f "$file" ]] || { [[ -n "$test" ]] && ! grep -q "func $test()" "$file"; }; then
         echo "The iPhone test groups list $class${test:+/$test}, which doesn't exist." >&2
         exit 1
@@ -177,7 +177,7 @@ while IFS=/ read -r target class test; do
 done <"$test_dir/long"
 # iPad-only tests are skipped on iPhone, so the iPad run must select every one of them.
 if [[ "$(grep -c '^-only-testing:CinewispUITests/[A-Za-z]*/testIPad' "$test_dir/ipad-success/args")" != \
-    "$(grep -h 'userInterfaceIdiom == .pad else' "$repo_root"/CinewispUITests/*.swift | wc -l | tr -d ' ')" ]]; then
+    "$(grep -h 'userInterfaceIdiom == .pad else' "$repo_root"/Tests/CinewispUITests/*.swift | wc -l | tr -d ' ')" ]]; then
     echo "The iPad run must select every iPad-only test; name them testIPad..." >&2
     exit 1
 fi

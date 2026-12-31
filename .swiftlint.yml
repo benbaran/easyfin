@@ -1,9 +1,5 @@
 included:
-  - CinewispMacUITests
   - CinewispTopShelf
-  - CinewispTVUITests
-  - CinewispTests
-  - CinewispUITests
   - CinewispWidget
   - Mac
   - Shared

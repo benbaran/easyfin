@@ -1,7 +1,7 @@
 import XCTest
 
 /// The free trial and the purchase.
-final class OfferUITests: TVTestCase {
+final class PurchasesUITests: TVTestCase {
     @MainActor
     func testBlockedPurchasesAreExplained() {
         let app = launchSignedInApp(extraArguments: ["-ui-testing-trial-new", "-ui-testing-purchases-blocked"])

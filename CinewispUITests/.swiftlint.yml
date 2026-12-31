@@ -1,7 +1,0 @@
-file_length:
-  warning: 800
-  error: 800
-  ignore_comment_only_lines: true
-type_body_length:
-  warning: 750
-  error: 750

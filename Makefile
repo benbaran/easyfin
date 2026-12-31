@@ -9,7 +9,7 @@ validate-release:
 test:
 	./Scripts/validate.sh core
 
-# Example: make ui-test TEST=ConnectionUITests/testManualAddressLoginCompletes
+# Example: make ui-test TEST=SignInUITests/testManualAddressLoginCompletes
 # Add PLATFORM=tvos for Apple TV or PLATFORM=ipad for the iPad-only tests. Omit TEST to run the whole suite.
 PLATFORM ?= ios
 ui-test:

@@ -15,7 +15,7 @@ let package = Package(
             dependencies: ["CinewispCore"],
             // The app's own tests share the pretend server.
             path: "Tests",
-            exclude: ["CinewispServerTests"],
+            exclude: ["CinewispMacUITests", "CinewispServerTests", "CinewispTests", "CinewispTVUITests", "CinewispUITests", "UITestSupport"],
             sources: ["CinewispCoreTests", "TestSupport"]
         ),
         .testTarget(name: "CinewispServerTests", dependencies: ["CinewispCore"])

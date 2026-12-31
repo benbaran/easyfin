@@ -3,7 +3,7 @@ import Foundation
 import Testing
 
 @Suite
-struct LibraryFilterStoreTests {
+struct LibraryFiltersTests {
     @Test
     func remembersFiltersPerLibrary() throws {
         let suiteName = "CinewispLibraryFilters.\(UUID().uuidString)"

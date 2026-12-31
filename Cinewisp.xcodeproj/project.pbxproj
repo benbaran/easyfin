@@ -187,12 +187,14 @@
 		};
 		C00000000000000000000308 /* CinewispTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = CinewispTests;
+			name = CinewispTests;
+			path = Tests/CinewispTests;
 			sourceTree = "<group>";
 		};
-		C00000000000000000000312 /* CinewispUITestSupport */ = {
+		C00000000000000000000312 /* UITestSupport */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = CinewispUITestSupport;
+			name = UITestSupport;
+			path = Tests/UITestSupport;
 			sourceTree = "<group>";
 		};
 		C00000000000000000000313 /* TestSupport */ = {
@@ -203,17 +205,20 @@
 		};
 		C00000000000000000000309 /* CinewispUITests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = CinewispUITests;
+			name = CinewispUITests;
+			path = Tests/CinewispUITests;
 			sourceTree = "<group>";
 		};
 		C00000000000000000000310 /* CinewispTVUITests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = CinewispTVUITests;
+			name = CinewispTVUITests;
+			path = Tests/CinewispTVUITests;
 			sourceTree = "<group>";
 		};
 		C00000000000000000000311 /* CinewispMacUITests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = CinewispMacUITests;
+			name = CinewispMacUITests;
+			path = Tests/CinewispMacUITests;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -315,7 +320,7 @@
 				C00000000000000000000309 /* CinewispUITests */,
 				C00000000000000000000310 /* CinewispTVUITests */,
 				C00000000000000000000311 /* CinewispMacUITests */,
-				C00000000000000000000312 /* CinewispUITestSupport */,
+				C00000000000000000000312 /* UITestSupport */,
 				20000000000000000000000F /* Package.swift */,
 				400000000000000000000004 /* Products */,
 			);
@@ -422,7 +427,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				C00000000000000000000309 /* CinewispUITests */,
-				C00000000000000000000312 /* CinewispUITestSupport */,
+				C00000000000000000000312 /* UITestSupport */,
 			);
 			name = CinewispUITests;
 			productName = CinewispUITests;
@@ -487,7 +492,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				C00000000000000000000310 /* CinewispTVUITests */,
-				C00000000000000000000312 /* CinewispUITestSupport */,
+				C00000000000000000000312 /* UITestSupport */,
 			);
 			name = CinewispTVUITests;
 			productName = CinewispTVUITests;
@@ -555,7 +560,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				C00000000000000000000311 /* CinewispMacUITests */,
-				C00000000000000000000312 /* CinewispUITestSupport */,
+				C00000000000000000000312 /* UITestSupport */,
 			);
 			name = CinewispMacUITests;
 			productName = CinewispMacUITests;
