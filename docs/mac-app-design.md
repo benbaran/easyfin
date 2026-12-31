@@ -60,7 +60,9 @@ These are opinions, often one person's, and the Infuse posts are from 2021. They
 - Videos play in one window of their own, so browsing continues in the other. Choosing another title replaces the video instead of opening more windows. Apple advises against opening windows without being asked, but its [sample for video apps](https://developer.apple.com/documentation/swiftui/customizing-window-styles-and-state-restoration-behavior-in-macos) plays this way too.
 - The window has the shape of the video and no title bar over it, and can be dragged by the picture.
 - Controls appear when the pointer moves and fade away with it. Subtitles, sound, speed, and AirPlay are one click away.
+- Swiping sideways with two fingers moves through the video, in the direction of the fingers. The timeline shows where it will continue.
 - Leaving full screen or Picture in Picture never restarts the video.
+- Quitting tells the library where someone stopped, so another device continues there. It takes two seconds at most.
 
 ### Menus and shortcuts
 
@@ -73,6 +75,8 @@ These are opinions, often one person's, and the Infuse posts are from 2021. They
 | Playback | Play or pause, skip, volume, next episode, subtitles, sound, speed | Space, ← and →, ⌘↑ and ⌘↓ |
 | Window | The usual items, and the main window | ⌘M, ⌘0 |
 | Help | Help, privacy, support | ⌘? |
+
+Space also pauses music, or a video on a TV, while someone browses. It types a space in a text field, and presses the chosen button for people who move between buttons with the keyboard.
 
 Space, ⌘↑, ⌘↓, ⌘0, and ⌃⌘F are the same as in Apple's TV app. The left and right arrows skip, as they already do in Cinewisp with a keyboard. Esc leaves full screen.
 

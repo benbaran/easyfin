@@ -520,13 +520,15 @@ The owner's verdict on the Mac Catalyst copy was that the interface didn't match
 - [x] Use Mac text sizes and controls, and menus and popovers instead of iPad sheets.
 - [x] Search from the toolbar, with ⌘F.
 - [x] Add a separate Settings window, opened with ⌘,.
-- [ ] Remember the window's size and place, and the place on each page.
+- [x] Remember the size and place of both windows, and the place on a page when going back.
 
 ### 4. Build the player
 
 - [x] Play in one window of its own, with full screen, Picture in Picture, and controls that step aside.
 - [x] Support the space bar and the arrow keys.
-- [ ] Swipe with two fingers to skip, and use the space bar for music in the main window.
+- [x] Swipe with two fingers to skip, and use the space bar for music in the main window.
+- [ ] Check with a real trackpad that swiping feels right. Tests can only check what the app makes of a swipe.
+- [x] Tell the library where someone stopped when they quit while something plays.
 - [ ] Offer the same subtitles, audio, chapters, speed, quality, and sleep timer as on an iPhone. They're in the player and wait for a check with real videos.
 - [ ] Send videos to a TV with AirPlay, and keep browsing meanwhile. A native test window played on the Roku TV that refused the iPad app.
 - [ ] Go through the list at the end of the design guide, then let the owner try a copy before going on.
@@ -534,14 +536,16 @@ The owner's verdict on the Mac Catalyst copy was that the interface didn't match
 ### 5. Check the rest
 
 - [ ] Sign-in, invitations, profiles, and music with a real library.
-- [ ] Downloads, including quitting while one is running.
-- [ ] The widget, or leave it out of the first version.
-- [ ] VoiceOver, larger text, light and dark mode, and words that only suit a touch screen.
+- [x] Keep downloads going when the app quits. A sandboxed copy quit during the first of three files. macOS fetched the rest, and the app had all three after it opened again.
+- [ ] Downloads from a real library.
+- [x] Leave the widget out of the first version. The sidebar and the Dock icon already open the app in one click.
+- [x] Names for VoiceOver, checked by a UI test, and no words that only suit a touch screen.
+- [ ] Light and dark mode, and using the whole app with VoiceOver. As far as we know, macOS doesn't enlarge the text of apps from other companies, so there's nothing to do for that.
 - [x] Mac UI tests and Demo Mode (`make demo-mac`).
 
 ### 6. Sell it once
 
-- [ ] Find out whether the existing purchases carry over to the Mac. Apple's pages disagree on whether a Mac version needs its own.
+- [x] Find out whether the existing purchases carry over to the Mac. Apple says that purchases [can be shared](https://developer.apple.com/help/app-store-connect/configure-in-app-purchase-settings/overview-for-configuring-in-app-purchases) by the platforms of one app, and one of its engineers says that a native Mac app [can use the iPhone app's identifier](https://developer.apple.com/forums/thread/751188). The sandbox test below has to confirm it.
 - [ ] Test the free trial, buying, restoring, and Family Sharing with a sandbox account.
 
 ### 7. Release it

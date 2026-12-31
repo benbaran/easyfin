@@ -55,7 +55,7 @@ Besides the usual path, test what goes wrong partway. `ProfileSwitchTests` has e
 
 ## Where a test belongs
 
-All tests are in `Tests/`. Inside `Core/` and `App/`, a test goes in the folder that has the same name as the folder of its code, and its file is named after the type it checks: `Shared/Library/HomeModel.swift` has `Tests/App/Library/HomeModelTests.swift`. `iOS/` holds what only iPhone and iPad have, and `Support/` holds helpers.
+All tests are in `Tests/`. Inside `Core/` and `App/`, a test goes in the folder that has the same name as the folder of its code, and its file is named after the type it checks: `Shared/Library/HomeModel.swift` has `Tests/App/Library/HomeModelTests.swift`. `iOS/` holds what only iPhone and iPad have, `Mac/` what only the Mac has, and `Support/` holds helpers.
 
 | What it checks | Where |
 | --- | --- |
