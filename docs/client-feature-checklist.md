@@ -560,7 +560,7 @@ The owner's verdict on the Mac Catalyst copy was that the interface didn't match
 - [x] Teach the signing scripts what a signed Mac package looks like.
 - [ ] Create the Mac Installer Distribution certificate and the App Store profile, then sign a package and check it.
 - [ ] Say on the website and in the privacy policy that Cinewisp is also on the Mac, when it is.
-- [ ] Prepare Mac screenshots and text for the same App Store page.
+- [x] Prepare Mac screenshots and text for the same App Store page. They show freely licensed films, and nothing was uploaded yet.
 - [ ] Add the Mac to the App Store record. Once both versions are approved, the Mac can't be removed from it again, so this needs the owner's explicit approval.
 - [ ] Test through TestFlight on a Mac, then submit for review.
 

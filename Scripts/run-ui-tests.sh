@@ -51,7 +51,7 @@ fi
 
 run_ios() {
     # Recorded durations balance these groups. Everything not listed, including new tests, runs in ios-rest.
-    # Keep each under 20 minutes on GitHub: about 26 minutes after it starts, the simulated iPhone takes so much
+    # Keep each under 20 minutes on GitHub: the longer the simulated iPhone runs, the likelier it takes so much
     # memory that a small machine stands still, and whichever test is running fails.
     local -a group_1=(
         CinewispUITests/ProfileUITests

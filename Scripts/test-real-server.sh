@@ -142,8 +142,9 @@ done
 ask POST Library/Refresh
 has_everything() {
     ask GET "Items/Counts?userId=$user_id" | jq -e '.MovieCount == 2 and .EpisodeCount == 3 and .SongCount == 3' &&
-        # The server can know the episodes before it lists their show.
-        ask GET "Items?userId=$user_id&recursive=true&includeItemTypes=Series" | jq -e '.TotalRecordCount == 1' &&
+        # The server can know the episodes before it lists their show, and list it before a search finds it.
+        ask GET "Items?userId=$user_id&recursive=true&includeItemTypes=Series&searchTerm=Harbor%20Lights" |
+        jq -e '.TotalRecordCount == 1' &&
         ask GET "ScheduledTasks?isHidden=false" | jq -e '[.[] | select(.Key == "RefreshLibrary") | .State] == ["Idle"]'
 }
 if ! wait_until "the server reads the library" has_everything; then

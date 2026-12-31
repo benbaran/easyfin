@@ -102,4 +102,4 @@ macOS 15. Infuse and Moonfin ask for the same, and Apple's tools for a player wi
 - [ ] Full screen looks right.
 - [ ] No screen has iPad-sized text or buttons, or a sheet where a Mac would use a menu or a window.
 - [x] Browsing and AirPlay work while a video plays.
-- [ ] Choosing another title works while a video plays.
+- [x] Choosing another title works while a video plays. Four in a row used the same window.
