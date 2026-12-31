@@ -115,13 +115,15 @@ run_single_case ios-1 Cinewisp CinewispTV ""
 run_single_case ios-1 Cinewisp CinewispTV Cinewisp
 run_single_case ios-2 Cinewisp CinewispTV ""
 run_single_case ios-2 Cinewisp CinewispTV Cinewisp
+run_single_case ios-3 Cinewisp CinewispTV ""
+run_single_case ios-3 Cinewisp CinewispTV Cinewisp
 run_single_case ios-rest Cinewisp CinewispTV ""
 run_single_case ios-rest Cinewisp CinewispTV Cinewisp
 run_single_case ipad Cinewisp CinewispTV ""
 run_single_case ipad Cinewisp CinewispTV Cinewisp
 run_single_case tvos CinewispTV Cinewisp ""
 run_single_case tvos CinewispTV Cinewisp CinewispTV
-for mode in ios-1 ios-2 ios-rest ipad tvos; do
+for mode in ios-1 ios-2 ios-3 ios-rest ipad tvos; do
     case_dir="$test_dir/results-$mode"
     mkdir "$case_dir"
     result_dir="$case_dir/results"
@@ -157,7 +159,7 @@ if ! grep -Fxq -- '-only-testing:CinewispUITests' "$test_dir/ios-success/args" |
     echo "Full iPhone validation must run the complete suite." >&2
     exit 1
 fi
-cat "$test_dir/ios-1-success/args" "$test_dir/ios-2-success/args" |
+cat "$test_dir/ios-1-success/args" "$test_dir/ios-2-success/args" "$test_dir/ios-3-success/args" |
     grep '^-only-testing:' | sed 's/^-only-testing://' | sort >"$test_dir/long"
 grep '^-skip-testing:' "$test_dir/ios-rest-success/args" | sed 's/^-skip-testing://' | sort >"$test_dir/skipped"
 if [[ ! -s "$test_dir/long" ]] || ! cmp -s "$test_dir/long" "$test_dir/skipped" ||
@@ -358,7 +360,7 @@ for tvos_runtime in tvOS-27-2 tvOS-27-3; do
     fi
 done
 
-for boot_mode in ios-1 ios-2 ios-rest; do
+for boot_mode in ios-1 ios-2 ios-3 ios-rest; do
     for boot_result in success failure; do
         boot_call="$test_dir/$boot_mode-$boot_result.boot-call"
         booted="$test_dir/$boot_mode-$boot_result.booted"
@@ -403,7 +405,7 @@ run_phase() {
         bash "$repo_root/Scripts/validate.sh" "$phase_mode" "$phase" >"$phase_dir/$phase.output" 2>&1
 }
 
-for phase_mode in ios-1 ios-2 ios-rest ipad tvos; do
+for phase_mode in ios-1 ios-2 ios-3 ios-rest ipad tvos; do
     phase_dir="$test_dir/phases-$phase_mode"
     mkdir "$phase_dir"
     fail_phase=""

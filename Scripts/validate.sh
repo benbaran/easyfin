@@ -9,10 +9,10 @@ mode="${1:-all}"
 phase="${2:-all}"
 phase_started=$SECONDS
 if [[ $# -gt 2 ]] || [[ "$mode" != all && "$mode" != core && "$mode" != ios &&
-    "$mode" != ios-1 && "$mode" != ios-2 && "$mode" != ios-rest && "$mode" != ipad && "$mode" != tvos ]] ||
+    "$mode" != ios-1 && "$mode" != ios-2 && "$mode" != ios-3 && "$mode" != ios-rest && "$mode" != ipad && "$mode" != tvos ]] ||
     [[ "$phase" != all && "$phase" != build && "$phase" != prepare && "$phase" != test && "$phase" != privacy ]] ||
     [[ "$phase" != all && ("$mode" == all || "$mode" == core) ]]; then
-    echo "Usage: $0 [all|core|ios|ios-1|ios-2|ios-rest|ipad|tvos] [build|prepare|test|privacy]" >&2
+    echo "Usage: $0 [all|core|ios|ios-1|ios-2|ios-3|ios-rest|ipad|tvos] [build|prepare|test|privacy]" >&2
     exit 1
 fi
 

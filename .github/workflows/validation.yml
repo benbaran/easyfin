@@ -99,6 +99,8 @@ jobs:
           - group: 2
             mode: ios-2
           - group: 3
+            mode: ios-3
+          - group: 4
             mode: ios-rest
     runs-on: ${{ needs.changes.outputs.ui_runner }}
     env:

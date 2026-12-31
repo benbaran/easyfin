@@ -354,8 +354,14 @@ final class PlaybackUITests: UITestCase {
         openMenu("subtitlesButton", with: spanish, in: app)
         XCTAssertTrue(app.buttons["Subtitle Size"].exists)
         spanish.tap()
-        showControls(in: app)
-        XCTAssertEqual(app.buttons["playPauseButton"].label, "Pause", "The video goes on with other subtitles")
+        // The controls can leave again before the button is read.
+        let pause = app.buttons.matching(NSPredicate(format: "identifier == 'playPauseButton' AND label == 'Pause'")).firstMatch
+        var goesOn = false
+        for _ in 0..<3 where !goesOn {
+            showControls(in: app)
+            goesOn = pause.exists
+        }
+        XCTAssertTrue(goesOn, "The video goes on with other subtitles")
         openMenu("audioButton", with: app.buttons["Director's commentary"], in: app)
     }
 
