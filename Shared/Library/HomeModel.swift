@@ -52,7 +52,7 @@ final class HomeModel {
 
     /// Something to show for a library, whose own picture often has its name in it a second time.
     func newestItem(in library: JellyfinItem) -> JellyfinItem? {
-        if library.collectionType == "boxsets" { return featuredCollections.first }
+        if library.isCollectionsLibrary { return featuredCollections.first }
         return recentlyAdded.first { $0.id == library.id }?.items.first
     }
 

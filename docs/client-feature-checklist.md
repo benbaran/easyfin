@@ -543,6 +543,7 @@ The owner's verdict on the Mac Catalyst copy was that the interface didn't match
 - [x] Leave the widget out of the first version. The sidebar and the Dock icon already open the app in one click.
 - [x] Names for VoiceOver, checked by a UI test, and no words that only suit a touch screen.
 - [x] Light and dark mode, and the smallest window. Every full test run takes pictures of all three.
+- [x] Show Collections once in the sidebar, also when the library has a Collections library of its own.
 - [x] Very wide and tall windows. A title's picture grows with the window, and is never taller than the whole picture.
 - [x] Open a title from Siri, Spotlight, or a link while another title is open. Before, the old one stayed. The fix is in the code that all devices share.
 - [x] Go back with ⌘[, refresh any page with ⌘R, and find every player choice in the menu bar.
@@ -552,16 +553,17 @@ The owner's verdict on the Mac Catalyst copy was that the interface didn't match
 ### 6. Sell it once
 
 - [x] Find out whether the existing purchases carry over to the Mac. Apple says that purchases [can be shared](https://developer.apple.com/help/app-store-connect/configure-in-app-purchase-settings/overview-for-configuring-in-app-purchases) by the platforms of one app, and one of its engineers says that a native Mac app [can use the iPhone app's identifier](https://developer.apple.com/forums/thread/751188). The sandbox test below has to confirm it.
-- [ ] Test the free trial, buying, restoring, and Family Sharing with a sandbox account.
+- [ ] Test the free trial, buying, restoring, and Family Sharing with a sandbox account. In TestFlight on macOS 27.3, Apple's test store refuses the owner's Apple Account (`AMSServerErrorDomain -5000`) after accepting the password, and StoreKit reports a cancellation. [Another app's testers](https://github.com/we-promise/swift-sure/issues/33) saw the same on iOS 27 until the account's first test purchase on iOS 26.
 
 ### 7. Release it
 
 - [x] Build the Mac app for the App Store on every pull request, and check its sandbox, category, version, and icons.
 - [x] Teach the signing scripts what a signed Mac package looks like.
-- [ ] Create the Mac Installer Distribution certificate and the App Store profile, then sign a package and check it.
+- [x] Create the Mac Installer Distribution certificate and the App Store profile, then sign a package and check it.
 - [ ] Say on the website and in the privacy policy that Cinewisp is also on the Mac, when it is.
 - [x] Prepare Mac screenshots and text for the same App Store page. They show freely licensed films, and nothing was uploaded yet.
-- [ ] Add the Mac to the App Store record. Once both versions are approved, the Mac can't be removed from it again, so this needs the owner's explicit approval.
+- [x] Add the Mac to the App Store record. The owner approved it on December 31, 2026. Once both versions are approved, the Mac can't be removed from it again.
+- [x] Upload to TestFlight. Build 197 is the first one for the Mac.
 - [ ] Test through TestFlight on a Mac, then submit for review.
 
 **Exit criteria:** it feels like it was made for a Mac, and someone who bought Cinewisp on an iPhone can install it, sign in, watch, and send a film to a TV, without paying again or reading instructions.

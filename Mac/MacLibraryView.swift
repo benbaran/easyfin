@@ -102,9 +102,9 @@ private struct MacSidebar: View {
                 row("Collections", systemImage: "rectangle.stack", place: .collections)
                 row("Downloads", systemImage: "arrow.down.circle", place: .downloads)
             }
-            if !appState.home.libraries.isEmpty {
+            if !libraries.isEmpty {
                 Section("Library") {
-                    ForEach(appState.home.libraries) { library in
+                    ForEach(libraries) { library in
                         row(library.name, systemImage: library.placeholderSymbol, place: .library(library.id))
                     }
                 }
@@ -125,6 +125,9 @@ private struct MacSidebar: View {
         .listStyle(.sidebar)
         .listItemTint(.monochrome)
     }
+
+    /// Collections have a place of their own above.
+    private var libraries: [JellyfinItem] { appState.home.libraries.filter { !$0.isCollectionsLibrary } }
 
     private func row(_ title: String, systemImage: String, place: MacNavigation.Place) -> some View {
         Label(title, systemImage: systemImage)

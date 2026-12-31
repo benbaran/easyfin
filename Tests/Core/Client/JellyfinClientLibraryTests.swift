@@ -208,16 +208,18 @@ extension JellyfinClientTests {
 
     @Test
     func homeSkipsLibrariesWithoutTitlesOfTheirOwn() throws {
-        func hasNewTitles(_ kind: String) throws -> Bool {
+        func library(_ kind: String) throws -> JellyfinItem {
             try JSONDecoder().decode(
                 JellyfinItem.self,
                 from: Data(#"{"Id":"id","Name":"Name","CollectionType":"\#(kind)"}"#.utf8)
-            ).hasNewTitles
+            )
         }
-        #expect(try hasNewTitles("movies"))
-        #expect(try hasNewTitles("tvshows"))
-        #expect(try !hasNewTitles("boxsets"))
-        #expect(try !hasNewTitles("livetv"))
+        #expect(try library("movies").hasNewTitles)
+        #expect(try library("tvshows").hasNewTitles)
+        #expect(try !library("boxsets").hasNewTitles)
+        #expect(try !library("livetv").hasNewTitles)
+        #expect(try library("boxsets").isCollectionsLibrary)
+        #expect(try !library("movies").isCollectionsLibrary)
     }
 
     @Test
