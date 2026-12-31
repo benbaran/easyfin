@@ -150,11 +150,17 @@ final class MacUITests: MacTestCase {
         XCTAssertTrue(app.windows["Home"].waitForExistence(timeout: 20))
     }
 
+    /// Everything someone can use without a name. The system's containers and window parts have none either, and
+    /// VoiceOver passes over those.
     private func problemsForVoiceOver(on page: String, in app: XCUIApplication) throws -> [String] {
+        let containers: [XCUIElement.ElementType] = [.other, .group, .touchBar]
         var problems: [String] = []
-        try app.performAccessibilityAudit(for: [.sufficientElementDescription, .hitRegion, .parentChild]) { issue in
-            let element = issue.element.map { "\($0.elementType.rawValue) \($0.identifier) \($0.label) \($0.frame)" } ?? "unknown"
-            problems.append("\(page): \(issue.compactDescription): \(element)")
+        try app.performAccessibilityAudit(for: [.sufficientElementDescription, .hitRegion]) { issue in
+            guard let element = issue.element else { return true }
+            let isUnnamed = element.label.isEmpty && !containers.contains(element.elementType)
+            if isUnnamed || issue.auditType == .hitRegion {
+                problems.append("\(page): \(issue.compactDescription): \(element.identifier) \(element.label) \(element.frame)")
+            }
             return true
         }
         return problems

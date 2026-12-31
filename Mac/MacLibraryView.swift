@@ -151,6 +151,7 @@ private struct MacProfileMenu: View {
             Label(current?.session.username ?? "Profile", systemImage: "person.crop.circle")
         }
         .help("Profiles and settings")
+        .accessibilityLabel(current.map { "Profile, \($0.session.username)" } ?? "Profile")
         .accessibilityIdentifier("profileButton")
     }
 
