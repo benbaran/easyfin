@@ -346,6 +346,9 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
         !["boxsets", "playlists", "livetv", "books", "folders"].contains(collectionType ?? "")
     }
 
+    /// Whether this library lists the server's collections, as the app's own Collections page does.
+    public var isCollectionsLibrary: Bool { collectionType == "boxsets" }
+
     /// The symbol shown when an item has no picture.
     public var placeholderSymbol: String {
         switch type {
