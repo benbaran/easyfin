@@ -78,7 +78,10 @@ private struct MacPlayerView: View {
         .onWindowEvents(.scrollWheel) { event, _ in follow(event) }
         .onChange(of: window) { prepareWindow() }
         .onChange(of: pictureSize) { fitWindow() }
-        .onChange(of: areControlsVisible) { _, isVisible in showWindowButtons(isVisible) }
+        .onChange(of: areControlsVisible) { _, isVisible in
+            // In full screen, the system takes care of them.
+            if !isFullScreen { window?.fadeButtons(isVisible: isVisible) }
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)) { noteFullScreen($0, true) }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification)) { noteFullScreen($0, false) }
         .onChange(of: controller.player, initial: true) { [controller] _, player in
@@ -391,18 +394,17 @@ private struct MacPlayerView: View {
         )
     }
 
-    private func showWindowButtons(_ isVisible: Bool) {
-        // In full screen, the system takes care of them.
-        guard let window, !isFullScreen else { return }
-        for kind in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
-            window.standardWindowButton(kind)?.animator().alphaValue = isVisible ? 1 : 0
-        }
-    }
-
     private func noteFullScreen(_ notification: Notification, _ value: Bool) {
         guard let changed = notification.object as? NSWindow, changed === window else { return }
         isFullScreen = value
-        showWindowButtons(true)
+        changed.fadeButtons(isVisible: true)
+    }
+}
+
+extension NSWindow {
+    /// Fades the bar that holds the close button. macOS ignores Command-W while that button itself is transparent.
+    func fadeButtons(isVisible: Bool) {
+        standardWindowButton(.closeButton)?.superview?.animator().alphaValue = isVisible ? 1 : 0
     }
 }
 

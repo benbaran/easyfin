@@ -42,7 +42,7 @@ struct MusicHomeView: View {
                 MusicListView(title: "Music", category: .songs(albumID: nil))
             }
         }
-        .task { await load() }
+        .loadsPage { await load() }
         .updates(albums, from: appState.actions)
         .updates(artists, from: appState.actions)
     }
@@ -102,7 +102,7 @@ struct MusicListView: View {
         }
         .updates(pager, from: appState.actions)
         .screenTitle(title)
-        .task { await load() }
+        .loadsPage { await load() }
     }
 
     private var songs: some View {

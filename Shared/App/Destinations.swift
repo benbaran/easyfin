@@ -24,6 +24,24 @@ struct CinewispItemDestination: View {
 extension EnvironmentValues {
     /// The pages that are open, for menus, where a link can't be used.
     @Entry var navigationPath: Binding<NavigationPath>?
+    /// Grows when someone asks to refresh from the Mac's menu.
+    @Entry var refreshCount = 0
+}
+
+extension View {
+    /// Loads a page whenever it appears, and again when someone refreshes it.
+    func loadsPage(_ load: @escaping @MainActor () async -> Void) -> some View {
+        modifier(PageLoading(load: load))
+    }
+}
+
+private struct PageLoading: ViewModifier {
+    @Environment(\.refreshCount) private var refreshCount
+    let load: @MainActor () async -> Void
+
+    func body(content: Content) -> some View {
+        content.task(id: refreshCount) { await load() }
+    }
 }
 
 /// Every page that isn't about one item. Pages open by value everywhere, because a link that holds its page

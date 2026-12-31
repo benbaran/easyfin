@@ -94,9 +94,7 @@ struct ItemDetailView: View {
         // The File menu works on the title that's open.
         .focusedSceneValue(\.title, model.item)
 #endif
-        .task {
-            await model.load(appState: appState)
-        }
+        .loadsPage { await model.load(appState: appState) }
         .onChange(of: appState.actions.latestChange) { _, change in
             guard let change else { return }
             model.apply(change)
@@ -220,19 +218,23 @@ struct ItemDetailView: View {
         let filters = (model.item.genres ?? []).map(DetailLibraryFilter.genre)
             + (model.item.studios ?? []).map { .studio($0.name) }
         if !filters.isEmpty {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: Style.spacing) {
-                    ForEach(filters, id: \.self) { filter in
-                        NavigationLink(value: filter) {
-                            Text(filter.title)
-                                .font(.subheadline)
-                                .frame(minHeight: Style.buttonHeight)
-                        }
-                        .quietButton()
-                    }
+            let links = ForEach(filters, id: \.self) { filter in
+                NavigationLink(value: filter) {
+                    Text(filter.title)
+                        .font(.subheadline)
+                        .frame(minHeight: Style.buttonHeight)
                 }
+                .quietButton()
+            }
+#if os(macOS)
+            // Many mice can't scroll sideways.
+            WrappingRow(spacing: Style.spacing) { links }
+#else
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: Style.spacing) { links }
             }
             .scrollClipDisabled()
+#endif
         }
     }
 

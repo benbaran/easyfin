@@ -25,6 +25,7 @@ final class MacNavigation {
     var query = ""
     var isSearching = false
     var isCreatingPlaylist = false
+    private(set) var refreshCount = 0
 
     var searchTerm: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -33,6 +34,16 @@ final class MacNavigation {
         selection = place
         path = NavigationPath()
         query = ""
+    }
+
+    func goBack() {
+        guard !path.isEmpty else { return }
+        path.removeLast()
+    }
+
+    /// The page that's open loads again, and keeps its place.
+    func refresh() {
+        refreshCount += 1
     }
 
     func show(_ item: JellyfinItem) {

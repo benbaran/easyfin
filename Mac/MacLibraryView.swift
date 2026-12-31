@@ -52,6 +52,7 @@ struct MacLibraryView: View {
                 .cinewispNavigationDestination()
             }
             .environment(\.navigationPath, $navigation.path)
+            .environment(\.refreshCount, navigation.refreshCount)
         }
         .searchable(text: $navigation.query, placement: .toolbar, prompt: "Movies, shows, music")
         .searchFocused($isSearchFocused)

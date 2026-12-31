@@ -71,8 +71,8 @@ These are opinions, often one person's, and the Infuse posts are from 2021. They
 | Cinewisp | About, Settings, Quit | ⌘, and ⌘Q |
 | File | Play, Download, Add to a list or playlist, Close Window | ⌘W |
 | Edit | The usual items, and Find | ⌘F |
-| View | Home, Favorites, Collections, Downloads, Refresh, sidebar, full screen | ⌘1 to ⌘4, ⌘R, ⌃⌘F |
-| Playback | Play or pause, skip, volume, next episode, subtitles, sound, speed | Space, ← and →, ⌘↑ and ⌘↓ |
+| View | Home, Favorites, Collections, Downloads, Back, Refresh, sidebar, full screen | ⌘1 to ⌘4, ⌘[, ⌘R, ⌃⌘F |
+| Playback | Play or pause, skip, volume, next episode, subtitles, sound, speed, quality, sleep timer | Space, ← and →, ⌘↑ and ⌘↓ |
 | Window | The usual items, and the main window | ⌘M, ⌘0 |
 | Help | Help, privacy, support | ⌘? |
 
@@ -95,8 +95,9 @@ macOS 15. Infuse and Moonfin ask for the same, and Apple's tools for a player wi
 ## Before the owner tries it
 
 - [ ] Everything works with only the keyboard, including Page Up, Page Down, Home, and End.
-- [ ] Everything works with only a mouse that has no sideways scrolling.
-- [ ] Every command is in the menu bar.
-- [ ] The smallest window, a very wide window, and full screen all look right, in light and dark mode.
+- [x] Everything works with only a mouse that has no sideways scrolling. Rows of cards have arrows, and other rows continue on the next line.
+- [x] Every command is in the menu bar. Only AirPlay isn't, because macOS offers it just as a button.
+- [x] The smallest window looks right, in light and dark mode.
+- [ ] A very wide window and full screen look right. The screens of the test machines are too small to show it.
 - [ ] No screen has iPad-sized text or buttons, or a sheet where a Mac would use a menu or a window.
 - [ ] Browsing, choosing another title, and AirPlay work while a video plays.

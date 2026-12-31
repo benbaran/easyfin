@@ -100,6 +100,37 @@ struct SidewaysArrows: ViewModifier {
     }
 }
 
+/// A row that continues on the next line when it reaches the edge.
+struct WrappingRow: Layout {
+    let spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        arrange(subviews, within: proposal.width ?? .infinity).size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (subview, place) in zip(subviews, arrange(subviews, within: bounds.width).places) {
+            subview.place(at: CGPoint(x: bounds.minX + place.x, y: bounds.minY + place.y), proposal: .unspecified)
+        }
+    }
+
+    private func arrange(_ subviews: Subviews, within width: CGFloat) -> (places: [CGPoint], size: CGSize) {
+        var places: [CGPoint] = []
+        var next = CGPoint.zero
+        var size = CGSize.zero
+        for subview in subviews {
+            let needed = subview.sizeThatFits(.unspecified)
+            if next.x > 0, next.x + needed.width > width {
+                next = CGPoint(x: 0, y: size.height + spacing)
+            }
+            places.append(next)
+            size = CGSize(width: max(size.width, next.x + needed.width), height: max(size.height, next.y + needed.height))
+            next.x += needed.width + spacing
+        }
+        return (places, size)
+    }
+}
+
 extension View {
     func sidewaysArrows() -> some View {
         modifier(SidewaysArrows())
