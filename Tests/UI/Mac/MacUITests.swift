@@ -200,6 +200,8 @@ final class MacUITests: MacTestCase {
             let item = menu.menuItems[title].firstMatch
             let isReady = item.waitForExistence(timeout: 2) && item.isEnabled
             app.typeKey(.escape, modifierFlags: [])
+            // An open menu keeps the next key for itself, and closing can take a moment.
+            _ = wait(until: { !item.isHittable })
             if isReady { return true }
         }
         return false
