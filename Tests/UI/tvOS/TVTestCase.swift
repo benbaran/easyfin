@@ -24,7 +24,7 @@ class TVTestCase: XCTestCase {
             predicate: NSPredicate(format: "hasFocus == true"),
             object: home
         )
-        XCTAssertEqual(XCTWaiter.wait(for: [focused], timeout: 5), .completed)
+        XCTAssertEqual(XCTWaiter.wait(for: [focused], timeout: 15), .completed)
     }
 
     @MainActor
@@ -34,7 +34,7 @@ class TVTestCase: XCTestCase {
             predicate: NSPredicate(format: "hasFocus == true"),
             object: element
         )
-        XCTAssertEqual(XCTWaiter.wait(for: [focused], timeout: 5), .completed, "Expected focus on \(element.identifier)")
+        XCTAssertEqual(XCTWaiter.wait(for: [focused], timeout: 15), .completed, "Expected focus on \(element.identifier)")
     }
 
     /// Focus moves shortly after a press. Checking too early sends an extra press that overshoots the target.

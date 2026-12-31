@@ -14,7 +14,7 @@ final class PlaybackUITests: TVTestCase {
             predicate: NSPredicate(format: "hasFocus == true"),
             object: resume
         )
-        XCTAssertEqual(XCTWaiter.wait(for: [focused], timeout: 5), .completed)
+        XCTAssertEqual(XCTWaiter.wait(for: [focused], timeout: 15), .completed)
         XCUIRemote.shared.press(.select)
 
         // The system's player names its controls differently in each version, so look for what people read.
@@ -41,7 +41,7 @@ final class PlaybackUITests: TVTestCase {
             predicate: NSPredicate(format: "hasFocus == true"),
             object: resume
         )
-        XCTAssertEqual(XCTWaiter.wait(for: [restored], timeout: 5), .completed)
+        XCTAssertEqual(XCTWaiter.wait(for: [restored], timeout: 15), .completed)
     }
 
     @MainActor

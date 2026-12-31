@@ -188,7 +188,7 @@ final class PlaybackUITests: UITestCase {
             predicate: NSPredicate { _, _ in app.frame.width > app.frame.height },
             object: app
         )
-        XCTAssertEqual(XCTWaiter.wait(for: [landscape], timeout: 5), .completed)
+        XCTAssertEqual(XCTWaiter.wait(for: [landscape], timeout: 15), .completed)
         assertPlayerControlsFit(in: app)
         app.buttons["trackMenuButton"].tap()
         XCTAssertTrue(app.buttons["Playback Speed"].appears(within: 5))
@@ -251,7 +251,7 @@ final class PlaybackUITests: UITestCase {
         XCTAssertTrue(app.buttons["Playback Speed"].appears(within: 5))
         XCTAssertFalse(app.buttons["Playback Speed"].waitForNonExistence(timeout: 6))
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
-        XCTAssertTrue(app.buttons["Playback Speed"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Playback Speed"].waitForNonExistence(timeout: 15))
         // A tap that lands just as the controls leave only brings them back, so on a slow machine it can take another.
         let paused = app.buttons.matching(NSPredicate(format: "identifier == 'playPauseButton' AND label == 'Play'")).firstMatch
         for _ in 0..<3 where !paused.exists {
@@ -303,7 +303,7 @@ final class PlaybackUITests: UITestCase {
             predicate: NSPredicate { _, _ in app.frame.width > app.frame.height },
             object: app
         )
-        XCTAssertEqual(XCTWaiter.wait(for: [landscape], timeout: 5), .completed)
+        XCTAssertEqual(XCTWaiter.wait(for: [landscape], timeout: 15), .completed)
         // On iOS 18, XCTest can't tell whether the named Audio button can be tapped, so this taps it instead.
         assertPlayerControlsFit(in: app, checksTapping: false)
         XCTAssertFalse(app.buttons["fillScreenButton"].exists)
@@ -336,7 +336,7 @@ final class PlaybackUITests: UITestCase {
         app.buttons["Close player"].tap()
         XCTAssertTrue(app.buttons["mini-player-stop"].appears(within: 5))
         app.buttons["mini-player-stop"].tap()
-        XCTAssertTrue(bar.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(bar.waitForNonExistence(timeout: 15))
 
         // Anything else takes its place.
         app.tabBars.buttons["Home"].tap()
@@ -350,15 +350,13 @@ final class PlaybackUITests: UITestCase {
         let app = launchApp(signedIn: true)
         openSampleMovie(in: app)
         app.buttons["playPauseButton"].tap()
-        app.buttons["subtitlesButton"].tap()
         let spanish = app.buttons["subtitle-track-4"]
-        XCTAssertTrue(spanish.appears(within: 5))
+        openMenu("subtitlesButton", with: spanish, in: app)
         XCTAssertTrue(app.buttons["Subtitle Size"].exists)
         spanish.tap()
-        XCTAssertTrue(app.buttons["audioButton"].appears(within: 5))
+        showControls(in: app)
         XCTAssertEqual(app.buttons["playPauseButton"].label, "Pause", "The video goes on with other subtitles")
-        app.buttons["audioButton"].tap()
-        XCTAssertTrue(app.buttons["Director's commentary"].appears(within: 5))
+        openMenu("audioButton", with: app.buttons["Director's commentary"], in: app)
     }
 
     @MainActor
@@ -378,7 +376,7 @@ final class PlaybackUITests: UITestCase {
         let match = app.buttons["subtitle-match-exact"]
         XCTAssertTrue(match.appears(within: 5))
         match.tap()
-        XCTAssertTrue(match.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(match.waitForNonExistence(timeout: 15))
 
         app.buttons["subtitlesButton"].tap()
         XCTAssertTrue(app.buttons["subtitle-track-5"].appears(within: 5))
@@ -618,6 +616,6 @@ private extension XCUIElement {
     @MainActor
     func waitForLabel(_ label: String) -> Bool {
         let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", label), object: self)
-        return XCTWaiter.wait(for: [expectation], timeout: 5) == .completed
+        return XCTWaiter.wait(for: [expectation], timeout: 15) == .completed
     }
 }

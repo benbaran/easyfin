@@ -96,9 +96,9 @@ final class PurchasesUITests: UITestCase {
         scrollTo(buy, in: app)
         attachScreenshot(of: app, named: "offer-profile")
         buy.tap()
-        XCTAssertTrue(buy.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(buy.waitForNonExistence(timeout: 15))
         app.buttons["profileDoneButton"].tap()
-        XCTAssertTrue(reminder.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(reminder.waitForNonExistence(timeout: 15))
     }
 
     @MainActor

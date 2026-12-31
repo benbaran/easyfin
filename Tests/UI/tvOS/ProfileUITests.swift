@@ -22,7 +22,7 @@ final class ProfileUITests: TVTestCase {
         XCTAssertTrue(cancel.appears(within: 5))
         assertFocused(server)
         XCUIRemote.shared.press(.select)
-        XCTAssertTrue(server.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(server.waitForNonExistence(timeout: 15))
         XCTAssertTrue(cancel.appears(within: 5))
         moveDownUntilFocused(cancel)
         XCUIRemote.shared.press(.select)

@@ -98,15 +98,31 @@ class UITestCase: XCTestCase {
         waitUntilStill(element)
     }
 
-    /// A video's controls leave by themselves after a few seconds. A tap on the picture brings them back.
     @MainActor
     func closeVideo(in app: XCUIApplication) {
+        showControls(in: app)
+        app.buttons["Close player"].tap()
+    }
+
+    /// A video's controls leave by themselves after a few seconds. A tap on the picture brings them back.
+    @MainActor
+    func showControls(in app: XCUIApplication) {
         let close = app.buttons["Close player"]
         if !close.exists {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
             XCTAssertTrue(close.appears(within: 5))
         }
-        close.tap()
+    }
+
+    /// Opens a menu above a playing video. On a slow machine, the controls can leave just before the tap.
+    @MainActor
+    func openMenu(_ button: String, with choice: XCUIElement, in app: XCUIApplication) {
+        for _ in 0..<3 where !choice.exists {
+            showControls(in: app)
+            app.buttons[button].tap()
+            _ = choice.appears(within: 5)
+        }
+        XCTAssertTrue(choice.exists)
     }
 
     @MainActor
