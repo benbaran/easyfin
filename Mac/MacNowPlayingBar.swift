@@ -31,6 +31,14 @@ struct MacNowPlayingBar: View {
         .padding(.vertical, Style.tightSpacing * 2)
         .background(.bar)
         .overlay(alignment: .top) { Divider() }
+        .onWindowEvents(.keyDown) { event, window in
+            guard event.isPlainSpace, !window.needsSpace else { return false }
+            // Holding the key down does it once.
+            if !event.isARepeat, controller.player != nil {
+                controller.togglePlayback()
+            }
+            return true
+        }
         .task(id: ObjectIdentifier(controller)) {
             guard controller.isMusic, controller.player == nil else { return }
             // Music goes on when the window closes, even before it started.
@@ -158,6 +166,19 @@ struct MacNowPlayingBar: View {
     /// Only the player counts down to the next episode, and explains problems with a video.
     private var needsPlayer: Bool {
         !controller.isMusic && (controller.autoplayEpisode != nil || controller.errorMessage != nil)
+    }
+}
+
+private extension NSEvent {
+    var isPlainSpace: Bool {
+        charactersIgnoringModifiers == " " && modifierFlags.isDisjoint(with: [.command, .option, .control, .shift])
+    }
+}
+
+private extension NSWindow {
+    /// Someone is typing, or moves between buttons with the keyboard and presses them with the space bar.
+    var needsSpace: Bool {
+        firstResponder is NSText || NSApp.isFullKeyboardAccessEnabled && !(firstResponder is NSTableView)
     }
 }
 

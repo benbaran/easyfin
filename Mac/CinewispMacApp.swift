@@ -17,6 +17,7 @@ struct CinewispMacApp: App {
         _appState = State(initialValue: appState)
         _player = State(initialValue: MacPlayerModel(defaults: appState.choices.defaults))
         AppDependencyManager.shared.add(dependency: appState)
+        delegate.nowPlaying = appState.nowPlaying
         if !Self.isRunningUnitTests {
             appState.purchases.start()
         }
@@ -71,6 +72,8 @@ struct CinewispMacApp: App {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    var nowPlaying: NowPlaying?
+
     func applicationWillFinishLaunching(_ notification: Notification) {
         // Tests of the app's code need no window, so they stay out of the way.
         if CinewispMacApp.isRunningUnitTests {
@@ -80,4 +83,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Downloads and music go on without a window. The Dock icon opens it again.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    /// The library hears where someone stopped, so the video continues there on every device. Downloads go on
+    /// without the app.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let nowPlaying, nowPlaying.playback != nil else { return .terminateNow }
+        Task {
+            await nowPlaying.stopBeforeQuitting()
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
 }

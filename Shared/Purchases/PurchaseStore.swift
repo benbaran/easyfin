@@ -48,6 +48,8 @@ enum PurchaseError: LocalizedError {
     private static var settingsSteps: String {
 #if os(tvOS)
         "open Settings, choose General, then Restrictions, and allow In-App Purchases"
+#elseif os(macOS)
+        "open System Settings, choose Screen Time, and allow In-app Purchases for the App Store"
 #else
         "open Settings, tap Screen Time, and allow In-app Purchases for the App Store"
 #endif

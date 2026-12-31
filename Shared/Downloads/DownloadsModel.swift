@@ -394,7 +394,8 @@ enum DownloadProblem: LocalizedError {
     case full
 
     var errorDescription: String? {
-        "There isn't enough space for this download. Remove some you've watched, or free up space in Settings, then try again."
+        "There isn't enough space for this download. Remove some you've watched, or free up space in "
+            + "\(ClientIdentity.settingsName), then try again."
     }
 }
 #endif

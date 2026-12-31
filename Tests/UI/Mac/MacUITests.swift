@@ -42,6 +42,14 @@ final class MacUITests: MacTestCase {
         XCTAssertTrue(app.windows["Movies"].waitForExistence(timeout: 10))
         XCTAssertTrue(bar.exists)
         XCTAssertTrue(playbackCommand("Pause", in: app))
+
+        // Space pauses here too, but not while someone types.
+        app.typeKey(" ", modifierFlags: [])
+        XCTAssertTrue(playbackCommand("Play", in: app))
+        app.typeKey("f", modifierFlags: .command)
+        app.typeText("great adventure")
+        XCTAssertTrue(app.descendants(matching: .any)["search-result-demo-movie"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(playbackCommand("Play", in: app))
         app.descendants(matching: .any)["mini-player-stop"].firstMatch.click()
         XCTAssertTrue(bar.waitForNonExistence(timeout: 10))
     }
@@ -66,6 +74,67 @@ final class MacUITests: MacTestCase {
         XCTAssertTrue(wait(until: { first.exists && first.isHittable }))
     }
 
+    func testGoingBackKeepsThePlaceOnThePage() {
+        let app = launchApp(arguments: ["-ui-testing-large-library"])
+        app.descendants(matching: .any)["sidebar-Movies"].firstMatch.click()
+        let first = app.buttons["Movie 01, 2025, 18m"].firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        app.typeKey(.pageDown, modifierFlags: [])
+        XCTAssertTrue(wait(until: { !first.exists || !first.isHittable }))
+
+        let movies = app.windows["Movies"].buttons.matching(NSPredicate(format: "label BEGINSWITH 'Movie '"))
+        guard let movie = movies.allElementsBoundByIndex.first(where: \.isHittable) else { return XCTFail("No movie on the page") }
+        let name = movie.label
+        movie.click()
+        XCTAssertTrue(app.windows["Movies"].waitForNonExistence(timeout: 10))
+        app.toolbars.buttons["Back"].firstMatch.click()
+        XCTAssertTrue(app.windows["Movies"].waitForExistence(timeout: 10))
+        XCTAssertTrue(wait(until: { app.buttons[name].firstMatch.isHittable }))
+        XCTAssertFalse(first.exists && first.isHittable)
+    }
+
+    func testThePlayerOpensAsLargeAsItWasLeft() {
+        let app = launchApp()
+        let player = app.windows["The Great Adventure"]
+        openPlayer(in: app)
+        let before = player.frame.width
+        let corner = player.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 1)).withOffset(CGVector(dx: -1, dy: -1))
+        corner.click(forDuration: 0.2, thenDragTo: corner.withOffset(CGVector(dx: -160, dy: -90)))
+        XCTAssertTrue(wait(until: { player.frame.width < before - 80 }))
+        let after = player.frame.width
+        app.typeKey("w", modifierFlags: .command)
+        XCTAssertTrue(player.waitForNonExistence(timeout: 10))
+
+        openPlayer(in: app)
+        XCTAssertEqual(player.frame.width, after, accuracy: 2)
+    }
+
+    func testTheAppQuitsWhileAVideoPlays() {
+        let app = launchApp()
+        openPlayer(in: app)
+        app.typeKey(" ", modifierFlags: [])
+        XCTAssertTrue(playbackCommand("Pause", in: app))
+        app.typeKey("q", modifierFlags: .command)
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
+    }
+
+    func testEverythingHasANameForVoiceOver() throws {
+        let app = launchApp()
+        var problems: [String] = []
+        for page in ["Home", "Movies", "Music", "Family Night", "Downloads"] {
+            app.descendants(matching: .any)["sidebar-\(page)"].firstMatch.click()
+            XCTAssertTrue(app.windows[page].waitForExistence(timeout: 10))
+            problems += try problemsForVoiceOver(on: page, in: app)
+        }
+        app.descendants(matching: .any)["sidebar-Home"].firstMatch.click()
+        openPlayer(in: app)
+        problems += try problemsForVoiceOver(on: "Player", in: app)
+        app.typeKey("w", modifierFlags: .command)
+        openWatchingSettings(in: app)
+        problems += try problemsForVoiceOver(on: "Settings", in: app)
+        XCTAssertEqual(problems, [])
+    }
+
     func testSettingsHaveTheirOwnWindow() {
         let app = launchApp()
         openWatchingSettings(in: app)
@@ -79,6 +148,27 @@ final class MacUITests: MacTestCase {
         app.buttons["moreSignInOptionsButton"].firstMatch.click()
         app.buttons["quickConnectButton"].firstMatch.click()
         XCTAssertTrue(app.windows["Home"].waitForExistence(timeout: 20))
+    }
+
+    /// Everything someone can use without a name. The system's containers and window parts have none either, and
+    /// VoiceOver passes over those.
+    private func problemsForVoiceOver(on page: String, in app: XCUIApplication) throws -> [String] {
+        let containers: [XCUIElement.ElementType] = [.other, .group, .touchBar]
+        var problems: [String] = []
+        try app.performAccessibilityAudit(for: [.sufficientElementDescription, .hitRegion]) { issue in
+            guard let element = issue.element else { return true }
+            let isUnnamed = element.label.isEmpty && !containers.contains(element.elementType)
+            if isUnnamed || issue.auditType == .hitRegion {
+                problems.append("\(page): \(issue.compactDescription): \(element.identifier) \(element.label) \(element.frame)")
+            }
+            return true
+        }
+        return problems
+    }
+
+    private func openPlayer(in app: XCUIApplication) {
+        app.descendants(matching: .any)["continue-watching-demo-movie"].firstMatch.click()
+        XCTAssertTrue(app.windows["The Great Adventure"].waitForExistence(timeout: 10))
     }
 
     private func wait(until isTrue: () -> Bool) -> Bool {

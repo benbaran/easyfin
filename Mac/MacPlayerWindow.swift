@@ -36,6 +36,7 @@ private struct MacPlayerView: View {
     @State private var isOverControls = false
     @State private var window: NSWindow?
     @State private var isFullScreen = false
+    @State private var swipe = SkipSwipe()
     let model: MacPlayerModel
     @Bindable var controller: PlaybackController
 
@@ -74,6 +75,7 @@ private struct MacPlayerView: View {
             case .ended: if canHide { showsControls = false }
             }
         }
+        .onWindowEvents(.scrollWheel) { event, _ in follow(event) }
         .onChange(of: window) { prepareWindow() }
         .onChange(of: pictureSize) { fitWindow() }
         .onChange(of: areControlsVisible) { _, isVisible in showWindowButtons(isVisible) }
@@ -333,12 +335,44 @@ private struct MacPlayerView: View {
         }
     }
 
+    // MARK: Swiping
+
+    /// Two fingers move through the video, as in QuickTime Player.
+    private func follow(_ event: NSEvent) -> Bool {
+        guard controller.duration > 0, controller.errorMessage == nil else { return false }
+        switch event.phase {
+        case .began:
+            swipe = SkipSwipe(from: controller.currentPlaybackSeconds, duration: controller.duration)
+        case .changed:
+            // The same direction whichever way someone's pages scroll.
+            let direction = event.isDirectionInvertedFromDevice ? 1.0 : -1.0
+            swipe.move(x: event.scrollingDeltaX * direction, y: event.scrollingDeltaY)
+            guard let seconds = swipe.seconds else { return true }
+            scrubSeconds = seconds
+            Task { await controller.loadPreview(at: seconds) }
+        case .ended, .cancelled:
+            if let seconds = swipe.seconds {
+                if event.phase == .ended {
+                    controller.seek(to: seconds)
+                }
+                scrubSeconds = nil
+            }
+            swipe = SkipSwipe()
+        default:
+            // A mouse wheel, or what a trackpad adds after the fingers left.
+            return false
+        }
+        return true
+    }
+
     // MARK: Window
 
     private func prepareWindow() {
         guard let window else { return }
         window.backgroundColor = .black
         window.collectionBehavior.insert(.fullScreenPrimary)
+        // The system only does this for windows that open again by themselves.
+        window.setFrameAutosaveName(CinewispMacApp.playerWindow)
         isFullScreen = window.styleMask.contains(.fullScreen)
         fitWindow()
     }
