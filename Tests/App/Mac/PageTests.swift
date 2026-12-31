@@ -29,6 +29,17 @@ struct PageTests {
         #expect(navigation.path.isEmpty)
     }
 
+    @Test func theKeyboardClosesAPlayerWhoseButtonsHaveFaded() async {
+        let window = Self.window(showing: Color.black)
+        window.styleMask = [.titled, .closable, .fullSizeContentView]
+        defer { window.close() }
+        window.fadeButtons(isVisible: false)
+        #expect(await eventually { window.standardWindowButton(.closeButton)?.superview?.alphaValue == 0 })
+
+        window.performClose(nil)
+        #expect(await eventually { !window.isVisible })
+    }
+
     @Test func aLongRowContinuesOnTheNextLine() {
         let row = WrappingRow(spacing: 10) {
             ForEach(0..<3, id: \.self) { _ in Color.clear.frame(width: 100, height: 20) }

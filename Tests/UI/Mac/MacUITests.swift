@@ -29,6 +29,7 @@ final class MacUITests: MacTestCase {
             XCTAssertTrue(playbackCommand(menu, in: app), "\(menu) is missing")
         }
 
+        // By now the controls have left, and the window's own buttons with them.
         app.typeKey("w", modifierFlags: .command)
         XCTAssertTrue(player.waitForNonExistence(timeout: 10))
         XCTAssertTrue(app.windows["Home"].exists)
