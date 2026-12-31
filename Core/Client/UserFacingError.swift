@@ -86,8 +86,8 @@ public struct UserFacingError: Equatable, Sendable {
         case .notConnected:
             return UserFacingError(
                 title: "You're not connected",
-                message: "Connect this device to Wi-Fi, then try again. If it's already connected, open Settings and let "
-                    + "\(ClientIdentity.applicationName) use the local network."
+                message: "Connect this device to Wi-Fi, then try again. If it's already connected, open \(ClientIdentity.settingsName) and "
+                    + "let \(ClientIdentity.applicationName) use the local network."
             )
         case .startupWizardIncomplete, .insecureAddress, .untrustedCertificate, .serverTooOld:
             return setupPresentation(for: error)

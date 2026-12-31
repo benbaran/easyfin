@@ -36,6 +36,15 @@ public enum ClientIdentity {
         return version
     }
 
+    /// What the device calls its own settings.
+    public static var settingsName: String {
+        #if os(macOS)
+        return "System Settings"
+        #else
+        return "Settings"
+        #endif
+    }
+
     static var platformDeviceName: String {
         #if os(tvOS)
         return "Apple TV"

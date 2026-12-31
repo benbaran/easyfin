@@ -182,4 +182,22 @@ final class NowPlaying {
         playback = nil
         isPlayerPresented = false
     }
+
+#if os(macOS)
+    /// Ends playback, and waits a moment for the library to hear about it.
+    func stopBeforeQuitting(patience: Duration = .seconds(2)) async {
+        let watched = playback
+        stopPlayback()
+        let (wait, waiting) = AsyncStream<Void>.makeStream()
+        Task {
+            await watched?.stopReport?.value
+            waiting.finish()
+        }
+        Task {
+            try? await Task.sleep(for: patience)
+            waiting.finish()
+        }
+        for await _ in wait {}
+    }
+#endif
 }

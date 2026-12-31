@@ -3,62 +3,38 @@ import SwiftUI
 extension View {
     /// Page Up, Page Down, Home, and End move the page even while the sidebar has the keyboard, as in other Mac apps.
     func movesWithPageKeys() -> some View {
-        background(PageKeys().accessibilityHidden(true))
+        onWindowEvents(.keyDown) { event, window in
+            guard !event.modifierFlags.contains(.command), let move = PageMove(event) else { return false }
+            return move.scroll(window)
+        }
     }
 }
 
-private struct PageKeys: NSViewRepresentable {
-    func makeNSView(context: Context) -> PageKeysView { PageKeysView() }
+private enum PageMove {
+    case up, down, start, end
 
-    func updateNSView(_ view: PageKeysView, context: Context) {}
-
-    static func dismantleNSView(_ view: PageKeysView, coordinator: ()) { view.stop() }
-}
-
-private final class PageKeysView: NSView {
-    private enum Move {
-        case up, down, start, end
-
-        init?(_ event: NSEvent) {
-            switch event.specialKey {
-            case .pageUp?: self = .up
-            case .pageDown?: self = .down
-            case .home?: self = .start
-            case .end?: self = .end
-            default: return nil
-            }
+    init?(_ event: NSEvent) {
+        switch event.specialKey {
+        case .pageUp?: self = .up
+        case .pageDown?: self = .down
+        case .home?: self = .start
+        case .end?: self = .end
+        default: return nil
         }
     }
 
-    private var monitor: Any?
-
-    override func viewDidMoveToWindow() {
-        super.viewDidMoveToWindow()
-        stop()
-        guard window != nil else { return }
-        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            guard let self, event.window === window, !event.modifierFlags.contains(.command),
-                  let move = Move(event), scroll(move) else { return event }
-            return nil
-        }
-    }
-
-    func stop() {
-        monitor.map(NSEvent.removeMonitor)
-        monitor = nil
-    }
-
-    private func scroll(_ move: Move) -> Bool {
+    @MainActor
+    func scroll(_ window: NSWindow) -> Bool {
         // Home and End move within text that's being typed.
-        if window?.firstResponder is NSText, move == .start || move == .end { return false }
-        guard let page = window?.contentView.flatMap(Self.page(in:)), let document = page.documentView else { return false }
+        if window.firstResponder is NSText, self == .start || self == .end { return false }
+        guard let page = window.contentView.flatMap(Self.page(in:)), let document = page.documentView else { return false }
         let clip = page.contentView
         let insets = clip.contentInsets
         let top = -insets.top
         let bottom = max(top, document.frame.height - clip.bounds.height + insets.bottom)
         // A little of what was on screen stays, to keep the place.
         let step = (clip.bounds.height - insets.top - insets.bottom) * 0.9
-        let target = switch move {
+        let target = switch self {
         case .up: clip.bounds.origin.y - step
         case .down: clip.bounds.origin.y + step
         case .start: top
@@ -74,6 +50,7 @@ private final class PageKeysView: NSView {
     }
 
     /// The largest part of the window that scrolls up and down, besides the sidebar.
+    @MainActor
     private static func page(in view: NSView) -> NSScrollView? {
         var found: [NSScrollView] = []
         func search(_ view: NSView) {
