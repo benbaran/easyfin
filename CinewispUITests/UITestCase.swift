@@ -54,8 +54,23 @@ class UITestCase: XCTestCase {
         }
         arguments += extraArguments
         app.launchArguments = arguments
-        app.launch()
+        open(app)
         return app
+    }
+
+    /// GitHub's simulators sometimes don't get as far as starting the app. Anything that goes wrong in the app itself
+    /// happens again the second time.
+    @MainActor
+    private func open(_ app: XCUIApplication) {
+        let options = XCTExpectedFailure.Options()
+        options.isStrict = false
+        options.issueMatcher = { $0.compactDescription.contains("does not have a process ID") }
+        XCTExpectFailure("The simulator didn't start the app.", options: options) {
+            app.launch()
+        }
+        if app.state == .notRunning {
+            app.launch()
+        }
     }
 
     @MainActor
