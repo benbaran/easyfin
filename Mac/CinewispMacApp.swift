@@ -79,6 +79,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if CinewispMacApp.isRunningUnitTests {
             NSApp.setActivationPolicy(.prohibited)
         }
+#if DEBUG
+        // macOS has no launch setting for this, and tests leave the computer's own choice alone.
+        if ProcessInfo.processInfo.arguments.contains("-ui-testing-dark") {
+            NSApp.appearance = NSAppearance(named: .darkAqua)
+        }
+#endif
     }
 
     /// Downloads and music go on without a window. The Dock icon opens it again.

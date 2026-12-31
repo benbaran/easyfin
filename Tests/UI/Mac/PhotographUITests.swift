@@ -8,11 +8,13 @@ final class PhotographUITests: MacTestCase {
         photograph("01-connect", app.windows.firstMatch)
         app.terminate()
         photographLibrary(suffix: "", arguments: [])
-        photographLibrary(suffix: "-dark", arguments: ["-AppleInterfaceStyle", "Dark"])
+        photographLibrary(suffix: "-dark", arguments: ["-ui-testing-dark"])
     }
 
     private func photographLibrary(suffix: String, arguments: [String]) {
         let app = launchApp(arguments: arguments)
+        let isDark = arguments.contains("-ui-testing-dark")
+        XCTAssertEqual(try brightness(of: app.windows["Home"]) < 0.5, isDark, "The pictures should show the right appearance")
         photograph("02-home\(suffix)", app.windows["Home"])
         for (number, page) in [("03", "Movies"), ("04", "Shows"), ("05", "Music"), ("06", "Favorites"), ("07", "Downloads")] {
             app.descendants(matching: .any)["sidebar-\(page)"].firstMatch.click()
@@ -33,5 +35,18 @@ final class PhotographUITests: MacTestCase {
         XCTAssertTrue(player.waitForExistence(timeout: 10))
         photograph("10-player\(suffix)", player)
         app.terminate()
+    }
+
+    /// The average of the whole window, from 0 for black to 1 for white.
+    private func brightness(of window: XCUIElement) throws -> Double {
+        let picture = try XCTUnwrap(window.screenshot().image.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        var average: UInt8 = 0
+        let context = try XCTUnwrap(CGContext(
+            data: &average, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 1,
+            space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue
+        ))
+        context.interpolationQuality = .high
+        context.draw(picture, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        return Double(average) / 255
     }
 }
