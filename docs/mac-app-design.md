@@ -99,7 +99,7 @@ macOS 15. Infuse and Moonfin ask for the same, and Apple's tools for a player wi
 - [x] Every command is in the menu bar. Only AirPlay isn't, because macOS offers it just as a button.
 - [x] The smallest window looks right, in light and dark mode.
 - [x] A very wide window looks right, checked with real pictures at 3440 × 1440. The screens of the test machines are too small to show it.
-- [ ] Full screen looks right.
+- [x] Full screen looks right. The owner tried it.
 - [ ] No screen has iPad-sized text or buttons, or a sheet where a Mac would use a menu or a window.
 - [x] Browsing and AirPlay work while a video plays.
 - [x] Choosing another title works while a video plays. Four in a row used the same window.

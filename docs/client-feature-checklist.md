@@ -529,7 +529,7 @@ The owner's verdict on the Mac Catalyst copy was that the interface didn't match
 - [x] Swipe with two fingers to skip, and use the space bar for music in the main window.
 - [x] Check with a real trackpad that swiping feels right. The owner tried it.
 - [x] Tell the library where someone stopped when they quit while something plays.
-- [ ] Offer the same subtitles, audio, chapters, speed, quality, and sleep timer as on an iPhone. They're in the player and wait for a check with real videos.
+- [x] Offer the same subtitles, audio, chapters, speed, quality, and sleep timer as on an iPhone. The owner changed subtitles and sound in real videos.
 - [x] Send videos to a TV with AirPlay, and keep browsing meanwhile. The owner did so with the Roku TV that refused the iPad app.
 - [x] Let the owner try a copy before going on. The first round found nothing wrong.
 - [ ] Finish the list at the end of the design guide.
@@ -537,9 +537,11 @@ The owner's verdict on the Mac Catalyst copy was that the interface didn't match
 ### 5. Check the rest
 
 - [x] Sign-in with a real library.
-- [ ] Invitations, profiles, and music with a real library.
+- [x] Profiles with a real library.
+- [ ] Music with a real library.
+- [ ] Invite people from a Mac. Only iPhone and iPad can do that so far.
 - [x] Keep downloads going when the app quits. A sandboxed copy quit during the first of three files. macOS fetched the rest, and the app had all three after it opened again.
-- [ ] Downloads from a real library.
+- [x] Downloads from a real library, also after quitting and without a connection.
 - [x] Leave the widget out of the first version. The sidebar and the Dock icon already open the app in one click.
 - [x] Names for VoiceOver, checked by a UI test, and no words that only suit a touch screen.
 - [x] Light and dark mode, and the smallest window. Every full test run takes pictures of all three.
@@ -560,11 +562,12 @@ The owner's verdict on the Mac Catalyst copy was that the interface didn't match
 - [x] Build the Mac app for the App Store on every pull request, and check its sandbox, category, version, and icons.
 - [x] Teach the signing scripts what a signed Mac package looks like.
 - [x] Create the Mac Installer Distribution certificate and the App Store profile, then sign a package and check it.
-- [ ] Say on the website and in the privacy policy that Cinewisp is also on the Mac, when it is.
+- [x] Say in the privacy policy that Cinewisp is also on the Mac.
+- [ ] Say so on the website, once people can get it.
 - [x] Prepare Mac screenshots and text for the same App Store page. They show freely licensed films, and nothing was uploaded yet.
 - [x] Add the Mac to the App Store record. The owner approved it on December 31, 2026. Once both versions are approved, the Mac can't be removed from it again.
-- [x] Upload to TestFlight. Build 197 is the first one for the Mac.
-- [ ] Test through TestFlight on a Mac, then submit for review.
+- [x] Upload to TestFlight. Build 197 was the first one for the Mac.
+- [ ] Submit for review. The owner tried a local copy, because nothing plays in TestFlight without the free trial.
 
 **Exit criteria:** it feels like it was made for a Mac, and someone who bought Cinewisp on an iPhone can install it, sign in, watch, and send a film to a TV, without paying again or reading instructions.
 
