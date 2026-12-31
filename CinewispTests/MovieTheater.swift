@@ -157,11 +157,20 @@ final class MovieTheater {
     }
 
     /// Which of the subtitles the player shows, counted from the first.
-    func shownPosition() async -> Int? {
+    private func shownPosition() async -> Int? {
         guard let item = controller.player?.currentItem,
               let group = try? await item.asset.loadMediaSelectionGroup(for: .legible),
               let option = item.currentMediaSelection.selectedMediaOption(in: group) else { return nil }
         return group.options.firstIndex(of: option)
+    }
+
+    /// Whether the player soon says that it shows the right subtitles, or none. Its answer can come a moment late.
+    func shows(_ position: Int?) async -> Bool {
+        for _ in 0..<1_000 {
+            if await shownPosition() == position { return true }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        return false
     }
 
     /// Whether the player soon has the right language.
