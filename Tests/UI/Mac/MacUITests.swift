@@ -24,6 +24,10 @@ final class MacUITests: MacTestCase {
         XCTAssertTrue(playbackCommand("Play", in: app))
         app.typeKey(" ", modifierFlags: [])
         XCTAssertTrue(playbackCommand("Pause", in: app))
+        // Everything in the player's own menus is in the menu bar too.
+        for menu in ["Speed", "Video Quality", "Sleep Timer"] {
+            XCTAssertTrue(playbackCommand(menu, in: app), "\(menu) is missing")
+        }
 
         app.typeKey("w", modifierFlags: .command)
         XCTAssertTrue(player.waitForNonExistence(timeout: 10))
@@ -89,6 +93,15 @@ final class MacUITests: MacTestCase {
         XCTAssertTrue(app.windows["Movies"].waitForNonExistence(timeout: 10))
         app.toolbars.buttons["Back"].firstMatch.click()
         XCTAssertTrue(app.windows["Movies"].waitForExistence(timeout: 10))
+        XCTAssertTrue(wait(until: { app.buttons[name].firstMatch.isHittable }))
+        XCTAssertFalse(first.exists && first.isHittable)
+
+        // The same with the keyboard, and refreshing keeps the place too.
+        app.buttons[name].firstMatch.click()
+        XCTAssertTrue(app.windows["Movies"].waitForNonExistence(timeout: 10))
+        app.typeKey("[", modifierFlags: .command)
+        XCTAssertTrue(app.windows["Movies"].waitForExistence(timeout: 10))
+        app.typeKey("r", modifierFlags: .command)
         XCTAssertTrue(wait(until: { app.buttons[name].firstMatch.isHittable }))
         XCTAssertFalse(first.exists && first.isHittable)
     }

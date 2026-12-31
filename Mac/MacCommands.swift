@@ -29,9 +29,14 @@ struct MacCommands: Commands {
             place("Collections", .collections, "3")
             place("Downloads", .downloads, "4")
             Divider()
-            Button("Refresh") { Task { await appState.home.load() } }
-                .keyboardShortcut("r")
-                .disabled(!isBrowsing)
+            BackCommand(navigation: navigation)
+            Button("Refresh") {
+                navigation.refresh()
+                // For the rows on Home and the libraries in the sidebar.
+                Task { await appState.home.load() }
+            }
+            .keyboardShortcut("r")
+            .disabled(!isBrowsing)
             Divider()
         }
         CommandMenu("Playback") { PlaybackCommands(appState: appState, player: player) }
@@ -63,6 +68,16 @@ struct MacCommands: Commands {
 }
 
 // These are views of their own, because a menu only follows what happens in the app from inside a view.
+
+private struct BackCommand: View {
+    let navigation: MacNavigation
+
+    var body: some View {
+        Button("Back") { navigation.goBack() }
+            .keyboardShortcut("[")
+            .disabled(navigation.path.isEmpty)
+    }
+}
 
 /// For the title whose page is open.
 private struct TitleCommands: View {
@@ -144,13 +159,17 @@ private struct PlaybackCommands: View {
         }
         .disabled(!isVideo || controller?.playbackContext.chapters.isEmpty != false)
         Menu("Speed") {
-            ForEach(PlaybackSpeed.choices, id: \.self) { speed in
-                ChoiceButton(title: PlaybackSpeed.title(speed), isSelected: controller?.playbackSpeed == speed) {
-                    controller?.updatePlaybackSpeed(speed)
-                }
-            }
+            if let controller { SpeedChoices(controller: controller) }
         }
         .disabled(!isVideo)
+        Menu("Video Quality") {
+            if let controller { QualityChoices(controller: controller) }
+        }
+        .disabled(!isVideo || controller?.isLocal != false)
+        Menu("Sleep Timer") {
+            if let controller { SleepTimerChoices(controller: controller) }
+        }
+        .disabled(controller == nil)
         Divider()
         Button("Small Window") { player.picture.toggleFloatingWindow() }
             .disabled(!isVideo || !player.picture.canFloat)

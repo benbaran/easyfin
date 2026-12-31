@@ -33,12 +33,7 @@ struct PlaybackOptionsMenu: View {
     var body: some View {
         Menu {
             Menu("Playback Speed") {
-                ForEach(PlaybackSpeed.choices, id: \.self) { speed in
-                    ChoiceButton(title: PlaybackSpeed.title(speed), isSelected: controller.playbackSpeed == speed) {
-                        controller.updatePlaybackSpeed(speed)
-                    }
-                    .accessibilityIdentifier("speed-\(speed)")
-                }
+                SpeedChoices(controller: controller)
             }
             Menu("Sleep Timer") {
                 SleepTimerChoices(controller: controller)
@@ -46,12 +41,7 @@ struct PlaybackOptionsMenu: View {
             // A download is already here as it is.
             if !controller.isLocal {
                 Menu("Video Quality") {
-                    ForEach(VideoQuality.allCases) { quality in
-                        ChoiceButton(title: quality.title, isSelected: controller.videoQuality == quality) {
-                            Task { await controller.updateVideoQuality(quality) }
-                        }
-                        .accessibilityIdentifier("video-quality-\(quality.rawValue)")
-                    }
+                    QualityChoices(controller: controller)
                 }
             }
         } label: {
@@ -87,6 +77,32 @@ struct ChoiceButton: View {
 }
 
 #if !os(tvOS)
+struct SpeedChoices: View {
+    let controller: PlaybackController
+
+    var body: some View {
+        ForEach(PlaybackSpeed.choices, id: \.self) { speed in
+            ChoiceButton(title: PlaybackSpeed.title(speed), isSelected: controller.playbackSpeed == speed) {
+                controller.updatePlaybackSpeed(speed)
+            }
+            .accessibilityIdentifier("speed-\(speed)")
+        }
+    }
+}
+
+struct QualityChoices: View {
+    let controller: PlaybackController
+
+    var body: some View {
+        ForEach(VideoQuality.allCases) { quality in
+            ChoiceButton(title: quality.title, isSelected: controller.videoQuality == quality) {
+                Task { await controller.updateVideoQuality(quality) }
+            }
+            .accessibilityIdentifier("video-quality-\(quality.rawValue)")
+        }
+    }
+}
+
 struct AudioChoices: View {
     let controller: PlaybackController
 

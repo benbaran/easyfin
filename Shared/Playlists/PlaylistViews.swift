@@ -102,7 +102,7 @@ struct PlaylistView: View {
             .accessibilityLabel("Playlist options")
             .accessibilityIdentifier("playlist-actions")
         }
-        .task { await load() }
+        .loadsPage { await load() }
         .popup(isPresented: $isAddingTitles) {
             Task { await load() }
         } content: {

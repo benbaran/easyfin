@@ -26,7 +26,7 @@ struct PersonView: View {
             }
         }
         .screenTitle(person.name ?? "Unknown")
-        .task { await load() }
+        .loadsPage { await load() }
     }
 
     private var titles: some View {

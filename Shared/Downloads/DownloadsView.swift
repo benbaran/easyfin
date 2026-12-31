@@ -79,7 +79,7 @@ struct DownloadsView: View {
                 ? "It stays in your library, and you can download it again."
                 : "They stay in your library, and you can download them again.")
         }
-        .task { await downloads.sync() }
+        .loadsPage { await downloads.sync() }
     }
 
     private var emptyMessage: some View {

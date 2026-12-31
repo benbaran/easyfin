@@ -81,7 +81,7 @@ struct ItemListView: View {
                 filterMenu
             }
         }
-        .task { await model.open(appState: appState) }
+        .loadsPage { await model.open(appState: appState) }
         .updates(pager, from: appState.actions)
     }
 
