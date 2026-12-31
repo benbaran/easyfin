@@ -95,7 +95,7 @@
 		C00000000000000000000403 /* Exceptions for "iOS" folder in "Cinewisp" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
-				Cinewisp.entitlements,
+				App.entitlements,
 				Info.plist,
 			);
 			target = 500000000000000000000001 /* Cinewisp */;
@@ -103,7 +103,7 @@
 		C00000000000000000000404 /* Exceptions for "tvOS" folder in "CinewispTV" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
-				CinewispTV.entitlements,
+				App.entitlements,
 				Info.plist,
 			);
 			target = 500000000000000000000002 /* CinewispTV */;
@@ -111,23 +111,23 @@
 		C00000000000000000000405 /* Exceptions for "Mac" folder in "CinewispMac" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
-				CinewispMac.entitlements,
+				App.entitlements,
 				Info.plist,
 			);
 			target = AC000000000000000000001C /* CinewispMac */;
 		};
-		C00000000000000000000406 /* Exceptions for "CinewispWidget" folder in "CinewispWidget" target */ = {
+		C00000000000000000000406 /* Exceptions for "Widget" folder in "CinewispWidget" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
-				CinewispWidget.entitlements,
+				Widget.entitlements,
 				Info.plist,
 			);
 			target = 500000000000000000000007 /* CinewispWidget */;
 		};
-		C00000000000000000000407 /* Exceptions for "CinewispTopShelf" folder in "CinewispTopShelf" target */ = {
+		C00000000000000000000407 /* Exceptions for "TopShelf" folder in "CinewispTopShelf" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
-				CinewispTopShelf.entitlements,
+				TopShelf.entitlements,
 				Info.plist,
 			);
 			target = 500000000000000000000004 /* CinewispTopShelf */;
@@ -169,51 +169,56 @@
 			path = Mac;
 			sourceTree = "<group>";
 		};
-		C00000000000000000000306 /* CinewispWidget */ = {
+		C00000000000000000000306 /* Widget */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
-				C00000000000000000000406 /* Exceptions for "CinewispWidget" folder in "CinewispWidget" target */,
+				C00000000000000000000406 /* Exceptions for "Widget" folder in "CinewispWidget" target */,
 			);
-			path = CinewispWidget;
+			path = Widget;
 			sourceTree = "<group>";
 		};
-		C00000000000000000000307 /* CinewispTopShelf */ = {
+		C00000000000000000000307 /* TopShelf */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
-				C00000000000000000000407 /* Exceptions for "CinewispTopShelf" folder in "CinewispTopShelf" target */,
+				C00000000000000000000407 /* Exceptions for "TopShelf" folder in "CinewispTopShelf" target */,
 			);
-			path = CinewispTopShelf;
+			path = TopShelf;
 			sourceTree = "<group>";
 		};
-		C00000000000000000000308 /* CinewispTests */ = {
+		C00000000000000000000308 /* Tests/App */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = CinewispTests;
+			name = "Tests/App";
+			path = Tests/App;
 			sourceTree = "<group>";
 		};
-		C00000000000000000000312 /* CinewispUITestSupport */ = {
+		C00000000000000000000312 /* Tests/UI/Support */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = CinewispUITestSupport;
+			name = "Tests/UI/Support";
+			path = Tests/UI/Support;
 			sourceTree = "<group>";
 		};
-		C00000000000000000000313 /* TestSupport */ = {
+		C00000000000000000000313 /* Tests/Support */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			name = TestSupport;
-			path = Tests/TestSupport;
+			name = "Tests/Support";
+			path = Tests/Support;
 			sourceTree = "<group>";
 		};
-		C00000000000000000000309 /* CinewispUITests */ = {
+		C00000000000000000000309 /* Tests/UI/iOS */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = CinewispUITests;
+			name = "Tests/UI/iOS";
+			path = Tests/UI/iOS;
 			sourceTree = "<group>";
 		};
-		C00000000000000000000310 /* CinewispTVUITests */ = {
+		C00000000000000000000310 /* Tests/UI/tvOS */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = CinewispTVUITests;
+			name = "Tests/UI/tvOS";
+			path = Tests/UI/tvOS;
 			sourceTree = "<group>";
 		};
-		C00000000000000000000311 /* CinewispMacUITests */ = {
+		C00000000000000000000311 /* Tests/UI/Mac */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = CinewispMacUITests;
+			name = "Tests/UI/Mac";
+			path = Tests/UI/Mac;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -308,14 +313,14 @@
 				C00000000000000000000303 /* iOS */,
 				C00000000000000000000304 /* tvOS */,
 				C00000000000000000000305 /* Mac */,
-				C00000000000000000000306 /* CinewispWidget */,
-				C00000000000000000000307 /* CinewispTopShelf */,
-				C00000000000000000000308 /* CinewispTests */,
-				C00000000000000000000313 /* TestSupport */,
-				C00000000000000000000309 /* CinewispUITests */,
-				C00000000000000000000310 /* CinewispTVUITests */,
-				C00000000000000000000311 /* CinewispMacUITests */,
-				C00000000000000000000312 /* CinewispUITestSupport */,
+				C00000000000000000000306 /* Widget */,
+				C00000000000000000000307 /* TopShelf */,
+				C00000000000000000000308 /* Tests/App */,
+				C00000000000000000000313 /* Tests/Support */,
+				C00000000000000000000309 /* Tests/UI/iOS */,
+				C00000000000000000000310 /* Tests/UI/tvOS */,
+				C00000000000000000000311 /* Tests/UI/Mac */,
+				C00000000000000000000312 /* Tests/UI/Support */,
 				20000000000000000000000F /* Package.swift */,
 				400000000000000000000004 /* Products */,
 			);
@@ -421,8 +426,8 @@
 				B00000000000000000000001 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
-				C00000000000000000000309 /* CinewispUITests */,
-				C00000000000000000000312 /* CinewispUITestSupport */,
+				C00000000000000000000309 /* Tests/UI/iOS */,
+				C00000000000000000000312 /* Tests/UI/Support */,
 			);
 			name = CinewispUITests;
 			productName = CinewispUITests;
@@ -442,8 +447,8 @@
 				B00000000000000000000004 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
-				C00000000000000000000308 /* CinewispTests */,
-				C00000000000000000000313 /* TestSupport */,
+				C00000000000000000000308 /* Tests/App */,
+				C00000000000000000000313 /* Tests/Support */,
 			);
 			name = CinewispTests;
 			productName = CinewispTests;
@@ -463,7 +468,7 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
-				C00000000000000000000307 /* CinewispTopShelf */,
+				C00000000000000000000307 /* TopShelf */,
 			);
 			name = CinewispTopShelf;
 			packageProductDependencies = (
@@ -486,8 +491,8 @@
 				B00000000000000000000003 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
-				C00000000000000000000310 /* CinewispTVUITests */,
-				C00000000000000000000312 /* CinewispUITestSupport */,
+				C00000000000000000000310 /* Tests/UI/tvOS */,
+				C00000000000000000000312 /* Tests/UI/Support */,
 			);
 			name = CinewispTVUITests;
 			productName = CinewispTVUITests;
@@ -507,7 +512,7 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
-				C00000000000000000000306 /* CinewispWidget */,
+				C00000000000000000000306 /* Widget */,
 			);
 			name = CinewispWidget;
 			packageProductDependencies = (
@@ -554,8 +559,8 @@
 				AC0000000000000000000F09 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
-				C00000000000000000000311 /* CinewispMacUITests */,
-				C00000000000000000000312 /* CinewispUITestSupport */,
+				C00000000000000000000311 /* Tests/UI/Mac */,
+				C00000000000000000000312 /* Tests/UI/Support */,
 			);
 			name = CinewispMacUITests;
 			productName = CinewispMacUITests;
@@ -575,8 +580,8 @@
 				AC0000000000000000000F19 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
-				C00000000000000000000308 /* CinewispTests */,
-				C00000000000000000000313 /* TestSupport */,
+				C00000000000000000000308 /* Tests/App */,
+				C00000000000000000000313 /* Tests/Support */,
 			);
 			name = CinewispMacTests;
 			productName = CinewispMacTests;
@@ -803,7 +808,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_WEAK = YES;
-				CODE_SIGN_ENTITLEMENTS = iOS/Cinewisp.entitlements;
+				CODE_SIGN_ENTITLEMENTS = iOS/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_LANGUAGE = en;
 				DEVELOPMENT_TEAM = 6AL74BDQ9V;
@@ -826,7 +831,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_WEAK = YES;
-				CODE_SIGN_ENTITLEMENTS = iOS/Cinewisp.entitlements;
+				CODE_SIGN_ENTITLEMENTS = iOS/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_LANGUAGE = en;
 				DEVELOPMENT_TEAM = 6AL74BDQ9V;
@@ -848,7 +853,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = TVAppIcon;
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_WEAK = YES;
-				CODE_SIGN_ENTITLEMENTS = tvOS/CinewispTV.entitlements;
+				CODE_SIGN_ENTITLEMENTS = tvOS/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_LANGUAGE = en;
 				DEVELOPMENT_TEAM = 6AL74BDQ9V;
@@ -871,7 +876,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = TVAppIcon;
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_WEAK = YES;
-				CODE_SIGN_ENTITLEMENTS = tvOS/CinewispTV.entitlements;
+				CODE_SIGN_ENTITLEMENTS = tvOS/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_LANGUAGE = en;
 				DEVELOPMENT_TEAM = 6AL74BDQ9V;
@@ -959,10 +964,10 @@
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CLANG_ENABLE_MODULES = YES;
-				CODE_SIGN_ENTITLEMENTS = CinewispTopShelf/CinewispTopShelf.entitlements;
+				CODE_SIGN_ENTITLEMENTS = TopShelf/TopShelf.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = 6AL74BDQ9V;
-				INFOPLIST_FILE = CinewispTopShelf/Info.plist;
+				INFOPLIST_FILE = TopShelf/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -979,10 +984,10 @@
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CLANG_ENABLE_MODULES = YES;
-				CODE_SIGN_ENTITLEMENTS = CinewispTopShelf/CinewispTopShelf.entitlements;
+				CODE_SIGN_ENTITLEMENTS = TopShelf/TopShelf.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = 6AL74BDQ9V;
-				INFOPLIST_FILE = CinewispTopShelf/Info.plist;
+				INFOPLIST_FILE = TopShelf/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -1025,10 +1030,10 @@
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CLANG_ENABLE_MODULES = YES;
-				CODE_SIGN_ENTITLEMENTS = CinewispWidget/CinewispWidget.entitlements;
+				CODE_SIGN_ENTITLEMENTS = Widget/Widget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = 6AL74BDQ9V;
-				INFOPLIST_FILE = CinewispWidget/Info.plist;
+				INFOPLIST_FILE = Widget/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -1045,10 +1050,10 @@
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CLANG_ENABLE_MODULES = YES;
-				CODE_SIGN_ENTITLEMENTS = CinewispWidget/CinewispWidget.entitlements;
+				CODE_SIGN_ENTITLEMENTS = Widget/Widget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = 6AL74BDQ9V;
-				INFOPLIST_FILE = CinewispWidget/Info.plist;
+				INFOPLIST_FILE = Widget/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -1068,7 +1073,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_WEAK = YES;
-				CODE_SIGN_ENTITLEMENTS = Mac/CinewispMac.entitlements;
+				CODE_SIGN_ENTITLEMENTS = Mac/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_LANGUAGE = en;
 				DEVELOPMENT_TEAM = 6AL74BDQ9V;
@@ -1093,7 +1098,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_WEAK = YES;
-				CODE_SIGN_ENTITLEMENTS = Mac/CinewispMac.entitlements;
+				CODE_SIGN_ENTITLEMENTS = Mac/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_LANGUAGE = en;
 				DEVELOPMENT_TEAM = 6AL74BDQ9V;

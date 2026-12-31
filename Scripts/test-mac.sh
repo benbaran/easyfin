@@ -57,7 +57,7 @@ xcodebuild "$action" \
 if [[ "$results" == mac-app && "${#result_args[@]}" -gt 0 ]]; then
     bash Scripts/report-app-coverage.sh "$CINEWISP_UI_TEST_RESULTS_DIR/$results.xcresult"
 fi
-bash Scripts/check-declared-apis.sh Mac/PrivacyInfo.xcprivacy macos Mac Shared Sources
+bash Scripts/check-declared-apis.sh Mac/PrivacyInfo.xcprivacy macos Mac Shared Core
 manifest="$derived_data/Build/Products/Debug/Cinewisp.app/Contents/Resources/PrivacyInfo.xcprivacy"
 if ! cmp -s <(plutil -convert json -o - Mac/PrivacyInfo.xcprivacy) <(plutil -convert json -o - "$manifest"); then
     echo "The Mac app's privacy manifest is missing or differs from its source: $manifest" >&2

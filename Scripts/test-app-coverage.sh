@@ -26,7 +26,7 @@ cat >"$MOCK_REPORT" <<EOF
     {"name": "Cinewisp.app", "files": [
         $(file Shared/Library/HomeModel.swift 90 100), $(file Shared/Playback/NowPlaying.swift 10 100),
         $(file Shared/Library/PersonView.swift 0 500 SwiftUI), $(file Shared/Design/PageStates.swift 0 500 SwiftUI),
-        $(file Shared/Demo/SampleServer.swift 0 500), $(file Sources/CinewispCore/Item.swift 0 500)
+        $(file Shared/Demo/SampleServer.swift 0 500), $(file Core/Item.swift 0 500)
     ]},
     {"name": "Other.framework", "files": [$(file Shared/Other.swift 0 500)]}
 ]}

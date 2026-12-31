@@ -8,17 +8,17 @@ trap 'rm -rf "$test_dir"' EXIT
 
 prepare_case() {
     fixture="$test_dir/$1"
-    mkdir -p "$fixture/iOS/Assets.xcassets" "$fixture/tvOS/Assets.xcassets" "$fixture/CinewispTopShelf" "$fixture/CinewispWidget" \
-        "$fixture/Cinewisp.xcodeproj" "$fixture/Config" "$fixture/Sources/CinewispCore/Library"
+    mkdir -p "$fixture/iOS/Assets.xcassets" "$fixture/tvOS/Assets.xcassets" "$fixture/TopShelf" "$fixture/Widget" \
+        "$fixture/Cinewisp.xcodeproj" "$fixture/Config" "$fixture/Core/Library"
     cp "$repo_root/Cinewisp.xcodeproj/project.pbxproj" "$fixture/Cinewisp.xcodeproj/"
     plutil -convert xml1 "$fixture/Cinewisp.xcodeproj/project.pbxproj"
     cp "$repo_root/Config/"*.xcconfig "$fixture/Config/"
-    cp "$repo_root/iOS/Cinewisp.entitlements" "$repo_root/iOS/Info.plist" "$fixture/iOS/"
-    cp "$repo_root/tvOS/CinewispTV.entitlements" "$repo_root/tvOS/Info.plist" "$fixture/tvOS/"
-    cp "$repo_root/CinewispTopShelf/CinewispTopShelf.entitlements" "$fixture/CinewispTopShelf/"
-    cp "$repo_root/CinewispTopShelf/Info.plist" "$fixture/CinewispTopShelf/"
-    cp "$repo_root/CinewispWidget/Info.plist" "$repo_root/CinewispWidget/CinewispWidget.entitlements" "$fixture/CinewispWidget/"
-    cp "$repo_root/Sources/CinewispCore/Library/TopShelfStore.swift" "$fixture/Sources/CinewispCore/Library/"
+    cp "$repo_root/iOS/App.entitlements" "$repo_root/iOS/Info.plist" "$fixture/iOS/"
+    cp "$repo_root/tvOS/App.entitlements" "$repo_root/tvOS/Info.plist" "$fixture/tvOS/"
+    cp "$repo_root/TopShelf/TopShelf.entitlements" "$fixture/TopShelf/"
+    cp "$repo_root/TopShelf/Info.plist" "$fixture/TopShelf/"
+    cp "$repo_root/Widget/Info.plist" "$repo_root/Widget/Widget.entitlements" "$fixture/Widget/"
+    cp "$repo_root/Core/Library/TopShelfStore.swift" "$fixture/Core/Library/"
     cp -R "$repo_root/iOS/Assets.xcassets/AppIcon.appiconset" "$fixture/iOS/Assets.xcassets/"
     cp -R "$repo_root/tvOS/Assets.xcassets/TVAppIcon.brandassets" "$fixture/tvOS/Assets.xcassets/"
 }
@@ -64,7 +64,7 @@ plutil -replace objects.900000000000000000000004.buildSettings.MARKETING_VERSION
 expect_failure "CinewispTV Release must use the version and build number shared by the whole project."
 
 prepare_case fixed-build-number
-plutil -replace CFBundleVersion -string 7 "$fixture/CinewispTopShelf/Info.plist"
+plutil -replace CFBundleVersion -string 7 "$fixture/TopShelf/Info.plist"
 expect_failure "CinewispTopShelf Debug must use the version and build number shared by the whole project."
 
 prepare_case mismatched-team
@@ -79,11 +79,11 @@ expect_failure "CinewispTV Release must use automatic signing."
 
 prepare_case mismatched-group
 /usr/libexec/PlistBuddy -c 'Set :com.apple.security.application-groups:0 group.invalid' \
-    "$fixture/CinewispTopShelf/CinewispTopShelf.entitlements"
+    "$fixture/TopShelf/TopShelf.entitlements"
 expect_failure "CinewispTopShelf Debug App Group must match TopShelfStore."
 
 prepare_case widget-without-group
-plutil -remove 'com\.apple\.security\.application-groups' "$fixture/CinewispWidget/CinewispWidget.entitlements"
+plutil -remove 'com\.apple\.security\.application-groups' "$fixture/Widget/Widget.entitlements"
 expect_failure "CinewispWidget Debug App Group must match TopShelfStore."
 
 prepare_case missing-store-icon

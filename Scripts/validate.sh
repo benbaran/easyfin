@@ -56,9 +56,9 @@ if [[ "$mode" == all || "$mode" == core ]]; then
     for permission in app-sandbox network.client network.server; do
         if [[ "$(
             /usr/libexec/PlistBuddy -c "Print :com.apple.security.$permission" \
-                Mac/CinewispMac.entitlements 2>/dev/null
+                Mac/App.entitlements 2>/dev/null
         )" != "true" ]]; then
-            echo "Mac/CinewispMac.entitlements must allow com.apple.security.$permission." >&2
+            echo "Mac/App.entitlements must allow com.apple.security.$permission." >&2
             exit 1
         fi
     done
