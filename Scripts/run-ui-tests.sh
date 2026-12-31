@@ -8,9 +8,9 @@ derived_data="$3"
 mode="${4:-all}"
 action="${5:-test}"
 if [[ $# -gt 5 ]] || [[ "$mode" != all && "$mode" != ios && "$mode" != ios-1 &&
-    "$mode" != ios-2 && "$mode" != ios-rest && "$mode" != ipad && "$mode" != tvos ]] ||
+    "$mode" != ios-2 && "$mode" != ios-3 && "$mode" != ios-rest && "$mode" != ipad && "$mode" != tvos ]] ||
     [[ "$action" != test && "$action" != build-for-testing && "$action" != test-without-building ]]; then
-    echo "Usage: $0 IOS_SIMULATOR TVOS_SIMULATOR DERIVED_DATA [all|ios|ios-1|ios-2|ios-rest|ipad|tvos] [test|build-for-testing|test-without-building]" >&2
+    echo "Usage: $0 IOS_SIMULATOR TVOS_SIMULATOR DERIVED_DATA [all|ios|ios-1|ios-2|ios-3|ios-rest|ipad|tvos] [test|build-for-testing|test-without-building]" >&2
     exit 1
 fi
 ios_destination="id=$ios_simulator"
@@ -51,6 +51,8 @@ fi
 
 run_ios() {
     # Recorded durations balance these groups. Everything not listed, including new tests, runs in ios-rest.
+    # Keep each under 20 minutes on GitHub: about 26 minutes after it starts, the simulated iPhone takes so much
+    # memory that a small machine stands still, and whichever test is running fails.
     local -a group_1=(
         CinewispTests/PlaybackTroubleTests
         CinewispUITests/ProfileUITests
@@ -59,6 +61,9 @@ run_ios() {
     )
     local -a group_2=(
         CinewispUITests/LibraryUITests
+    )
+    local -a group_3=(
+        CinewispUITests/PlaybackUITests
     )
     local -a selections=()
     local -a result_args=()
@@ -92,10 +97,14 @@ run_ios() {
         for test_id in "${group_2[@]}"; do
             selections+=("-only-testing:$test_id")
         done
+    elif [[ "$mode" == ios-3 ]]; then
+        for test_id in "${group_3[@]}"; do
+            selections+=("-only-testing:$test_id")
+        done
     else
         selections+=("-only-testing:CinewispTests" "-only-testing:CinewispUITests")
         if [[ "$mode" == ios-rest ]]; then
-            for test_id in "${group_1[@]}" "${group_2[@]}"; do
+            for test_id in "${group_1[@]}" "${group_2[@]}" "${group_3[@]}"; do
                 selections+=("-skip-testing:$test_id")
             done
         fi

@@ -60,7 +60,7 @@ abort "Merged code was already validated on its pull request" if workflow.fetch(
 abort "Pull requests must include an Xcode 27 smoke test" unless jobs.fetch("smoke")["runs-on"] == "xcode-27"
 abort "Release archives must use the Xcode 27 runner" unless jobs.fetch("release")["runs-on"] == "xcode-27"
 iphone = jobs.fetch("ios").fetch("strategy")
-unless iphone.dig("matrix", "include").map { |group| group["mode"] } == %w[ios-1 ios-2 ios-rest] && iphone["fail-fast"] == false
+unless iphone.dig("matrix", "include").map { |group| group["mode"] } == %w[ios-1 ios-2 ios-3 ios-rest] && iphone["fail-fast"] == false
   abort "ios: every group of iPhone tests must run, and report even when another fails"
 end
 { "ios" => "${{ matrix.mode }}", "ipad" => "ipad", "tvos" => "tvos",
