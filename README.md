@@ -126,11 +126,11 @@ Failures that the app handles quietly, such as a request that didn't finish, are
 - `Shared/` — Screens, playback, and app state for every device, in a folder for each feature
 - `iOSAndTV/` — What iPhone, iPad, and Apple TV have in common, but not the Mac
 - `iOS/`, `tvOS/`, `Mac/` — What belongs to one device, with its icon and settings
-- `CinewispTopShelf/` — tvOS Top Shelf extension and deep-link provider
-- `CinewispWidget/` — Continue Watching widget for iPhone and iPad
-- `Sources/CinewispCore/` — Jellyfin API models, client, and Keychain storage, in a local package that every app links
+- `TopShelf/` — tvOS Top Shelf extension and deep-link provider
+- `Widget/` — Continue Watching widget for iPhone and iPad
+- `Core/` — The `CinewispCore` module: Jellyfin API models, client, and Keychain storage, in a local package that every app links
 - `Config/` — Build settings, including the version, for every app and extension
-- `Tests/` — All tests. The folders inside `CinewispCoreTests/` and `CinewispTests/` have the same names as the folders with the code they check
+- `Tests/` — All tests. `Core/` and `App/` have the same folders inside as the code they check, and `UI/` has one for each device
 - `Cinewisp.xcodeproj/` — The apps, their extensions, and their tests. Xcode follows the folders above, so a new file only has to be saved in the right one
 - [`docs/client-feature-checklist.md`](docs/client-feature-checklist.md) — Product and implementation roadmap
 - [`docs/recommended-features.md`](docs/recommended-features.md) — Prioritized recommended feature summary

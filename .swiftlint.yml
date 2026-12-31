@@ -1,10 +1,10 @@
 included:
-  - CinewispTopShelf
-  - CinewispWidget
+  - Core
   - Mac
   - Shared
-  - Sources
   - Tests
+  - TopShelf
+  - Widget
   - iOS
   - iOSAndTV
   - tvOS
@@ -51,49 +51,50 @@ force_unwrapping: error
 custom_rules:
   shared_spacing:
     included: "(Shared|iOS|iOSAndTV|tvOS|Mac)/.*\\.swift"
-    excluded: "(Shared/Design/.*|(iOS|tvOS|Mac)/(Sizes|ScreenParts|TopOfScreen))\\.swift"
+    excluded: "(Tests/.*|Shared/Design/.*|(iOS|tvOS|Mac)/(Sizes|ScreenParts|TopOfScreen))\\.swift"
     regex: "(spacing|cornerRadius): *[1-9]"
     message: "Use Style's spacing and corner sizes."
     severity: error
   shared_padding:
     included: "(Shared|iOS|iOSAndTV|tvOS|Mac)/.*\\.swift"
-    excluded: "(Shared/Design/.*|(iOS|tvOS|Mac)/(Sizes|ScreenParts|TopOfScreen))\\.swift"
+    excluded: "(Tests/.*|Shared/Design/.*|(iOS|tvOS|Mac)/(Sizes|ScreenParts|TopOfScreen))\\.swift"
     regex: "\\.padding\\([^)\\n]*[0-9]{2,}|\\.padding\\((\\.[a-z]+, *)?[1-9]\\)"
     message: "Use the default padding or Style's spacing."
     severity: error
   shared_font:
     included: "(Shared|iOS|iOSAndTV|tvOS|Mac)/.*\\.swift"
-    excluded: "(Shared/Design/.*|(iOS|tvOS|Mac)/(Sizes|ScreenParts|TopOfScreen))\\.swift"
+    excluded: "(Tests/.*|Shared/Design/.*|(iOS|tvOS|Mac)/(Sizes|ScreenParts|TopOfScreen))\\.swift"
     regex: "\\.system\\(size: *[0-9]"
     message: "Use a text style, so the text follows the person's text size."
     severity: error
   shared_colors:
     included: "(Shared|iOS|iOSAndTV|tvOS|Mac)/.*\\.swift"
-    excluded: "(Shared/Design/.*|(iOS|tvOS|Mac)/(Sizes|ScreenParts|TopOfScreen))\\.swift"
+    excluded: "(Tests/.*|Shared/Design/.*|(iOS|tvOS|Mac)/(Sizes|ScreenParts|TopOfScreen))\\.swift"
     regex: "Color\\(red|\\.purple\\b|foregroundStyle\\(\\.(secondary|tertiary)\\)"
     message: "Use Style.accent, Style.accentFill, or Style.detail."
     severity: error
   shared_titles:
     included: "(Shared|iOS|iOSAndTV|tvOS|Mac)/.*\\.swift"
-    excluded: "(Shared/Design/.*|(iOS|tvOS|Mac)/(Sizes|ScreenParts|TopOfScreen))\\.swift"
+    excluded: "(Tests/.*|Shared/Design/.*|(iOS|tvOS|Mac)/(Sizes|ScreenParts|TopOfScreen))\\.swift"
     regex: "\\.navigationTitle\\("
     message: "Use mainTitle or screenTitle."
     severity: error
   shared_buttons:
     included: "(Shared|iOS|iOSAndTV|tvOS|Mac)/.*\\.swift"
-    excluded: "(Shared/Design/.*|(iOS|tvOS|Mac)/(Sizes|ScreenParts|TopOfScreen))\\.swift"
+    excluded: "(Tests/.*|Shared/Design/.*|(iOS|tvOS|Mac)/(Sizes|ScreenParts|TopOfScreen))\\.swift"
     regex: "\\.borderedProminent"
     message: "Use prominentButton."
     severity: error
   # Models ask the server, so a late answer is dropped in one place. See docs/where-code-belongs.md.
   server_in_screens:
     included: "(Shared|iOS|iOSAndTV|tvOS|Mac)/.*Views?\\.swift"
-    excluded: "Shared/Demo/.*"
+    excluded: "(Tests|Shared/Demo)/.*"
     regex: "\\b(client\\??\\.[a-z][A-Za-z]*\\(|account\\.ask\\b)"
     message: "Ask the server in a model."
     severity: error
   shared_choices:
     included: "(Shared|iOS|iOSAndTV|tvOS|Mac)/.*\\.swift"
+    excluded: "Tests/.*"
     regex: "UserDefaults\\.standard|@AppStorage"
     message: "Use appState.choices, so Demo Mode and tests keep theirs apart."
     severity: error

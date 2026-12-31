@@ -169,7 +169,8 @@ if [[ ! -s "$test_dir/long" ]] || ! cmp -s "$test_dir/long" "$test_dir/skipped" 
 fi
 # A misspelled or renamed test would otherwise be left out of its group without an error.
 while IFS=/ read -r target class test; do
-    file="$(find "$repo_root/Tests/$target" -name "$class.swift")"
+    [[ "$target" == CinewispTests ]] && folder=App || folder=UI/iOS
+    file="$(find "$repo_root/Tests/$folder" -name "$class.swift")"
     if [[ ! -f "$file" ]] || { [[ -n "$test" ]] && ! grep -q "func $test()" "$file"; }; then
         echo "The iPhone test groups list $class${test:+/$test}, which doesn't exist." >&2
         exit 1
@@ -177,7 +178,7 @@ while IFS=/ read -r target class test; do
 done <"$test_dir/long"
 # iPad-only tests are skipped on iPhone, so the iPad run must select every one of them.
 if [[ "$(grep -c '^-only-testing:CinewispUITests/[A-Za-z]*/testIPad' "$test_dir/ipad-success/args")" != \
-    "$(grep -h 'userInterfaceIdiom == .pad else' "$repo_root"/Tests/CinewispUITests/*.swift | wc -l | tr -d ' ')" ]]; then
+    "$(grep -h 'userInterfaceIdiom == .pad else' "$repo_root"/Tests/UI/iOS/*.swift | wc -l | tr -d ' ')" ]]; then
     echo "The iPad run must select every iPad-only test; name them testIPad..." >&2
     exit 1
 fi
@@ -276,12 +277,12 @@ if [[ "$scheme" == Cinewisp ]]; then
     manifest="$derived_data/Build/Products/Debug-iphonesimulator/Cinewisp.app/PrivacyInfo.xcprivacy"
     source="$MOCK_REPO/iOS/PrivacyInfo.xcprivacy"
     extension="$(dirname "$manifest")/PlugIns/CinewispWidget.appex/PrivacyInfo.xcprivacy"
-    extension_source="$MOCK_REPO/CinewispWidget/PrivacyInfo.xcprivacy"
+    extension_source="$MOCK_REPO/Widget/PrivacyInfo.xcprivacy"
 else
     manifest="$derived_data/Build/Products/Debug-appletvsimulator/CinewispTV.app/PrivacyInfo.xcprivacy"
     source="$MOCK_REPO/tvOS/PrivacyInfo.xcprivacy"
     extension="$(dirname "$manifest")/PlugIns/CinewispTopShelf.appex/PrivacyInfo.xcprivacy"
-    extension_source="$MOCK_REPO/CinewispTopShelf/PrivacyInfo.xcprivacy"
+    extension_source="$MOCK_REPO/TopShelf/PrivacyInfo.xcprivacy"
 fi
 mkdir -p "$(dirname "$extension")"
 cp "$extension_source" "$extension"

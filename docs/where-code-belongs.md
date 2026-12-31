@@ -8,7 +8,7 @@ Start at the top and stop at the first line that fits.
 
 | What you are adding | Where it goes |
 | --- | --- |
-| Talking to the media server, what its answers mean, saved settings, or any rule that needs no screen | `Sources/CinewispCore/`, with its test in `Tests/CinewispCoreTests/` |
+| Talking to the media server, what its answers mean, saved settings, or any rule that needs no screen | `Core/`, with its test in `Tests/Core/` |
 | A screen, a model, or playback that every device uses | `Shared/`, in the folder of its feature |
 | Something iPhone, iPad, and Apple TV share, but the Mac does differently | `iOSAndTV/` |
 | Something only one device has | `iOS/`, `tvOS/`, or `Mac/` |
@@ -17,6 +17,18 @@ Start at the top and stop at the first line that fits.
 | A build setting | `Config/`, in `Shared.xcconfig` unless only one device or only debug builds need it |
 
 If two devices differ in a line or two, keep one file and use `#if os(...)`. If they differ in how a screen is laid out, write a screen for each and share the model.
+
+## Name it
+
+Folders say what is inside, without the name of the app: `Widget/`, `Core/`, `Tests/App/`. Targets and modules begin with `Cinewisp`, because their names also appear where nothing else says which app they belong to: in Xcode's lists, crash reports, and GitHub's checks.
+
+| Target | Folder |
+| --- | --- |
+| `CinewispCore` | `Core/` |
+| `CinewispWidget`, `CinewispTopShelf` | `Widget/`, `TopShelf/` |
+| `CinewispCoreTests`, `CinewispServerTests` | `Tests/Core/`, `Tests/Server/` |
+| `CinewispTests`, `CinewispMacTests` | `Tests/App/` |
+| `CinewispUITests`, `CinewispTVUITests`, `CinewispMacUITests` | `Tests/UI/iOS/`, `Tests/UI/tvOS/`, `Tests/UI/Mac/` |
 
 ## Keep these apart
 
@@ -43,14 +55,14 @@ Besides the usual path, test what goes wrong partway. `ProfileSwitchTests` has e
 
 ## Where a test belongs
 
-All tests are in `Tests/`, in a folder with the name of the target that runs them. Inside `CinewispCoreTests/` and `CinewispTests/`, a test goes in the folder that has the same name as the folder of its code, and its file is named after the type it checks: `Shared/Library/HomeModel.swift` has `Tests/CinewispTests/Library/HomeModelTests.swift`. `iOS/` holds what only iPhone and iPad have, and `Support/` holds helpers.
+All tests are in `Tests/`. Inside `Core/` and `App/`, a test goes in the folder that has the same name as the folder of its code, and its file is named after the type it checks: `Shared/Library/HomeModel.swift` has `Tests/App/Library/HomeModelTests.swift`. `iOS/` holds what only iPhone and iPad have, and `Support/` holds helpers.
 
 | What it checks | Where |
 | --- | --- |
-| A rule, or a request and what its answer means | `Tests/CinewispCoreTests/`. The quickest tests, so start here. |
-| What a model does | `Tests/CinewispTests/`, which runs on iPhone and Mac. A test that needs the whole app follows `WholeAppTests`. |
-| What someone sees and taps | `CinewispUITests/`, `CinewispTVUITests/`, or `CinewispMacUITests/`, in a file for each feature. These are slow, so only for what no other test can see. |
-| That a real Jellyfin server still answers as expected | `Tests/CinewispServerTests/`, every night or with `Scripts/test-real-server.sh` |
+| A rule, or a request and what its answer means | `Tests/Core/`. The quickest tests, so start here. |
+| What a model does | `Tests/App/`, which runs on iPhone and Mac. A test that needs the whole app follows `WholeAppTests`. |
+| What someone sees and taps | `Tests/UI/`, in the folder of the device and a file for each feature. These are slow, so only for what no other test can see. |
+| That a real Jellyfin server still answers as expected | `Tests/Server/`, every night or with `Scripts/test-real-server.sh` |
 | What a main screen looks like | `PhotographUITests` on each device, every night. Add new main screens there. |
 
 `StubServer` stands in for the media server in the first two, and each test has its own. Wait for something with `eventually`, show that something never happens with `stays`, and hold an answer back with `Gate`, instead of a fixed pause. A pause inside `StubServer` would hold up every other test.

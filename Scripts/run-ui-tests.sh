@@ -77,7 +77,7 @@ run_ios() {
         while IFS= read -r test_id; do
             selections+=("-only-testing:CinewispUITests/$test_id")
         done < <(
-            cd "$(dirname "${BASH_SOURCE[0]}")/../Tests/CinewispUITests" &&
+            cd "$(dirname "${BASH_SOURCE[0]}")/../Tests/UI/iOS" &&
                 grep -oE 'func testIPad[A-Za-z0-9_]+' ./*.swift | sed -E 's|^\./(.*)\.swift:func |\1/|'
         )
         if [[ "${#selections[@]}" == 0 ]]; then

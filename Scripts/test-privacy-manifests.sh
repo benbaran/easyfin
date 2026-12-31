@@ -14,9 +14,9 @@ for manifest in "$ios_manifest" "$widget_manifest" "$tv_manifest" "$extension_ma
     mkdir -p "$(dirname "$manifest")"
 done
 cp "$repo_root/iOS/PrivacyInfo.xcprivacy" "$ios_manifest"
-cp "$repo_root/CinewispWidget/PrivacyInfo.xcprivacy" "$widget_manifest"
+cp "$repo_root/Widget/PrivacyInfo.xcprivacy" "$widget_manifest"
 cp "$repo_root/tvOS/PrivacyInfo.xcprivacy" "$tv_manifest"
-cp "$repo_root/CinewispTopShelf/PrivacyInfo.xcprivacy" "$extension_manifest"
+cp "$repo_root/TopShelf/PrivacyInfo.xcprivacy" "$extension_manifest"
 
 bash "$repo_root/Scripts/check-privacy-manifests.sh" "$test_dir" >"$test_dir/output" 2>&1
 for manifest in "$ios_manifest" "$widget_manifest" "$tv_manifest" "$extension_manifest"; do
@@ -77,23 +77,23 @@ printf '#if os(iOS)\nlet key = URLResourceKey.volumeAvailableCapacityKey\n#endif
 printf 'let defaults = UserDefaults.standard\n' >"$sources/Settings.swift"
 check_apis=(bash "$repo_root/Scripts/check-declared-apis.sh")
 "${check_apis[@]}" "$repo_root/iOS/PrivacyInfo.xcprivacy" ios "$sources"
-"${check_apis[@]}" "$repo_root/CinewispTopShelf/PrivacyInfo.xcprivacy" tvos "$sources"
-if "${check_apis[@]}" "$repo_root/CinewispWidget/PrivacyInfo.xcprivacy" ios "$sources" >"$test_dir/output" 2>&1; then
+"${check_apis[@]}" "$repo_root/TopShelf/PrivacyInfo.xcprivacy" tvos "$sources"
+if "${check_apis[@]}" "$repo_root/Widget/PrivacyInfo.xcprivacy" ios "$sources" >"$test_dir/output" 2>&1; then
     echo "Expected validation to reject an API that isn't declared." >&2
     exit 1
 fi
 grep -Fq "must declare NSPrivacyAccessedAPICategoryDiskSpace" "$test_dir/output"
-if "${check_apis[@]}" "$repo_root/CinewispTopShelf/PrivacyInfo.xcprivacy" watchos "$sources" >"$test_dir/output" 2>&1; then
+if "${check_apis[@]}" "$repo_root/TopShelf/PrivacyInfo.xcprivacy" watchos "$sources" >"$test_dir/output" 2>&1; then
     echo "Expected validation to reject an unknown platform." >&2
     exit 1
 fi
 
 # Files shared by iPhone, iPad, and Mac count for those, and not for Apple TV.
 printf '#if !os(tvOS)\nlet key = URLResourceKey.volumeAvailableCapacityKey\n#endif\n' >"$sources/Space.swift"
-"${check_apis[@]}" "$repo_root/CinewispTopShelf/PrivacyInfo.xcprivacy" tvos "$sources"
+"${check_apis[@]}" "$repo_root/TopShelf/PrivacyInfo.xcprivacy" tvos "$sources"
 for platform in ios macos; do
     "${check_apis[@]}" "$repo_root/iOS/PrivacyInfo.xcprivacy" "$platform" "$sources"
-    if "${check_apis[@]}" "$repo_root/CinewispWidget/PrivacyInfo.xcprivacy" "$platform" "$sources" >"$test_dir/output" 2>&1; then
+    if "${check_apis[@]}" "$repo_root/Widget/PrivacyInfo.xcprivacy" "$platform" "$sources" >"$test_dir/output" 2>&1; then
         echo "Expected $platform validation to reject an API that isn't declared." >&2
         exit 1
     fi
