@@ -34,6 +34,7 @@ fi
 case "$scheme:$platform" in
     Cinewisp:generic/platform=iOS) sdk=iphoneos27.2 ;;
     CinewispTV:generic/platform=tvOS) sdk=appletvos27.2 ;;
+    CinewispMac:generic/platform=macOS) sdk=macosx27.2 ;;
     *) echo "Unexpected scheme or platform." >&2; exit 1 ;;
 esac
 echo "$scheme" >>"$MOCK_LOG"
@@ -52,9 +53,11 @@ fi
 if [[ "${MOCK_CASE:-}" == missing-app && "$scheme" == CinewispTV ]]; then
     exit 0
 fi
-app="$archive/Products/Applications/$scheme.app"
-mkdir -p "$app"
-/usr/libexec/PlistBuddy -c "Add :DTSDKName string $sdk" "$app/Info.plist" >/dev/null
+app="$archive/Products/Applications/${scheme%Mac}.app"
+contents="$app"
+[[ "$scheme" != CinewispMac ]] || contents="$app/Contents"
+mkdir -p "$contents"
+/usr/libexec/PlistBuddy -c "Add :DTSDKName string $sdk" "$contents/Info.plist" >/dev/null
 bundle_id=io.github.benbaran.easyfin
 display_name=Cinewisp
 if [[ "${MOCK_CASE:-}" == wrong-bundle-id && "$scheme" == CinewispTV ]]; then
@@ -63,8 +66,12 @@ fi
 if [[ "${MOCK_CASE:-}" == wrong-display-name && "$scheme" == CinewispTV ]]; then
     display_name='Previous App'
 fi
-/usr/libexec/PlistBuddy -c "Add :CFBundleIdentifier string $bundle_id" "$app/Info.plist" >/dev/null
-/usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string $display_name" "$app/Info.plist" >/dev/null
+/usr/libexec/PlistBuddy -c "Add :CFBundleIdentifier string $bundle_id" "$contents/Info.plist" >/dev/null
+/usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string $display_name" "$contents/Info.plist" >/dev/null
+if [[ "$scheme" == CinewispMac && "${MOCK_CASE:-}" != no-category ]]; then
+    /usr/libexec/PlistBuddy -c "Add :LSApplicationCategoryType string public.app-category.entertainment" \
+        "$contents/Info.plist" >/dev/null
+fi
 if [[ "$scheme" == CinewispTV ]]; then
     extension="$app/PlugIns/CinewispTopShelf.appex"
     mkdir -p "$extension"
@@ -101,8 +108,8 @@ run_case() {
 }
 
 run_case success success
-if [[ "$(cat "$test_dir/success.log")" != $'Cinewisp\nCinewispTV' ]]; then
-    echo "Both platform archives must be built." >&2
+if [[ "$(cat "$test_dir/success.log")" != $'Cinewisp\nCinewispTV\nCinewispMac' ]]; then
+    echo "The archives of all three apps must be built." >&2
     exit 1
 fi
 run_case old-sdk failure
@@ -122,4 +129,6 @@ run_case no-top-shelf-image failure
 grep -Fq 'must include a wide Top Shelf picture' "$test_dir/no-top-shelf-image.output"
 run_case no-capability failure
 grep -Fq 'must require arm64' "$test_dir/no-capability.output"
+run_case no-category failure
+grep -Fq 'must name its App Store category' "$test_dir/no-category.output"
 echo "Release archive validation tests passed."

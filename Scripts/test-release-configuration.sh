@@ -9,12 +9,15 @@ trap 'rm -rf "$test_dir"' EXIT
 prepare_case() {
     fixture="$test_dir/$1"
     mkdir -p "$fixture/iOS/Assets.xcassets" "$fixture/tvOS/Assets.xcassets" "$fixture/TopShelf" "$fixture/Widget" \
+        "$fixture/Mac/Assets.xcassets" \
         "$fixture/Cinewisp.xcodeproj" "$fixture/Config" "$fixture/Core/Library"
     cp "$repo_root/Cinewisp.xcodeproj/project.pbxproj" "$fixture/Cinewisp.xcodeproj/"
     plutil -convert xml1 "$fixture/Cinewisp.xcodeproj/project.pbxproj"
     cp "$repo_root/Config/"*.xcconfig "$fixture/Config/"
     cp "$repo_root/iOS/App.entitlements" "$repo_root/iOS/Info.plist" "$fixture/iOS/"
     cp "$repo_root/tvOS/App.entitlements" "$repo_root/tvOS/Info.plist" "$fixture/tvOS/"
+    cp "$repo_root/Mac/App.entitlements" "$repo_root/Mac/Info.plist" "$fixture/Mac/"
+    cp -R "$repo_root/Mac/Assets.xcassets/AppIcon.appiconset" "$fixture/Mac/Assets.xcassets/"
     cp "$repo_root/TopShelf/TopShelf.entitlements" "$fixture/TopShelf/"
     cp "$repo_root/TopShelf/Info.plist" "$fixture/TopShelf/"
     cp "$repo_root/Widget/Info.plist" "$repo_root/Widget/Widget.entitlements" "$fixture/Widget/"
@@ -76,6 +79,14 @@ prepare_case manual-signing
 plutil -replace objects.900000000000000000000004.buildSettings.CODE_SIGN_STYLE \
     -string Manual "$fixture/Cinewisp.xcodeproj/project.pbxproj"
 expect_failure "CinewispTV Release must use automatic signing."
+
+prepare_case mac-without-sandbox
+plutil -remove 'com\.apple\.security\.app-sandbox' "$fixture/Mac/App.entitlements"
+expect_failure "CinewispMac Debug must be sandboxed and allowed to reach a library."
+
+prepare_case missing-mac-icon
+rm "$fixture/Mac/Assets.xcassets/AppIcon.appiconset/icon-256.png"
+expect_failure "Missing icon image:"
 
 prepare_case mismatched-group
 /usr/libexec/PlistBuddy -c 'Set :com.apple.security.application-groups:0 group.invalid' \

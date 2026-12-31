@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 
-# Usage: archive-for-testflight.sh ios|tvos OUTPUT_DIRECTORY
+# Usage: archive-for-testflight.sh ios|tvos|macos OUTPUT_DIRECTORY
 # Builds and checks a signed App Store package, but does not upload it. The Apple Distribution certificate
-# must be in the keychain, and the profiles named below must be installed.
+# must be in the keychain, and the profiles named below must be installed. A Mac package also needs the
+# Mac Installer Distribution certificate.
 
 set -euo pipefail
 
-usage="Usage: archive-for-testflight.sh ios|tvos OUTPUT_DIRECTORY"
+usage="Usage: archive-for-testflight.sh ios|tvos|macos OUTPUT_DIRECTORY"
 platform="${1:?$usage}"
 output="${2:?$usage}"
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -20,6 +21,10 @@ case "$platform" in
     tvos)
         scheme=CinewispTV
         destination="generic/platform=tvOS"
+        ;;
+    macos)
+        scheme=CinewispMac
+        destination="generic/platform=macOS"
         ;;
     *)
         echo "$usage" >&2
@@ -39,6 +44,7 @@ CINEWISP_PROFILE_Cinewisp = Cinewisp iOS App Store
 CINEWISP_PROFILE_CinewispWidget = Cinewisp Widget App Store
 CINEWISP_PROFILE_CinewispTV = Cinewisp EasyFinTV App Store
 CINEWISP_PROFILE_CinewispTopShelf = Cinewisp EasyFinTopShelf App Store
+CINEWISP_PROFILE_CinewispMac = Cinewisp Mac App Store
 PROVISIONING_PROFILE_SPECIFIER = $(CINEWISP_PROFILE_$(TARGET_NAME))
 EOF
 
@@ -54,6 +60,9 @@ if [[ "$platform" == ios ]]; then
     plutil -insert 'provisioningProfiles.io\.github\.benbaran\.easyfin' -string "Cinewisp iOS App Store" "$options"
     plutil -insert 'provisioningProfiles.io\.github\.benbaran\.easyfin\.widget' \
         -string "Cinewisp Widget App Store" "$options"
+elif [[ "$platform" == macos ]]; then
+    plutil -insert installerSigningCertificate -string "3rd Party Mac Developer Installer" "$options"
+    plutil -insert 'provisioningProfiles.io\.github\.benbaran\.easyfin' -string "Cinewisp Mac App Store" "$options"
 else
     plutil -insert 'provisioningProfiles.io\.github\.benbaran\.easyfin' \
         -string "Cinewisp EasyFinTV App Store" "$options"
@@ -80,17 +89,27 @@ xcodebuild -quiet -exportArchive \
     -exportOptionsPlist "$options" \
     -exportPath "$work_dir/export"
 
-packages=("$work_dir/export/"*.ipa)
+extension=ipa
+[[ "$platform" != macos ]] || extension=pkg
+packages=("$work_dir/export/"*."$extension")
 if [[ ${#packages[@]} != 1 || ! -f "${packages[0]}" ]]; then
     echo "Expected one exported package." >&2
     exit 1
 fi
-ditto -x -k "${packages[0]}" "$work_dir/package"
-app="$work_dir/package/Payload/$scheme.app"
+if [[ "$platform" == macos ]]; then
+    pkgutil --check-signature "${packages[0]}" >/dev/null || { echo "The package must be signed." >&2; exit 1; }
+    pkgutil --expand-full "${packages[0]}" "$work_dir/package"
+    app="$(find "$work_dir/package" -type d -name Cinewisp.app -print -quit)"
+    info="$app/Contents/Info.plist"
+else
+    ditto -x -k "${packages[0]}" "$work_dir/package"
+    app="$work_dir/package/Payload/$scheme.app"
+    info="$app/Info.plist"
+fi
 bash Scripts/check-signed-app.sh "$app"
-if [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Info.plist")" != "$build" ]]; then
+if [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$info")" != "$build" ]]; then
     echo "$scheme must be exported as build $build." >&2
     exit 1
 fi
-cp "${packages[0]}" "$output/$scheme.ipa"
-echo "Ready to upload: $output/$scheme.ipa (build $build)"
+cp "${packages[0]}" "$output/$scheme.$extension"
+echo "Ready to upload: $output/$scheme.$extension (build $build)"

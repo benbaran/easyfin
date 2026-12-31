@@ -50,7 +50,7 @@ objects.fetch(project.fetch("buildConfigurationList")).fetch("buildConfiguration
   check(configuration.fetch("buildSettings").empty?, "The project's #{name} settings belong in Config, not in the project file.")
 end
 teams = []
-%w[Cinewisp CinewispTV CinewispTopShelf CinewispWidget].each do |name|
+%w[Cinewisp CinewispTV CinewispTopShelf CinewispWidget CinewispMac].each do |name|
   target = objects.values.find { |object| object["isa"] == "PBXNativeTarget" && object["name"] == name }
   check(target, "Missing shipping target: #{name}")
   configurations = objects.fetch(target.fetch("buildConfigurationList")).fetch("buildConfigurations")
@@ -86,14 +86,22 @@ teams = []
     )
     teams << team
     entitlements = plist(File.join(root, settings.fetch("CODE_SIGN_ENTITLEMENTS")))
-    source = File.read(File.join(root, "Core/Library/TopShelfStore.swift"))
-    group = source[/static let appGroupIdentifier = "([^"]+)"/, 1]
-    check(group, "Cannot find the shared Top Shelf App Group identifier.")
-    check(
-      entitlements["com.apple.security.application-groups"] == [group],
-      "#{label} App Group must match TopShelfStore."
-    )
-    icon = { "Cinewisp" => "AppIcon", "CinewispTV" => "TVAppIcon" }[name]
+    if name == "CinewispMac"
+      # The Mac has no widget to share with. The Mac App Store only takes sandboxed apps.
+      check(
+        %w[app-sandbox network.client network.server].all? { |key| entitlements["com.apple.security.#{key}"] == true },
+        "#{label} must be sandboxed and allowed to reach a library."
+      )
+    else
+      source = File.read(File.join(root, "Core/Library/TopShelfStore.swift"))
+      group = source[/static let appGroupIdentifier = "([^"]+)"/, 1]
+      check(group, "Cannot find the shared Top Shelf App Group identifier.")
+      check(
+        entitlements["com.apple.security.application-groups"] == [group],
+        "#{label} App Group must match TopShelfStore."
+      )
+    end
+    icon = { "Cinewisp" => "AppIcon", "CinewispTV" => "TVAppIcon", "CinewispMac" => "AppIcon" }[name]
     if icon
       check(settings["ASSETCATALOG_COMPILER_APPICON_NAME"] == icon, "#{label} must use #{icon}.")
     end
@@ -107,6 +115,14 @@ entry = JSON.parse(File.read(File.join(ios, "Contents.json"))).fetch("images").f
 end
 check(entry, "Missing 1024x1024 iOS store icon.")
 image(File.join(ios, entry.fetch("filename")), 1024, 1024, opaque: true)
+
+mac = File.join(root, "Mac/Assets.xcassets/AppIcon.appiconset")
+entries = JSON.parse(File.read(File.join(mac, "Contents.json"))).fetch("images")
+[16, 32, 128, 256, 512].product([1, 2]).each do |size, scale|
+  entry = entries.find { |item| item["idiom"] == "mac" && item["size"] == "#{size}x#{size}" && item["scale"] == "#{scale}x" }
+  check(entry && entry["filename"], "Missing #{size}x#{size} Mac icon at #{scale}x.")
+  image(File.join(mac, entry.fetch("filename")), size * scale, size * scale)
+end
 
 tv = File.join(root, "tvOS/Assets.xcassets/TVAppIcon.brandassets")
 assets = JSON.parse(File.read(File.join(tv, "Contents.json"))).fetch("assets")
