@@ -5,7 +5,7 @@ import Foundation
 import Testing
 
 @MainActor
-@Suite(.timeLimit(.minutes(2)))
+@Suite(.fewVideosAtOnce, .timeLimit(.minutes(2)))
 struct PlaybackControllerTests {
     private let defaults = UserDefaults(suiteName: "CinewispTests.\(UUID().uuidString)") ?? .standard
 

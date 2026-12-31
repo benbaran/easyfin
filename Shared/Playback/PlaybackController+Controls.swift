@@ -63,6 +63,7 @@ extension PlaybackController {
         guard let player else { return }
         unattendedEpisodes = 0
         if isPlaying {
+            smallWindowResume = nil
             player.pause()
         } else {
             if !isMusic, duration > 0, currentPlaybackSeconds >= duration - 1 {

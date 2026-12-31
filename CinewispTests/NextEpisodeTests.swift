@@ -5,7 +5,7 @@ import Testing
 
 /// The next episode opens during the last minute, which these short episodes are in from the beginning.
 @MainActor
-@Suite(.serialized, .timeLimit(.minutes(2)))
+@Suite(.serialized, .fewVideosAtOnce, .timeLimit(.minutes(2)))
 struct NextEpisodeTests {
     @Test
     func theNextEpisodeOpensByItselfAndThenGoesOn() async throws {

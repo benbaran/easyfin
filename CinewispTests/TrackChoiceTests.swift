@@ -7,7 +7,7 @@ import Testing
 /// Choices made while a video plays. The library starts over each time a video opens, so only what truly needs another
 /// stream may open it again.
 @MainActor
-@Suite(.timeLimit(.minutes(2)))
+@Suite(.fewVideosAtOnce, .timeLimit(.minutes(2)))
 struct TrackChoiceTests {
     // MARK: A stream holds every text subtitle
 
@@ -17,19 +17,19 @@ struct TrackChoiceTests {
         let controller = theater.controller
         let player = try #require(controller.player)
         let tracks = try #require(controller.playbackPlan).subtitleTracks
-        #expect(await theater.shownPosition() == nil)
+        #expect(await theater.shows(nil))
         #expect(!controller.canMoveSubtitles)
 
         // Two of them have the same language, so only their order tells them apart.
         for (position, index) in [(2, 5), (0, 3), (1, 4)] {
             await controller.chooseSubtitles(try #require(tracks.first { $0.index == index }))
-            #expect(await theater.shownPosition() == position)
+            #expect(await theater.shows(position))
             #expect(controller.selectedSubtitleIndex == index)
             #expect(controller.playbackPlan?.selectedSubtitleIndex == index)
             #expect(controller.canMoveSubtitles)
         }
         await controller.chooseSubtitles(nil)
-        #expect(await theater.shownPosition() == nil)
+        #expect(await theater.shows(nil))
         #expect(controller.selectedSubtitleIndex == -1)
         #expect(controller.player === player)
         #expect(theater.openings == 1)
@@ -46,7 +46,7 @@ struct TrackChoiceTests {
         await controller.updateSubtitleDelay(2)
         // The player can't move its own, so the app draws the same words instead.
         #expect(controller.drawnSubtitles.isRunning)
-        #expect(await theater.shownPosition() == nil)
+        #expect(await theater.shows(nil))
         await controller.updateSubtitleDelay(-1)
         #expect(controller.canMoveSubtitles)
         #expect(theater.wordRequests == 1)
@@ -55,7 +55,7 @@ struct TrackChoiceTests {
         await controller.chooseSubtitles(track)
         #expect(!controller.drawnSubtitles.isRunning)
         #expect(controller.subtitleDelay == 0)
-        #expect(await theater.shownPosition() == 0)
+        #expect(await theater.shows(0))
         #expect(theater.openings == 1)
         controller.stop()
     }
@@ -240,8 +240,8 @@ struct TrackChoiceTests {
             controller.isFloating = isFloating
             #expect(await eventually { (item.videoComposition != nil) == isFloating && controller.pendingSeeks == 0 })
             #expect((controller.subtitleText == nil) || !isFloating)
-            #expect(await eventually { item.currentTime().seconds > place + 0.5 })
-            #expect(player.rate > 0)
+            // The first time, the player says for a moment that it's paused.
+            #expect(await eventually { item.currentTime().seconds > place + 0.5 && player.rate > 0 })
         }
         // Someone who changes their mind right away doesn't stop the video either.
         for isFloating in [true, false, true, false] {
@@ -256,19 +256,42 @@ struct TrackChoiceTests {
         controller.stop()
     }
 
+    @Test(arguments: [true, false])
+    func onlyTheViewerPausesTheVideo(isPausedByViewer: Bool) async throws {
+        let theater = try await MovieTheater(.originalPicture)
+        let controller = theater.controller
+        let player = try #require(controller.player)
+        await controller.chooseSubtitles(try #require(controller.playbackPlan?.subtitleTracks.first))
+        #expect(await eventually { controller.isPlaying && player.timeControlStatus == .playing })
+        controller.isFloating = true
+        await controller.showWordsInSmallWindow()
+        if isPausedByViewer {
+            #expect(await eventually { controller.isPlaying && player.timeControlStatus == .playing })
+            controller.togglePlayback()
+        } else {
+            // What the player sometimes does by itself, just after the window opens.
+            player.pause()
+        }
+        controller.isFloating = false
+        await controller.showWordsInSmallWindow()
+        #expect(player.currentItem?.videoComposition == nil)
+        #expect(isPausedByViewer ? await stays(for: .milliseconds(500)) { player.rate == 0 } : player.rate > 0)
+        controller.stop()
+    }
+
     @Test
     func movedWordsOfAStreamStayInTheSmallWindow() async throws {
         let theater = try await MovieTheater(.stream)
         let controller = theater.controller
         await controller.chooseSubtitles(try #require(controller.playbackPlan?.subtitleTracks[1]))
         await controller.updateSubtitleDelay(2)
-        #expect(await theater.shownPosition() == nil)
+        #expect(await theater.shows(nil))
         controller.isFloating = true
         await controller.showWordsInSmallWindow()
-        #expect(await theater.shownPosition() == 1)
+        #expect(await theater.shows(1))
         controller.isFloating = false
         await controller.showWordsInSmallWindow()
-        #expect(await theater.shownPosition() == nil)
+        #expect(await theater.shows(nil))
         #expect(controller.drawnSubtitles.isRunning)
         controller.stop()
     }

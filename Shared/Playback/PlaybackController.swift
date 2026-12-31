@@ -121,6 +121,8 @@ final class PlaybackController {
     }
     /// The latest change to the picture of the small window. Each waits for the one before it.
     var smallWindowChange: Task<Void, Never>?
+    /// When the video last went on after such a change, and how fast.
+    var smallWindowResume: (time: ContinuousClock.Instant, rate: Float)?
     let presentableMessage: @MainActor (Error) -> String?
     /// Tests use a shorter one.
     let minute: Duration
@@ -404,6 +406,7 @@ final class PlaybackController {
         pausedAt = nil
         secondsWithoutPicture = 0
         shownSubtitles = nil
+        smallWindowResume = nil
         choseOriginalSound = false
         subtitlePlaylistLoader?.stop()
         subtitlePlaylistLoader = nil

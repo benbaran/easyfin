@@ -31,7 +31,7 @@ extension PlaybackController {
         }
         guard let player, composition != nil || playerItem.videoComposition != nil else { return }
         let place = viewerPosition(in: player)
-        let rate = player.rate
+        let rate = wantedRate(of: player)
         pendingSeeks += 1
         // The player starts over whenever the picture is made in another way. Without a pause it can lose the picture,
         // and without preparing the first frames it can stand still.
@@ -45,7 +45,16 @@ extension PlaybackController {
         pendingSeeks -= 1
         if rate > 0 {
             player.rate = rate
+            smallWindowResume = (.now, rate)
         }
+    }
+
+    /// Just after the window opens, the player can pause for a moment by itself. Nobody should have to press play then.
+    private func wantedRate(of player: AVPlayer) -> Float {
+        guard player.rate == 0, let smallWindowResume, ContinuousClock.now - smallWindowResume.time < .seconds(1) else {
+            return player.rate
+        }
+        return smallWindowResume.rate
     }
 
     /// Nothing can be added to the picture of a stream. It has the same words, even if someone moved them a little.

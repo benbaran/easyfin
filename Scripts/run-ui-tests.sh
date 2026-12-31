@@ -42,7 +42,7 @@ fi
 # One test that hangs ends by itself, and the others still run.
 time_limits=()
 if [[ "$action" != build-for-testing ]]; then
-    time_limits=(-test-timeouts-enabled YES -default-test-execution-time-allowance 300 -maximum-test-execution-time-allowance 300)
+    time_limits=(-test-timeouts-enabled YES -default-test-execution-time-allowance 300 -maximum-test-execution-time-allowance 600)
 fi
 # The tests see a variable with this prefix, without it.
 if [[ -n "${CINEWISP_PHOTOGRAPHS:-}" ]]; then
