@@ -130,7 +130,7 @@ Failures that the app handles quietly, such as a request that didn't finish, are
 - `CinewispWidget/` — Continue Watching widget for iPhone and iPad
 - `Sources/CinewispCore/` — Jellyfin API models, client, and Keychain storage, in a local package that every app links
 - `Config/` — Build settings, including the version, for every app and extension
-- `Tests/CinewispCoreTests/` — URL, model, and decoding tests
+- `Tests/` — All tests. The folders inside `CinewispCoreTests/` and `CinewispTests/` have the same names as the folders with the code they check
 - `Cinewisp.xcodeproj/` — The apps, their extensions, and their tests. Xcode follows the folders above, so a new file only has to be saved in the right one
 - [`docs/client-feature-checklist.md`](docs/client-feature-checklist.md) — Product and implementation roadmap
 - [`docs/recommended-features.md`](docs/recommended-features.md) — Prioritized recommended feature summary

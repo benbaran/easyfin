@@ -43,11 +43,13 @@ Besides the usual path, test what goes wrong partway. `ProfileSwitchTests` has e
 
 ## Where a test belongs
 
+All tests are in `Tests/`, in a folder with the name of the target that runs them. Inside `CinewispCoreTests/` and `CinewispTests/`, a test goes in the folder that has the same name as the folder of its code, and its file is named after the type it checks: `Shared/Library/HomeModel.swift` has `Tests/CinewispTests/Library/HomeModelTests.swift`. `iOS/` holds what only iPhone and iPad have, and `Support/` holds helpers.
+
 | What it checks | Where |
 | --- | --- |
 | A rule, or a request and what its answer means | `Tests/CinewispCoreTests/`. The quickest tests, so start here. |
-| What a model does | `CinewispTests/`, which runs on iPhone and Mac |
-| What someone sees and taps | `CinewispUITests/`, `CinewispTVUITests/`, or `CinewispMacUITests/`. These are slow, so only for what no other test can see. |
+| What a model does | `Tests/CinewispTests/`, which runs on iPhone and Mac. A test that needs the whole app follows `WholeAppTests`. |
+| What someone sees and taps | `CinewispUITests/`, `CinewispTVUITests/`, or `CinewispMacUITests/`, in a file for each feature. These are slow, so only for what no other test can see. |
 | That a real Jellyfin server still answers as expected | `Tests/CinewispServerTests/`, every night or with `Scripts/test-real-server.sh` |
 | What a main screen looks like | `PhotographUITests` on each device, every night. Add new main screens there. |
 

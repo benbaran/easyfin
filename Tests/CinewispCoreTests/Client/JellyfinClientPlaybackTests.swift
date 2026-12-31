@@ -525,6 +525,132 @@ extension JellyfinClientTests {
         #expect(source.subtitleIndex(for: PlaybackLanguages(subtitles: .language("eng"))) == nil)
         #expect(source.subtitleIndex(for: PlaybackLanguages()) == nil)
     }
+
+    @Test
+    func reportsPlaybackLifecycle() async throws {
+        let observedPaths = LockedValue<[String]>([])
+        server.reply = { request in
+            let path = request.url?.path ?? ""
+            observedPaths.mutate { $0.append(path) }
+            #expect(request.value(forHTTPHeaderField: "Authorization")?.contains("Token=\"secret token\"") == true)
+            let json = request.bodyData().flatMap {
+                try? JSONSerialization.jsonObject(with: $0) as? [String: Any]
+            }
+            #expect(json?["ItemId"] as? String == "movie-id")
+            #expect(json?["MediaSourceId"] as? String == "source-id")
+            #expect(json?["PlaySessionId"] as? String == "session-id")
+            switch path {
+            case "/Sessions/Playing":
+                #expect(json?["PositionTicks"] as? Int64 == 0)
+                #expect(json?["PlayMethod"] as? String == "DirectPlay")
+                #expect((json?["CanSeek"] as? NSNumber)?.boolValue == true)
+            case "/Sessions/Playing/Progress":
+                #expect((json?["PositionTicks"] as? NSNumber)?.int64Value == 90_000_000)
+                #expect((json?["IsPaused"] as? NSNumber)?.boolValue == false)
+                #expect((json?["AudioStreamIndex"] as? NSNumber)?.intValue == 2)
+                #expect((json?["SubtitleStreamIndex"] as? NSNumber)?.intValue == 4)
+            case "/Sessions/Playing/Stopped":
+                #expect((json?["PositionTicks"] as? NSNumber)?.int64Value == 90_000_000)
+                #expect((json?["Failed"] as? NSNumber)?.boolValue == false)
+            default:
+                Issue.record("Unexpected playback lifecycle request path: \(path)")
+            }
+            return response(to: request, status: 204)
+        }
+
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+        let plan = PlaybackPlan(
+            itemID: "movie-id",
+            url: serverURL,
+            mediaSourceID: "source-id",
+            playSessionID: "session-id",
+            playMethod: "DirectPlay",
+            startTimeTicks: 0,
+            selectedAudioIndex: 2,
+            selectedSubtitleIndex: 4
+        )
+        try await client.reportPlaybackStarted(plan)
+        try await client.reportPlaybackProgress(
+            plan,
+            positionTicks: 90_000_000,
+            isPaused: false
+        )
+        try await client.reportPlaybackStopped(plan, positionTicks: 90_000_000)
+
+        #expect(observedPaths.value == [
+            "/Sessions/Playing",
+            "/Sessions/Playing/Progress",
+            "/Sessions/Playing/Stopped"
+        ])
+    }
+
+    @Test
+    func loadsChaptersSegmentsAndTrickplayMetadata() async throws {
+        server.reply = { request in
+            switch request.url?.path {
+            case "/Items/movie-id":
+                return response(
+                    to: request,
+                    json: """
+                    {
+                      "Chapters": [
+                        {"StartPositionTicks":0,"Name":"Opening"},
+                        {"StartPositionTicks":600000000,"Name":"The story"}
+                      ],
+                      "Trickplay": {
+                        "movie-id": {
+                          "320": {
+                            "Width":320,
+                            "Height":180,
+                            "TileWidth":10,
+                            "TileHeight":10,
+                            "ThumbnailCount":150,
+                            "Interval":10000
+                          }
+                        }
+                      }
+                    }
+                    """
+                )
+            case "/MediaSegments/movie-id":
+                return response(
+                    to: request,
+                    json: #"{"Items":[{"Id":"intro","Type":"Intro","StartTicks":0,"EndTicks":600000000}]}"#
+                )
+            case "/Videos/movie-id/Trickplay/320/0.jpg":
+                return response(to: request, json: "")
+            default:
+                return response(to: request, status: 404)
+            }
+        }
+
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+        let context = try await client.playbackContext(for: "movie-id")
+
+        #expect(context.chapters.map(\.name) == ["Opening", "The story"])
+        #expect(context.segments.first?.actionTitle == "Skip Intro")
+        #expect(context.trickplay?.width == 320)
+        #expect(context.trickplay?.tilePosition(for: 35)?.tileIndex == 0)
+        #expect(context.trickplay?.tilePosition(for: 1_001)?.tileIndex == 1)
+        #expect(try await client.trickplayTile(
+            itemID: "movie-id",
+            tileIndex: 0,
+            width: 320,
+            mediaSourceID: "source-id"
+        ).isEmpty)
+    }
+
+    @Test
+    func reportsUnauthorizedTrickplayRequests() async {
+        server.reply = { request in
+            response(to: request, status: 401)
+        }
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+
+        await #expect(throws: JellyfinClientError.unauthorized) {
+            try await client.trickplayTile(itemID: "item", tileIndex: 0, width: 320, mediaSourceID: nil)
+        }
+    }
 }
 
 /// What the server was asked, in order.

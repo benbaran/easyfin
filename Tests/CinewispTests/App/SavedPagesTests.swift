@@ -128,13 +128,6 @@ struct SavedPagesTests {
         #expect(pages.page(for: "29") != nil)
     }
 
-    private final class Flag: @unchecked Sendable {
-        private let lock = NSLock()
-        private var value = false
-        var isSet: Bool { lock.withLock { value } }
-        func set() { lock.withLock { value = true } }
-    }
-
     private static let harbor = item("show", type: "Series")
 
     private static func item(_ id: String, type: String = "Movie") -> JellyfinItem {

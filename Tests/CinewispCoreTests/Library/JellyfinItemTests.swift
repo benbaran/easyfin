@@ -3,7 +3,7 @@ import Foundation
 import Testing
 
 @Suite
-struct ModelTests {
+struct JellyfinItemTests {
     @Test
     func identifiesPlayableItems() throws {
         let decoder = JSONDecoder()
@@ -26,5 +26,15 @@ struct ModelTests {
         #expect(short.duration == "2m")
         #expect(feature.duration == "2h 10m")
         #expect(unknown.duration == nil)
+    }
+
+    @Test
+    func aTitleWithoutANameDoesNotHideTheOthers() throws {
+        let json = #"{"Items":[{"Id":"1","Name":null},{"Id":"2"},{"Id":"3","Name":"Film"}],"TotalRecordCount":3}"#
+        let page = try JSONDecoder().decode(ItemsResponse.self, from: Data(json.utf8))
+        #expect(page.items.map(\.name) == ["Untitled", "Untitled", "Film"])
+        #expect(throws: DecodingError.self) {
+            try JSONDecoder().decode(JellyfinItem.self, from: Data(#"{"Name":"Film"}"#.utf8))
+        }
     }
 }

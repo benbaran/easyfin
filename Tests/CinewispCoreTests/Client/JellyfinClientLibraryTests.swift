@@ -498,4 +498,28 @@ extension JellyfinClientTests {
         #expect(try await client.musicAlbumPage().items.isEmpty)
         #expect(try await client.musicSongPage().items.isEmpty)
     }
+
+    @Test
+    func thePlusInANameReachesTheServer() async throws {
+        server.reply = { [self] request in
+            #expect(request.url?.absoluteString.contains("studios=Disney%2B") == true)
+            return response(to: request, json: #"{"Items":[],"TotalRecordCount":0}"#)
+        }
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+        _ = try await client.itemPage(filters: LibraryFilters(studio: "Disney+"), startIndex: 0)
+    }
+
+    @Test
+    func asksWhereSomeoneStoppedAndForRandomSongs() async throws {
+        server.reply = { [self] request in
+            if request.url?.path == "/UserItems/film/UserData" {
+                return response(to: request, json: #"{"PlaybackPositionTicks":900}"#)
+            }
+            #expect(request.url?.absoluteString.contains("sortBy=Random") == true)
+            return response(to: request, json: #"{"Items":[],"TotalRecordCount":0}"#)
+        }
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+        #expect(try await client.position(of: "film") == 900)
+        _ = try await client.musicSongPage(limit: 1, isRandom: true)
+    }
 }

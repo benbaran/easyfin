@@ -5,6 +5,9 @@ import JavaScriptCore
 #endif
 import Testing
 
+/// The page that opens when someone taps an invitation.
+private let website = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../docs")
+
 private func url(_ address: String) throws -> URL { try #require(URL(string: address)) }
 
 private func makeInvitation(addresses: [String] = ["https://watch.example"], name: String = "Zoë 李 O'Neil") throws -> Invitation {
@@ -125,9 +128,8 @@ struct InvitationTests {
 
     @Test("The website sends guests to the App Store, and has everything its script looks for")
     func websiteLinksToTheAppStore() throws {
-        let docs = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../docs")
-        let page = try String(contentsOf: docs.appending(path: "invite.html"), encoding: .utf8)
-        let script = try String(contentsOf: docs.appending(path: "invite.js"), encoding: .utf8)
+        let page = try String(contentsOf: website.appending(path: "invite.html"), encoding: .utf8)
+        let script = try String(contentsOf: website.appending(path: "invite.js"), encoding: .utf8)
 
         #expect(page.contains("href=\"https://apps.apple.com/app/id6851402314\""))
         let identifiers = script.matches(of: /element\("([a-z-]+)"\)/).map { String($0.output.1) }
@@ -155,8 +157,7 @@ private struct InvitationPage {
             return String(data: data, encoding: .isoLatin1)
         }
         context.setObject(decode, forKeyedSubscript: "atob" as NSString)
-        let script = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../docs/invite.js")
-        context.evaluateScript(try String(contentsOf: script, encoding: .utf8))
+        context.evaluateScript(try String(contentsOf: website.appending(path: "invite.js"), encoding: .utf8))
         #expect(context.exception == nil)
     }
 

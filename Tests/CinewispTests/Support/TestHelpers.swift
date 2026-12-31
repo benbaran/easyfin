@@ -43,3 +43,22 @@ func stays(for duration: Duration, _ condition: () -> Bool) async -> Bool {
     } while ContinuousClock.now < end
     return condition()
 }
+
+/// What a server was asked, or was asked with, in order.
+final class Uses: @unchecked Sendable {
+    private let lock = NSLock()
+    private var values: [String] = []
+
+    var all: [String] { lock.withLock { values } }
+    func add(_ value: String) { lock.withLock { values.append(value) } }
+}
+
+/// Something that a server's answers depend on, or that it noticed.
+final class Flag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = false
+
+    var isSet: Bool { lock.withLock { value } }
+    func set() { lock.withLock { value = true } }
+    func clear() { lock.withLock { value = false } }
+}
