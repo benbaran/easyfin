@@ -506,7 +506,7 @@ A trial compile of the iPhone and iPad code for macOS found no errors in the sha
 - [x] Share models, playback, and screens where they suit a Mac. Keep what differs in Mac files instead of adding conditions everywhere.
 - [x] Turn on the App Sandbox, which the Mac App Store requires, and allow only what the app needs.
 - [x] Check that a sign-in survives an update of the sandboxed app, and that the sandbox lets the app hear back from a library.
-- [ ] Check with the real app that it finds a library on the home network.
+- [x] Check with the real app that it finds a library on the home network. The owner's Mac found theirs.
 - [x] Build the Mac app and run its own UI tests on every pull request.
 - [x] Run the app's unit tests on the Mac too, before those on an iPhone simulator.
 
@@ -527,20 +527,24 @@ The owner's verdict on the Mac Catalyst copy was that the interface didn't match
 - [x] Play in one window of its own, with full screen, Picture in Picture, and controls that step aside.
 - [x] Support the space bar and the arrow keys.
 - [x] Swipe with two fingers to skip, and use the space bar for music in the main window.
-- [ ] Check with a real trackpad that swiping feels right. Tests can only check what the app makes of a swipe.
+- [x] Check with a real trackpad that swiping feels right. The owner tried it.
 - [x] Tell the library where someone stopped when they quit while something plays.
 - [ ] Offer the same subtitles, audio, chapters, speed, quality, and sleep timer as on an iPhone. They're in the player and wait for a check with real videos.
-- [ ] Send videos to a TV with AirPlay, and keep browsing meanwhile. A native test window played on the Roku TV that refused the iPad app.
-- [ ] Go through the list at the end of the design guide, then let the owner try a copy before going on.
+- [x] Send videos to a TV with AirPlay, and keep browsing meanwhile. The owner did so with the Roku TV that refused the iPad app.
+- [x] Let the owner try a copy before going on. The first round found nothing wrong.
+- [ ] Finish the list at the end of the design guide.
 
 ### 5. Check the rest
 
-- [ ] Sign-in, invitations, profiles, and music with a real library.
+- [x] Sign-in with a real library.
+- [ ] Invitations, profiles, and music with a real library.
 - [x] Keep downloads going when the app quits. A sandboxed copy quit during the first of three files. macOS fetched the rest, and the app had all three after it opened again.
 - [ ] Downloads from a real library.
 - [x] Leave the widget out of the first version. The sidebar and the Dock icon already open the app in one click.
 - [x] Names for VoiceOver, checked by a UI test, and no words that only suit a touch screen.
 - [x] Light and dark mode, and the smallest window. Every full test run takes pictures of all three.
+- [x] Very wide and tall windows. A title's picture grows with the window, and is never taller than the whole picture.
+- [x] Open a title from Siri, Spotlight, or a link while another title is open. Before, the old one stayed. The fix is in the code that all devices share.
 - [x] Go back with ⌘[, refresh any page with ⌘R, and find every player choice in the menu bar.
 - [ ] Use the whole app with VoiceOver. As far as we know, macOS doesn't enlarge the text of apps from other companies, so there's nothing to do for that.
 - [x] Mac UI tests and Demo Mode (`make demo-mac`).

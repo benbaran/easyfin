@@ -71,9 +71,16 @@ extension View {
 #if !os(tvOS)
     /// A large picture that still leaves room for what's below it, also when the screen is wide and short.
     func heroHeight(_ scale: CGFloat) -> some View {
+#if os(macOS)
+        // Windows come in every shape, so the width decides too.
+        PictureHeight {
+            containerRelativeFrame(.vertical) { height, _ in max(height * 0.6, Style.shortestHero) }
+        }
+#else
         containerRelativeFrame(.vertical) { height, _ in
             min(Style.heroHeight * scale, max(height * 0.6, Style.shortestHero))
         }
+#endif
     }
 #endif
 

@@ -98,6 +98,8 @@ macOS 15. Infuse and Moonfin ask for the same, and Apple's tools for a player wi
 - [x] Everything works with only a mouse that has no sideways scrolling. Rows of cards have arrows, and other rows continue on the next line.
 - [x] Every command is in the menu bar. Only AirPlay isn't, because macOS offers it just as a button.
 - [x] The smallest window looks right, in light and dark mode.
-- [ ] A very wide window and full screen look right. The screens of the test machines are too small to show it.
+- [x] A very wide window looks right, checked with real pictures at 3440 × 1440. The screens of the test machines are too small to show it.
+- [ ] Full screen looks right.
 - [ ] No screen has iPad-sized text or buttons, or a sheet where a Mac would use a menu or a window.
-- [ ] Browsing, choosing another title, and AirPlay work while a video plays.
+- [x] Browsing and AirPlay work while a video plays.
+- [ ] Choosing another title works while a video plays.

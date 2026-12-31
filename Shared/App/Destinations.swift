@@ -86,6 +86,8 @@ extension View {
     func cinewispNavigationDestination() -> some View {
         navigationDestination(for: JellyfinItem.self) { item in
             CinewispItemDestination(item: item)
+                // Another title that takes this one's place starts a page of its own.
+                .id(item.id)
         }
         .navigationDestination(for: JellyfinPerson.self) { person in
             PersonView(person: person)

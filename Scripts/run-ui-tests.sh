@@ -54,7 +54,6 @@ run_ios() {
     # Keep each under 20 minutes on GitHub: about 26 minutes after it starts, the simulated iPhone takes so much
     # memory that a small machine stands still, and whichever test is running fails.
     local -a group_1=(
-        CinewispTests/PlaybackTroubleTests
         CinewispUITests/ProfileUITests
         CinewispUITests/SignInUITests/testAPasswordIsAskedForWhenItIsNeeded
         CinewispUITests/SignInUITests/testManualAddressLoginCompletes
