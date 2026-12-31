@@ -18,6 +18,8 @@ final class PlaybackWaitMonitor {
         var received = 0.0
         /// How much of it comes right after the moment the video stands at, in seconds.
         var ready = 0.0
+        /// Whether that goes on until the end, so waiting longer brings nothing.
+        var isRestReady = false
         /// How often the library answered that it can't send a part of this video.
         var refusals = 0
     }
@@ -131,7 +133,7 @@ final class PlaybackWaitMonitor {
             hasPlayed: now.hasPlayed
         )
         isLong = progress.seconds >= Self.secondsUntilLong
-        if progress.seconds >= Self.secondsUntilHeldBack, now.ready >= Self.secondsWorthPlaying {
+        if progress.seconds >= Self.secondsUntilHeldBack, now.isRestReady || now.ready >= Self.secondsWorthPlaying {
             return .heldBack
         }
         if now.refusals > Self.refusalsAllowed, progress.secondsWithoutNews >= Self.secondsUntilRefused {

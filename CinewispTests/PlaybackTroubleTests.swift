@@ -197,7 +197,7 @@ struct PlaybackTroubleTests {
     @Test
     func picturesForDraggingAreReadyOnceTheVideoIs() async throws {
         // Pictures load one after another while the video plays, so it has to last long enough.
-        let theater = try await Theater(Situation("previews", .file) { _ in .none }, speed: 1, hasPreviews: true)
+        let theater = try await Theater(Situation("previews", .file) { _ in .none }, speed: 0.5, hasPreviews: true)
         #expect(await theater.eventuallyWithinAMinute { theater.requestedPreviews == 4 }, theater.situationNow)
         await theater.controller.loadPreview(at: 7)
         // The last one may still be on its way. It appears as soon as it arrives.
@@ -266,7 +266,7 @@ struct PlaybackTroubleTests {
         (Situation("missing parts, even converted", .parts) { Self.isLate($0) ? .status(404) : .none }, .partMissing, "stopped")
     ])
     func saysWhatWentWrong(situation: Situation, problem: PlaybackProblem, title: String) async throws {
-        let theater = try await Theater(situation, canConvert: false)
+        let theater = try await Theater(situation, canConvert: false, givesUp: [.tooSlow, .conversionTooSlow].contains(problem))
         #expect(await theater.eventuallyWithinAMinute { theater.controller.errorMessage != nil }, theater.situationNow)
         #expect(theater.controller.problem == problem)
         #expect(theater.controller.errorMessage == problem.errorDescription)
@@ -407,14 +407,14 @@ struct PlaybackTroubleTests {
 @Suite(.timeLimit(.minutes(10)))
 struct PlaybackWaitMonitorTests {
     /// The system waits until the rest arrives quickly enough, which a slow library never manages.
-    @Test(arguments: [(ready: 12.0, plays: true), (ready: 4.0, plays: false)])
-    func playsWhatIsReadyAfterAWhile(ready: Double, plays: Bool) async {
+    @Test(arguments: [(ready: 12.0, isRest: false, plays: true), (ready: 4.0, isRest: false, plays: false), (ready: 4.0, isRest: true, plays: true)])
+    func playsWhatIsReadyAfterAWhile(ready: Double, isRest: Bool, plays: Bool) async {
         let monitor = PlaybackWaitMonitor(second: .milliseconds(10), patience: 45) { false }
         var received = 0.0
         var troubles: [PlaybackWaitMonitor.Trouble] = []
         monitor.begin {
             received += 1
-            return .init(hasPlayed: true, isConverting: true, received: received, ready: ready)
+            return .init(hasPlayed: true, isConverting: true, received: received, ready: ready, isRestReady: isRest)
         } isLibraryAnswering: {
             true
         } onTrouble: {
@@ -488,10 +488,14 @@ private final class Theater {
     var conversions: Int { converter.requestedPaths.count }
     var requestedPreviews: Int { library.requestedPaths.count { $0.hasSuffix(".jpg") } }
 
-    /// - Parameter canConvert: Whether converting the video avoids the trouble.
+    /// - Parameters:
+    ///   - canConvert: Whether converting the video avoids the trouble.
+    ///   - givesUp: Whether the app stops waiting as soon as it does for people. Seconds are so short here that
+    ///     GitHub's computers sometimes stand still for that long, which says nothing about the app.
     init(
         _ situation: PlaybackTroubleTests.Situation,
         canConvert: Bool = true,
+        givesUp: Bool = false,
         answersOtherQuestions: Bool = true,
         isOffline: Bool = false,
         speed: Float = 2,
@@ -553,6 +557,7 @@ private final class Theater {
             preferencesStore: preferences,
             copyStore: VideoCopyStore(defaults: defaults),
             second: Self.second,
+            patience: givesUp ? 45 : 200,
             isOffline: { isOffline },
             deviceLanguages: [],
             audioEvents: audioEvents,
