@@ -498,7 +498,7 @@ A trial compile of the iPhone and iPad code for macOS found no errors in the sha
 ### 1. First, 1.0.2 for iPhone and iPad
 
 - [x] Confirm AirPlay from an iPhone to a real TV. The owner tried build 174 with a Roku TV.
-- [ ] Release 1.0.2 with the AirPlay fixes.
+- [x] Release 1.0.2 with the AirPlay fixes. Apple approved it by December 31, 2026.
 
 ### 2. Get it running
 
