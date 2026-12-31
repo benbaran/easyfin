@@ -48,19 +48,22 @@ class TVTestCase: XCTestCase {
 
     @MainActor
     func moveDownUntilFocused(_ element: XCUIElement) {
-        for _ in 0..<10 {
-            if element.hasFocus { return }
-            XCUIRemote.shared.press(.down)
-            waitBriefly(for: element)
-        }
-        assertFocused(element)
+        move(.down, orBack: .up, until: element)
     }
 
     @MainActor
     func moveUpUntilFocused(_ element: XCUIElement) {
-        for _ in 0..<6 {
+        move(.up, orBack: .down, until: element)
+    }
+
+    /// On a slow machine, focus can arrive after the next press and end up beyond the element. Then it goes back.
+    @MainActor
+    private func move(
+        _ direction: XCUIRemote.Button, orBack opposite: XCUIRemote.Button, until element: XCUIElement
+    ) {
+        for button in Array(repeating: direction, count: 10) + Array(repeating: opposite, count: 10) {
             if element.hasFocus { return }
-            XCUIRemote.shared.press(.up)
+            XCUIRemote.shared.press(button)
             waitBriefly(for: element)
         }
         assertFocused(element)

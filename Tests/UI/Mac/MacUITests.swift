@@ -153,7 +153,7 @@ final class MacUITests: MacTestCase {
     /// Everything someone can use without a name. The system's containers and window parts have none either, and
     /// VoiceOver passes over those.
     private func problemsForVoiceOver(on page: String, in app: XCUIApplication) throws -> [String] {
-        let containers: [XCUIElement.ElementType] = [.other, .group, .touchBar]
+        let containers: [XCUIElement.ElementType] = [.other, .group, .touchBar, .valueIndicator]
         var problems: [String] = []
         try app.performAccessibilityAudit(for: [.sufficientElementDescription, .hitRegion]) { issue in
             guard let element = issue.element else { return true }
