@@ -32,7 +32,6 @@ extension Style {
     static let numberWidth: CGFloat = 24
     static let titleLogoWidth: CGFloat = 340
     static let titleLogoHeight: CGFloat = 110
-    static let heroHeight: CGFloat = 380
     static let shortestHero: CGFloat = 260
     static let overviewWidth: CGFloat = 700
     static let playButtonSize: CGFloat = 60

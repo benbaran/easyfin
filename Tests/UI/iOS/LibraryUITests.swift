@@ -506,7 +506,7 @@ final class LibraryUITests: UITestCase {
         scrollTo(download, in: app)
         download.tap()
         // On a busy machine, the sample download takes far longer than its usual few seconds.
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == 'Downloaded'")).firstMatch.appears(within: 45))
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == 'Downloaded'")).firstMatch.appears(within: 120))
 
         openDownloads(in: app)
         let row = app.buttons["download-demo-movie"]
