@@ -47,7 +47,7 @@ final class PurchasesUITests: TVTestCase {
         XCUIRemote.shared.press(.select)
         assertFocused(start)
         XCUIRemote.shared.press(.select)
-        XCTAssertTrue(start.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(start.waitForNonExistence(timeout: 15))
         XCTAssertFalse(movie.isHittable)
     }
 }

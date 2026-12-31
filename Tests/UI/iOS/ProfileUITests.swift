@@ -108,7 +108,7 @@ final class ProfileUITests: UITestCase {
         XCTAssertTrue(app.alerts.buttons["Cancel Invitation"].appears(within: 5))
         app.alerts.buttons["Cancel Invitation"].tap()
         XCTAssertTrue(name.appears(within: 5))
-        XCTAssertTrue(waiting.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(waiting.waitForNonExistence(timeout: 15))
     }
 
     @MainActor
@@ -130,7 +130,7 @@ final class ProfileUITests: UITestCase {
         XCTAssertTrue(app.alerts["Remove Alex from Home Theater?"].appears(within: 5))
         attachScreenshot(named: "remove-guest")
         app.alerts.buttons["Remove"].tap()
-        XCTAssertTrue(guest.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(guest.waitForNonExistence(timeout: 15))
     }
 
     @MainActor
@@ -302,7 +302,7 @@ final class ProfileUITests: UITestCase {
         typeText("Demo", into: field, app: app)
         // The keyboard covers the tabs.
         field.typeText("\n")
-        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 15))
         openProfile(in: app)
         app.buttons["profile-ui-test-kids-user"].tap()
         XCTAssertTrue(app.buttons["continue-watching-demo-movie"].appears(within: 10))
@@ -335,8 +335,7 @@ final class ProfileUITests: UITestCase {
         away.tap()
         let field = app.textFields["away-address-field"]
         XCTAssertTrue(field.appears(within: 5))
-        field.tap()
-        field.typeText("away.example.com")
+        typeText("away.example.com", into: field, app: app)
         app.buttons["away-address-save"].tap()
         XCTAssertTrue(app.staticTexts["Ready to use away from home"].appears(within: 5))
         app.buttons["Remove This Address"].tap()

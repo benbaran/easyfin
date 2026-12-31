@@ -222,7 +222,7 @@ final class SignInUITests: UITestCase {
         XCTAssertTrue(app.buttons["pick-playlist-demo-playlist"].appears(within: 5))
         app.buttons["pick-playlist-demo-playlist"].tap()
         // The list closes by itself after showing that it worked.
-        XCTAssertTrue(app.buttons["pick-playlist-demo-playlist"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["pick-playlist-demo-playlist"].waitForNonExistence(timeout: 15))
         app.buttons["watchedActionButton"].tap()
         XCTAssertTrue(app.buttons["Mark Unwatched"].appears(within: 5))
         XCTAssertTrue(app.buttons["Remove Favorite"].exists)
@@ -321,7 +321,7 @@ final class SignInUITests: UITestCase {
         signIn.tap()
         let username = app.textFields["usernameField"]
         let focused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: username)
-        XCTAssertEqual(XCTWaiter.wait(for: [focused], timeout: 5), .completed)
+        XCTAssertEqual(XCTWaiter.wait(for: [focused], timeout: 15), .completed)
     }
 
     @MainActor

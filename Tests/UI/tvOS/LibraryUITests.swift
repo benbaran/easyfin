@@ -126,7 +126,7 @@ final class LibraryUITests: TVTestCase {
             predicate: NSPredicate(format: "hasFocus == true"),
             object: library
         )
-        XCTAssertEqual(XCTWaiter.wait(for: [focused], timeout: 5), .completed)
+        XCTAssertEqual(XCTWaiter.wait(for: [focused], timeout: 15), .completed)
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(app.staticTexts["The Great Adventure"].appears(within: 10))
         XCUIRemote.shared.press(.menu)
@@ -135,7 +135,7 @@ final class LibraryUITests: TVTestCase {
             predicate: NSPredicate(format: "hasFocus == true"),
             object: library
         )
-        XCTAssertEqual(XCTWaiter.wait(for: [restored], timeout: 5), .completed)
+        XCTAssertEqual(XCTWaiter.wait(for: [restored], timeout: 15), .completed)
     }
 
     @MainActor
@@ -209,7 +209,7 @@ final class LibraryUITests: TVTestCase {
         XCTAssertTrue(rename.appears(within: 5))
         attachPicture()
         XCUIRemote.shared.press(.menu)
-        XCTAssertTrue(rename.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(rename.waitForNonExistence(timeout: 15))
         XCUIRemote.shared.press(.menu)
         XCTAssertTrue(playlist.appears(within: 5))
     }

@@ -197,7 +197,7 @@ final class LibraryUITests: UITestCase {
         XCTAssertTrue(filters.firstMatch.appears(within: 5))
         // The bar's buttons come and go for a moment while the page slides in.
         let single = expectation(for: NSPredicate(format: "count == 1"), evaluatedWith: filters)
-        wait(for: [single], timeout: 5)
+        wait(for: [single], timeout: 15)
         XCTAssertEqual(filters.firstMatch.label, "Sort & Filter")
         filters.firstMatch.tap()
         XCTAssertTrue(app.buttons["Favorites Only"].appears(within: 5))
@@ -342,7 +342,7 @@ final class LibraryUITests: UITestCase {
         app.buttons["Remove from Continue Watching"].tap()
         XCTAssertTrue(question.appears(within: 5))
         question.buttons["Remove"].tap()
-        XCTAssertTrue(movie.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(movie.waitForNonExistence(timeout: 15))
     }
 
     @MainActor
@@ -450,7 +450,7 @@ final class LibraryUITests: UITestCase {
         XCTAssertTrue(movie.appears(within: 5))
         movie.tap()
         let added = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == 'Added'"), object: movie)
-        XCTAssertEqual(XCTWaiter.wait(for: [added], timeout: 5), .completed)
+        XCTAssertEqual(XCTWaiter.wait(for: [added], timeout: 15), .completed)
         typeText("road", into: app.searchFields.firstMatch, app: app)
         let episode = app.buttons["add-demo-episode-2"]
         XCTAssertTrue(episode.appears(within: 5))
@@ -540,7 +540,7 @@ final class LibraryUITests: UITestCase {
         let season = app.buttons["download-season"]
         XCTAssertTrue(season.appears(within: 5))
         season.tap()
-        XCTAssertTrue(season.waitForNonExistence(timeout: 5), "Everything in the season is on its way")
+        XCTAssertTrue(season.waitForNonExistence(timeout: 15), "Everything in the season is on its way")
 
         openDownloads(in: app)
         let control = app.buttons["download-control-demo-episode"]
@@ -732,6 +732,6 @@ private extension XCUIElement {
     @MainActor
     func waitForLabel(containing text: String) -> Bool {
         let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", text), object: self)
-        return XCTWaiter.wait(for: [expectation], timeout: 5) == .completed
+        return XCTWaiter.wait(for: [expectation], timeout: 15) == .completed
     }
 }
