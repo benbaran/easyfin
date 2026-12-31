@@ -310,7 +310,7 @@ before changing behavior. Work already planned in other phases is not repeated h
 - [x] Show the latest build, test, and coverage results of `main` as badges in the README.
 - [x] Add a small Xcode 27 UI smoke test to pull requests, which otherwise run UI tests with Xcode 16.4 and iOS/tvOS 18.5.
 - [x] Shorten validation without dropping tests: a separate iPad job, three iPhone test groups, and building before the simulator starts.
-- [x] Wait less in tests without dropping any: iPhone and iPad UI tests run without animations, playback tests watch at double speed, and the three iPhone groups take about equally long.
+- [x] Wait less in tests without dropping any: iPhone and iPad UI tests run without animations, playback tests watch at double speed, and the iPhone groups take about equally long. There are four, so that none reaches the point where the simulated iPhone fills the machine's memory.
 - [x] Restart a GitHub simulator that is stuck on its startup screen, and skip the slow system report after a failed test.
 - [ ] Automate signed TestFlight uploads, including entitlement and embedded-profile checks.
   - [x] Add a TestFlight workflow that signs, checks, uploads, and publishes release notes. The signing and checking steps were verified locally for Apple TV.
