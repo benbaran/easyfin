@@ -540,7 +540,9 @@ The owner's verdict on the Mac Catalyst copy was that the interface didn't match
 - [ ] Downloads from a real library.
 - [x] Leave the widget out of the first version. The sidebar and the Dock icon already open the app in one click.
 - [x] Names for VoiceOver, checked by a UI test, and no words that only suit a touch screen.
-- [ ] Light and dark mode, and using the whole app with VoiceOver. As far as we know, macOS doesn't enlarge the text of apps from other companies, so there's nothing to do for that.
+- [x] Light and dark mode, and the smallest window. Every full test run takes pictures of all three.
+- [x] Go back with ⌘[, refresh any page with ⌘R, and find every player choice in the menu bar.
+- [ ] Use the whole app with VoiceOver. As far as we know, macOS doesn't enlarge the text of apps from other companies, so there's nothing to do for that.
 - [x] Mac UI tests and Demo Mode (`make demo-mac`).
 
 ### 6. Sell it once
