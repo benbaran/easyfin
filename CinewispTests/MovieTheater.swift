@@ -118,7 +118,9 @@ final class MovieTheater {
             preferencesStore: preferences,
             copyStore: VideoCopyStore(defaults: defaults),
             minute: minute,
-            second: .milliseconds(200),
+            // The app opens a video again when nothing arrives for a while. On a slow machine, a faster clock would make a
+            // healthy one look like that.
+            second: source == .silentStream ? .milliseconds(200) : .seconds(1),
             deviceLanguages: [],
             presentableMessage: { UserFacingError.message(for: $0) }
         )
