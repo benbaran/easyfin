@@ -37,6 +37,8 @@ final class SampleTransfers: DownloadTransfers {
         store.write(Data(id.utf8), to: store.resumeURL(for: id))
     }
 
+    func finishPausing(_ id: String) async {}
+
     func cancel(_ id: String) { forget(id) }
 
     func forget(_ id: String) {

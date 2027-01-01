@@ -30,6 +30,8 @@ final class DownloadsModel {
     /// How much room the device has, or `nil` when it doesn't say. Tests supply their own.
     private let freeBytes: () -> Int64?
     private var isStarting = false
+    /// Downloads that went on from where they stopped, rather than from the beginning.
+    private var continued: Set<String> = []
     var isSendingProgress = false
 
     init(
@@ -205,14 +207,14 @@ final class DownloadsModel {
     private func start(_ record: DownloadRecord) async -> Bool {
         guard let client = account.client else { return false }
         do {
-            let resumeURL = store.resumeURL(for: record.id)
-            if let data = try? Data(contentsOf: resumeURL) {
-                store.discardResumeData(for: record.id)
-                if record.address == client.session.address {
-                    transfers.begin(resuming: data, for: record.id)
-                    save()
-                    return true
-                }
+            await transfers.finishPausing(record.id)
+            // It may have been removed or paused again meanwhile.
+            guard isWaiting(record.id) else { return true }
+            if let data = resumeData(for: record, from: client.session.address) {
+                continued.insert(record.id)
+                transfers.begin(resuming: data, for: record.id)
+                save()
+                return true
             }
             let preferences = preferencesStore.load()
             let plan = try await client.downloadPlan(
@@ -230,7 +232,7 @@ final class DownloadsModel {
             }
             await saveExtras(for: record, plan: plan, client: client)
             // It may have been removed or paused meanwhile.
-            guard records.first(where: { $0.id == record.id })?.state == .waiting else { return true }
+            guard isWaiting(record.id) else { return true }
             var request = plan.request
             request.allowsExpensiveNetworkAccess = usesCellular
             request.allowsConstrainedNetworkAccess = usesCellular
@@ -253,6 +255,17 @@ final class DownloadsModel {
             errorMessage = (error as? DownloadProblem)?.errorDescription ?? account.presentableMessage(for: error)
         }
         return true
+    }
+
+    private func isWaiting(_ id: String) -> Bool {
+        records.first { $0.id == id }?.state == .waiting
+    }
+
+    /// What's needed to continue a file, which works once and only at the address it came from.
+    private func resumeData(for record: DownloadRecord, from address: URL) -> Data? {
+        let data = try? Data(contentsOf: store.resumeURL(for: record.id))
+        store.discardResumeData(for: record.id)
+        return record.address == address ? data : nil
     }
 
     nonisolated static func freeBytes() -> Int64? {
@@ -311,6 +324,11 @@ final class DownloadsModel {
             await finish(id)
         case .failed(let id, let resumeData):
             transfers.forget(id)
+            if continued.remove(id) != nil, resumeData == nil {
+                // The rest couldn't be fetched. Starting over needs nobody's help.
+                restart(id, resumeData: nil)
+                return
+            }
             if let resumeData {
                 store.write(resumeData, to: store.resumeURL(for: id))
             }
