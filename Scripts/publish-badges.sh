@@ -44,11 +44,11 @@ result_badge() {
 build="$(result_badge build "$build_result")"
 tests="$(result_badge tests "$tests_result")"
 if [[ ! "$coverage" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
-    coverage_file="$(badge coverage unknown lightgrey)"
+    coverage_file="$(badge "core coverage" unknown lightgrey)"
 elif awk -v coverage="$coverage" 'BEGIN { exit !(coverage >= 85) }'; then
-    coverage_file="$(badge coverage "$coverage%" brightgreen)"
+    coverage_file="$(badge "core coverage" "$coverage%" brightgreen)"
 else
-    coverage_file="$(badge coverage "$coverage%" red)"
+    coverage_file="$(badge "core coverage" "$coverage%" red)"
 fi
 
 tree="$(
