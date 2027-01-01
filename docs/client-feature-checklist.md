@@ -18,6 +18,7 @@ No simulator can show these.
 - [ ] Ask Siri for a title, and open one from Spotlight, on a physical iPhone and Apple TV.
 - [ ] Verify the widget on a physical iPhone and iPad.
 - [ ] Listen to the app with VoiceOver on a physical iPhone, Apple TV, and Mac, also while a video waits and when the next episode counts down.
+- [x] Resume a paused download on a physical iPhone after the screen was locked. It continues from where it stopped (checked January 1, 2027).
 - [ ] Check downloads on a physical iPhone, also of a converted video: a locked screen, and moving from Wi-Fi to cellular.
 - [ ] Verify the sleep timer on physical devices with the screen locked and while using AirPlay.
 - [ ] On physical devices, check that a video with subtitles keeps playing in time when it moves to AirPlay and back, and that surround sound reaches a receiver.
@@ -516,6 +517,7 @@ A trial compile of the iPhone and iPad code for macOS found no errors in the sha
 - [x] Add a macOS app target with the iPhone app's bundle identifier, so both can share an App Store page.
 - [x] Share models, playback, and screens where they suit a Mac. Keep what differs in Mac files instead of adding conditions everywhere.
 - [x] Turn on the App Sandbox, which the Mac App Store requires, and allow only what the app needs.
+  - `com.apple.security.network.server` is one of those, although the app runs no server: without it, macOS blocks the answers when the app looks for a library at home. App Review asked about it, and the review notes explain it.
 - [x] Check that a sign-in survives an update of the sandboxed app, and that the sandbox lets the app hear back from a library.
 - [x] Check with the real app that it finds a library on the home network. The owner's Mac found theirs.
 - [x] Build the Mac app and run its own UI tests on every pull request.
