@@ -11,7 +11,7 @@ import UIKit
 /// Plays real videos over a real connection that goes wrong in every way we know of. Whatever happens, the viewer
 /// must see the video go on, or read why it doesn't. A Play button without an explanation is always a mistake.
 @MainActor
-@Suite(.timeLimit(.minutes(10)))
+@Suite(.timeLimit(.minutes(10)), .fewTroubledVideosAtOnce)
 struct PlaybackTroubleTests {
     typealias Trouble = VideoServer.Trouble
 
@@ -367,7 +367,7 @@ struct PlaybackTroubleTests {
     @Test
     func aDownloadsPlaceIsSavedBeforeTheVideoIsClosed() async throws {
         let shelf = try await Shelf()
-        let defaults = UserDefaults(suiteName: "CinewispTests.\(UUID().uuidString)") ?? .standard
+        let defaults = MemoryDefaults()
         let controller = PlaybackController(
             client: StubServer { _ in .init(failure: URLError(.notConnectedToInternet)) }.client(for: StubServer.session(user: "ana")),
             item: shelf.item,
@@ -464,7 +464,6 @@ private final class Theater {
     private static let isSmallComputer = ProcessInfo.processInfo.activeProcessorCount < 8
     /// Waits pass faster than for people, but never so fast that a healthy video counts as stuck.
     static let second = Duration.milliseconds(isSmallComputer ? 250 : 100)
-    private static var freeSeats = isSmallComputer ? 1 : 6
     /// The system's player can take a long time to start for the first time, which would look like trouble.
     private static let warmUp = Task { @MainActor in
         for _ in 0..<5 {
@@ -545,7 +544,7 @@ private final class Theater {
             """)
         }
         self.library = library
-        let defaults = UserDefaults(suiteName: "CinewispTests.\(UUID().uuidString)") ?? .standard
+        let defaults = MemoryDefaults()
         preferences = PlaybackPreferencesStore(defaults: defaults)
         let movie = Self.movie("movie", seconds: video.seconds, stoppedAt: resumesAt)
         // Nothing here depends on how fast the video goes, and everything waits for it.
@@ -563,10 +562,6 @@ private final class Theater {
             audioEvents: audioEvents,
             handleFailure: { UserFacingError.message(for: $0) }
         )
-        while Self.freeSeats < 1 {
-            try await Task.sleep(for: .milliseconds(20))
-        }
-        Self.freeSeats -= 1
         showPicture()
         watch()
         await controller.prepare()
@@ -647,7 +642,6 @@ private final class Theater {
     }
 
     func close() {
-        Self.freeSeats += 1
         watcher?.cancel()
         controller.stop()
         screen.removeFromSuperlayer()

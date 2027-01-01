@@ -146,6 +146,8 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
         case userData = "UserData"
     }
 
+    public var isSong: Bool { type == "Audio" }
+
     public var isPlayable: Bool {
         switch type {
         case "Movie", "Episode", "Video", "MusicVideo", "Trailer", "Audio":
@@ -224,7 +226,7 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
 
     /// The line under the title on the lock screen and in Control Center.
     public var nowPlayingArtist: String? {
-        guard type == "Audio" else { return episodeLabel }
+        guard isSong else { return episodeLabel }
         guard let artists, !artists.isEmpty else { return nil }
         return artists.joined(separator: ", ")
     }
@@ -279,7 +281,7 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
         if type == "Season", imageTags?["Primary"] == nil, let seriesID, let seriesPictureTag {
             return Self.picture(id: seriesID, name: seriesName ?? name, type: "Series", tags: ["Primary": seriesPictureTag])
         }
-        guard type == "Audio", imageTags?["Primary"] == nil, let albumID else { return self }
+        guard isSong, imageTags?["Primary"] == nil, let albumID else { return self }
         return JellyfinItem(
             id: albumID, name: album ?? name, type: "MusicAlbum", overview: nil, productionYear: nil,
             runTimeTicks: nil, imageTags: albumPictureTag.map { ["Primary": $0] }, backdropImageTags: nil, userData: nil
@@ -424,5 +426,18 @@ public struct ItemsResponse: Codable, Sendable {
     public enum CodingKeys: String, CodingKey {
         case items = "Items"
         case totalRecordCount = "TotalRecordCount"
+    }
+}
+
+extension KeyedDecodingContainer where Key == JellyfinItem.CodingKeys {
+    /// Servers sometimes leave out a name, and one such title shouldn't hide all the others.
+    func decode(_ type: String.Type, forKey key: Key) throws -> String {
+        if key == .name {
+            return try decodeIfPresent(type, forKey: key) ?? "Untitled"
+        }
+        guard let value = try decodeIfPresent(type, forKey: key) else {
+            throw DecodingError.valueNotFound(type, .init(codingPath: codingPath + [key], debugDescription: "An item needs one."))
+        }
+        return value
     }
 }

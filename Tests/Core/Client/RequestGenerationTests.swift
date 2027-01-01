@@ -24,14 +24,4 @@ struct RequestGenerationTests {
         #expect(generation.isCurrent(firstProfileLoad) == false)
         #expect(generation.isCurrent(switchedProfileLoad))
     }
-
-    @Test
-    func playbackPreparationIgnoresSupersededResults() {
-        var generation = PlaybackPreparationGeneration()
-        let first = generation.begin()
-        let second = generation.begin()
-
-        #expect(generation.isCurrent(first) == false)
-        #expect(generation.isCurrent(second))
-    }
 }

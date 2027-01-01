@@ -56,7 +56,7 @@ public final class JellyfinClient: Sendable {
         [
             Self.authorizationHeaderName: Self.authorizationHeader(
                 token: session.accessToken,
-                deviceID: Self.stableDeviceID()
+                deviceID: ClientIdentity.deviceID
             )
         ]
     }
@@ -113,7 +113,7 @@ public final class JellyfinClient: Sendable {
         }
         var request = URLRequest(url: url)
         request.setValue(
-            Self.authorizationHeader(token: session.accessToken, deviceID: Self.stableDeviceID()),
+            Self.authorizationHeader(token: session.accessToken, deviceID: ClientIdentity.deviceID),
             forHTTPHeaderField: Self.authorizationHeaderName
         )
         return request
@@ -169,17 +169,6 @@ public final class JellyfinClient: Sendable {
             throw JellyfinClientError.requestFailed(httpResponse.statusCode)
         }
         return data
-    }
-
-    /// The same for every request, because a library ties each sign-in to a device. It's a random name: asking a Mac for
-    /// its own would search the local network, which macOS asks permission for.
-    public static func stableDeviceID() -> String {
-        if let identifier = UserDefaults.standard.string(forKey: "easyfin.deviceIdentifier") {
-            return identifier
-        }
-        let identifier = UUID().uuidString
-        UserDefaults.standard.set(identifier, forKey: "easyfin.deviceIdentifier")
-        return identifier
     }
 
     static func authorizationHeader(token: String?, deviceID: String) -> String {

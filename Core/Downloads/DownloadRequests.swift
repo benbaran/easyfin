@@ -74,7 +74,7 @@ public extension JellyfinClient {
             subtitles: (source.mediaStreams ?? [])
                 .filter { $0.type == "Subtitle" && $0.isText == true }
                 .map { DownloadedSubtitles(track: playbackTrack($0)) },
-            expectedSeconds: isOriginal ? nil : source.runTimeTicks.map { Double($0) / 10_000_000 }
+            expectedSeconds: isOriginal ? nil : source.runTimeTicks.map(Ticks.seconds)
         )
     }
 
@@ -84,7 +84,7 @@ public extension JellyfinClient {
         let bits = query.filter { ["videobitrate", "audiobitrate"].contains($0.name.lowercased()) }
             .compactMap { $0.value.flatMap(Double.init) }
             .reduce(0, +)
-        return bits > 0 ? Int64(bits / 8 * Double(ticks) / 10_000_000) : nil
+        return bits > 0 ? Int64(bits / 8 * Ticks.seconds(ticks)) : nil
     }
 
     /// A subtitle track as a WebVTT file.

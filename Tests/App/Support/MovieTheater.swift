@@ -102,7 +102,7 @@ final class MovieTheater {
             """)
         }
         self.library = library
-        let defaults = UserDefaults(suiteName: "CinewispTests.\(UUID().uuidString)") ?? .standard
+        let defaults = MemoryDefaults()
         let preferences = PlaybackPreferencesStore(defaults: defaults)
         preferences.update {
             $0.languages = languages

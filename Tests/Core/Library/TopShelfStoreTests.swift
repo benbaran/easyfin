@@ -6,12 +6,10 @@ import Testing
 struct TopShelfStoreTests {
     @Test
     func savesAndLoadsTopShelfSnapshot() throws {
-        let suite = "TopShelfStoreTests.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = MemoryDefaults()
         let imageDirectory = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString)
         defer {
-            defaults.removePersistentDomain(forName: suite)
             try? FileManager.default.removeItem(at: imageDirectory)
         }
         let store = TopShelfStore(defaults: defaults, imageDirectory: imageDirectory)
@@ -31,9 +29,7 @@ struct TopShelfStoreTests {
 
     @Test
     func loadsExistingSharedTopShelfSnapshot() throws {
-        let suite = "TopShelfStoreTests.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let defaults = MemoryDefaults()
         let snapshot = TopShelfSnapshot(
             profileID: "existing-profile",
             continueWatching: [
@@ -48,9 +44,7 @@ struct TopShelfStoreTests {
 
     @Test
     func loadsSnapshotsSavedBeforeRecentlyAddedExisted() throws {
-        let suite = "TopShelfStoreTests.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let defaults = MemoryDefaults()
         let saved = #"{"profileID":"ana","continueWatching":[],"nextUp":[]}"#
         defaults.set(Data(saved.utf8), forKey: "easyfin.topShelf.snapshot.v1")
 

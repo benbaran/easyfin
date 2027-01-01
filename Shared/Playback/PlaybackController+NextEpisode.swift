@@ -30,13 +30,12 @@ extension PlaybackController {
     func openAhead(_ nextEpisode: JellyfinItem) {
         let video = Task { () -> OpenedVideo? in
             // Without it, the episode only starts as slowly as any other.
-            guard let plan = try? await requestPlan(for: nextEpisode, audioStreamIndex: nil, subtitleStreamIndex: nil,
-                                                    startTimeTicks: nil, mediaSourceID: nil), !Task.isCancelled else { return nil }
+            guard let plan = try? await opener.plan(for: nextEpisode, request, from: client), !Task.isCancelled else { return nil }
             let video = open(plan, subtitleDelay: 0)
             // Enough to start with. This one still needs the connection.
             video.player.currentItem?.preferredForwardBufferDuration = 15
             if plan.startTimeTicks > 0 {
-                video.player.seek(to: CMTime(value: plan.startTimeTicks, timescale: 10_000_000)) { _ in }
+                video.player.seek(to: CMTime(value: plan.startTimeTicks, timescale: Ticks.perSecond)) { _ in }
             }
             return video
         }
@@ -45,7 +44,7 @@ extension PlaybackController {
 
     /// Everything here costs the library work or someone's data, so it only happens if the next episode will likely play.
     private func canOpenNextEpisode(after player: AVPlayer) -> Bool {
-        guard simulation == nil, !isMusic, !isOnTelevision, !usesServerSubtitlePlaylists, !convertsVideo,
+        guard simulation == nil, !isMusic, !isOnTelevision, !recovery.usesServerSubtitlePlaylists, !recovery.convertsVideo,
               sleepTimer != .endOfItem, !asksIfStillWatching,
               player.timeControlStatus == .playing, !NetworkConditions.shared.isDataLimited,
               preferencesStore.load().autoplaysNextEpisode else { return false }
@@ -69,7 +68,7 @@ extension PlaybackController {
     /// The current title, if it was opened ahead of time and nothing changed since.
     func takeNextEpisode() async -> OpenedVideo? {
         guard let opening = nextOpening else { return nil }
-        guard opening.itemID == item.id, opening.choices == currentChoices, !usesServerSubtitlePlaylists else {
+        guard opening.itemID == item.id, opening.choices == currentChoices, !recovery.usesServerSubtitlePlaylists else {
             forgetNextEpisode()
             return nil
         }
@@ -77,7 +76,7 @@ extension PlaybackController {
         opening.upkeep.cancel()
         guard let video = await opening.video.value else { return nil }
         guard video.player.currentItem?.status != .failed else {
-            discard(video)
+            opener.discard(video, from: client)
             return nil
         }
         video.player.currentItem?.preferredForwardBufferDuration = 0
@@ -91,19 +90,8 @@ extension PlaybackController {
         opening.video.cancel()
         Task {
             if let video = await opening.video.value {
-                discard(video)
+                opener.discard(video, from: client)
             }
-        }
-    }
-
-    /// Ends a video that nobody saw.
-    func discard(_ video: OpenedVideo) {
-        video.playlistLoader?.stop()
-        (video.player.currentItem?.asset as? AVURLAsset)?.cancelLoading()
-        video.player.replaceCurrentItem(with: nil)
-        Task { [client] in
-            // The library also throws it away by itself after a while.
-            try? await client.discard(video.plan)
         }
     }
 }

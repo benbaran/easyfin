@@ -102,12 +102,12 @@ struct ProfileSwitchTests {
 
     @Test
     func theAppKeepsEveryChoiceInTheStorageItWasGiven() throws {
-        let defaults = try #require(UserDefaults(suiteName: "CinewispTests.\(UUID().uuidString)"))
-        let appState = AppState(credentialStore: store, defaults: defaults)
+        let defaults = MemoryDefaults()
+        let appState = AppState.forTest(store: store, defaults: defaults)
         appState.watching.autoplaysNextEpisode = false
         appState.choices.copies.choose("copy", for: "film", userID: "ana")
         try store.save(StubServer.session(user: "ana"))
-        let reopened = AppState(credentialStore: store, defaults: defaults) { StubServer { _ in .init(json: "{}") }.client(for: $0) }
+        let reopened = AppState.forTest(store: store, defaults: defaults)
         #expect(!reopened.watching.autoplaysNextEpisode)
         #expect(reopened.choices.copies.copyID(for: "film", userID: "ana") == "copy")
     }
@@ -130,12 +130,7 @@ struct ProfileSwitchTests {
     private func app(server: StubServer, downloadFolder: URL? = nil) throws -> AppState {
         try store.save(StubServer.session(user: "ben"))
         try store.save(StubServer.session(user: "ana"))
-        return AppState(
-            credentialStore: store,
-            defaults: try #require(UserDefaults(suiteName: "CinewispTests.\(UUID().uuidString)")),
-            locator: ServerLocator(urlSession: server.urlSession, nearby: { [] }),
-            downloadFolder: downloadFolder
-        ) { server.client(for: $0) }
+        return AppState.forTest(store: store, server: server, downloadFolder: downloadFolder)
     }
 
     private func bensTurn(in appState: AppState) async throws {

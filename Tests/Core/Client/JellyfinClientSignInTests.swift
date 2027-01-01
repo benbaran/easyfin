@@ -308,6 +308,7 @@ extension JellyfinClientTests {
         }
 
         try await JellyfinClient(session: session(), urlSession: stubbedURLSession()).signOut()
+        #expect(server.requestedPaths == ["/Sessions/Logout"])
     }
 
     @Test
@@ -323,5 +324,6 @@ extension JellyfinClientTests {
         await #expect(throws: DeviceApprovalError.unknownCode) {
             try await client.approveDevice(code: "000000")
         }
+        #expect(server.requestedPaths == ["/QuickConnect/Authorize", "/QuickConnect/Authorize"])
     }
 }

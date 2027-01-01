@@ -65,7 +65,7 @@ All tests are in `Tests/`. Inside `Core/` and `App/`, a test goes in the folder 
 | That a real Jellyfin server still answers as expected | `Tests/Server/`, every night or with `Scripts/test-real-server.sh` |
 | What a main screen looks like | `PhotographUITests` on each device, every night. Add new main screens there. |
 
-`StubServer` stands in for the media server in the first two, and each test has its own. Wait for something with `eventually`, show that something never happens with `stays`, and hold an answer back with `Gate`, instead of a fixed pause. A pause inside `StubServer` would hold up every other test.
+`StubServer` stands in for the media server in the first two, and each test has its own. Wait for something with `eventually`, show that something never happens with `stays`, and hold an answer back with `Gate`, instead of a fixed pause. A pause inside `StubServer` would hold up every other test. `MemoryDefaults` and `AppState.forTest` keep a test away from saved settings and from what other tests save.
 
 ## When a file grows
 

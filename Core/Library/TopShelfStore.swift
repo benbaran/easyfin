@@ -76,7 +76,7 @@ public enum TopShelfDeepLink {
 }
 
 /// What the app shares with the top of the Apple TV Home Screen, and with the widget on iPhone and iPad.
-public final class TopShelfStore: @unchecked Sendable {
+public struct TopShelfStore {
     public static let appGroupIdentifier = "group.io.github.benbaran.easyfin"
 
     private let defaults: UserDefaults

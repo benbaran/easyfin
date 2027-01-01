@@ -97,7 +97,7 @@ struct LibraryListModelTests {
     private func makeAppState(_ server: StubServer) throws -> AppState {
         let store = CredentialStore(dataStore: MemoryCredentials())
         try store.save(StubServer.session(user: "ana"))
-        let defaults = try #require(UserDefaults(suiteName: "CinewispTests.\(UUID().uuidString)"))
-        return AppState(credentialStore: store, defaults: defaults) { server.client(for: $0) }
+        let defaults = MemoryDefaults()
+        return AppState.forTest(store: store, server: server, defaults: defaults)
     }
 }

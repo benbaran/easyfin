@@ -61,9 +61,7 @@ struct VideoCopyTests {
 
     @Test
     func remembersThePickedCopyForEachPerson() throws {
-        let name = "VideoCopyTests-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: name))
-        defer { defaults.removePersistentDomain(forName: name) }
+        let defaults = MemoryDefaults()
         let store = VideoCopyStore(defaults: defaults)
         store.choose("small", for: "movie", userID: "ana")
         store.choose("large", for: "movie", userID: "ben")

@@ -66,7 +66,7 @@ Required validation runs on GitHub pull requests. Do not run the full suite auto
 make validate
 ```
 
-This checks patch whitespace, runs SwiftLint, enforces at least 85% line coverage for the testable `CinewispCore` sources, executes the iOS UI tests, and builds tvOS. Platform-specific Keychain and UDP adapters are excluded from coverage because they require device integration. Install development tools with `brew bundle` and the lightweight main-branch protection hook with `make install-hooks` in each clone. Do not bypass a failing GitHub validation gate; local failures must be investigated, not hidden.
+This checks patch whitespace, runs SwiftLint, enforces at least 85% line coverage for the testable `CinewispCore` sources, executes the iOS UI tests, and builds tvOS. The adapter that broadcasts on the network is excluded from coverage because it needs a real device. Install development tools with `brew bundle` and the lightweight main-branch protection hook with `make install-hooks` in each clone. Do not bypass a failing GitHub validation gate; local failures must be investigated, not hidden.
 
 ## Pull request requirements
 

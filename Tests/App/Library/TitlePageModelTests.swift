@@ -96,7 +96,7 @@ struct TitlePageModelTests {
 
     @Test
     func watchingSettingsSaveEachChangeAndNoticeOthers() throws {
-        let defaults = try #require(UserDefaults(suiteName: "CinewispTests.\(UUID().uuidString)"))
+        let defaults = MemoryDefaults()
         let store = PlaybackPreferencesStore(defaults: defaults)
         store.update { $0.playbackSpeed = 1.5 }
         let settings = WatchingSettings(store: store)
@@ -154,7 +154,7 @@ struct TitlePageModelTests {
     private func signedInAppState(server: StubServer) throws -> AppState {
         let store = CredentialStore(dataStore: MemoryCredentials())
         try store.save(StubServer.session(user: "ana"))
-        let defaults = try #require(UserDefaults(suiteName: "CinewispTests.\(UUID().uuidString)"))
-        return AppState(credentialStore: store, defaults: defaults) { server.client(for: $0) }
+        let defaults = MemoryDefaults()
+        return AppState.forTest(store: store, server: server, defaults: defaults)
     }
 }

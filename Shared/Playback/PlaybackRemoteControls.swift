@@ -19,8 +19,8 @@ final class PlaybackRemoteControls {
     ) {
         stop()
         self.player = player
-        duration = item.runTimeTicks.map { Double($0) / 10_000_000 }
-        let isMusic = item.type == "Audio"
+        duration = item.runTimeTicks.map(Ticks.seconds)
+        let isMusic = item.isSong
         configureCommands()
         if isMusic {
             configureTrackCommands(previousTrack: previousTrack, nextTrack: nextTrack)

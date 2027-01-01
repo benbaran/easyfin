@@ -118,7 +118,7 @@ struct DownloadsTests {
 
     @Test
     func onlyTheLastPlaceIsSentForEachVideo() {
-        let progress = OfflineProgressStore(defaults: UserDefaults(suiteName: UUID().uuidString) ?? .standard)
+        let progress = OfflineProgressStore(defaults: MemoryDefaults())
         let first = OfflineProgress(itemID: "movie", userID: "ana", positionTicks: 1, isPlayed: false)
         let last = OfflineProgress(itemID: "movie", userID: "ana", positionTicks: 2, isPlayed: false)
         progress.add(first)

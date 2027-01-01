@@ -23,19 +23,7 @@ extension PlaybackController {
         // While moving, the player still says where it was.
         guard pendingSeeks == 0, let plan = playbackPlan else { return }
         let isPaused = player.timeControlStatus == .paused
-        let progress = saveLocalPlace(at: seconds)
-        Task { [client, startReport, weak localVideos] in
-            await startReport?.value
-            do {
-                try await client.reportPlaybackProgress(plan, positionTicks: Int64(seconds * 10_000_000), isPaused: isPaused)
-                // The server only marks a video as watched once it stops.
-                if let progress, !progress.isPlayed {
-                    localVideos?.serverKnows(progress)
-                }
-            } catch {
-                // A download's place is sent later. Another video reports again in a moment.
-            }
-        }
+        reports.progress(plan, at: seconds, isPaused: isPaused, saved: saveLocalPlace(at: seconds), to: client)
     }
 
     /// The system can end the app at any time, and nobody but this device may know where a download was.
@@ -54,9 +42,7 @@ extension PlaybackController {
         if player.timeControlStatus == .playing {
             hasPlayed = true
             isOpening = false
-            if currentPlaybackSeconds > brokeOffSeconds + 10 {
-                reconnections = 0
-            }
+            recovery.played(to: currentPlaybackSeconds)
             noteTelevision(for: player)
             checkPicture(of: player)
 #if !os(tvOS)
@@ -72,10 +58,10 @@ extension PlaybackController {
             openNextEpisodeIfNeeded()
             // The viewer went back with the system's controls.
             finishedItemID = nil
-            lastItemBeforeSleepID = nil
+            sleepClock.wakeUp()
         }
         isBuffering = player.timeControlStatus == .waitingToPlayAtSpecifiedRate
-        if !isMusic, sleepTimer != .endOfItem, lastItemBeforeSleepID == nil,
+        if !isMusic, sleepTimer != .endOfItem, !sleepClock.isAsleep,
            let duration = player.currentItem?.duration.seconds,
            duration.isFinite,
            seconds >= max(0, duration - 0.25), !endedTooEarly {
@@ -121,22 +107,15 @@ extension PlaybackController {
         keepSubtitlesOn()
     }
 
-    /// The server throws a converted video away after a minute without news, and would have to start over. The player
-    /// says nothing while it's paused.
     private func keepPausedVideoReady(_ player: AVPlayer) {
         guard player.timeControlStatus == .paused, !isMusic, !isLocal, simulation == nil else {
-            pauseReports?.cancel()
-            pauseReports = nil
+            reports.endPause()
             return
         }
-        guard pauseReports == nil else { return }
-        pauseReports = Task { [weak self, weak player, minute] in
-            // Nobody comes back soon after that long, and the server needs its room.
-            for _ in 0..<120 {
-                try? await Task.sleep(for: minute / 4)
-                guard !Task.isCancelled, let self, let player, player === self.player, finishedItemID == nil else { return }
-                reportProgress(of: player, at: viewerPosition(in: player))
-            }
+        reports.keepPausedVideoReady(every: minute / 4) { [weak self, weak player] in
+            guard let self, let player, player === self.player, finishedItemID == nil else { return false }
+            reportProgress(of: player, at: viewerPosition(in: player))
+            return true
         }
     }
 
@@ -164,11 +143,11 @@ extension PlaybackController {
 
     /// AirPlay sends the other screen straight to the server, so it can't use playlists that this app corrected.
     func movedToAnotherScreen(_ isOnAnotherScreen: Bool) async {
-        let hasOwnPlaylists = subtitlePlaylistLoader != nil && !usesServerSubtitlePlaylists
+        let hasOwnPlaylists = subtitlePlaylistLoader != nil && !recovery.usesServerSubtitlePlaylists
         // Whatever the app draws stays on this device, and not every TV finds the words and languages in a file.
         let hasSubtitles = drawnSubtitles.isRunning || playbackPlan?.isOriginal == true && (selectedSubtitleIndex ?? -1) >= 0
         let losesChoices = !isLocal && (hasSubtitles || choseOriginalSound)
-        usesServerSubtitlePlaylists = isOnAnotherScreen
+        recovery.usesServerSubtitlePlaylists = isOnAnotherScreen
         if isOnAnotherScreen, hasOwnPlaylists || losesChoices {
             await switchTracks(audioIndex: selectedAudioIndex, subtitleIndex: selectedSubtitleIndex)
         }
@@ -183,9 +162,7 @@ extension PlaybackController {
             handlePlaybackFailure(PlaybackProblem.partMissing)
             return
         }
-        if sleepTimer == .endOfItem {
-            sleepTimer = .off
-            lastItemBeforeSleepID = item.id
+        if sleepClock.itemEnded(item.id) {
             if isMusic {
                 rewindMusic()
             }

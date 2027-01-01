@@ -129,7 +129,7 @@ struct PlaylistView: View {
             appState.nowPlaying.play(model.items[0], queue: model.items)
         }]
         // The player can only turn shuffle off again for music.
-        if model.items.count > 1, model.items.allSatisfy({ $0.type == "Audio" }), let first = model.items.randomElement() {
+        if model.items.count > 1, model.items.allSatisfy(\.isSong), let first = model.items.randomElement() {
             actions.append(ListAction("Shuffle", systemImage: "shuffle", identifier: "shuffle-playlist") {
                 appState.nowPlaying.play(first, queue: model.items, isShuffled: true)
             })
@@ -172,9 +172,9 @@ struct PlaylistView: View {
         // Grows a little with large text, so it stays easy to see.
         let height = Style.thumbnailSize * min(textScale, 1.5)
         return AuthenticatedArtworkImage(
-            client: appState.client, item: item, type: item.type == "Audio" ? "Primary" : "Wide", maxWidth: 400
+            client: appState.client, item: item, type: item.isSong ? "Primary" : "Wide", maxWidth: 400
         )
-        .frame(width: item.type == "Audio" ? height : height * 16 / 9, height: height)
+        .frame(width: item.isSong ? height : height * 16 / 9, height: height)
         .background(Style.artworkBackground)
         .overlay {
             Image(systemName: "play.circle.fill")

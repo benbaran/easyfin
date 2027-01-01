@@ -121,10 +121,7 @@ final class SampleLibrary: Simulation {
         if Self.isTesting("endless-discovery") {
             try await Task.sleep(for: .seconds(600))
         }
-        if Self.isTesting("discovery-failure") {
-            throw JellyfinClientError.transport("Sample discovery failure")
-        }
-        return Self.isTesting("no-local-discovery") || !isReachable ? [] : [server]
+        return isReachable ? [server] : []
     }
 
     var isAddingProfile: Bool { hasSignedIn }
@@ -399,7 +396,7 @@ final class SampleLibrary: Simulation {
         guard item.type != "Audio", let ticks = item.runTimeTicks else { return nil }
         let recording = AVMutableComposition()
         recording.insertEmptyTimeRange(
-            CMTimeRange(start: .zero, duration: CMTime(value: ticks, timescale: 10_000_000))
+            CMTimeRange(start: .zero, duration: CMTime(value: ticks, timescale: Ticks.perSecond))
         )
         return AVPlayerItem(asset: recording)
 #else

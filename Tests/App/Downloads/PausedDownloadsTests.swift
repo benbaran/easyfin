@@ -8,7 +8,7 @@ import Testing
 @MainActor
 @Suite(.timeLimit(.minutes(2)))
 struct PausedDownloadsTests {
-    private let defaults = UserDefaults(suiteName: "CinewispTests.\(UUID().uuidString)") ?? .standard
+    private let defaults = MemoryDefaults()
     private let store = DownloadStore(root: .temporaryDirectory.appending(path: UUID().uuidString))
     /// Begins with empty bytes, so nothing takes it for a movie with a header.
     private let file = Data(count: 16) + Data((0..<4_000_000).map { UInt8(truncatingIfNeeded: $0 / 1_000) })
@@ -85,7 +85,10 @@ struct PausedDownloadsTests {
     private func downloadsPausedHalfway(_ server: VideoServer) async throws -> DownloadsModel {
         let credentials = CredentialStore(dataStore: MemoryCredentials())
         try credentials.save(StubServer.session(user: "ben", address: server.address("")))
-        let account = AppState(credentialStore: credentials, defaults: defaults).account
+        let account = AppState(
+            credentialStore: credentials, defaults: defaults, locator: ServerLocator(urlSession: .shared, nearby: { [] }),
+            purchaseStore: TestPurchaseStore(), downloadFolder: store.root
+        ).account
         let downloads = DownloadsModel(
             account: account, choices: SavedChoices(defaults: defaults), store: store,
             transfers: SystemTransfers(store: store, configuration: .ephemeral), freeBytes: { nil }, videoLength: { _ in nil }

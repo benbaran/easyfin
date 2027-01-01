@@ -44,34 +44,29 @@ extension PlaybackController {
         }
         if problem == .otherScreen, subtitlePlaylistLoader != nil {
             // The system may refuse playlists that this app corrected before it says that the video moved.
-            if !usesServerSubtitlePlaylists {
+            if !recovery.usesServerSubtitlePlaylists {
                 Task { await movedToAnotherScreen(true) }
             }
             return
         }
-        // Converting the same thing again rarely helps, but a lost connection may take more than one try.
-        let limit = problem != nil && isConverted ? 1 : 2
-        guard simulation == nil, !isLocal, problem != .otherScreen, reconnections < limit else {
+        let situation = PlaybackRecovery.Situation(
+            isConverted: isConverted, isMusic: isMusic, correctsSubtitles: subtitlePlaylistLoader != nil
+        )
+        guard simulation == nil, !isLocal,
+              case .openAgain(let afterAWhile) = recovery.next(after: problem, in: situation) else {
             showFailure(problem ?? error)
             return
         }
-        reconnections += 1
-        if !isMusic, problem != nil || reconnections == limit {
-            // The file itself may be the problem, or how the app corrects its subtitles.
-            convertsVideo = true
-            usesServerSubtitlePlaylists = usesServerSubtitlePlaylists || subtitlePlaylistLoader != nil
-        }
-        searchesForServer = problem == nil
-        reconnect(after: reconnections == 1 ? .zero : second * 2)
+        reconnect(after: afterAWhile ? second * 2 : .zero)
     }
 
     func reconnect(after delay: Duration = .zero) {
-        brokeOffSeconds = currentPlaybackSeconds
+        recovery.brokeOff(at: currentPlaybackSeconds)
         // Someone who paused doesn't expect the sound to start.
         pausesWhenReady = pausesWhenReady || isPausedByViewer
         isReconnecting = true
         isBuffering = false
-        let positionTicks = Int64(currentPlaybackSeconds * 10_000_000)
+        let positionTicks = Ticks.count(in: currentPlaybackSeconds)
         let mediaSourceID = playbackPlan?.mediaSourceID ?? retryMediaSourceID
         reconnection?.cancel()
         reconnection = Task { [weak self] in
@@ -102,10 +97,10 @@ extension PlaybackController {
         player?.pause()
         isPlaying = false
         isBuffering = false
-        retryPositionTicks = Int64(currentPlaybackSeconds * 10_000_000)
+        retryPositionTicks = Ticks.count(in: currentPlaybackSeconds)
         retryMediaSourceID = playbackPlan?.mediaSourceID ?? retryMediaSourceID
         // Trying the same thing again may fail again.
-        usesServerSubtitlePlaylists = usesServerSubtitlePlaylists || subtitlePlaylistLoader != nil
+        recovery.usesServerSubtitlePlaylists = recovery.usesServerSubtitlePlaylists || subtitlePlaylistLoader != nil
         problem = isLocal ? .brokenDownload : error as? PlaybackProblem
         errorMessage = (problem ?? error).map(Self.message) ?? "Playback was interrupted. Try again."
     }
@@ -143,18 +138,18 @@ extension PlaybackController {
 
     private func openAgain(at seconds: Double) async {
         endReconnection()
-        reconnections = 0
+        recovery.forgetAttempts()
         await preparePlayback(
             audioStreamIndex: selectedAudioIndex,
             subtitleStreamIndex: selectedSubtitleIndex,
-            startTimeTicks: Int64(seconds * 10_000_000),
+            startTimeTicks: Ticks.count(in: seconds),
             mediaSourceID: playbackPlan?.mediaSourceID ?? retryMediaSourceID
         )
     }
 
     /// Apple's player can play the sound of a video without its picture, and doesn't call that a problem.
     func checkPicture(of player: AVPlayer) {
-        guard let hasPicture, !isMusic, !isLocal, let playbackPlan, !playbackPlan.isConverted, !convertsVideo,
+        guard let hasPicture, !isMusic, !isLocal, let playbackPlan, !playbackPlan.isConverted, !recovery.convertsVideo,
               !hasPicture(), AppActivity.isInFront else {
             secondsWithoutPicture = 0
             return
@@ -166,14 +161,9 @@ extension PlaybackController {
         }
     }
 
-    /// The player calls it the end when it can't get the rest of a video, and even shortens its length to match.
+    /// The player even shortens the length of a video to match what it got.
     var endedTooEarly: Bool {
         guard !isMusic, !isLocal, simulation == nil, let player, let length = playbackPlan?.duration else { return false }
-        let position = player.currentTime().seconds
-        // The stated length is often a little off.
-        guard length - position > max(1, min(30, length * 0.05)) else { return false }
-        // It ended at the same moment twice, so near the end this is probably really all there is.
-        let isRepeated = reconnections > 0 && abs(position - brokeOffSeconds) < 2
-        return !(isRepeated && position > length * 0.9)
+        return recovery.isRestMissing(at: player.currentTime().seconds, of: length)
     }
 }

@@ -9,6 +9,18 @@ public enum ClientIdentity {
     public static let deviceName = deviceName(forModelIdentifier: currentModelIdentifier())
     public static let applicationVersion = applicationVersion(from: Bundle.main.infoDictionary)
 
+    /// The same for every request, because a library ties each sign-in to a device. It's a random name: asking a Mac for
+    /// its own would search the local network, which macOS asks permission for.
+    public static let deviceID = deviceID(savedIn: .standard)
+
+    static func deviceID(savedIn defaults: UserDefaults) -> String {
+        let key = "easyfin.deviceIdentifier"
+        if let identifier = defaults.string(forKey: key) { return identifier }
+        let identifier = UUID().uuidString
+        defaults.set(identifier, forKey: key)
+        return identifier
+    }
+
     static let fallbackVersion = "1.0"
 
     private static let knownDeviceFamilies: [(prefix: String, name: String)] = [

@@ -23,7 +23,7 @@ extension JellyfinClient {
         }
         var request = URLRequest(url: url)
         request.setValue(
-            Self.authorizationHeader(token: session.accessToken, deviceID: Self.stableDeviceID()),
+            Self.authorizationHeader(token: session.accessToken, deviceID: ClientIdentity.deviceID),
             forHTTPHeaderField: Self.authorizationHeaderName
         )
         return request

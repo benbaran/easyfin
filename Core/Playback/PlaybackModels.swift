@@ -1,23 +1,5 @@
 import Foundation
 
-public struct PlaybackPreparationGeneration: Sendable, Equatable {
-    /// The latest preparation, to compare with after a wait.
-    public private(set) var current: UInt64
-
-    public init() {
-        current = 0
-    }
-
-    public mutating func begin() -> UInt64 {
-        current &+= 1
-        return current
-    }
-
-    public func isCurrent(_ generation: UInt64) -> Bool {
-        current == generation
-    }
-}
-
 public struct PlaybackPlan: Equatable, Sendable {
     public let itemID: String
     public let url: URL
@@ -152,7 +134,7 @@ public struct PlaybackChapter: Codable, Equatable, Identifiable, Sendable {
             self.startTicks = startTicks
         }
 
-        public var seconds: Double { Double(startTicks) / 10_000_000 }
+        public var seconds: Double { Ticks.seconds(startTicks) }
 }
 
 public struct PlaybackSegment: Codable, Equatable, Identifiable, Sendable {

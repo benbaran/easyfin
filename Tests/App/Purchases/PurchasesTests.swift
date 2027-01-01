@@ -115,7 +115,9 @@ struct PurchasesTests {
     func playingRightAfterLaunchWaitsForEarlierPurchases() async throws {
         purchaseStore.bought = [.trial: .distantPast]
         try store.save(StubServer.session(user: "ana"))
-        let appState = AppState.forTest(store: store, purchaseStore: purchaseStore)
+        let appState = AppState.forTest(
+            store: store, server: StubServer { _ in .init(json: StubServer.items([])) }, purchaseStore: purchaseStore
+        )
         appState.purchases.start()
         appState.nowPlaying.play(Self.film)
         #expect(await eventually { appState.nowPlaying.isOfferPresented })
@@ -145,57 +147,12 @@ struct PurchasesTests {
 
     private func makeAppState() async throws -> AppState {
         try store.save(StubServer.session(user: "ana"))
-        let appState = AppState.forTest(store: store, purchaseStore: purchaseStore)
+        let appState = AppState.forTest(
+            store: store, server: StubServer { _ in .init(json: StubServer.items([])) }, purchaseStore: purchaseStore
+        )
         appState.purchases.start()
         await appState.purchases.opening?.value
         await appState.purchases.loadPrices()
         return appState
-    }
-}
-
-private extension AppState {
-    static func forTest(store: CredentialStore, purchaseStore: any PurchaseStore) -> AppState {
-        let server = StubServer { _ in .init(json: StubServer.items([])) }
-        return AppState(
-            credentialStore: store,
-            defaults: UserDefaults(suiteName: "CinewispTests.\(UUID().uuidString)") ?? .standard,
-            purchaseStore: purchaseStore,
-            makeClient: { server.client(for: $0) }
-        )
-    }
-}
-
-@MainActor
-private final class TestPurchaseStore: PurchaseStore {
-    var bought: [StoreItem: Date] = [:]
-    var accepts = true
-    var isReachable = true
-    var refusal: (any Error)?
-    /// Whether Apple's question stays open, for a few seconds at most.
-    var waits = false
-    private(set) var askedToBuy = 0
-    private let announcements = AsyncStream<Void>.makeStream()
-
-    var changes: AsyncStream<Void> { announcements.stream }
-
-    func announceChange() { announcements.continuation.yield() }
-
-    func prices() async throws -> [StoreItem: String] {
-        isReachable ? [.trial: "€0.00", .fullApp: "€1.99"] : [:]
-    }
-
-    func purchases() async -> [StoreItem: Date] { bought }
-
-    func buy(_ item: StoreItem) async throws -> Bool {
-        guard isReachable else { throw PurchaseError.unavailable }
-        askedToBuy += 1
-        for _ in 0..<500 where waits { try await Task.sleep(for: .milliseconds(10)) }
-        if let refusal { throw refusal }
-        if accepts { bought[item] = .now }
-        return accepts
-    }
-
-    func restore() async throws {
-        if !accepts { throw StoreKitError.userCancelled }
     }
 }

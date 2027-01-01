@@ -11,7 +11,14 @@ final class AppState {
 #if DEBUG
         if let library = SampleLibrary.requestedAtLaunch() { return library.makeAppState() }
 #endif
-        return AppState(homeStore: .standard)
+        return AppState(
+            credentialStore: CredentialStore(),
+            defaults: .standard,
+            locator: ServerLocator(),
+            purchaseStore: ApplePurchaseStore(),
+            downloadFolder: nil,
+            homeStore: .standard
+        )
     }
 
     /// Stands in for what a made-up library can't do. Always `nil` in released apps.
@@ -35,13 +42,14 @@ final class AppState {
     let invitations: InvitationsModel
 #endif
 
-    /// The parameters let tests supply their own storage and server.
+    /// Storage, the server, and purchases have no default, so a test or Demo Mode can't use the real ones by accident.
+    /// - Parameter downloadFolder: `nil` for the app's own.
     init(
-        credentialStore: CredentialStore = CredentialStore(),
-        defaults: UserDefaults = .standard,
-        locator: ServerLocator = ServerLocator(),
-        purchaseStore: any PurchaseStore = ApplePurchaseStore(),
-        downloadFolder: URL? = nil,
+        credentialStore: CredentialStore,
+        defaults: UserDefaults,
+        locator: ServerLocator,
+        purchaseStore: any PurchaseStore,
+        downloadFolder: URL?,
         homeStore: HomeStore? = nil,
         simulation: (any Simulation)? = nil,
         makeClient: @escaping @MainActor (JellyfinSession) -> JellyfinClient = { JellyfinClient(session: $0) }

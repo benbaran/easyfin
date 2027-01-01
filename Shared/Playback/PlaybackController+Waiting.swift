@@ -24,7 +24,7 @@ extension PlaybackController {
             // Another language or quality opens the video again, which says nothing about the connection.
             hasPlayed: hasPlayed && !isOpening && !isReconnecting,
             isConverting: isConverted,
-            isReconnecting: isReconnecting && !convertsVideo,
+            isReconnecting: isReconnecting && !recovery.convertsVideo,
             // Asking again while the library prepares the beginning would make it start over.
             canOpenAgain: player != nil && !isLocal && (playbackPlan?.isOriginal == true || hasPlayed && (!isOpening || isReconnecting)),
             received: playerItem?.loadedTimeRanges.reduce(0) { $0 + $1.timeRangeValue.duration.seconds } ?? 0,
@@ -82,13 +82,9 @@ extension PlaybackController {
         case .refused:
             handlePlaybackFailure(isConverted ? PlaybackProblem.conversionFailed : .fileUnavailable)
         case .stuck:
-            guard reconnections < 2 else { return }
-            reconnections += 1
-            if !isMusic, reconnections == 2, waiting.wait != .unreachable {
-                convertsVideo = true
+            if recovery.nextWhenStuck(isMusic: isMusic, isLibraryAnswering: waiting.wait != .unreachable) {
+                reconnect()
             }
-            searchesForServer = true
-            reconnect()
         case .tooSlow:
             let problem = isConverted && waiting.wait != .unreachable ? PlaybackProblem.conversionTooSlow : .tooSlow
             Diagnostics.record("Playback", in: .playback, error: problem)

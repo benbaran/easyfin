@@ -114,7 +114,7 @@ struct AccountModelTests: WholeAppTests {
         try store.save(StubServer.session(user: "ana"))
         locked.isLocked = true
         let server = homeServer()
-        let appState = AppState(credentialStore: store, defaults: try newDefaults()) { server.client(for: $0) }
+        let appState = AppState.forTest(store: store, server: server)
         #expect(appState.account.session == nil)
         await appState.connectionMayHaveChanged()
         #expect(appState.account.session == nil)
@@ -137,11 +137,7 @@ struct AccountModelTests: WholeAppTests {
                 ? .init(json: #"{"Id":"server","ServerName":"Home"}"#)
                 : .init(json: StubServer.items(["Movies"], type: "CollectionFolder"))
         }
-        let appState = AppState(
-            credentialStore: store,
-            defaults: try newDefaults(),
-            locator: ServerLocator(urlSession: server.urlSession, nearby: { [] })
-        ) { server.client(for: $0) }
+        let appState = AppState.forTest(store: store, server: server)
         let profileID = try #require(appState.account.savedProfiles.first?.id)
         await appState.home.load()
         #expect(appState.account.server?.id == "server")
@@ -171,21 +167,17 @@ struct AccountModelTests: WholeAppTests {
         let old = try #require(URL(string: "http://192.0.2.1:8096"))
         let new = try #require(URL(string: "http://192.0.2.9:8096"))
         try store.save(JellyfinSession(serverURL: old, accessToken: "token", userID: "ana", username: "ana"))
-        let defaults = try newDefaults()
+        let defaults = MemoryDefaults()
         SavedServerStore(defaults: defaults).remember(.init(id: "server", name: "Home", address: old, version: nil))
         let server = StubServer { request in
             request.url?.host() == "192.0.2.9"
                 ? .init(json: StubServer.items(["Movies"], type: "CollectionFolder"))
                 : .init(status: 503)
         }
-        let appState = AppState(
-            credentialStore: store,
-            defaults: defaults,
-            locator: ServerLocator(
-                urlSession: server.urlSession,
-                nearby: { [.init(id: "server", name: "Home", address: new, version: nil)] }
-            )
-        ) { server.client(for: $0) }
+        let appState = AppState.forTest(
+            store: store, server: server, defaults: defaults,
+            nearby: [.init(id: "server", name: "Home", address: new, version: nil)]
+        )
         await appState.home.load()
         #expect(appState.account.session?.address == new)
         #expect(appState.home.libraries.map(\.name) == ["Movies"])
@@ -222,17 +214,14 @@ struct AccountModelTests: WholeAppTests {
                 return .init(status: 503)
             }
         }
-        let defaults = try newDefaults()
+        let defaults = MemoryDefaults()
         let home = DiscoveredServer(id: "server", name: "Home", address: try #require(URL(string: old)), version: nil)
         SavedServerStore(defaults: defaults).remember(home)
         for user in ["ana", "ben"] {
             try store.save(StubServer.session(user: user, address: old).at(home))
         }
         func open() -> AppState {
-            AppState(
-                credentialStore: store, defaults: defaults,
-                locator: ServerLocator(urlSession: server.urlSession, nearby: { [] })
-            ) { server.client(for: $0) }
+            AppState.forTest(store: store, server: server, defaults: defaults)
         }
         let appState = open()
         await appState.home.load()
@@ -322,7 +311,7 @@ struct AccountModelTests: WholeAppTests {
         let address = "http://192.168.1.5:8096"
         let mine = DiscoveredServer(id: "mine", name: "Mine", address: try #require(URL(string: address)), version: nil)
         try store.save(StubServer.session(user: "ana", address: address).at(mine))
-        let defaults = try newDefaults()
+        let defaults = MemoryDefaults()
         SavedServerStore(defaults: defaults).remember(mine)
         // Someone else signed in to the other server on this device.
         SavedServerStore(defaults: defaults).remember(.init(id: "theirs", name: "Theirs", address: mine.address, version: nil))
@@ -338,11 +327,7 @@ struct AccountModelTests: WholeAppTests {
             }
             return .init(json: StubServer.items(["Movies"], type: "CollectionFolder"))
         }
-        let appState = AppState(
-            credentialStore: store,
-            defaults: defaults,
-            locator: ServerLocator(urlSession: server.urlSession, nearby: { [] })
-        ) { server.client(for: $0) }
+        let appState = AppState.forTest(store: store, server: server, defaults: defaults)
         await appState.home.load()
         #expect(appState.account.server?.id == "mine")
         #expect(appState.home.librariesErrorMessage == AccountModel.elsewhereMessage)

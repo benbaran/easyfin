@@ -162,11 +162,6 @@ struct SavedPagesTests {
     }
 
     private func app(_ server: StubServer) throws -> AppState {
-        AppState(
-            credentialStore: store,
-            defaults: try #require(UserDefaults(suiteName: "CinewispTests.\(UUID().uuidString)")),
-            locator: ServerLocator(urlSession: server.urlSession, nearby: { [] }),
-            homeStore: homeStore
-        ) { server.client(for: $0) }
+        AppState.forTest(store: store, server: server, homeStore: homeStore)
     }
 }
