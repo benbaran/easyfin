@@ -31,6 +31,20 @@ final class PlaybackUITests: UITestCase {
         XCTAssertTrue(app.tabBars.buttons["Home"].appears(within: 5))
     }
 
+    /// As from the widget, Siri, or the top of the Apple TV Home Screen, while something else is on.
+    @MainActor
+    func testATitleOpenedDuringAnotherOneStarts() throws {
+        continueAfterFailure = false
+        let app = launchApp(signedIn: true)
+        app.buttons["continue-watching-demo-movie"].tap()
+        XCTAssertTrue(app.staticTexts["Demo playback"].appears(within: 10))
+
+        XCUIDevice.shared.system.open(try XCTUnwrap(URL(string: "easyfin://play/demo-episode?profile=demo")))
+
+        XCTAssertTrue(app.staticTexts["The Great Story, Season 2, Episode 4"].appears(within: 15))
+        XCTAssertTrue(app.staticTexts["Demo playback"].appears(within: 10))
+    }
+
     @MainActor
     func testMusicControlsFitAtLargestTextSize() {
         let app = openFirstSong(extraArguments: [

@@ -133,6 +133,8 @@ struct ContentView: View {
                     OfferView()
                 } else if let playback = appState.nowPlaying.playback {
                     PlayerView(controller: playback)
+                        // A title opened during another one needs a new screen, because only that starts it.
+                        .id(ObjectIdentifier(playback))
                 }
             }
             .environment(appState)
