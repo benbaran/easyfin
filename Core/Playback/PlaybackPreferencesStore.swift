@@ -91,7 +91,7 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
     public static let defaults = PlaybackPreferences()
 }
 
-public final class PlaybackPreferencesStore: @unchecked Sendable {
+public struct PlaybackPreferencesStore {
     private let defaults: UserDefaults
     private let key = "easyfin.playbackPreferences"
 

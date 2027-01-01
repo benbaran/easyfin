@@ -365,9 +365,9 @@ struct TrackChoiceTests {
         controller.togglePlayback()
         #expect(await eventually { theater.pauseReports >= 2 })
         controller.togglePlayback()
-        #expect(await eventually { controller.pauseReports == nil })
+        #expect(await eventually { !controller.reports.keepsPausedVideoReady })
         controller.togglePlayback()
         controller.stop()
-        #expect(controller.pauseReports == nil)
+        #expect(!controller.reports.keepsPausedVideoReady)
     }
 }

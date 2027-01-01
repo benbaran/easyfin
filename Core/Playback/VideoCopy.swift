@@ -83,7 +83,7 @@ public extension VideoCopy {
 }
 
 /// Remembers which copy someone picked for a title, wherever they start it from next time.
-public final class VideoCopyStore: @unchecked Sendable {
+public struct VideoCopyStore {
     private struct Entry: Codable {
         let titleID: String
         let userID: String

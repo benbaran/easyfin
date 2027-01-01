@@ -169,7 +169,7 @@ final class NowPlaying {
     private func showProgress(of watched: PlaybackController?) {
         Task {
             // Asking sooner would show where the previous visit stopped.
-            await watched?.stopReport?.value
+            await watched?.reports.stopped?.value
             await home.loadProgress()
             if let watched, !watched.isMusic {
                 await actions.refresh(watched.item)
@@ -190,7 +190,7 @@ final class NowPlaying {
         stopPlayback()
         let (wait, waiting) = AsyncStream<Void>.makeStream()
         Task {
-            await watched?.stopReport?.value
+            await watched?.reports.stopped?.value
             waiting.finish()
         }
         Task {

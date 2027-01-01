@@ -9,21 +9,11 @@ extension PlaybackController {
     }
 
     func setSleepTimer(_ timer: SleepTimer) {
-        sleepTask?.cancel()
-        sleepTask = nil
-        sleepTimer = timer
         unattendedEpisodes = 0
-        guard case .minutes(let minutes) = timer else { return }
-        sleepTask = Task { [weak self, minute] in
-            try? await Task.sleep(for: minute * minutes)
-            guard !Task.isCancelled else { return }
-            self?.fallAsleep()
-        }
+        sleepClock.set(timer) { [weak self] in self?.fallAsleep() }
     }
 
     private func fallAsleep() {
-        sleepTimer = .off
-        sleepTask = nil
         // Stops a countdown to the next episode too.
         finishedItemID = nil
         pausesWhenReady = isPreparing || isReconnecting
@@ -115,7 +105,7 @@ extension PlaybackController {
         selectedSubtitleIndex = nil
         subtitleDelay = 0
         hasPlayed = false
-        brokeOffSeconds = 0
+        recovery.beginAnotherItem()
         await prepare(startingFromCurrentItem: true)
         isAdvancingPlaylist = false
     }
@@ -167,7 +157,7 @@ extension PlaybackController {
               let durationTicks = item.runTimeTicks else {
             return false
         }
-        let duration = Double(durationTicks) / 10_000_000
+        let duration = Ticks.seconds(durationTicks)
         return currentPlaybackSeconds >= max(0, duration - 60)
     }
 }

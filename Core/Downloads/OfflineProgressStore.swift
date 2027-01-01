@@ -17,7 +17,7 @@ public struct OfflineProgress: Codable, Equatable, Sendable {
     }
 }
 
-public final class OfflineProgressStore: @unchecked Sendable {
+public struct OfflineProgressStore {
     private let defaults: UserDefaults
     private let key = "easyfin.offlineProgress"
 

@@ -5,7 +5,7 @@ import CoreMedia
 /// The viewer's buttons and the timeline.
 extension PlaybackController {
     var activeSkipSegment: PlaybackSegment? {
-        let currentTicks = Int64(currentPlaybackSeconds * 10_000_000)
+        let currentTicks = Ticks.count(in: currentPlaybackSeconds)
         return playbackContext.segments.first {
             $0.actionTitle != nil && currentTicks >= $0.startTicks && currentTicks < $0.endTicks
         }
@@ -16,7 +16,7 @@ extension PlaybackController {
         if let seconds = player?.currentItem?.duration.seconds, seconds.isFinite, seconds > 0 {
             return seconds
         }
-        return Double(item.runTimeTicks ?? 0) / 10_000_000
+        return Ticks.seconds(item.runTimeTicks ?? 0)
     }
 
     func skip(by seconds: Double) {
@@ -46,10 +46,10 @@ extension PlaybackController {
         }
         currentPlaybackSeconds = seconds
         finishedItemID = nil
-        lastItemBeforeSleepID = nil
+        sleepClock.wakeUp()
         unattendedEpisodes = 0
         if simulation != nil, let durationTicks = item.runTimeTicks,
-           seconds >= Double(durationTicks) / 10_000_000 - 1 {
+           seconds >= Ticks.seconds(durationTicks) - 1 {
             // Sample videos have no media, so choosing the last moment finishes them.
             finishedItemID = item.id
         }

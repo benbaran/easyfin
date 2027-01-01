@@ -5,9 +5,9 @@ import CoreMedia
 /// Sound, subtitles, and picture quality.
 extension PlaybackController {
     /// Shows the subtitles that a stream starts with.
-    func selectSubtitles(for plan: PlaybackPlan, in asset: AVURLAsset, playerItem: AVPlayerItem) async {
+    func selectSubtitles(for plan: PlaybackPlan, in playerItem: AVPlayerItem) async {
         // Playback should continue without subtitles if the list can't be read.
-        guard let group = try? await asset.loadMediaSelectionGroup(for: .legible),
+        guard let group = try? await playerItem.asset.loadMediaSelectionGroup(for: .legible),
               // Someone may have chosen others meanwhile.
               playerItem !== player?.currentItem || plan.selectedSubtitleIndex == selectedSubtitleIndex else { return }
         let option = (plan.selectedSubtitleIndex ?? -1) >= 0 ? group.defaultOption : nil
@@ -77,14 +77,14 @@ extension PlaybackController {
         // The menu shows the choice right away, even if the sound takes a moment.
         selectedAudioIndex = track.index
         if await playOriginalSound(track) { return }
-        usesOriginalTracks = usesOriginalTracks && playbackPlan?.isOriginal != true
+        recovery.usesOriginalTracks = recovery.usesOriginalTracks && playbackPlan?.isOriginal != true
         await switchTracks(audioIndex: track.index, subtitleIndex: selectedSubtitleIndex)
     }
 
     /// An original file holds every language, so the player changes them by itself. A stream only has the one it was
     /// made with.
     private func playOriginalSound(_ track: PlaybackTrack) async -> Bool {
-        guard !usesServerSubtitlePlaylists, await selectOriginalSound(track.index) else { return false }
+        guard !recovery.usesServerSubtitlePlaylists, await selectOriginalSound(track.index) else { return false }
         return true
     }
 
@@ -115,7 +115,7 @@ extension PlaybackController {
         if await showSubtitles(track) { return }
         if playbackPlan?.isOriginal == true, track?.isText == true {
             // The words can't be read, so sending the original again wouldn't help.
-            usesOriginalTracks = false
+            recovery.usesOriginalTracks = false
         }
         await switchTracks(audioIndex: selectedAudioIndex, subtitleIndex: track?.index ?? -1)
     }
@@ -225,7 +225,7 @@ extension PlaybackController {
     /// Only text can move. Over AirPlay, the other screen gets its subtitles straight from the server.
     var canMoveSubtitles: Bool {
         if isLocal || drawnSubtitles.isRunning { return drawnSubtitles.isAvailable }
-        guard let plan = playbackPlan, plan.isOriginal ? !usesServerSubtitlePlaylists : plan.needsSubtitleCorrection else { return false }
+        guard let plan = playbackPlan, plan.isOriginal ? !recovery.usesServerSubtitlePlaylists : plan.needsSubtitleCorrection else { return false }
         return plan.subtitleTracks.contains { $0.index == selectedSubtitleIndex && $0.isText }
     }
 
@@ -288,13 +288,23 @@ extension PlaybackController {
         throw PlaybackProblem.subtitlesNotReady
     }
 
+    /// The player can't find what someone chose in the original, so the library makes a stream that has it.
+    func openAsStream() async {
+        // Some libraries send the original whatever they're asked for.
+        guard recovery.usesOriginalTracks else { return }
+        recovery.usesOriginalTracks = false
+        let episodes = unattendedEpisodes
+        await switchTracks(audioIndex: selectedAudioIndex, subtitleIndex: selectedSubtitleIndex)
+        // Nobody touched anything.
+        unattendedEpisodes = episodes
+    }
+
     func switchTracks(audioIndex: Int?, subtitleIndex: Int?) async {
         guard let plan = playbackPlan, let player else { return }
         unattendedEpisodes = 0
-        let currentTicks = Int64(viewerPosition(in: player) * 10_000_000)
+        let currentTicks = Ticks.count(in: viewerPosition(in: player))
         let generation = preparationGeneration.current
-        await startReport?.value
-        try? await client.reportPlaybackStopped(plan, positionTicks: currentTicks)
+        await reports.interrupt(plan, at: currentTicks, to: client)
         // The viewer may have closed the video, or moved on to another one, before the server answered.
         guard preparationGeneration.isCurrent(generation) else { return }
         selectedAudioIndex = audioIndex

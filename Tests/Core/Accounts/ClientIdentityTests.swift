@@ -7,9 +7,11 @@ struct ClientIdentityTests {
     /// Asking a Mac for its own name would search the local network, and could change between requests.
     @Test
     func theDeviceKeepsARandomIdentifier() {
-        let identifier = JellyfinClient.stableDeviceID()
+        let defaults = MemoryDefaults()
+        let identifier = ClientIdentity.deviceID(savedIn: defaults)
         #expect(UUID(uuidString: identifier) != nil)
-        #expect(JellyfinClient.stableDeviceID() == identifier)
+        #expect(ClientIdentity.deviceID(savedIn: defaults) == identifier)
+        #expect(ClientIdentity.deviceID(savedIn: MemoryDefaults()) != identifier)
     }
 
     @Test

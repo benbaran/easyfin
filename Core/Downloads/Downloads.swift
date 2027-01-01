@@ -47,7 +47,7 @@ public struct DownloadRecord: Codable, Equatable, Identifiable, Sendable {
 
     /// Remembers where someone stopped. Most of the way through counts as watched, as it does on the server.
     public mutating func stop(at seconds: Double) {
-        let ticks = Int64(seconds * 10_000_000)
+        let ticks = Ticks.count(in: seconds)
         let length = item.runTimeTicks ?? 0
         let isPlayed = length > 0 && Double(ticks) >= Double(length) * 0.9
         update(UserData(

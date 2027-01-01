@@ -1,6 +1,6 @@
 import Foundation
 
-public final class SavedServerStore: @unchecked Sendable {
+public struct SavedServerStore {
     private let defaults: UserDefaults
     private let key = "easyfin.savedServers"
 

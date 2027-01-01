@@ -115,7 +115,7 @@ extension JellyfinClient {
         if source.supportsDirectPlay == true,
            let url = directPlayURL(
                itemID: item.id,
-               isAudio: item.type == "Audio",
+               isAudio: item.isSong,
                source: source,
                playSessionID: playSessionID,
                startTimeTicks: request.startTimeTicks
@@ -131,7 +131,7 @@ extension JellyfinClient {
         let originalURL = isDirectStream && source.isAppleContainer
             ? directPlayURL(
                 itemID: item.id,
-                isAudio: item.type == "Audio",
+                isAudio: item.isSong,
                 source: source,
                 playSessionID: playSessionID,
                 startTimeTicks: request.startTimeTicks,
@@ -292,7 +292,7 @@ extension JellyfinClient {
     /// Lets the server throw away a stream that nobody will watch.
     public func discard(_ plan: PlaybackPlan) async throws {
         guard let session = plan.playSessionID, !plan.isOriginal else { return }
-        try await send("DELETE", path: "Videos/ActiveEncodings", query: ["deviceId": Self.stableDeviceID(), "playSessionId": session])
+        try await send("DELETE", path: "Videos/ActiveEncodings", query: ["deviceId": ClientIdentity.deviceID, "playSessionId": session])
     }
 
     private func send(_ method: String, path: String, query: [String: String]) async throws {
@@ -339,7 +339,7 @@ extension JellyfinClient {
             URLQueryItem(name: "static", value: String(isStatic)),
             URLQueryItem(name: "mediaSourceId", value: source.id),
             URLQueryItem(name: "playSessionId", value: playSessionID),
-            URLQueryItem(name: "deviceId", value: Self.stableDeviceID()),
+            URLQueryItem(name: "deviceId", value: ClientIdentity.deviceID),
             URLQueryItem(name: "startTimeTicks", value: String(startTimeTicks)),
             URLQueryItem(name: "container", value: source.container)
         ].filter { $0.value != nil }
@@ -375,7 +375,7 @@ extension JellyfinClient {
             holdsTextSubtitles: context.subtitles?.holdEveryText == true,
             needsSoundChoice: context.needsSoundChoice,
             isConverted: context.isConverted,
-            duration: source.runTimeTicks.map { Double($0) / 10_000_000 }
+            duration: source.runTimeTicks.map(Ticks.seconds)
         )
     }
 

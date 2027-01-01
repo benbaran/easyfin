@@ -94,7 +94,7 @@ public struct LibraryFilterOptions: Equatable, Sendable {
     public static let empty = LibraryFilterOptions(genres: [], studios: [], years: [])
 }
 
-public final class LibraryFilterStore: @unchecked Sendable {
+public struct LibraryFilterStore {
     private let defaults: UserDefaults
 
     public init(defaults: UserDefaults) {

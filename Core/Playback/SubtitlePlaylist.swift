@@ -96,7 +96,7 @@ public enum SubtitlePlaylist {
         components.queryItems = (components.queryItems ?? []).filter { !replaced.contains($0.name.lowercased()) } + [
             URLQueryItem(name: "CopyTimestamps", value: "false"),
             URLQueryItem(name: "AddVttTimeMap", value: "false"),
-            URLQueryItem(name: "StartPositionTicks", value: String(Int64(-delay * 10_000_000)))
+            URLQueryItem(name: "StartPositionTicks", value: String(Ticks.count(in: -delay)))
         ]
         guard let address = components.url(relativeTo: url)?.absoluteString else { return nil }
         return """

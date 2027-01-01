@@ -2,7 +2,7 @@ import Foundation
 
 /// Remembers what each profile looked for, so nobody has to type it again.
 /// Profiles never see each other's searches, and nothing leaves the device.
-public final class RecentSearchesStore: @unchecked Sendable {
+public struct RecentSearchesStore {
     static let limit = 5
 
     private let defaults: UserDefaults

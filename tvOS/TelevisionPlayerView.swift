@@ -266,7 +266,7 @@ struct TelevisionPlayerView: UIViewControllerRepresentable {
         var prompts: [UIAction] = []
         if let segment = content.skipSegment, let title = segment.actionTitle {
             prompts.append(UIAction(title: title) { _ in
-                controller.seek(to: Double(segment.endTicks) / 10_000_000)
+                controller.seek(to: Ticks.seconds(segment.endTicks))
             })
         }
         if content.offersLowerQuality {

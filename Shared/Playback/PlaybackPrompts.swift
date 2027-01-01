@@ -56,7 +56,7 @@ struct PlaybackPrompts: View {
             }
             if let segment = controller.activeSkipSegment, let title = segment.actionTitle {
                 Button {
-                    controller.seek(to: Double(segment.endTicks) / 10_000_000)
+                    controller.seek(to: Ticks.seconds(segment.endTicks))
                 } label: {
                     Label(title, systemImage: "forward.fill")
                         .font(.headline)
