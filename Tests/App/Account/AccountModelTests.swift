@@ -281,7 +281,7 @@ struct AccountModelTests: WholeAppTests {
             try await appState.account.changePassword(of: ana, from: "ended", to: "new")
             Issue.record("The library refused this.")
         } catch {
-            #expect(appState.account.presentableMessage(for: error, changing: ana)
+            #expect(appState.account.handleFailure(error, changing: ana)
                 == ProfileChangeError.signInEnded.errorDescription)
         }
         #expect(appState.account.session?.userID == "ben")

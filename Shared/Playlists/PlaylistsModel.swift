@@ -54,12 +54,12 @@ final class PlaylistsModel {
     }
 
     func remove(_ entry: JellyfinItem, from playlist: JellyfinItem) async throws {
-        try await account.ask { try await $0.remove([entry.playlistItemID ?? entry.id], fromPlaylist: playlist.id) }
+        try await account.ask { try await $0.remove([entry.entryID], fromPlaylist: playlist.id) }
     }
 
     func move(_ entry: JellyfinItem, in playlist: JellyfinItem, to index: Int) async throws {
         try await account.ask {
-            try await $0.movePlaylistEntry(entry.playlistItemID ?? entry.id, in: playlist.id, to: index)
+            try await $0.movePlaylistEntry(entry.entryID, in: playlist.id, to: index)
         }
     }
 }

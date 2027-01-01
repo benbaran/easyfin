@@ -107,7 +107,7 @@ final class DownloadsModel {
                 return
             }
         } catch {
-            errorMessage = account.presentableMessage(for: error)
+            errorMessage = account.handleFailure(error)
             return
         }
         for item in items where item.isDownloadable && record(for: item.id) == nil {
@@ -121,7 +121,7 @@ final class DownloadsModel {
         do {
             await add(try await episodes(in: season))
         } catch {
-            errorMessage = account.presentableMessage(for: error)
+            errorMessage = account.handleFailure(error)
         }
     }
 
@@ -252,7 +252,7 @@ final class DownloadsModel {
         } catch {
             update(record.id) { $0.state = .failed }
             save()
-            errorMessage = (error as? DownloadProblem)?.errorDescription ?? account.presentableMessage(for: error)
+            errorMessage = (error as? DownloadProblem)?.errorDescription ?? account.handleFailure(error)
         }
         return true
     }

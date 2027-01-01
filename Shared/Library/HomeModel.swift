@@ -241,7 +241,7 @@ final class HomeModel {
             hasLoadedLibraries = true
         } catch {
             guard loadGeneration.isCurrent(generation),
-                  let message = account.presentableMessage(for: error) else { return }
+                  let message = account.handleFailure(error) else { return }
             librariesErrorMessage = message
         }
     }
@@ -320,7 +320,7 @@ final class HomeModel {
 
     private func recordFailure(_ error: Error, _ generation: UInt64) {
         guard loadGeneration.isCurrent(generation),
-              let message = account.presentableMessage(for: error) else { return }
+              let message = account.handleFailure(error) else { return }
         noticeMessage = noticeMessage ?? message
     }
 

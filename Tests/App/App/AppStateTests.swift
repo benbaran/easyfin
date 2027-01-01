@@ -53,6 +53,32 @@ struct AppStateTests: WholeAppTests {
     }
 
     @Test
+    func joiningANetworkRefreshesHomeWithoutWaitingForTheAppStore() async throws {
+        try store.save(StubServer.session(user: "ana"))
+        let library = homeServer()
+        let isHome = Flag()
+        let server = StubServer { isHome.isSet ? try library.reply($0) : .init(status: 503) }
+        let appStore = SilentPurchaseStore()
+        let appState = AppState(
+            credentialStore: store,
+            defaults: try newDefaults(),
+            locator: ServerLocator(urlSession: server.urlSession, nearby: { [] }),
+            purchaseStore: appStore
+        ) { server.client(for: $0) }
+        let (changes, network) = AsyncStream<Void>.makeStream()
+        let following = Task { await appState.followConnection(changes) }
+        await appState.home.load()
+        #expect(appState.home.librariesErrorMessage != nil)
+
+        isHome.set()
+        network.yield()
+        #expect(await eventually { appState.home.libraries.map(\.name) == ["Movies"] })
+        #expect(await eventually { appStore.isAsked })
+        network.finish()
+        await following.value
+    }
+
+    @Test
     func switchingProfilesReplacesWhatIsOnHome() async throws {
         try store.save(StubServer.session(user: "ana"))
         try store.save(StubServer.session(user: "ben"))
@@ -167,4 +193,23 @@ struct AppStateTests: WholeAppTests {
         appState.nowPlaying.closePlayer()
         #expect(await eventually { appState.actions.latestChange?.userData.playbackPositionTicks == 70 })
     }
+}
+
+/// An App Store that never answers.
+@MainActor
+private final class SilentPurchaseStore: PurchaseStore {
+    private(set) var isAsked = false
+    private let silence = AsyncStream<Void>.makeStream()
+
+    var changes: AsyncStream<Void> { silence.stream }
+
+    func prices() async throws -> [StoreItem: String] {
+        isAsked = true
+        for await _ in silence.stream {}
+        return [:]
+    }
+
+    func purchases() async -> [StoreItem: Date] { [:] }
+    func buy(_ item: StoreItem) async throws -> Bool { false }
+    func restore() async throws {}
 }

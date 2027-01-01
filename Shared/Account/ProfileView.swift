@@ -169,7 +169,7 @@ struct ProfileView: View {
                 }
                 try await appState.account.setPicture(data, of: profile)
             } catch {
-                errorMessage = appState.account.presentableMessage(for: error, changing: profile)
+                errorMessage = appState.account.handleFailure(error, changing: profile)
             }
         }
     }
@@ -264,7 +264,7 @@ private struct ChangePasswordView: View {
                 try await appState.account.changePassword(of: profile, from: current, to: new.text)
                 isDone = true
             } catch {
-                errorMessage = appState.account.presentableMessage(for: error, changing: profile)
+                errorMessage = appState.account.handleFailure(error, changing: profile)
             }
         }
     }

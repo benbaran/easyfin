@@ -110,7 +110,7 @@ struct ApproveDeviceForm: View {
                 errorMessage = "That code didn't work. Check it, or show a new one on the other device. "
                     + "Both devices need to use the same library."
             } catch {
-                errorMessage = appState.presentableMessage(for: error)
+                errorMessage = appState.handleFailure(error)
             }
         }
     }

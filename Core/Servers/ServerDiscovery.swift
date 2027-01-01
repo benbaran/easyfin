@@ -38,14 +38,16 @@ public final class ServerDiscovery: Sendable {
             // Servers may still answer the wider search below.
             Diagnostics.record("Asking nearby servers to answer", in: .network, error: error)
         }
-        var servers = await reachableServers(from: responses)
+        let quickSession = shortTimeoutSession()
+        defer { quickSession.finishTasksAndInvalidate() }
+        var servers = await reachableServers(from: responses, using: quickSession)
         if servers.isEmpty {
-            servers = await discoverFromLocalHTTP()
+            servers = await discoverFromLocalHTTP(using: quickSession)
         }
         return servers.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
-    private func reachableServers(from replies: [ServerDiscoveryReply]) async -> [DiscoveredServer] {
+    private func reachableServers(from replies: [ServerDiscoveryReply], using session: URLSession) async -> [DiscoveredServer] {
         // A server answers more than once, and not always from the same address.
         var named: [String: [URL]] = [:]
         var guessed: [String: [URL]] = [:]
@@ -58,7 +60,7 @@ public final class ServerDiscovery: Sendable {
             named[info.id, default: []].append(address)
             guessed[info.id, default: []] += Self.addresses(of: reply.sender, insteadOf: address)
         }
-        let locator = ServerLocator(urlSession: shortTimeoutSession())
+        let locator = ServerLocator(urlSession: session)
         return await withTaskGroup(of: DiscoveredServer?.self) { group in
             for (id, addresses) in named {
                 let candidates = (addresses + guessed[id, default: []]).uniqued()
@@ -83,7 +85,7 @@ public final class ServerDiscovery: Sendable {
         return [components.url, URL(string: "http://\(sender):8096")].compactMap { $0 }
     }
 
-    private func discoverFromLocalHTTP() async -> [DiscoveredServer] {
+    private func discoverFromLocalHTTP(using session: URLSession) async -> [DiscoveredServer] {
         let candidates = localCandidates()
         guard !candidates.isEmpty else { return [] }
 
@@ -93,10 +95,7 @@ public final class ServerDiscovery: Sendable {
             func addCandidate(_ candidate: URL?) {
                 guard let candidate else { return }
                 group.addTask {
-                    try? await JellyfinClient.validateServer(
-                        at: candidate,
-                        urlSession: self.shortTimeoutSession()
-                    )
+                    try? await JellyfinClient.validateServer(at: candidate, urlSession: session)
                 }
             }
 
@@ -113,6 +112,7 @@ public final class ServerDiscovery: Sendable {
         return Array(servers.values)
     }
 
+    /// One for the whole search, which asks hundreds of addresses. Each session keeps memory until it's ended.
     private func shortTimeoutSession() -> URLSession {
         let configuration = urlSession.configuration
         configuration.httpCookieAcceptPolicy = .never

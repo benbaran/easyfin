@@ -123,7 +123,7 @@ final class PlaybackController {
     var smallWindowChange: Task<Void, Never>?
     /// When the video last went on after such a change, and how fast.
     var smallWindowResume: (time: ContinuousClock.Instant, rate: Float)?
-    let presentableMessage: @MainActor (Error) -> String?
+    let handleFailure: @MainActor (Error) -> String?
     /// Tests use a shorter one.
     let minute: Duration
     let second: Duration
@@ -155,7 +155,7 @@ final class PlaybackController {
         deviceLanguages: [String] = Locale.preferredLanguages,
         audioEvents: NotificationCenter = .default,
         findClient: @escaping @MainActor () async -> JellyfinClient? = { nil },
-        presentableMessage: @escaping @MainActor (Error) -> String?
+        handleFailure: @escaping @MainActor (Error) -> String?
     ) {
         self.client = client
         self.preferencesStore = preferencesStore
@@ -164,7 +164,7 @@ final class PlaybackController {
         self.simulation = simulation
         televisionName = simulation?.televisionName
         isOnTelevision = simulation?.televisionName != nil
-        self.presentableMessage = presentableMessage
+        self.handleFailure = handleFailure
         self.minute = minute
         self.second = second
         waiting = PlaybackWaitMonitor(second: second, patience: patience, isOffline: isOffline)
