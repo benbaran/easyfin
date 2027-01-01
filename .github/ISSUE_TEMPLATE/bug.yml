@@ -1,0 +1,50 @@
+name: Something doesn't work
+description: Report a problem with the Cinewisp app
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Everything here is public. Please leave out passwords, your library's address, and anything else that's private.
+        For a security problem, use the repository's **Security** tab instead.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we see it too?
+      placeholder: |
+        1. Open a movie
+        2. Press Play
+        3. …
+    validations:
+      required: true
+  - type: dropdown
+    id: device
+    attributes:
+      label: Where did it happen?
+      multiple: true
+      options: [iPhone, iPad, Apple TV, Mac]
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Which versions?
+      description: Of Cinewisp and of the device's system. Leave out what you don't know.
+      placeholder: Cinewisp 1.0.2, iOS 27.2
+  - type: input
+    id: server
+    attributes:
+      label: Which Jellyfin version does the library use?
+      description: The person who looks after the library can see it in its dashboard.
+      placeholder: 12.4.0
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else?
+      description: Pictures help. If one video doesn't play, its format does too, such as MKV with HEVC and DTS.

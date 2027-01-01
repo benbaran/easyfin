@@ -9,6 +9,8 @@ trap 'rm -rf "$work_dir"' EXIT
 cat >"$work_dir/gh" <<'STUB'
 #!/usr/bin/env bash
 if [[ "$1 $2" == "issue list" ]]; then
+    # GitHub finds nothing for other ways to write the author, and every failure would open another issue.
+    [[ " $* " == *' --author github-actions[bot] '* ]] || { echo '[]'; exit 0; }
     cat "$NIGHTLY_ISSUES"
 else
     echo "$1 $2 $3" >>"$NIGHTLY_LOG"

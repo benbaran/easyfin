@@ -11,7 +11,7 @@ This document is the short, prioritized product roadmap for Cinewisp. For detail
 - [x] Remember validated discovered servers before sign-in and retain temporarily unavailable servers for later retry
 - [x] Username/password login and Quick Connect
 - [x] Keychain session storage
-- [x] Grandma-friendly connection flow
+- [x] A connection flow that anyone can follow
 - [x] Apple TV-specific cinematic onboarding
 - [x] Library and search browsing
 - [x] Jellyfin PlaybackInfo and AVPlayer device-profile negotiation

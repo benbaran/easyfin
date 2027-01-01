@@ -20,7 +20,7 @@ esac
 for name in DISTRIBUTION_CERTIFICATE DISTRIBUTION_CERTIFICATE_PASSWORD \
     APP_STORE_CONNECT_KEY_ID APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_KEY_FILE; do
     if [[ -z "${!name:-}" ]]; then
-        echo "$name is missing. README.md explains how to set up TestFlight uploads." >&2
+        echo "$name is missing. docs/releasing.md explains how to set up TestFlight uploads." >&2
         exit 1
     fi
 done

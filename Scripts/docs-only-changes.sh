@@ -23,8 +23,9 @@ while IFS= read -r -d '' status && IFS= read -r -d '' path; do
     found=true
     case "$status:$path" in
         [AMD]:README.md | [AMD]:docs/.nojekyll | [AMD]:docs/client-feature-checklist.md | \
-        [AMD]:docs/index.html | [AMD]:docs/privacy.html | [AMD]:docs/recommended-features.md | \
-        [AMD]:docs/site.css)
+        [AMD]:docs/development.md | [AMD]:docs/images/*.jpg | [AMD]:docs/index.html | \
+        [AMD]:docs/mac-app-design.md | [AMD]:docs/privacy.html | [AMD]:docs/recommended-features.md | \
+        [AMD]:docs/releasing.md | [AMD]:docs/site.css | [AMD]:docs/where-code-belongs.md)
             for commit in "$base" "$head"; do
                 mode="$(git ls-tree "$commit" -- "$path" | cut -d ' ' -f 1)"
                 if [[ -n "$mode" && "$mode" != 100644 ]]; then
