@@ -24,7 +24,7 @@ struct DeviceProfileTests {
 
     @Test
     func describesThePicturesThatWouldStayBlack() throws {
-        for profile in [DeviceProfile(), .downloads] {
+        for profile in [DeviceProfile(), .downloads(inPieces: true)] {
             let sent = try Sent(profile)
             let h264 = try #require(sent.codecProfiles.first { $0.codec == "h264" })
             let kinds = try #require(h264.conditions.first { $0.property == "VideoProfile" })

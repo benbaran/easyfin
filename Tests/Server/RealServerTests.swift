@@ -298,6 +298,33 @@ struct RealServerTests {
         let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize.map(Int64.init)
         #expect(size == plan.expectedBytes)
     }
+
+    /// The server starts converting again after each pause, and Apple's player must not notice where.
+    @Test(arguments: [VideoQuality.unlimitedBitrate, 400_000])
+    func aConvertedVideoGoesOnAfterPauses(bitrate: Int) async throws {
+        let client = try await server.signIn()
+        let movie = try await client.item(id: try await server.movie("Open Skies", client).id)
+        let store = DownloadStore(root: .temporaryDirectory.appending(path: UUID().uuidString))
+        defer { try? FileManager.default.removeItem(at: store.root) }
+        var received: DownloadStore.PiecesReceived?
+        for attempt in ["first", "second", "third"] {
+            let plan = try await client.downloadPlan(for: movie, maxBitrate: bitrate)
+            let pieces = try #require(plan.pieces)
+            let missing = try store.begin(pieces, attempt: attempt, for: "film")
+            #expect(attempt == "first" || missing.count < pieces.addresses.count)
+            for index in attempt == "third" ? missing[...] : missing.prefix(pieces.addresses.count / 3) {
+                var request = plan.request
+                request.url = pieces.addresses[index]
+                let (file, response) = try await URLSession.shared.download(for: request)
+                #expect((response as? HTTPURLResponse)?.statusCode == 200)
+                received = try store.keepPiece(file, index: index, attempt: attempt, for: "film")
+            }
+        }
+        #expect(received?.isComplete == true)
+        let pictures = try await server.pictures(in: store.videoURL(for: "film"))
+        // 40 seconds of 24 pictures. Converting can lose one at each pause.
+        #expect((955...962).contains(pictures))
+    }
 }
 
 private struct RealServer {
@@ -327,6 +354,22 @@ private struct RealServer {
         // The player adds an option for only the foreign parts of each language in a file.
         let options = (group?.options ?? []).filter { !$0.hasMediaCharacteristic(.containsOnlyForcedSubtitles) }
         return options.map { $0.locale?.language.languageCode?.identifier(.alpha2) }
+    }
+
+    /// How many pictures Apple's own player finds in a file, in the order they follow each other.
+    func pictures(in file: URL) async throws -> Int {
+        let asset = AVURLAsset(url: file)
+        let track = try #require(try await asset.loadTracks(withMediaType: .video).first)
+        let reader = try AVAssetReader(asset: asset)
+        let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+        ])
+        reader.add(output)
+        reader.startReading()
+        var count = 0
+        while output.copyNextSampleBuffer() != nil { count += 1 }
+        if let error = reader.error { throw error }
+        return count
     }
 
     /// Whether Apple's own player gets a picture or sound out of what the server sends.

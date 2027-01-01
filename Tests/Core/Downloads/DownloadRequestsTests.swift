@@ -58,6 +58,46 @@ extension JellyfinClientTests {
     }
 
     @Test
+    func asksForAConvertedVideoInPieces() async throws {
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+        server.reply = { request in
+            switch request.url?.lastPathComponent {
+            case "PlaybackInfo": response(to: request, json: Self.conversion(of: request))
+            case "master.m3u8": response(to: request, json: "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1000\nmain.m3u8?PlaySessionId=play")
+            default: response(to: request, json: "#EXTM3U\n#EXT-X-MAP:URI=\"start.mp4\"\n#EXTINF:4,\n0.mp4\n#EXT-X-ENDLIST")
+            }
+        }
+        let plan = try await client.downloadPlan(for: playbackItem(), maxBitrate: 1_000)
+        #expect(plan.pieces?.addresses.map(\.path) == ["/videos/movie-id/start.mp4", "/videos/movie-id/0.mp4"])
+        #expect(plan.pieces?.recipe == "/videos/movie-id/master.m3u8&AudioBitrate=100&VideoBitrate=900")
+        #expect(plan.expectedBytes == 1_000)
+        #expect(plan.expectedSeconds == 8)
+    }
+
+    /// Nothing may keep someone from a download only because their library is older.
+    @Test
+    func asksForASingleFileWhenThereIsNoListOfPieces() async throws {
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+        server.reply = { request in
+            request.url?.lastPathComponent == "PlaybackInfo"
+                ? response(to: request, json: Self.conversion(of: request)) : response(to: request, status: 404)
+        }
+        let plan = try await client.downloadPlan(for: playbackItem(), maxBitrate: 1_000)
+        #expect(plan.pieces == nil)
+        #expect(plan.request.url?.path == "/videos/movie-id/stream.mp4")
+    }
+
+    private static func conversion(of request: URLRequest) -> String {
+        let profile = request.jsonBody?["DeviceProfile"] as? [String: Any]
+        let wishes = profile?["TranscodingProfiles"] as? [[String: Any]]
+        let file = wishes?.first?["Protocol"] as? String == "hls" ? "master.m3u8" : "stream.mp4"
+        return """
+        {"MediaSources":[{"Id":"source","Container":"avi","Size":9000,"RunTimeTicks":80000000,"SupportsDirectPlay":false,
+          "SupportsTranscoding":true,"TranscodingUrl":"/videos/movie-id/\(file)?VideoBitrate=900&AudioBitrate=100&PlaySessionId=play"}]}
+        """
+    }
+
+    @Test
     func aLatePlaceNeverReplacesANewerOne() async throws {
         let paths = LockedValue<[String]>([])
         server.reply = { request in

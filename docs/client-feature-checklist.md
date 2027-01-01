@@ -256,8 +256,8 @@ Apple TV's remote-friendly controls rather than copying iPhone toolbar layouts.
 - [x] Support offline playback for the person who downloaded, and resume synchronization.
 - [x] Keep the list of downloads when it can't be read yet, such as before the first unlock, and offer another try when a converted video ends early.
 - [x] Continue an original file where it was paused, also when someone resumes right away. Its place was still being saved then, and it started over.
-- [ ] Continue a video that the server converts where it was paused. It starts over, because Jellyfin can't send the rest of a converted file by itself. Keeping the connection open doesn't help: the system ends it after about a minute.
-- [ ] Check downloads on a physical iPhone: a locked screen, and moving from Wi-Fi to cellular.
+- [x] Continue a video that the server converts where it was paused. It arrives in pieces of a few seconds, so a pause or a lost connection only costs the piece that was on its way.
+- [ ] Check downloads on a physical iPhone, also of a converted video: a locked screen, and moving from Wi-Fi to cellular.
 - [ ] Add low-bandwidth and metered-network controls.
 - [ ] Add large-library image and response caching.
 - [ ] Add performance tests for large browsing and search responses.

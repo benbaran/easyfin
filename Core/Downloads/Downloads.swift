@@ -82,6 +82,8 @@ public struct DownloadedSubtitles: Codable, Equatable, Sendable {
 /// Keeps the downloaded files and the list of them. Each video has its own folder.
 public final class DownloadStore: Sendable {
     public let root: URL
+    /// Pieces arrive on the system's own thread.
+    let piecesLock = NSLock()
 
     public init(root: URL) {
         self.root = root
@@ -176,7 +178,7 @@ public final class DownloadStore: Sendable {
 
     private var listURL: URL { root.appending(path: "downloads.json") }
 
-    private func folder(for id: String) -> URL {
+    func folder(for id: String) -> URL {
         root.appending(path: id, directoryHint: .isDirectory)
     }
 

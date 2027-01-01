@@ -10,6 +10,8 @@ import Observation
 final class DownloadsModel {
     /// Leaves the device enough room to keep working.
     private static let spareBytes: Int64 = 500_000_000
+    /// Each converted video takes the system more than a thousand pieces. The next one follows when one is finished.
+    private static let convertedAtOnce = 3
 
     /// Everyone's downloads on this device, in the order they were chosen.
     private(set) var records: [DownloadRecord] = []
@@ -32,6 +34,8 @@ final class DownloadsModel {
     private var isStarting = false
     /// Downloads that went on from where they stopped, rather than from the beginning.
     private var continued: Set<String> = []
+    /// How much of a video in pieces was here when one of them failed.
+    private var piecesAtFailure: [String: Int] = [:]
     var isSendingProgress = false
 
     init(
@@ -198,7 +202,8 @@ final class DownloadsModel {
         guard !isStarting else { return }
         isStarting = true
         defer { isStarting = false }
-        while let record = visible.first(where: { $0.state == .waiting && !transfers.isMoving($0.id) }) {
+        while visible.count(where: { $0.expectedSeconds != nil && transfers.isMoving($0.id) }) < Self.convertedAtOnce,
+              let record = visible.first(where: { $0.state == .waiting && !transfers.isMoving($0.id) }) {
             guard await start(record) else { return }
         }
     }
@@ -237,13 +242,20 @@ final class DownloadsModel {
             request.allowsExpensiveNetworkAccess = usesCellular
             request.allowsConstrainedNetworkAccess = usesCellular
             update(record.id) {
-                $0.expectedBytes = plan.expectedBytes
-                $0.receivedBytes = 0
+                // The pieces that are here already say more about the size.
+                if plan.pieces == nil || $0.receivedBytes == 0 {
+                    $0.expectedBytes = plan.expectedBytes
+                    $0.receivedBytes = 0
+                }
                 $0.mediaSourceID = plan.mediaSourceID
                 $0.expectedSeconds = plan.expectedSeconds
                 $0.address = client.session.address
             }
-            transfers.begin(request, for: record.id)
+            if let pieces = plan.pieces {
+                try transfers.begin(pieces, like: request, for: record.id)
+            } else {
+                transfers.begin(request, for: record.id)
+            }
             save()
         } catch JellyfinClientError.notConnected, JellyfinClientError.transport {
             // It keeps waiting, and starts when the app opens again or the connection comes back.
@@ -323,22 +335,34 @@ final class DownloadsModel {
         case .finished(let id):
             await finish(id)
         case .failed(let id, let resumeData):
-            transfers.forget(id)
-            if continued.remove(id) != nil, resumeData == nil {
-                // The rest couldn't be fetched. Starting over needs nobody's help.
-                restart(id, resumeData: nil)
-                return
-            }
-            if let resumeData {
-                store.write(resumeData, to: store.resumeURL(for: id))
-            }
-            update(id) { $0.state = .failed }
-            save()
+            await failed(id, resumeData: resumeData)
         case .interrupted(let id, let resumeData):
             restart(id, resumeData: resumeData)
         case .allDelivered:
             transfers.allDelivered()
         }
+    }
+
+    private func failed(_ id: String, resumeData: Data?) async {
+        transfers.forget(id)
+        if continued.remove(id) != nil, resumeData == nil {
+            // The rest couldn't be fetched. Starting over needs nobody's help.
+            restart(id, resumeData: nil)
+            return
+        }
+        let pieces = store.receivedPieces(for: id)
+        if pieces > piecesAtFailure[id, default: 0] {
+            // The library may have restarted, or stopped converting. It goes on from here, as long as that helps.
+            piecesAtFailure[id] = pieces
+            restart(id, resumeData: nil)
+            return
+        }
+        if let resumeData {
+            store.write(resumeData, to: store.resumeURL(for: id))
+        }
+        update(id) { $0.state = .failed }
+        save()
+        await startWaiting()
     }
 
     private func finish(_ id: String) async {
@@ -365,7 +389,9 @@ final class DownloadsModel {
             store.removeVideo(for: id)
             update(id) { $0.state = .failed }
         }
+        piecesAtFailure[id] = nil
         save()
+        await startWaiting()
     }
 
     /// When a server stops converting halfway, the file ends early without anything reporting a problem.
