@@ -21,7 +21,7 @@ struct PausedDownloadsTests {
 
         // Its place may still be on its way to the disk.
         await downloads.resume(try #require(downloads.record(for: "one")))
-        #expect(await eventually { downloads.finished.count == 1 })
+        #expect(await eventually { downloads.finished.count == 1 }, situation(downloads, server))
         let record = try #require(downloads.record(for: "one"))
         #expect(try Data(contentsOf: store.videoURL(for: record.id)) == file)
         #expect(server.requestedStarts.count == 1)
@@ -42,7 +42,7 @@ struct PausedDownloadsTests {
         #expect(await stays(for: .seconds(1)) { downloads.record(for: "one")?.state == .paused })
 
         await downloads.resume(record)
-        #expect(await eventually { downloads.finished.count == 1 })
+        #expect(await eventually { downloads.finished.count == 1 }, situation(downloads, server))
         #expect(server.requestedStarts.allSatisfy { $0 > 0 })
     }
 
@@ -75,16 +75,19 @@ struct PausedDownloadsTests {
         let video = try await TestVideo.shared.value
         let server = try await convertingServer(video)
         defer { server.stop() }
+        server.change(to: { $0 == "/part4.m4s" ? .silence : .none })
         let downloads = try downloadsModel(server)
         await downloads.add([Self.film])
-        #expect(await eventually { server.requestedPaths.contains("/part3.m4s") })
+        // This piece stays on its way, so the pause comes at the same place on a busy computer too.
+        #expect(await eventually { server.requestedPaths.contains("/part4.m4s") })
         let record = try #require(downloads.record(for: "one"))
+        #expect(await eventually { store.receivedPieces(for: record.id) >= 3 })
         downloads.pause(record)
-        #expect(await stays(for: .seconds(1)) { !server.requestedPaths.contains("/part5.m4s") })
-        #expect(store.receivedPieces(for: record.id) >= 3)
+        #expect(await stays(for: .seconds(1)) { !server.requestedPaths.contains("/part5.m4s") }, "\(server.requestedPaths)")
 
+        server.change(to: { _ in .none })
         await downloads.resume(record)
-        #expect(await eventually { downloads.finished.count == 1 })
+        #expect(await eventually { downloads.finished.count == 1 }, situation(downloads, server))
         // Nothing came twice, except what was still on its way.
         let twice = Dictionary(grouping: server.requestedPaths.filter { $0.hasSuffix(".m4s") || $0 == "/opening.mp4" }) { $0 }
             .filter { $1.count > 1 }
@@ -121,7 +124,7 @@ struct PausedDownloadsTests {
         #expect(await eventually { downloads.record(for: "one")?.state == .failed })
         server.change(to: { _ in .none })
         await downloads.resume(try #require(downloads.record(for: "one")))
-        #expect(await eventually { downloads.finished.count == 1 })
+        #expect(await eventually { downloads.finished.count == 1 }, situation(downloads, server))
         #expect(server.requestedPaths.count { $0 == "/opening.mp4" } == 1)
     }
 
@@ -142,6 +145,15 @@ struct PausedDownloadsTests {
     }
 
     // MARK: Helpers
+
+    /// Says where a download stopped, when one never finishes.
+    private func situation(_ downloads: DownloadsModel, _ server: VideoServer) -> Comment {
+        let record = downloads.record(for: "one")
+        return """
+        \(record.map { "\($0.state)" } ?? "gone"), \(record?.receivedBytes ?? 0) bytes, \
+        waits for Wi-Fi: \(downloads.isWaitingForWiFi), \(downloads.errorMessage ?? "no message"), asked for \(server.requestedPaths)
+        """
+    }
 
     private func videoServer() async throws -> VideoServer {
         let path = "/Videos/one/stream"

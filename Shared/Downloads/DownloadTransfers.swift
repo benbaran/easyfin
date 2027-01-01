@@ -114,9 +114,12 @@ final class SystemTransfers: DownloadTransfers {
         guard let attempt = attempts.removeValue(forKey: id) else { return nil }
         return Task { [session, queueing] in
             await queueing?.value
-            for task in await session.allTasks {
-                guard let name = PieceName(task.taskDescription), name.id == id, name.attempt == attempt else { continue }
-                task.cancel()
+            let pieces = await session.allTasks.compactMap { task in
+                PieceName(task.taskDescription).flatMap { $0.id == id && $0.attempt == attempt ? (task: task, index: $0.index) : nil }
+            }
+            // The last one first. Otherwise, the next one would start whenever the one on its way ends.
+            for piece in pieces.sorted(by: { $0.index > $1.index }) {
+                piece.task.cancel()
             }
         }
     }
