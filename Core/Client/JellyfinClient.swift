@@ -23,19 +23,50 @@ public final class JellyfinClient: Sendable {
     }()
 
     let preparationURLSession: URLSession
+    let savedAnswers: SavedAnswers?
+    let answerSource: AnswerSource
 
-    public init(session: JellyfinSession) {
-        self.session = session
-        urlSession = Self.apiURLSession
-        preparationURLSession = Self.preparationURLSession
-        artworkCache = .shared
+    public convenience init(session: JellyfinSession) {
+        self.init(
+            session: session, urlSession: Self.apiURLSession, preparationURLSession: Self.preparationURLSession,
+            artworkCache: .shared, savedAnswers: .shared
+        )
     }
 
-    public init(session: JellyfinSession, urlSession: URLSession, artworkCache: ArtworkCache? = nil) {
+    public convenience init(
+        session: JellyfinSession,
+        urlSession: URLSession,
+        artworkCache: ArtworkCache? = nil,
+        savedAnswers: SavedAnswers? = nil
+    ) {
+        self.init(
+            session: session, urlSession: urlSession, preparationURLSession: urlSession,
+            artworkCache: artworkCache, savedAnswers: savedAnswers
+        )
+    }
+
+    private init(
+        session: JellyfinSession,
+        urlSession: URLSession,
+        preparationURLSession: URLSession,
+        artworkCache: ArtworkCache?,
+        savedAnswers: SavedAnswers?,
+        answerSource: AnswerSource = .library
+    ) {
         self.session = session
         self.urlSession = urlSession
-        preparationURLSession = urlSession
+        self.preparationURLSession = preparationURLSession
         self.artworkCache = artworkCache
+        self.savedAnswers = savedAnswers
+        self.answerSource = answerSource
+    }
+
+    /// The same client, answering questions about titles from somewhere else.
+    func answering(from source: AnswerSource) -> JellyfinClient {
+        JellyfinClient(
+            session: session, urlSession: urlSession, preparationURLSession: preparationURLSession,
+            artworkCache: artworkCache, savedAnswers: savedAnswers, answerSource: source
+        )
     }
 
     static func apiURLSessionConfiguration() -> URLSessionConfiguration {
@@ -68,7 +99,9 @@ public final class JellyfinClient: Sendable {
     }
 
     func request<T: Decodable>(path: String, query: [String: String]) async throws -> T {
-        try await Self.perform(authenticatedRequest(path: path, query: query), with: urlSession)
+        // Whoever only wants what's saved doesn't want to wait for the library.
+        guard answerSource != .saved else { throw JellyfinClientError.notConnected }
+        return try await Self.perform(authenticatedRequest(path: path, query: query), with: urlSession)
     }
 
     func mutation<T: Decodable, Body: Encodable>(
@@ -190,7 +223,10 @@ public final class JellyfinClient: Sendable {
         _ request: URLRequest,
         with urlSession: URLSession
     ) async throws -> T {
-        let data = try await validatedData(for: request, with: urlSession)
+        try decode(try await validatedData(for: request, with: urlSession), from: request)
+    }
+
+    static func decode<T: Decodable>(_ data: Data, from request: URLRequest) throws -> T {
         do {
             return try JSONDecoder().decode(T.self, from: data)
         } catch {

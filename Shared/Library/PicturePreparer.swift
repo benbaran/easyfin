@@ -1,7 +1,8 @@
 import CinewispCore
 import Foundation
 
-/// Saves pictures before someone reaches them, whenever nothing else needs the connection.
+/// Saves pictures before someone reaches them, and what's in each library for when it can't be reached. Only works
+/// whenever nothing else needs the connection.
 @MainActor
 final class PicturePreparer {
     struct Picture {
@@ -17,6 +18,10 @@ final class PicturePreparer {
     private static let waitingLimit = 400
     /// A few screens of posters.
     private static let libraryPreviewCount = 40
+    /// A library this large still takes little room, and the server answers a few dozen questions.
+    private static let savedTitleLimit = 5_000
+    /// The rest of a library is only for browsing without a connection, so it may be a little old.
+    private static let savedTitlesLifetime: TimeInterval = 24 * 60 * 60
     /// The server is probably gone, so the next list that loads starts again.
     private static let failureLimit = 3
 
@@ -26,7 +31,8 @@ final class PicturePreparer {
     var canWork: @MainActor () -> Bool = { true }
     private var waiting: [Picture] = []
     private var finished: Set<String> = []
-    private var waitingLibraries: [JellyfinItem] = []
+    /// Where to go on in each library.
+    private var waitingLibraries: [(library: JellyfinItem, startIndex: Int)] = []
     private let filterStore: LibraryFilterStore
     private var work: Task<Void, Never>?
 
@@ -61,7 +67,10 @@ final class PicturePreparer {
 
     /// The beginning of each library, after everything else.
     func prepareLibraries(_ libraries: [JellyfinItem]) {
-        waitingLibraries = libraries.filter { !finished.contains($0.id) }
+        waitingLibraries += libraries.filter { library in
+            !finished.contains(library.id) && !waitingLibraries.contains { $0.library.id == library.id }
+        }
+        .map { ($0, 0) }
         begin()
     }
 
@@ -103,7 +112,8 @@ final class PicturePreparer {
             }
             do {
                 if waiting.isEmpty {
-                    try await openLibrary(waitingLibraries.removeFirst(), with: client)
+                    let next = waitingLibraries.removeFirst()
+                    try await openLibrary(next.library, at: next.startIndex, with: client)
                 } else {
                     let picture = waiting.removeFirst()
                     finished.insert(picture.id)
@@ -123,15 +133,22 @@ final class PicturePreparer {
     }
 
     /// Finds what its page shows first, in the order that was chosen there.
-    private func openLibrary(_ library: JellyfinItem, with client: JellyfinClient) async throws {
+    /// Asks for the same pages as the library's own screen, so they're there when it opens without a connection.
+    private func openLibrary(_ library: JellyfinItem, at startIndex: Int, with client: JellyfinClient) async throws {
         finished.insert(library.id)
-        let page = try await client.itemPage(
-            parentID: library.id,
-            filters: filterStore.load(for: library.id),
-            limit: Self.libraryPreviewCount
+        let isBeginning = startIndex == 0
+        let page = try await (isBeginning ? client : client.reusingAnswers(for: Self.savedTitlesLifetime)).itemPage(
+            parentID: library.id, filters: filterStore.load(for: library.id), startIndex: startIndex
         )
         guard !Task.isCancelled else { return }
-        prepare(page.items, as: .poster)
+        let next = startIndex + page.items.count
+        if !page.items.isEmpty, next < min(page.totalRecordCount, Self.savedTitleLimit) {
+            // The beginning of every other library comes first.
+            waitingLibraries.append((library, next))
+        }
+        if isBeginning {
+            prepare(Array(page.items.prefix(Self.libraryPreviewCount)), as: .poster)
+        }
     }
 }
 

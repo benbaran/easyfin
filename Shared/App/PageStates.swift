@@ -42,8 +42,9 @@ struct EmptyLibraryView: View {
     }
 }
 
-/// A small, non-blocking note for when part of Home couldn't load.
-struct HomeNoticeView: View {
+/// A small, non-blocking note for when part of a screen couldn't load.
+struct NoticeView: View {
+    let title: String
     let message: String
     let retry: () -> Void
 
@@ -51,7 +52,7 @@ struct HomeNoticeView: View {
         HStack(alignment: .firstTextBaseline, spacing: Style.spacing) {
             Label {
                 VStack(alignment: .leading, spacing: Style.tightSpacing) {
-                    Text("Some rows couldn't load")
+                    Text(title)
                         .font(.headline)
                     Text(message)
                         .font(.subheadline)
@@ -65,12 +66,12 @@ struct HomeNoticeView: View {
             Spacer(minLength: 0)
             Button("Try Again", action: retry)
                 .quietButton()
-                .accessibilityIdentifier("home-notice-retry")
+                .accessibilityIdentifier("notice-retry")
         }
         .padding()
         .background(.thinMaterial, in: RoundedRectangle(cornerRadius: Style.cornerRadius))
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("home-notice")
+        .announces("\(title). \(message)")
     }
 }
 

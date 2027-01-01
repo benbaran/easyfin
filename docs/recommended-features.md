@@ -129,12 +129,12 @@ use standard controls and symbols, one prominent primary action, consistent acti
 - [x] Background transfer progress and retry
 - [x] Offline playback and resume synchronization
 - [x] Wait for Wi-Fi before downloading, unless someone chooses otherwise
-- [ ] Browse the library itself without a connection
+- [x] Browse the library itself without a connection
 - [ ] Choose among several spoken languages in a download
 
 ## Recommended next milestone
 
-Make large libraries and browsing without a connection work better.
+Check on real devices what no simulator can show. The list is at the top of the [feature checklist](client-feature-checklist.md).
 
 ## Project review follow-ups
 

@@ -11,12 +11,13 @@ public struct ItemPages: Equatable, Sendable {
     public private(set) var nextIndex = 0
     public private(set) var hasMore = true
     private var totalCount = 0
+    /// Every title's identifier. Collecting them again for each page would take longer and longer.
+    private var knownIDs: Set<String> = []
 
     public init() {}
 
     public mutating func append(_ page: ItemsResponse) {
-        let knownIDs = Set(items.map(\.id))
-        items += page.items.filter { !knownIDs.contains($0.id) }
+        items += page.items.filter { knownIDs.insert($0.id).inserted }
         nextIndex += page.items.count
         totalCount = page.totalRecordCount
         hasMore = !page.items.isEmpty && nextIndex < page.totalRecordCount

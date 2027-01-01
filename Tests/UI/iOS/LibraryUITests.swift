@@ -642,6 +642,24 @@ final class LibraryUITests: UITestCase {
     }
 
     @MainActor
+    func testALibraryStaysWhenTheConnectionIsLost() {
+        continueAfterFailure = false
+        let app = launchApp(signedIn: true, extraArguments: ["-ui-testing-connection-lost"])
+        let library = app.buttons["home-library-demo-library"]
+        XCTAssertTrue(library.appears(within: 10))
+        library.tap()
+        let movie = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'The Great Adventure'")).firstMatch
+        XCTAssertTrue(movie.appears(within: 10))
+        app.navigationBars.buttons["Home"].tap()
+        XCTAssertTrue(library.appears(within: 5))
+        library.tap()
+        XCTAssertTrue(app.staticTexts["This is what was here last time."].appears(within: 10))
+        XCTAssertTrue(movie.exists)
+        XCTAssertTrue(app.buttons["notice-retry"].exists)
+        attachScreenshot(named: "connection-lost")
+    }
+
+    @MainActor
     func testHomeExplainsEmptyLibrary() {
         let app = launchApp(signedIn: true, extraArguments: ["-ui-testing-no-libraries"])
 

@@ -12,6 +12,7 @@ extension SampleLibrary {
         if let answer = try await quickConnectAnswer(request) { return answer }
         // Everything else needs a sign-in that still counts.
         guard !isSessionExpired else { return .refused }
+        guard !isGone(for: request) else { throw URLError(.cannotConnectToHost) }
         return try accountAnswer(request)
             ?? listAnswer(request)
             ?? titleAnswer(request)

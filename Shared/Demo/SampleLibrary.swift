@@ -55,6 +55,8 @@ final class SampleLibrary: Simulation {
     private(set) var isSessionExpired = SampleLibrary.isTesting("session-expired")
     private var hasSignedIn = SampleLibrary.isTesting("signed-in")
     private let credentials = CredentialStore(dataStore: SampleCredentials())
+    private let savedAnswers = SavedAnswers(directory: .temporaryDirectory.appending(path: UUID().uuidString))
+    private var earlierRequests: Set<String> = []
 
     static func requestedAtLaunch() -> SampleLibrary? {
         #if os(iOS)
@@ -92,8 +94,9 @@ final class SampleLibrary: Simulation {
             locator: ServerLocator(urlSession: SampleServer.urlSession) { [weak self] in try await self?.discoverServers() ?? [] },
             purchaseStore: SamplePurchaseStore(),
             downloadFolder: .temporaryDirectory.appending(path: UUID().uuidString),
+            savedAnswers: savedAnswers,
             simulation: self
-        ) { JellyfinClient(session: $0, urlSession: SampleServer.urlSession) }
+        ) { [savedAnswers] in JellyfinClient(session: $0, urlSession: SampleServer.urlSession, savedAnswers: savedAnswers) }
         if !Self.isTesting("choose-profile") {
             appState.account.finishChoosingProfile()
         }
@@ -113,6 +116,12 @@ final class SampleLibrary: Simulation {
     }
 
     var isReachable: Bool { !Self.isTesting("server-unavailable") }
+
+    /// For a connection that's lost after the first look around: nothing in a library is answered a second time.
+    func isGone(for request: Request) -> Bool {
+        guard Self.isTesting("connection-lost"), request.path.first == "Items" else { return false }
+        return !earlierRequests.insert("\(request.path) \(request.query.sorted { $0.key < $1.key })").inserted
+    }
 
     private func discoverServers() async throws -> [DiscoveredServer] {
         if Self.isTesting("slow-discovery") {

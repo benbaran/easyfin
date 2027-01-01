@@ -97,8 +97,8 @@ struct RealServerTests {
         )
         let collection = try #require(created["Id"])
         try await client.setAccess(.only([movies.id]), ofMember: member.id)
-        // The server lists a new collection after a moment.
-        for _ in 0..<50 where try await client.itemPage(parentID: collection).items.count < 2 {
+        // The server lists a new collection after a moment, which is longer on a busy computer.
+        for _ in 0..<200 where try await client.itemPage(parentID: collection).items.count < 2 {
             try await Task.sleep(for: .milliseconds(200))
         }
         #expect(try await client.itemPage(parentID: collection).items.count == 2)

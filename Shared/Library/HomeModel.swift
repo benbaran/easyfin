@@ -22,6 +22,7 @@ final class HomeModel {
     private(set) var librariesErrorMessage: String?
     /// A non-blocking note shown when some rows (like Continue Watching) couldn't load.
     private(set) var noticeMessage: String?
+    var noticeTitle: String { showsSavedHome ? "This is what was here last time" : "Some rows couldn't load" }
     private(set) var resumeItems: [JellyfinItem] = []
     private(set) var nextUpItems: [JellyfinItem] = []
     private(set) var recentlyAdded: [RecentlyAdded] = []
@@ -174,7 +175,11 @@ final class HomeModel {
     }
 
     func loadGenres() async {
-        genres = (try? await account.ask { try await $0.genres() }) ?? genres
+        if let found = try? await account.ask({ try await $0.genres() }) {
+            genres = found
+        } else if genres.isEmpty {
+            genres = await account.recall { try await $0.genres() } ?? []
+        }
     }
 
     func loadPlaylists() async {

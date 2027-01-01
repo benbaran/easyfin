@@ -19,8 +19,11 @@ final class PlaylistPageModel {
         // Coming back to a list that's already there shouldn't replace it with a loading screen.
         isLoading = items.isEmpty
         defer { isLoading = false }
-        await attempt(appState) {
+        let hasLoaded = await attempt(appState) {
             items = try await appState.playlists.items(in: playlist)
+        }
+        if !hasLoaded, items.isEmpty {
+            items = await appState.playlists.savedItems(in: playlist)
         }
     }
 

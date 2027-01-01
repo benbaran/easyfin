@@ -8,6 +8,7 @@ import Testing
 struct PicturePreparerTests {
     private let folder: URL
     private let cache: ArtworkCache
+    private let savedAnswers = SavedAnswers(directory: .temporaryDirectory.appending(path: UUID().uuidString))
     nonisolated private static let picture = TestPicture.png(width: 1, height: 1)
 
     init() {
@@ -78,6 +79,37 @@ struct PicturePreparerTests {
     }
 
     @Test
+    func theRestOfALibraryIsSavedForLater() async throws {
+        let server = StubServer { request in
+            let items = URLComponents(url: request.url ?? .temporaryDirectory, resolvingAgainstBaseURL: false)?.queryItems
+            let start = items?.first { $0.name == "startIndex" }?.value.flatMap(Int.init) ?? 0
+            return .init(json: StubServer.items((start..<min(start + 100, 230)).map(String.init), total: 230))
+        }
+        let (account, preparer) = try makePreparer(server: server)
+        preparer.prepareLibraries([Self.item("movies")])
+        #expect(await eventually { server.requestedPaths.count == 3 })
+        #expect(await isIdle(server))
+        // The library's own screen finds all of it.
+        for start in [0, 100, 200] {
+            var page: ItemsResponse?
+            // Asking comes first, and a busy device takes a moment to save the answer.
+            for _ in 0..<100 where page == nil {
+                page = await account.recall { try await $0.itemPage(parentID: "movies", startIndex: start) }
+                if page == nil { try await Task.sleep(for: .milliseconds(100)) }
+            }
+            #expect(page?.items.first?.id == String(start))
+        }
+
+        // The next time, only the beginning is worth another question.
+        preparer.clear()
+        preparer.prepareLibraries([Self.item("movies")])
+        #expect(await eventually { server.requestedPaths.count == 4 })
+        #expect(await isIdle(server))
+        #expect(server.requestedPaths.count == 4)
+        await savedAnswers.removeAll()
+    }
+
+    @Test
     func signingOutForgetsWhatWasWaiting() async throws {
         let server = StubServer { _ in .init(data: Self.picture) }
         let (_, preparer) = try makePreparer(server: server)
@@ -112,7 +144,9 @@ struct PicturePreparerTests {
             servers: ServerFinder(defaults: defaults, locator: locator),
             recentSearches: RecentSearchesStore(defaults: defaults),
             locator: locator,
-            makeClient: { [cache] in JellyfinClient(session: $0, urlSession: server.urlSession, artworkCache: cache) }
+            makeClient: { [cache, savedAnswers] in
+                JellyfinClient(session: $0, urlSession: server.urlSession, artworkCache: cache, savedAnswers: savedAnswers)
+            }
         )
         return (account, PicturePreparer(account: account, filterStore: LibraryFilterStore(defaults: defaults), pause: .milliseconds(20)))
     }

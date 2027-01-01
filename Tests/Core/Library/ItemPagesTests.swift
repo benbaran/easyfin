@@ -54,6 +54,23 @@ struct ItemPagesTests {
         #expect(!pages.shouldLoadMore(whenShowing: item(199)))
     }
 
+    /// Going through a very large library must not get slower with every page.
+    @Test
+    func aVeryLargeLibraryStaysQuick() throws {
+        let count = 20_000, size = ItemPages.defaultPageSize
+        let pages = stride(from: 0, to: count, by: size).map { page($0..<$0 + size, total: count) }
+        var list = ItemPages()
+        // The quickest of three, because a busy machine can hold up any one of them.
+        let times = (0..<3).map { _ in
+            list = ItemPages()
+            return ContinuousClock().measure { pages.forEach { list.append($0) } }
+        }
+        #expect(list.items.count == count)
+        #expect(!list.hasMore)
+        // It takes about 20 milliseconds, and took a second when every page looked at all the titles before it.
+        #expect(try #require(times.min()) < .milliseconds(500))
+    }
+
     private func page(_ range: Range<Int>, total: Int) -> ItemsResponse {
         ItemsResponse(items: range.map(item), totalRecordCount: total)
     }

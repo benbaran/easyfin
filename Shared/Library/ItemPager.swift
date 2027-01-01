@@ -10,14 +10,21 @@ final class ItemPager {
 
     /// For items that nobody waits to see.
     private static let largePageSize = 500
+    /// How long someone looks at a loading screen before the list from the last time takes its place.
+    private static let patience = Duration.milliseconds(500)
 
     private(set) var pages = ItemPages()
     private(set) var isLoading: Bool
     private(set) var isLoadingMore = false
     private(set) var errorMessage: String?
     private(set) var loadMoreErrorMessage: String?
+    /// Whether the list is from the last time, because the library didn't answer.
+    private(set) var isOutOfDate = false
+    /// Whether the library confirmed nothing of this list yet.
+    private var showsSavedItems = false
     private var generation = RequestGeneration()
     private var loader: PageLoader?
+    private var savedLoader: PageLoader?
     private var cards: MediaCard.Shape?
 
     var items: [JellyfinItem] { pages.items }
@@ -29,18 +36,35 @@ final class ItemPager {
 
     /// Loads the first page. Without `reset`, a list that's already showing refreshes in place,
     /// so returning to it keeps the viewer's position.
-    /// - Parameter cards: How the items appear, so their pictures can be ready before someone scrolls to them.
-    func load(appState: AppState, reset: Bool = false, cards: MediaCard.Shape? = nil, using loader: @escaping PageLoader) async {
+    /// - Parameters:
+    ///   - cards: How the items appear, so their pictures can be ready before someone scrolls to them.
+    ///   - savedLoader: Answers with the pages from the last time, for while the library is slow or away.
+    func load(
+        appState: AppState,
+        reset: Bool = false,
+        cards: MediaCard.Shape? = nil,
+        saved savedLoader: PageLoader? = nil,
+        using loader: @escaping PageLoader
+    ) async {
         let current = generation.begin()
-        let isRefresh = !reset && !pages.items.isEmpty
+        let hadItems = !reset && !pages.items.isEmpty
         self.loader = loader
+        self.savedLoader = savedLoader
         self.cards = cards
-        isLoading = !isRefresh
+        isLoading = !hadItems
         isLoadingMore = false
         loadMoreErrorMessage = nil
+        let waiting = Task {
+            try? await Task.sleep(for: Self.patience)
+            await showSavedItems(instead: current)
+        }
+        defer { waiting.cancel() }
         do {
             let page = try await loader(0, ItemPages.defaultPageSize)
             guard generation.isCurrent(current) else { return }
+            waiting.cancel()
+            // The list from the last time may be there by now, and someone may have scrolled.
+            let isRefresh = hadItems || showsSavedItems
             var loaded = ItemPages()
             if isRefresh, let refreshed = pages.refreshed(with: page) {
                 loaded = refreshed
@@ -54,13 +78,19 @@ final class ItemPager {
             }
             pages = loaded
             errorMessage = nil
+            showsSavedItems = false
+            isOutOfDate = false
             preparePictures(of: page.items, appState: appState)
         } catch {
             guard generation.isCurrent(current) else { return }
             // A stopped request loads again when the screen returns.
             guard let message = appState.handleFailure(error) else { return }
-            // Keep what's already on screen when only a refresh failed.
-            if !isRefresh {
+            await showSavedItems(instead: current)
+            guard generation.isCurrent(current) else { return }
+            if showsSavedItems {
+                isOutOfDate = true
+            } else if !hadItems {
+                // Otherwise only a refresh failed, and what's on screen stays.
                 pages = ItemPages()
                 errorMessage = message
             }
@@ -68,21 +98,45 @@ final class ItemPager {
         isLoading = false
     }
 
+    /// Ends the loading screen with what was there the last time. Does nothing once there's something to see.
+    private func showSavedItems(instead current: UInt64) async {
+        guard isLoading, !Task.isCancelled, let page = try? await savedLoader?(0, ItemPages.defaultPageSize),
+              isLoading, !Task.isCancelled, generation.isCurrent(current), !page.items.isEmpty else { return }
+        pages = ItemPages()
+        pages.append(page)
+        errorMessage = nil
+        showsSavedItems = true
+        isLoading = false
+    }
+
     func loadMore(appState: AppState) async {
         guard let loader, pages.hasMore, !isLoading, !isLoadingMore else { return }
-        let current = generation.current
+        let current = generation.current, start = pages.nextIndex
+        // Bringing the list up to date can change where it ends.
+        func stillFits() -> Bool { generation.isCurrent(current) && pages.nextIndex == start }
         isLoadingMore = true
         loadMoreErrorMessage = nil
+        defer {
+            if generation.isCurrent(current) {
+                isLoadingMore = false
+            }
+        }
         do {
-            let page = try await loader(pages.nextIndex, ItemPages.defaultPageSize)
-            guard generation.isCurrent(current) else { return }
+            let page = try await loader(start, ItemPages.defaultPageSize)
+            guard stillFits() else { return }
             pages.append(page)
             preparePictures(of: page.items, appState: appState)
         } catch {
             guard generation.isCurrent(current) else { return }
-            loadMoreErrorMessage = appState.handleFailure(error)
+            let message = appState.handleFailure(error)
+            let saved = try? await savedLoader?(start, ItemPages.defaultPageSize)
+            guard stillFits() else { return }
+            if let saved, !saved.items.isEmpty {
+                pages.append(saved)
+            } else {
+                loadMoreErrorMessage = message
+            }
         }
-        isLoadingMore = false
     }
 
     private func preparePictures(of items: [JellyfinItem], appState: AppState) {
@@ -116,6 +170,9 @@ final class ItemPager {
     func clear() {
         _ = generation.begin()
         loader = nil
+        savedLoader = nil
+        showsSavedItems = false
+        isOutOfDate = false
         pages = ItemPages()
         isLoading = false
         isLoadingMore = false
@@ -152,6 +209,20 @@ struct PageFooter: View {
 }
 
 extension View {
+    /// Says below a list that it's from the last time, because the library doesn't answer.
+    func notesSavedItems(in pager: ItemPager, retry: @escaping () async -> Void) -> some View {
+        safeAreaInset(edge: .bottom) {
+            if pager.isOutOfDate {
+                NoticeView(title: "Can't reach your library", message: "This is what was here last time.") {
+                    Task { await retry() }
+                }
+                .padding(.horizontal, Style.margin)
+                .padding(.bottom, Style.spacing)
+                .accessibilityIdentifier("saved-items-notice")
+            }
+        }
+    }
+
     /// Loads the next page when an item near the end of the list appears.
     func loadsMore(from pager: ItemPager, after item: JellyfinItem, appState: AppState) -> some View {
         onAppear {

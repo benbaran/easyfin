@@ -17,7 +17,8 @@ final class AppState {
             locator: ServerLocator(),
             purchaseStore: ApplePurchaseStore(),
             downloadFolder: nil,
-            homeStore: .standard
+            homeStore: .standard,
+            savedAnswers: .shared
         )
     }
 
@@ -51,6 +52,7 @@ final class AppState {
         purchaseStore: any PurchaseStore,
         downloadFolder: URL?,
         homeStore: HomeStore? = nil,
+        savedAnswers: SavedAnswers? = nil,
         simulation: (any Simulation)? = nil,
         makeClient: @escaping @MainActor (JellyfinSession) -> JellyfinClient = { JellyfinClient(session: $0) }
     ) {
@@ -64,6 +66,7 @@ final class AppState {
             servers: servers,
             recentSearches: RecentSearchesStore(defaults: defaults),
             homeStore: homeStore,
+            savedAnswers: savedAnswers,
             locator: locator,
             makeClient: makeClient
         )

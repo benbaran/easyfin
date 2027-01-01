@@ -8,6 +8,7 @@ import Testing
 @Suite(.timeLimit(.minutes(2)))
 struct SavedPagesTests {
     private let store = CredentialStore(dataStore: MemoryCredentials())
+    private let savedAnswers = SavedAnswers(directory: .temporaryDirectory.appending(path: UUID().uuidString))
     private let homeStore = HomeStore(directory: .temporaryDirectory.appending(path: "Home-\(UUID().uuidString)"))
 
     // MARK: Home
@@ -128,6 +129,62 @@ struct SavedPagesTests {
         #expect(pages.page(for: "29") != nil)
     }
 
+    // MARK: Without a connection
+
+    @Test
+    func whatSomeoneSawBeforeOpensWithoutAConnection() async throws {
+        try store.save(StubServer.session(user: "ana"))
+        let server = show()
+        let first = try app(server)
+        await TitlePageModel(item: Self.harbor).load(appState: first)
+        await LibraryListModel(parentID: "shows", initialFilters: .defaults, isSeason: false).open(appState: first)
+        await PlaylistPageModel(playlist: Self.item("list", type: "Playlist")).load(appState: first)
+
+        server.reply = { _ in .init(failure: URLError(.notConnectedToInternet)) }
+        let later = try app(server)
+        let page = TitlePageModel(item: Self.harbor)
+        await page.load(appState: later)
+        #expect(page.item.name == "Harbor")
+        #expect(page.episodes.map(\.id) == ["one", "two"])
+        #expect(page.playableItem?.id == "two")
+        #expect(page.errorMessage != nil)
+        // It isn't news, so it's asked for again the next time.
+        #expect(later.titlePages.page(for: "show") == nil)
+
+        let list = LibraryListModel(parentID: "shows", initialFilters: .defaults, isSeason: false)
+        await list.open(appState: later)
+        #expect(list.pager.items.map(\.id) == ["one", "two"])
+        #expect(list.pager.isOutOfDate)
+
+        let playlist = PlaylistPageModel(playlist: Self.item("list", type: "Playlist"))
+        await playlist.load(appState: later)
+        #expect(playlist.items.map(\.id) == ["one"])
+
+        // A title nobody opened yet only has what its list knew, and a list nobody opened has nothing.
+        let unseen = TitlePageModel(item: Self.item("unseen"))
+        await unseen.load(appState: later)
+        #expect(unseen.item.name == "unseen")
+        #expect(unseen.errorMessage != nil)
+        let other = LibraryListModel(parentID: "movies", initialFilters: .defaults, isSeason: false)
+        await other.open(appState: later)
+        #expect(other.pager.errorMessage != nil)
+        await savedAnswers.removeAll()
+    }
+
+    @Test
+    func signingOutForgetsTheLibraryToo() async throws {
+        try store.save(StubServer.session(user: "ana"))
+        let appState = try app(show())
+        await TitlePageModel(item: Self.harbor).load(appState: appState)
+        let client = try #require(appState.client)
+        #expect(try await client.recalling.item(id: "show").name == "Harbor")
+        appState.signOut()
+        for _ in 0..<50 where (try? await client.recalling.item(id: "show")) != nil {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        await #expect(throws: JellyfinClientError.notConnected) { try await client.recalling.item(id: "show") }
+    }
+
     private static let harbor = item("show", type: "Series")
 
     private static func item(_ id: String, type: String = "Movie") -> JellyfinItem {
@@ -154,6 +211,7 @@ struct SavedPagesTests {
             case "/Shows/show/Seasons":
                 .init(json: #"{"Items":[{"Id":"season","Name":"Season 1","Type":"Season","IndexNumber":1}],"TotalRecordCount":1}"#)
             case "/Items": .init(json: #"{"Items":[{"Id":"one","Name":"One","Type":"Episode"},\#(two)],"TotalRecordCount":2}"#)
+            case "/Playlists/list/Items": .init(json: StubServer.items(["one"]))
             case let path where path.hasSuffix("/LocalTrailers") || path.hasSuffix("/SpecialFeatures"): .init(json: "[]")
             case let path where path.hasPrefix("/User"): .init(json: #"{"Played":true}"#)
             default: .init(json: StubServer.items([]))
@@ -162,6 +220,6 @@ struct SavedPagesTests {
     }
 
     private func app(_ server: StubServer) throws -> AppState {
-        AppState.forTest(store: store, server: server, homeStore: homeStore)
+        AppState.forTest(store: store, server: server, homeStore: homeStore, savedAnswers: savedAnswers)
     }
 }

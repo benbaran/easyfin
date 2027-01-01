@@ -225,14 +225,6 @@ final class ProfileUITests: UITestCase {
     }
 
     @MainActor
-    private func attachScreenshot(named name: String) {
-        let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        screenshot.name = name
-        screenshot.lifetime = .keepAlways
-        add(screenshot)
-    }
-
-    @MainActor
     func testHelpDoesNotInterruptPendingSignIn() {
         let app = launchApp(signedIn: true, extraArguments: ["-ui-testing-slow-profile-authentication"])
         openProfile(in: app)
