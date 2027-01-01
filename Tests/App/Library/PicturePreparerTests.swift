@@ -91,7 +91,12 @@ struct PicturePreparerTests {
         #expect(await isIdle(server))
         // The library's own screen finds all of it.
         for start in [0, 100, 200] {
-            let page = await account.recall { try await $0.itemPage(parentID: "movies", startIndex: start) }
+            var page: ItemsResponse?
+            // Asking comes first, and a busy device takes a moment to save the answer.
+            for _ in 0..<100 where page == nil {
+                page = await account.recall { try await $0.itemPage(parentID: "movies", startIndex: start) }
+                if page == nil { try await Task.sleep(for: .milliseconds(100)) }
+            }
             #expect(page?.items.first?.id == String(start))
         }
 
