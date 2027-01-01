@@ -87,7 +87,7 @@ final class LibraryUITests: TVTestCase {
         // A show starts with its next episode, and its seasons follow.
         XCTAssertTrue(app.buttons["Play Season 2, Episode 4"].appears(within: 10))
         assertFocused(app.buttons["Play Season 2, Episode 4"])
-        let season = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Season 2'")).firstMatch
+        let season = app.buttons["season-demo-season"]
         moveDownUntilFocused(season)
         XCUIRemote.shared.press(.select)
         let episode = app.buttons.matching(NSPredicate(format: "label CONTAINS 'A New Beginning'")).firstMatch
