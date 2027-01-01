@@ -123,7 +123,7 @@ struct DownloadsModelTests {
         let length = VideoLength(1_200)
         let downloads = DownloadsModel(
             account: try makeAccount(server), choices: SavedChoices(defaults: defaults), store: store,
-            transfers: SystemTransfers(store: store, configuration: server.configuration),
+            transfers: SystemTransfers(store: store, configuration: { _ in server.configuration }),
             videoLength: { _ in length.seconds }
         )
         await downloads.add([Self.episode("one", 1)])
@@ -275,7 +275,7 @@ struct DownloadsModelTests {
     ) -> DownloadsModel {
         DownloadsModel(
             account: account, choices: SavedChoices(defaults: defaults), store: store,
-            transfers: SystemTransfers(store: store, configuration: server.configuration),
+            transfers: SystemTransfers(store: store, configuration: { _ in server.configuration }),
             freeBytes: { freeBytes }
         )
     }

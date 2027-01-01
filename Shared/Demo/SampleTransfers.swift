@@ -37,6 +37,9 @@ final class SampleTransfers: DownloadTransfers {
         store.write(Data(id.utf8), to: store.resumeURL(for: id))
     }
 
+    func pauseAgain(_ id: String) {}
+    func continueHeld(_ id: String) async -> Bool { false }
+
     func cancel(_ id: String) { forget(id) }
 
     func forget(_ id: String) {
@@ -45,8 +48,8 @@ final class SampleTransfers: DownloadTransfers {
     }
 
     func findEarlier() async {}
-    func finishBackgroundEvents() async {}
-    func allDelivered() {}
+    func finishBackgroundEvents(of session: String) async {}
+    func allDelivered(by session: String) {}
 
     private func move(_ id: String) {
         waiting.append(id)

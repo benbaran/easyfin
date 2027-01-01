@@ -255,6 +255,8 @@ Apple TV's remote-friendly controls rather than copying iPhone toolbar layouts.
 - [ ] Define offline-safe image and metadata caching.
 - [x] Support offline playback for the person who downloaded, and resume synchronization.
 - [x] Keep the list of downloads when it can't be read yet, such as before the first unlock, and offer another try when a converted video ends early.
+- [x] Continue a paused download where it stopped. Resuming right after pausing could start over, and a video that the server converts always did, because the server can't send the rest of one by itself. Its connection now stays open, and the next videos pass it meanwhile.
+  - [ ] Continue a converted video after its connection ended, such as after the server restarted. It starts over by itself for now.
 - [ ] Check downloads on a physical iPhone: a locked screen, and moving from Wi-Fi to cellular.
 - [ ] Add low-bandwidth and metered-network controls.
 - [ ] Add large-library image and response caching.

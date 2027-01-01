@@ -12,16 +12,21 @@ protocol DownloadTransfers: AnyObject {
     func begin(_ request: URLRequest, for id: String)
     /// Continues a file that was paused or interrupted.
     func begin(resuming data: Data, for id: String)
-    /// Stops for now. What's needed to continue is saved with the download.
+    /// Stops for now, keeping what already arrived.
     func pause(_ id: String)
+    /// A paused file still arrives. Rarely, the system doesn't notice that it should stop.
+    func pauseAgain(_ id: String)
+    /// Continues a file that `pause` held, and waits until what's needed for any other is saved.
+    /// - Returns: Whether the file is moving again.
+    func continueHeld(_ id: String) async -> Bool
     func cancel(_ id: String)
     /// The file arrived or failed, so nothing moves anymore.
     func forget(_ id: String)
     /// Finds what the system kept moving while the app was closed.
     func findEarlier() async
-    /// Waits until the system told everything that happened while the app was closed.
-    func finishBackgroundEvents() async
-    func allDelivered()
+    /// Waits until the system told everything that happened in one of its sessions while the app was closed.
+    func finishBackgroundEvents(of session: String) async
+    func allDelivered(by session: String)
 }
 
 enum DownloadEvent: Sendable {
@@ -30,64 +35,138 @@ enum DownloadEvent: Sendable {
     case failed(id: String, resumeData: Data?)
     /// The system stopped it, such as when someone swiped the app away.
     case interrupted(id: String, resumeData: Data?)
-    /// The system has nothing more to tell.
-    case allDelivered
+    /// The system has nothing more to tell about this session.
+    case allDelivered(session: String)
 }
 
 /// The system moves the files, one at a time, even while the app is closed.
+///
+/// A paused video can keep its connection, and then no other video gets through its session. So there are several: the
+/// first does everything, until something in it is paused and the others take the next one.
 @MainActor
 final class SystemTransfers: DownloadTransfers {
-    nonisolated static let sessionIdentifier = "io.github.benbaran.easyfin.downloads"
+    nonisolated private static let sessionIdentifier = "io.github.benbaran.easyfin.downloads"
+    private static let sessionCount = 4
 
     let events: AsyncStream<DownloadEvent>
     private let store: DownloadStore
-    private let configuration: URLSessionConfiguration
+    private let makeConfiguration: (Int) -> URLSessionConfiguration
+    private let report: AsyncStream<DownloadEvent>.Continuation
     private let delegate: DownloadDelegate
-    /// Created when it's needed, because it wakes the app when downloads finish.
-    private lazy var session = URLSession(configuration: configuration, delegate: delegate, delegateQueue: nil)
+    /// Created when they're needed, because they wake the app when downloads finish.
+    private lazy var sessions = (0..<Self.sessionCount).map {
+        URLSession(configuration: makeConfiguration($0), delegate: delegate, delegateQueue: nil)
+    }
     private var tasks: [String: URLSessionDownloadTask] = [:]
-    private var backgroundWaiters: [CheckedContinuation<Void, Never>] = []
+    /// Which session each task belongs to.
+    private var places: [String: Int] = [:]
+    /// Paused downloads whose place is still being written down.
+    private var saving: [String: Task<Void, Never>] = [:]
+    /// When each paused task was last told to stop.
+    private var stops: [String: ContinuousClock.Instant] = [:]
+    private var backgroundWaiters: [String: [CheckedContinuation<Void, Never>]] = [:]
+    /// Sessions that told everything before anyone waited for it.
+    private var delivered: Set<String> = []
 
-    init(store: DownloadStore, configuration: URLSessionConfiguration = SystemTransfers.backgroundConfiguration) {
+    init(store: DownloadStore, configuration: @escaping (Int) -> URLSessionConfiguration = SystemTransfers.backgroundConfiguration) {
         self.store = store
-        self.configuration = configuration
-        let (events, continuation) = AsyncStream<DownloadEvent>.makeStream()
-        self.events = events
-        delegate = DownloadDelegate(store: store, events: continuation)
+        makeConfiguration = configuration
+        (events, report) = AsyncStream<DownloadEvent>.makeStream()
+        delegate = DownloadDelegate(store: store, events: report)
     }
 
-    nonisolated static var backgroundConfiguration: URLSessionConfiguration {
-        let configuration = URLSessionConfiguration.background(withIdentifier: sessionIdentifier)
+    nonisolated static func isSession(_ identifier: String) -> Bool { identifier.hasPrefix(sessionIdentifier) }
+
+    /// The first keeps the name it always had, so an update finds the downloads that are under way.
+    nonisolated private static func backgroundConfiguration(_ number: Int) -> URLSessionConfiguration {
+        let identifier = number == 0 ? sessionIdentifier : "\(sessionIdentifier).\(number)"
+        let configuration = URLSessionConfiguration.background(withIdentifier: identifier)
         // One at a time, so the first one chosen is ready first.
         configuration.httpMaximumConnectionsPerHost = 1
         configuration.sessionSendsLaunchEvents = true
         return configuration
     }
 
-    func isMoving(_ id: String) -> Bool { tasks[id] != nil }
+    func isMoving(_ id: String) -> Bool {
+        tasks[id].map { $0.state != .suspended } ?? false
+    }
 
     func begin(_ request: URLRequest, for id: String) {
-        begin(session.downloadTask(with: request), for: id)
+        begin(for: id) { $0.downloadTask(with: request) }
     }
 
     func begin(resuming data: Data, for id: String) {
-        begin(session.downloadTask(withResumeData: data), for: id)
+        begin(for: id) { $0.downloadTask(withResumeData: data) }
     }
 
-    private func begin(_ task: URLSessionDownloadTask, for id: String) {
+    private func begin(for id: String, _ makeTask: (URLSession) -> URLSessionDownloadTask) {
+        let place = sessions.indices.first { !isHolding($0) } ?? 0
+        let task = makeTask(sessions[place])
         task.taskDescription = id
         tasks[id] = task
+        places[id] = place
         task.resume()
     }
 
+    private func isHolding(_ place: Int) -> Bool {
+        tasks.contains { $0.value.state == .suspended && places[$0.key] == place }
+    }
+
     func pause(_ id: String) {
-        guard let task = tasks.removeValue(forKey: id) else { return }
-        task.cancel { [store] data in
-            // Videos that the server converts can't continue halfway, so they have none and start again.
-            if let data {
+        guard let task = tasks[id] else { return }
+        // A server can't send a video it converts from the middle, so the connection stays open for the rest. One session
+        // always stays free for other videos.
+        let hasRoom = sessions.indices.filter(isHolding).count < Self.sessionCount - 1
+        if hasRoom, task.countOfBytesReceived > 0, !Self.canContinueLater(task.response) {
+            task.suspend()
+            stops[id] = .now
+            moveOthers(behind: id)
+            return
+        }
+        tasks[id] = nil
+        saving[id] = Task { [store] in
+            if let data = await task.cancelByProducingResumeData() {
                 store.write(data, to: store.resumeURL(for: id))
             }
         }
+    }
+
+    func pauseAgain(_ id: String) {
+        // What arrived just before it stopped is reported a little late.
+        guard let task = tasks[id], stops[id].map({ $0.duration(to: .now) > .seconds(1) }) ?? true else { return }
+        // Stopping it twice in a row changes nothing.
+        task.resume()
+        task.suspend()
+        stops[id] = .now
+    }
+
+    /// The videos behind a paused one would wait for it. They start over somewhere else, before anything of them arrived.
+    private func moveOthers(behind id: String) {
+        let others = tasks.filter { other, task in
+            other != id && places[other] == places[id] && task.state == .running
+                && (task.response == nil || Self.canContinueLater(task.response))
+        }
+        others.keys.forEach { tasks[$0] = nil }
+        Task { [report] in
+            for (other, task) in others.sorted(by: { $0.value.taskIdentifier < $1.value.taskIdentifier }) {
+                report.yield(.interrupted(id: other, resumeData: await task.cancelByProducingResumeData()))
+            }
+        }
+    }
+
+    /// Whether the server can send the rest of a file by itself, even days later.
+    private static func canContinueLater(_ response: URLResponse?) -> Bool {
+        (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Accept-Ranges")?.lowercased() == "bytes"
+    }
+
+    func continueHeld(_ id: String) async -> Bool {
+        await saving.removeValue(forKey: id)?.value
+        if tasks[id] == nil {
+            await findEarlier()
+        }
+        guard let task = tasks[id] else { return false }
+        task.resume()
+        return true
     }
 
     func cancel(_ id: String) {
@@ -99,22 +178,33 @@ final class SystemTransfers: DownloadTransfers {
     }
 
     func findEarlier() async {
+        for (place, session) in sessions.enumerated() {
+            await findEarlier(in: session, place: place)
+        }
+    }
+
+    private func findEarlier(in session: URLSession, place: Int) async {
         for task in await session.allTasks {
-            guard let task = task as? URLSessionDownloadTask, let id = task.taskDescription, tasks[id] == nil else { continue }
+            guard let task = task as? URLSessionDownloadTask, let id = task.taskDescription, tasks[id] == nil,
+                  task.state == .running || task.state == .suspended else { continue }
             tasks[id] = task
+            places[id] = place
         }
     }
 
-    func finishBackgroundEvents() async {
+    func finishBackgroundEvents(of session: String) async {
+        guard delivered.remove(session) == nil else { return }
         await withCheckedContinuation { waiter in
-            backgroundWaiters.append(waiter)
-            _ = session
+            backgroundWaiters[session, default: []].append(waiter)
+            _ = sessions
         }
     }
 
-    func allDelivered() {
-        let waiters = backgroundWaiters
-        backgroundWaiters = []
+    func allDelivered(by session: String) {
+        guard let waiters = backgroundWaiters.removeValue(forKey: session) else {
+            delivered.insert(session)
+            return
+        }
         waiters.forEach { $0.resume() }
     }
 }
@@ -184,7 +274,7 @@ private final class DownloadDelegate: NSObject, URLSessionDownloadDelegate, @unc
     }
 
     func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {
-        events.yield(.allDelivered)
+        events.yield(.allDelivered(session: session.configuration.identifier ?? ""))
     }
 }
 #endif

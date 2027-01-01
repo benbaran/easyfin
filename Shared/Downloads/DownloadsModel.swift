@@ -30,6 +30,8 @@ final class DownloadsModel {
     /// How much room the device has, or `nil` when it doesn't say. Tests supply their own.
     private let freeBytes: () -> Int64?
     private var isStarting = false
+    /// Paused videos that went on over the connection they had. It may have ended without anyone noticing.
+    private var heldIDs: Set<String> = []
     var isSendingProgress = false
 
     init(
@@ -167,9 +169,11 @@ final class DownloadsModel {
         // So does anything that would continue halfway.
         visible.filter { $0.state != .finished }.forEach { store.discardResumeData(for: $0.id) }
         // What's already under way keeps the rule it started with, so it starts again with the new one.
-        for record in visible where [.waiting, .downloading].contains(record.state) {
+        for record in visible where [.waiting, .downloading, .paused].contains(record.state) {
             transfers.cancel(record.id)
-            update(record.id) { $0.state = .waiting }
+            if record.state != .paused {
+                update(record.id) { $0.state = .waiting }
+            }
         }
         await startWaiting()
     }
@@ -179,7 +183,7 @@ final class DownloadsModel {
     /// Picks up where the app left off, after it opens or someone else signs in.
     func restore() async {
         loadRecords()
-        guard records.contains(where: { $0.state == .waiting || $0.state == .downloading }) else { return }
+        guard records.contains(where: { [.waiting, .downloading, .paused].contains($0.state) }) else { return }
         await transfers.findEarlier()
         for record in visible where record.state == .downloading && !transfers.isMoving(record.id) {
             if store.hasVideo(for: record.id) {
@@ -205,15 +209,7 @@ final class DownloadsModel {
     private func start(_ record: DownloadRecord) async -> Bool {
         guard let client = account.client else { return false }
         do {
-            let resumeURL = store.resumeURL(for: record.id)
-            if let data = try? Data(contentsOf: resumeURL) {
-                store.discardResumeData(for: record.id)
-                if record.address == client.session.address {
-                    transfers.begin(resuming: data, for: record.id)
-                    save()
-                    return true
-                }
-            }
+            guard await !continueHalfway(record, from: client.session.address), isWaiting(record.id) else { return true }
             let preferences = preferencesStore.load()
             let plan = try await client.downloadPlan(
                 for: record.item,
@@ -230,7 +226,7 @@ final class DownloadsModel {
             }
             await saveExtras(for: record, plan: plan, client: client)
             // It may have been removed or paused meanwhile.
-            guard records.first(where: { $0.id == record.id })?.state == .waiting else { return true }
+            guard isWaiting(record.id) else { return true }
             var request = plan.request
             request.allowsExpensiveNetworkAccess = usesCellular
             request.allowsConstrainedNetworkAccess = usesCellular
@@ -253,6 +249,39 @@ final class DownloadsModel {
             errorMessage = (error as? DownloadProblem)?.errorDescription ?? account.presentableMessage(for: error)
         }
         return true
+    }
+
+    /// - Returns: Whether the rest of the file is on its way. Only the place it came from can send that.
+    private func continueHalfway(_ record: DownloadRecord, from address: URL) async -> Bool {
+        let isMoving = await transfers.continueHeld(record.id)
+        guard isWaiting(record.id) else {
+            // It was paused again, or removed, meanwhile.
+            if isMoving, records.contains(where: { $0.id == record.id }) {
+                transfers.pause(record.id)
+            } else {
+                transfers.cancel(record.id)
+            }
+            return false
+        }
+        let resumeData = try? Data(contentsOf: store.resumeURL(for: record.id))
+        store.discardResumeData(for: record.id)
+        guard record.address == address else {
+            transfers.cancel(record.id)
+            return false
+        }
+        if isMoving {
+            heldIDs.insert(record.id)
+        } else if let resumeData {
+            transfers.begin(resuming: resumeData, for: record.id)
+        } else {
+            return false
+        }
+        save()
+        return true
+    }
+
+    private func isWaiting(_ id: String) -> Bool {
+        records.first { $0.id == id }?.state == .waiting
     }
 
     nonisolated static func freeBytes() -> Int64? {
@@ -295,7 +324,10 @@ final class DownloadsModel {
     private func handle(_ event: DownloadEvent) async {
         switch event {
         case .progress(let id, let received, let expected):
-            guard transfers.isMoving(id) else { return }
+            guard transfers.isMoving(id) else {
+                transfers.pauseAgain(id)
+                return
+            }
             let isNew = records.first { $0.id == id }?.state == .waiting
             update(id) {
                 $0.state = .downloading
@@ -310,21 +342,34 @@ final class DownloadsModel {
         case .finished(let id):
             await finish(id)
         case .failed(let id, let resumeData):
+            fail(id, resumeData: resumeData)
+        case .interrupted(let id, let resumeData):
             transfers.forget(id)
-            if let resumeData {
-                store.write(resumeData, to: store.resumeURL(for: id))
-            }
+            restart(id, resumeData: resumeData)
+        case .allDelivered(let session):
+            transfers.allDelivered(by: session)
+        }
+    }
+
+    private func fail(_ id: String, resumeData: Data?) {
+        transfers.forget(id)
+        if let resumeData {
+            store.write(resumeData, to: store.resumeURL(for: id))
+        }
+        let wasHeld = heldIDs.remove(id) != nil
+        // The connection of a paused video can end at any time. That only matters once it continues.
+        guard records.first(where: { $0.id == id })?.state != .paused else { return }
+        if wasHeld {
+            restart(id, resumeData: resumeData)
+        } else {
             update(id) { $0.state = .failed }
             save()
-        case .interrupted(let id, let resumeData):
-            restart(id, resumeData: resumeData)
-        case .allDelivered:
-            transfers.allDelivered()
         }
     }
 
     private func finish(_ id: String) async {
         transfers.forget(id)
+        heldIDs.remove(id)
         loadRecords()
         // Until the list can be read, the file waits for `restore`.
         guard hasLoadedRecords else { return }
@@ -374,8 +419,8 @@ final class DownloadsModel {
     }
 
     /// The system opened the app to say that downloads finished. It waits for this before closing it again.
-    func finishBackgroundEvents() async {
-        await transfers.finishBackgroundEvents()
+    func finishBackgroundEvents(of session: String) async {
+        await transfers.finishBackgroundEvents(of: session)
     }
 
     func update(_ id: String, _ change: (inout DownloadRecord) -> Void) {
