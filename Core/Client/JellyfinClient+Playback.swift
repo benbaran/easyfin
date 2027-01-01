@@ -412,7 +412,7 @@ extension JellyfinClient {
         } else {
             components?.path += "/\(relativeComponents.path)"
         }
-        components?.query = relativeComponents.percentEncodedQuery
+        components?.percentEncodedQuery = relativeComponents.percentEncodedQuery
         components?.fragment = nil
         return components?.url
     }

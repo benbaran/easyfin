@@ -248,8 +248,8 @@ final class AccountModel {
         return makeClient(profile.session.using(address))
     }
 
-    /// Returns text to show when a profile couldn't be changed, or `nil` when nothing should be shown.
-    func presentableMessage(for error: Error, changing profile: SavedProfile) -> String? {
+    /// Like `handleFailure(_:)`, for a change to anyone's profile.
+    func handleFailure(_ error: Error, changing profile: SavedProfile) -> String? {
         if let error = error as? ProfileChangeError {
             return error.errorDescription
         }
@@ -257,7 +257,7 @@ final class AccountModel {
         if error as? JellyfinClientError == .unauthorized, !isCurrent(profile.session) {
             return ProfileChangeError.signInEnded.errorDescription
         }
-        return presentableMessage(for: error)
+        return handleFailure(error)
     }
 
     var client: JellyfinClient? {
@@ -371,11 +371,10 @@ final class AccountModel {
         }
     }
 
-    /// Returns text to show for a failed request, or `nil` when nothing should be shown.
-    ///
-    /// Stopped requests (for example, after leaving a screen) are not failures. When the
-    /// server rejects the saved sign-in, the session ends once the server confirms it.
-    func presentableMessage(for error: Error) -> String? {
+    /// Does what a failed request calls for: when the server rejects the saved sign-in, asks once more and then ends it.
+    /// - Returns: Text to show, or `nil` when nothing should be shown. Stopped requests, such as after leaving a screen,
+    ///   are not failures.
+    func handleFailure(_ error: Error) -> String? {
         if UserFacingError.isCancellation(error) {
             return nil
         }

@@ -75,7 +75,7 @@ struct ProfileSwitchTests {
             // The second question confirms that the sign-in really ended.
             return .init(status: 401, gate: request.url?.path == "/Users/Me" ? gate : nil)
         })
-        _ = appState.presentableMessage(for: JellyfinClientError.unauthorized)
+        _ = appState.handleFailure(JellyfinClientError.unauthorized)
         let check = try #require(appState.account.signInCheck)
         try await bensTurn(in: appState)
         await check.value

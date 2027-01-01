@@ -53,7 +53,7 @@ final class ItemActions {
             do {
                 try await action(self)
             } catch {
-                errorMessage = account.presentableMessage(for: error)
+                errorMessage = account.handleFailure(error)
             }
         }
     }

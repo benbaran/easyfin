@@ -126,13 +126,21 @@ final class AppState {
     }
 
     /// Returns text to show for a failed request, or `nil` when nothing should be shown.
-    func presentableMessage(for error: Error) -> String? {
-        account.presentableMessage(for: error)
+    func handleFailure(_ error: Error) -> String? {
+        account.handleFailure(error)
+    }
+
+    /// Keeps up with the device joining, leaving, and changing networks, for as long as a screen waits for this.
+    func followConnection(_ changes: AsyncStream<Void> = NetworkConditions.shared.changes) async {
+        for await _ in changes {
+            await connectionMayHaveChanged()
+        }
     }
 
     /// The device joined another network, or the app came back. The server may answer somewhere else now.
     func connectionMayHaveChanged() async {
-        await purchases.loadPrices()
+        // The App Store can take long to answer, and the library doesn't wait for it.
+        Task { await purchases.loadPrices() }
         // Sample content never moves, and tests decide when to try again.
         guard simulation == nil else { return }
         account.restoreIfNeeded()

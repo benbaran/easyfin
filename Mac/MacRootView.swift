@@ -40,6 +40,7 @@ struct MacRootView: View {
             guard scenePhase == .active else { return }
             await appState.connectionMayHaveChanged()
         }
+        .task { await appState.followConnection() }
     }
 
     private var profileID: String? {

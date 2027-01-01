@@ -58,7 +58,7 @@ final class ItemPager {
         } catch {
             guard generation.isCurrent(current) else { return }
             // A stopped request loads again when the screen returns.
-            guard let message = appState.presentableMessage(for: error) else { return }
+            guard let message = appState.handleFailure(error) else { return }
             // Keep what's already on screen when only a refresh failed.
             if !isRefresh {
                 pages = ItemPages()
@@ -80,7 +80,7 @@ final class ItemPager {
             preparePictures(of: page.items, appState: appState)
         } catch {
             guard generation.isCurrent(current) else { return }
-            loadMoreErrorMessage = appState.presentableMessage(for: error)
+            loadMoreErrorMessage = appState.handleFailure(error)
         }
         isLoadingMore = false
     }

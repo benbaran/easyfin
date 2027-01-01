@@ -14,6 +14,8 @@ protocol DownloadTransfers: AnyObject {
     func begin(resuming data: Data, for id: String)
     /// Stops for now. What's needed to continue is saved with the download.
     func pause(_ id: String)
+    /// Waits until what a paused file needs to continue is saved.
+    func finishPausing(_ id: String) async
     func cancel(_ id: String)
     /// The file arrived or failed, so nothing moves anymore.
     func forget(_ id: String)
@@ -46,6 +48,8 @@ final class SystemTransfers: DownloadTransfers {
     /// Created when it's needed, because it wakes the app when downloads finish.
     private lazy var session = URLSession(configuration: configuration, delegate: delegate, delegateQueue: nil)
     private var tasks: [String: URLSessionDownloadTask] = [:]
+    /// Paused downloads whose place is still being saved.
+    private var pausing: [String: Task<Void, Never>] = [:]
     private var backgroundWaiters: [CheckedContinuation<Void, Never>] = []
 
     init(store: DownloadStore, configuration: URLSessionConfiguration = SystemTransfers.backgroundConfiguration) {
@@ -82,12 +86,16 @@ final class SystemTransfers: DownloadTransfers {
 
     func pause(_ id: String) {
         guard let task = tasks.removeValue(forKey: id) else { return }
-        task.cancel { [store] data in
+        pausing[id] = Task { [store] in
             // Videos that the server converts can't continue halfway, so they have none and start again.
-            if let data {
+            if let data = await task.cancelByProducingResumeData() {
                 store.write(data, to: store.resumeURL(for: id))
             }
         }
+    }
+
+    func finishPausing(_ id: String) async {
+        await pausing.removeValue(forKey: id)?.value
     }
 
     func cancel(_ id: String) {

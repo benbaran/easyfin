@@ -41,11 +41,7 @@ struct ContentView: View {
             guard phase == .active, previous != .active else { return }
             Task { await appState.connectionMayHaveChanged() }
         }
-        .task {
-            for await _ in NetworkConditions.shared.changes {
-                await appState.connectionMayHaveChanged()
-            }
-        }
+        .task { await appState.followConnection() }
     }
 
     @ViewBuilder

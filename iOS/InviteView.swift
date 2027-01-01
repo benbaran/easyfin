@@ -119,7 +119,7 @@ private struct InvitationsView: View {
             do {
                 try await invitations.load()
             } catch {
-                errorMessage = appState.presentableMessage(for: error)
+                errorMessage = appState.handleFailure(error)
             }
         }
         .alert(
@@ -248,7 +248,7 @@ private struct InvitationsView: View {
             } catch let error as InvitationError {
                 errorMessage = error.errorDescription
             } catch {
-                errorMessage = appState.presentableMessage(for: error)
+                errorMessage = appState.handleFailure(error)
             }
         }
     }

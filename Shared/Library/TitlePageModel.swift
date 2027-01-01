@@ -98,7 +98,7 @@ final class TitlePageModel {
     }
 
     private func show(_ error: any Error, appState: AppState) {
-        if let message = appState.presentableMessage(for: error) {
+        if let message = appState.handleFailure(error) {
             errorMessage = message
         }
     }

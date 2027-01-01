@@ -338,7 +338,7 @@ extension JellyfinClientTests {
                       "SupportsDirectPlay": false,
                       "SupportsDirectStream": false,
                       "SupportsTranscoding": true,
-                      "TranscodingUrl": "/Videos/movie-id/master.m3u8?playSessionId=session-id"
+                      "TranscodingUrl": "/Videos/movie-id/master.m3u8?playSessionId=session-id&Tag=a%20b%2Bc"
                     }
                   ]
                 }
@@ -359,7 +359,7 @@ extension JellyfinClientTests {
         let plan = try await client.playbackPlan(for: playbackItem())
 
         #expect(plan.playMethod == "Transcode")
-        #expect(plan.url.absoluteString == "https://jellyfin.example/media/Videos/movie-id/master.m3u8?playSessionId=session-id")
+        #expect(plan.url.absoluteString == "https://jellyfin.example/media/Videos/movie-id/master.m3u8?playSessionId=session-id&Tag=a%20b%2Bc")
     }
 
     @Test(arguments: ["mkv", "mp4"])

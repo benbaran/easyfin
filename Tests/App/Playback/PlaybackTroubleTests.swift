@@ -374,7 +374,7 @@ struct PlaybackTroubleTests {
             preferencesStore: PlaybackPreferencesStore(defaults: defaults),
             copyStore: VideoCopyStore(defaults: defaults),
             localVideos: shelf,
-            presentableMessage: { UserFacingError.message(for: $0) }
+            handleFailure: { UserFacingError.message(for: $0) }
         )
         await controller.prepare()
         #expect(await eventually { controller.hasPlayed && controller.currentPlaybackSeconds >= 1 })
@@ -561,7 +561,7 @@ private final class Theater {
             isOffline: { isOffline },
             deviceLanguages: [],
             audioEvents: audioEvents,
-            presentableMessage: { UserFacingError.message(for: $0) }
+            handleFailure: { UserFacingError.message(for: $0) }
         )
         while Self.freeSeats < 1 {
             try await Task.sleep(for: .milliseconds(20))

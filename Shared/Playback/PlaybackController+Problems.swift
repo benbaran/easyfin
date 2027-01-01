@@ -5,7 +5,7 @@ import CinewispCore
 extension PlaybackController {
     /// What to tell the viewer, or `nil` when the app already asks them to sign in again.
     func message(for error: Error) -> String? {
-        error is PlaybackProblem ? Self.message(for: error) : presentableMessage(error)
+        error is PlaybackProblem ? Self.message(for: error) : handleFailure(error)
     }
 
     static func message(for error: Error) -> String {

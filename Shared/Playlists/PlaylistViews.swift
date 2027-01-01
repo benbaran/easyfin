@@ -7,31 +7,27 @@ struct PlaylistView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric private var textScale: CGFloat = 1
-    @State private var playlist: JellyfinItem
-    @State private var items: [JellyfinItem] = []
-    @State private var isLoading = true
-    @State private var isWorking = false
-    @State private var errorMessage: String?
+    @State private var model: PlaylistPageModel
     @State private var isRenaming = false
     @State private var isAddingTitles = false
     @State private var isConfirmingDelete = false
 
     init(playlist: JellyfinItem) {
-        _playlist = State(initialValue: playlist)
+        _model = State(initialValue: PlaylistPageModel(playlist: playlist))
     }
 
     var body: some View {
         Group {
-            if isLoading {
+            if model.isLoading {
                 LoadingStateView("Loading playlist…")
-            } else if let errorMessage, items.isEmpty {
+            } else if let errorMessage = model.errorMessage, model.items.isEmpty {
                 PrimaryErrorView(
                     title: "Couldn't load this playlist",
                     message: errorMessage
                 ) {
-                    Task { await load() }
+                    Task { await model.load(appState: appState) }
                 }
-            } else if items.isEmpty {
+            } else if model.items.isEmpty {
                 MessageView(
                     "This playlist is empty",
                     systemImage: Style.playlistSymbol,
@@ -51,7 +47,7 @@ struct PlaylistView: View {
                     ListActions(actions: listActions)
 
                     Section {
-                        ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                        ForEach(Array(model.items.enumerated()), id: \.element.entryID) { index, item in
                             Group {
                                 if dynamicTypeSize.isAccessibilitySize {
                                     VStack(alignment: .leading, spacing: Style.tightSpacing) {
@@ -72,7 +68,7 @@ struct PlaylistView: View {
                 .alignedRows()
                 // Part of the list, because everything below would otherwise be added once for each.
                 .safeAreaInset(edge: .bottom) {
-                    if let errorMessage {
+                    if let errorMessage = model.errorMessage {
                         MessageLabel(message: errorMessage)
                             .padding()
                             .frame(maxWidth: .infinity)
@@ -81,7 +77,7 @@ struct PlaylistView: View {
                 }
             }
         }
-        .screenTitle(playlist.name) {
+        .screenTitle(model.playlist.name) {
             Menu {
                 Button {
                     isRenaming = true
@@ -102,30 +98,24 @@ struct PlaylistView: View {
             .accessibilityLabel("Playlist options")
             .accessibilityIdentifier("playlist-actions")
         }
-        .loadsPage { await load() }
+        .loadsPage { await model.load(appState: appState) }
         .popup(isPresented: $isAddingTitles) {
-            Task { await load() }
+            Task { await model.load(appState: appState) }
         } content: {
-            PlaylistAddView(playlist: playlist, items: items)
+            PlaylistAddView(playlist: model.playlist, items: model.items)
         }
-        .renamePlaylistPrompt(isPresented: $isRenaming, currentName: playlist.name) { name in
-            try await appState.playlists.rename(playlist, named: name)
-            playlist = playlist.copy(name: name)
+        .renamePlaylistPrompt(isPresented: $isRenaming, currentName: model.playlist.name) { name in
+            try await model.rename(to: name, appState: appState)
         }
         .alert(
-            "Delete “\(playlist.name)”?",
+            "Delete “\(model.playlist.name)”?",
             isPresented: $isConfirmingDelete
         ) {
             Button("Cancel", role: .cancel) {}
             Button("Delete", role: .destructive) {
                 Task {
-                    do {
-                        try await appState.playlists.delete(playlist)
+                    if await model.delete(appState: appState) {
                         dismiss()
-                    } catch {
-                        if let message = appState.presentableMessage(for: error) {
-                            errorMessage = message
-                        }
                     }
                 }
             }
@@ -136,12 +126,12 @@ struct PlaylistView: View {
 
     private var listActions: [ListAction] {
         var actions = [ListAction("Play All", systemImage: "play.fill", identifier: "play-all-playlist") {
-            appState.nowPlaying.play(items[0], queue: items)
+            appState.nowPlaying.play(model.items[0], queue: model.items)
         }]
         // The player can only turn shuffle off again for music.
-        if items.count > 1, items.allSatisfy({ $0.type == "Audio" }), let first = items.randomElement() {
+        if model.items.count > 1, model.items.allSatisfy({ $0.type == "Audio" }), let first = model.items.randomElement() {
             actions.append(ListAction("Shuffle", systemImage: "shuffle", identifier: "shuffle-playlist") {
-                appState.nowPlaying.play(first, queue: items, isShuffled: true)
+                appState.nowPlaying.play(first, queue: model.items, isShuffled: true)
             })
         }
         actions.append(ListAction("Add Titles", systemImage: "plus", identifier: "add-titles") {
@@ -153,7 +143,7 @@ struct PlaylistView: View {
     /// The whole row plays, like a song or a download. Its page is in the menu.
     private func playButton(_ item: JellyfinItem) -> some View {
         Button {
-            appState.nowPlaying.play(item, queue: items)
+            appState.nowPlaying.play(item, queue: model.items)
         } label: {
             let layout = dynamicTypeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: Style.tightSpacing))
@@ -204,22 +194,22 @@ struct PlaylistView: View {
                     Label("Show Details", systemImage: "info.circle")
                 }
             }
-            if index > 0 {
+            if model.canMove(item, .up) {
                 Button {
-                    Task { await move(item, to: index - 1) }
+                    Task { await model.move(item, .up, appState: appState) }
                 } label: {
                     Label("Move Up", systemImage: "arrow.up")
                 }
             }
-            if index < items.count - 1 {
+            if model.canMove(item, .down) {
                 Button {
-                    Task { await move(item, to: index + 1) }
+                    Task { await model.move(item, .down, appState: appState) }
                 } label: {
                     Label("Move Down", systemImage: "arrow.down")
                 }
             }
             Button(role: .destructive) {
-                Task { await remove(item) }
+                Task { await model.remove(item, appState: appState) }
             } label: {
                 Label("Remove from Playlist", systemImage: "minus.circle")
             }
@@ -232,51 +222,6 @@ struct PlaylistView: View {
         .buttonStyle(.plain)
         .accessibilityLabel("More options for \(item.name)")
         .accessibilityIdentifier("playlist-entry-menu-\(index)")
-    }
-
-    private func load() async {
-        // Coming back to a list that's already there shouldn't replace it with a loading screen.
-        isLoading = items.isEmpty
-        defer { isLoading = false }
-        do {
-            items = try await appState.playlists.items(in: playlist)
-            errorMessage = nil
-        } catch {
-            if let message = appState.presentableMessage(for: error) {
-                errorMessage = message
-            }
-        }
-    }
-
-    private func remove(_ item: JellyfinItem) async {
-        guard !isWorking else { return }
-        isWorking = true
-        defer { isWorking = false }
-        do {
-            try await appState.playlists.remove(item, from: playlist)
-            items.removeAll { $0.id == item.id }
-            errorMessage = nil
-        } catch {
-            if let message = appState.presentableMessage(for: error) {
-                errorMessage = message
-            }
-        }
-    }
-
-    private func move(_ item: JellyfinItem, to index: Int) async {
-        guard !isWorking, let currentIndex = items.firstIndex(of: item) else { return }
-        isWorking = true
-        defer { isWorking = false }
-        do {
-            try await appState.playlists.move(item, in: playlist, to: index)
-            let moved = items.remove(at: currentIndex)
-            items.insert(moved, at: index)
-            errorMessage = nil
-        } catch {
-            if let message = appState.presentableMessage(for: error) {
-                errorMessage = message
-            }
-        }
     }
 }
 
@@ -335,7 +280,7 @@ private struct PlaylistNamePrompt: ViewModifier {
             name = initialName
         } catch {
             // The name stays, so trying again doesn't mean typing it again.
-            errorMessage = appState.presentableMessage(for: error)
+            errorMessage = appState.handleFailure(error)
         }
     }
 }
@@ -426,7 +371,7 @@ struct PlaylistPickerView: View {
             try? await Task.sleep(for: Self.confirmationPause)
             dismiss()
         } catch {
-            if let message = appState.presentableMessage(for: error) {
+            if let message = appState.handleFailure(error) {
                 errorMessage = message
             }
         }

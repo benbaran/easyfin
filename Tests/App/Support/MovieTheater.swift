@@ -122,7 +122,7 @@ final class MovieTheater {
             // healthy one look like that.
             second: source == .silentStream ? .milliseconds(200) : .seconds(1),
             deviceLanguages: [],
-            presentableMessage: { UserFacingError.message(for: $0) }
+            handleFailure: { UserFacingError.message(for: $0) }
         )
         await controller.prepare()
     }
