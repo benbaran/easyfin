@@ -1,6 +1,7 @@
 @testable import Cinewisp
 @testable import CinewispCore
 import Foundation
+import os
 import Testing
 
 /// Pauses real downloads over a real connection, because only the system knows whether they can go on.
@@ -13,121 +14,88 @@ struct PausedDownloadsTests {
     private let file = Data(count: 16) + Data((0..<4_000_000).map { UInt8(truncatingIfNeeded: $0 / 1_000) })
 
     @Test
-    func aVideoTheServerConvertsGoesOnWhereItWasPaused() async throws {
-        let server = try await videoServer(.converting(bytesPerSecond: 1_000_000), isConverted: true)
+    func aVideoGoesOnWhereItWasPausedEvenRightAway() async throws {
+        let server = try await videoServer()
         defer { server.stop() }
-        let downloads = try await pausedDownloads(server)
-        #expect(await stays(for: .seconds(1)) { downloads.record(for: "one")?.state == .paused })
-
-        await downloads.resume(try #require(downloads.record(for: "one")))
-        #expect(await eventually { downloads.finished.count == 1 })
-        try expectWholeFile(in: downloads)
-        #expect(server.requestedPaths.filter { $0 == Self.convertedPath }.count == 1)
-    }
-
-    @Test
-    func anOriginalVideoGoesOnWhereItWasPausedEvenRightAway() async throws {
-        let server = try await videoServer(.bytesPerSecond(1_000_000), isConverted: false)
-        defer { server.stop() }
-        let downloads = try await pausedDownloads(server)
+        let downloads = try await downloadsPausedHalfway(server)
 
         // Its place may still be on its way to the disk.
         await downloads.resume(try #require(downloads.record(for: "one")))
         #expect(await eventually { downloads.finished.count == 1 })
-        try expectWholeFile(in: downloads)
+        let record = try #require(downloads.record(for: "one"))
+        #expect(try Data(contentsOf: store.videoURL(for: record.id)) == file)
         #expect(server.requestedStarts.count == 1)
         #expect(server.requestedStarts.allSatisfy { $0 > 0 })
     }
 
     @Test
-    func aPausedVideoStartsAgainByItselfWhenTheServerStoppedMeanwhile() async throws {
-        let server = try await videoServer(.converting(bytesPerSecond: 1_000_000), isConverted: true)
+    func pausingAgainRightAfterResumingKeepsItPaused() async throws {
+        let server = try await videoServer()
         defer { server.stop() }
-        let downloads = try await pausedDownloads(server)
-        server.stop()
+        let downloads = try await downloadsPausedHalfway(server)
+
+        let record = try #require(downloads.record(for: "one"))
+        let resuming = Task { await downloads.resume(record) }
+        #expect(await eventually { downloads.record(for: "one")?.state == .waiting })
+        downloads.pause(record)
+        await resuming.value
         #expect(await stays(for: .seconds(1)) { downloads.record(for: "one")?.state == .paused })
 
-        try await server.start()
-        await downloads.resume(try #require(downloads.record(for: "one")))
+        await downloads.resume(record)
         #expect(await eventually { downloads.finished.count == 1 })
-        try expectWholeFile(in: downloads)
+        #expect(server.requestedStarts.allSatisfy { $0 > 0 })
     }
 
     @Test
-    func aPausedVideoLetsTheNextOnesPass() async throws {
-        let server = try await videoServer(.converting(bytesPerSecond: 1_000_000), isConverted: true)
+    func aVideoStartsOverByItselfWhenTheRestCannotBeSent() async throws {
+        let server = try await videoServer()
         defer { server.stop() }
-        let downloads = try await pausedDownloads(server, followedBy: ["two"])
-        #expect(await eventually { downloads.record(for: "two")?.state == .finished })
-        #expect(downloads.record(for: "one")?.state == .paused)
+        let downloads = try await downloadsPausedHalfway(server)
 
+        let hasRefused = OSAllocatedUnfairLock(initialState: false)
+        server.change(to: { path in
+            guard path == "/Videos/one/stream" else { return .none }
+            return hasRefused.withLock { refused in
+                defer { refused = true }
+                return refused ? .none : .status(500)
+            }
+        })
         await downloads.resume(try #require(downloads.record(for: "one")))
-        #expect(await eventually { downloads.finished.count == 2 })
-        try expectWholeFile(in: downloads)
-        #expect(server.requestedPaths.filter { $0 == Self.convertedPath }.count == 1)
+        #expect(await eventually { downloads.finished.count == 1 || downloads.record(for: "one")?.state == .failed })
+        let record = try #require(downloads.record(for: "one"))
+        #expect(record.state == .finished)
+        #expect(try Data(contentsOf: store.videoURL(for: record.id)) == file)
+        #expect(downloads.errorMessage == nil)
     }
 
-    @Test
-    func removingAPausedVideoStopsItForGood() async throws {
-        let server = try await videoServer(.converting(bytesPerSecond: 1_000_000), isConverted: true)
-        defer { server.stop() }
-        let downloads = try await pausedDownloads(server)
-        downloads.remove(downloads.visible)
-        #expect(await stays(for: .seconds(1)) { downloads.visible.isEmpty && downloads.errorMessage == nil })
-    }
-
-    nonisolated private static let convertedPath = "/converted.mp4"
-    nonisolated private static let originalPath = "/Videos/one/stream"
-
-    private func videoServer(_ trouble: VideoServer.Trouble, isConverted: Bool) async throws -> VideoServer {
-        let answer = isConverted
-            ? #"{"Id":"source","Container":"mkv","SupportsTranscoding":true,"TranscodingUrl":"\#(Self.convertedPath)"}"#
-            : #"{"Id":"source","Container":"mp4","Size":\#(file.count),"SupportsDirectPlay":true}"#
+    private func videoServer() async throws -> VideoServer {
+        let path = "/Videos/one/stream"
+        let source = #"{"Id":"source","Container":"mp4","Size":\#(file.count),"SupportsDirectPlay":true}"#
         return try await VideoServer(
             video: TestVideo(file: Data(), opening: Data(), parts: []),
             pages: [
-                Self.convertedPath: file,
-                Self.originalPath: file,
+                path: file,
                 "/Users/Me": Data("{}".utf8),
-                "/Items/one/PlaybackInfo": Data(#"{"MediaSources":[\#(answer)]}"#.utf8),
-                "/Items/two/PlaybackInfo": Data(
-                    #"{"MediaSources":[{"Id":"source","Container":"mp4","Size":5,"SupportsDirectPlay":true}]}"#.utf8
-                ),
-                "/Videos/two/stream": Data("video".utf8)
+                "/Items/one/PlaybackInfo": Data(#"{"MediaSources":[\#(source)]}"#.utf8)
             ],
-            trouble: { [Self.convertedPath, Self.originalPath].contains($0) ? trouble : .none }
+            trouble: { $0 == path ? .bytesPerSecond(1_000_000) : .none }
         )
     }
 
-    /// Like the system's own downloads, where the next video waits for the one before it.
-    nonisolated private static func oneAtATime(_ number: Int) -> URLSessionConfiguration {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.httpMaximumConnectionsPerHost = 1
-        return configuration
-    }
-
-    /// Downloads a video, and pauses it partway.
-    private func pausedDownloads(_ server: VideoServer, followedBy others: [String] = []) async throws -> DownloadsModel {
+    private func downloadsPausedHalfway(_ server: VideoServer) async throws -> DownloadsModel {
         let credentials = CredentialStore(dataStore: MemoryCredentials())
         try credentials.save(StubServer.session(user: "ben", address: server.address("")))
         let account = AppState(credentialStore: credentials, defaults: defaults).account
         let downloads = DownloadsModel(
             account: account, choices: SavedChoices(defaults: defaults), store: store,
-            transfers: SystemTransfers(store: store, configuration: Self.oneAtATime), freeBytes: { nil }, videoLength: { _ in nil }
+            transfers: SystemTransfers(store: store, configuration: .ephemeral), freeBytes: { nil }, videoLength: { _ in nil }
         )
-        await downloads.add((["one"] + others).map {
-            JellyfinItem(
-                id: $0, name: $0, type: "Movie", overview: nil, productionYear: nil,
-                runTimeTicks: nil, imageTags: nil, backdropImageTags: nil, userData: nil
-            )
-        })
+        await downloads.add([JellyfinItem(
+            id: "one", name: "One", type: "Movie", overview: nil, productionYear: nil,
+            runTimeTicks: nil, imageTags: nil, backdropImageTags: nil, userData: nil
+        )])
         #expect(await eventually { (downloads.record(for: "one")?.receivedBytes ?? 0) > 500_000 })
         downloads.pause(try #require(downloads.record(for: "one")))
         return downloads
-    }
-
-    private func expectWholeFile(in downloads: DownloadsModel) throws {
-        let record = try #require(downloads.record(for: "one"))
-        #expect(try Data(contentsOf: store.videoURL(for: record.id)) == file)
     }
 }

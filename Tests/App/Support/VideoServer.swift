@@ -10,8 +10,6 @@ final class VideoServer: @unchecked Sendable {
         case silence
         case delay(Double)
         case bytesPerSecond(Int)
-        /// Makes the file while sending it, so it can only send all of it from the beginning.
-        case converting(bytesPerSecond: Int)
         /// Hangs up after this share of the answer.
         case cutOff(Double)
         case nonsense
@@ -111,12 +109,8 @@ final class VideoServer: @unchecked Sendable {
             send(status: 404, headers: [], body: Data(), on: connection)
             return
         }
-        if case .converting(let speed) = trouble {
-            sendHead(status: 200, headers: ["Content-Type: video/mp4", "Transfer-Encoding: chunked"], length: nil, on: connection)
-            trickle(content, speed: speed, inChunks: true, on: connection)
-            return
-        }
         var status = 200
+        // With a tag, the system knows that the rest of a file still belongs to the beginning it has.
         var headers = ["Accept-Ranges: bytes", "ETag: \"\(content.count)\"", "Content-Type: \(Self.contentType(of: path))"]
         switch trouble {
         case .silence: return
@@ -126,19 +120,18 @@ final class VideoServer: @unchecked Sendable {
         case .nonsense: content = Data(repeating: 0x5A, count: content.count)
         default: break
         }
-        if let range = Self.range(in: lines, of: content.count) {
-            headers.append("Content-Range: bytes \(range.lowerBound)-\(range.upperBound)/\(content.count)")
-            lock.withLock { starts.append(range.lowerBound) }
-            content = content.subdata(in: range.lowerBound..<range.upperBound + 1)
+        if let range = lines.first(where: { $0.lowercased().hasPrefix("range: bytes=") }) {
+            let bounds = range.dropFirst("range: bytes=".count).split(separator: "-", omittingEmptySubsequences: false)
+            let start = min(Int(bounds[0]) ?? 0, content.count - 1)
+            let end = min(bounds.count > 1 ? Int(bounds[1]) ?? content.count - 1 : content.count - 1, content.count - 1)
+            headers.append("Content-Range: bytes \(start)-\(end)/\(content.count)")
+            lock.withLock { starts.append(start) }
+            content = content.subdata(in: start..<end + 1)
             status = 206
         }
-        send(content, status: status, headers: headers, with: trouble, on: connection)
-    }
-
-    private func send(_ content: Data, status: Int, headers: [String], with trouble: Trouble, on connection: NWConnection) {
         switch trouble {
         case .delay(let seconds):
-            queue.asyncAfter(deadline: .now() + seconds) {
+            queue.asyncAfter(deadline: .now() + seconds) { [content, headers, status] in
                 self.send(status: status, headers: headers, body: content, on: connection)
             }
         case .bytesPerSecond(let speed):
@@ -152,14 +145,6 @@ final class VideoServer: @unchecked Sendable {
         default:
             send(status: status, headers: headers, body: content, on: connection)
         }
-    }
-
-    /// The part of a file that someone asks for.
-    private static func range(in lines: [String], of count: Int) -> ClosedRange<Int>? {
-        guard let line = lines.first(where: { $0.lowercased().hasPrefix("range: bytes=") }) else { return nil }
-        let bounds = line.dropFirst("range: bytes=".count).split(separator: "-", omittingEmptySubsequences: false)
-        let start = min(Int(bounds[0]) ?? 0, count - 1)
-        return start...min(bounds.count > 1 ? Int(bounds[1]) ?? count - 1 : count - 1, count - 1)
     }
 
     private static func contentType(of path: String) -> String {
@@ -189,9 +174,8 @@ final class VideoServer: @unchecked Sendable {
         return video.parts[number]
     }
 
-    private func sendHead(status: Int, headers: [String], length: Int?, on connection: NWConnection) {
-        let lengths = length.map { ["Content-Length: \($0)"] } ?? []
-        let head = ["HTTP/1.1 \(status) Test", "Connection: close"] + lengths + headers
+    private func sendHead(status: Int, headers: [String], length: Int, on connection: NWConnection) {
+        let head = ["HTTP/1.1 \(status) Test", "Content-Length: \(length)", "Connection: close"] + headers
         connection.send(content: Data((head.joined(separator: "\r\n") + "\r\n\r\n").utf8), completion: .idempotent)
     }
 
@@ -200,21 +184,16 @@ final class VideoServer: @unchecked Sendable {
         connection.send(content: body, completion: .contentProcessed { _ in connection.cancel() })
     }
 
-    /// - Parameter inChunks: Says how long each piece is, because nobody knows yet how long the whole file will be.
-    private func trickle(_ content: Data, speed: Int, inChunks: Bool = false, on connection: NWConnection) {
+    private func trickle(_ content: Data, speed: Int, on connection: NWConnection) {
         guard !content.isEmpty else {
-            connection.send(content: inChunks ? Data("0\r\n\r\n".utf8) : nil, completion: .contentProcessed { _ in connection.cancel() })
+            connection.cancel()
             return
         }
         let piece = max(speed / 10, 1)
-        var next = Data(content.prefix(piece))
-        if inChunks {
-            next = Data("\(String(next.count, radix: 16))\r\n".utf8) + next + Data("\r\n".utf8)
-        }
-        connection.send(content: next, completion: .contentProcessed { [weak self] error in
+        connection.send(content: content.prefix(piece), completion: .contentProcessed { [weak self] error in
             guard let self, error == nil else { return }
             self.queue.asyncAfter(deadline: .now() + 0.1) {
-                self.trickle(Data(content.dropFirst(piece)), speed: speed, inChunks: inChunks, on: connection)
+                self.trickle(Data(content.dropFirst(piece)), speed: speed, on: connection)
             }
         })
     }

@@ -32,8 +32,8 @@ struct CinewispApp: App {
             }
         }
 #if os(iOS)
-        .backgroundTask(.urlSession(matching: SystemTransfers.isSession)) { session in
-            await appState.downloads.finishBackgroundEvents(of: session)
+        .backgroundTask(.urlSession(SystemTransfers.sessionIdentifier)) {
+            await appState.downloads.finishBackgroundEvents()
         }
 #endif
     }
