@@ -3,7 +3,7 @@ import Foundation
 /// Playlists, and what is in them.
 extension JellyfinClient {
     public func playlists(limit: Int = 1_000) async throws -> [JellyfinItem] {
-        let result: ItemsResponse = try await request(
+        let result: ItemsResponse = try await libraryRequest(
             path: "Items",
             query: [
                 "userId": session.userID,
@@ -20,7 +20,7 @@ extension JellyfinClient {
     }
 
     public func playlistItems(_ playlistID: String) async throws -> [JellyfinItem] {
-        let result: ItemsResponse = try await request(
+        let result: ItemsResponse = try await libraryRequest(
             path: "Playlists/\(playlistID)/Items",
             query: [
                 "userId": session.userID,

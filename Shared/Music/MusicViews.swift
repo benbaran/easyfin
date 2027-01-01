@@ -28,6 +28,7 @@ struct MusicHomeView: View {
                     .padding(.top, Style.topSpacing)
                     .padding(.bottom)
                 }
+                .notesSavedItems(in: albums.isOutOfDate ? albums : artists) { await load() }
                 .screenTitle("Music")
             } else if albums.isLoading || artists.isLoading {
                 LoadingStateView("Loading music…")
@@ -96,8 +97,10 @@ struct MusicListView: View {
                 )
             } else if case .songs = category {
                 songs
+                    .notesSavedItems(in: pager) { await load() }
             } else {
                 covers
+                    .notesSavedItems(in: pager) { await load() }
             }
         }
         .updates(pager, from: appState.actions)

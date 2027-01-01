@@ -35,9 +35,10 @@ struct HomeView: View {
                                 heroView(hero)
                             }
                             if let notice = appState.home.noticeMessage {
-                                HomeNoticeView(message: notice) {
+                                NoticeView(title: appState.home.noticeTitle, message: notice) {
                                     Task { await appState.home.load() }
                                 }
+                                .accessibilityIdentifier("home-notice")
                                 .padding(.horizontal, Style.margin)
                             }
                             if let days = appState.purchases.access.daysToMention, appState.purchases.isOffered {

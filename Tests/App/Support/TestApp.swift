@@ -14,7 +14,8 @@ extension AppState {
         nearby: [DiscoveredServer] = [],
         purchaseStore: (any PurchaseStore)? = nil,
         downloadFolder: URL? = nil,
-        homeStore: HomeStore? = nil
+        homeStore: HomeStore? = nil,
+        savedAnswers: SavedAnswers? = nil
     ) -> AppState {
         AppState(
             credentialStore: store,
@@ -22,7 +23,8 @@ extension AppState {
             locator: ServerLocator(urlSession: server.urlSession, nearby: { nearby }),
             purchaseStore: purchaseStore ?? TestPurchaseStore(),
             downloadFolder: downloadFolder ?? .temporaryDirectory.appending(path: UUID().uuidString),
-            homeStore: homeStore
-        ) { server.client(for: $0) }
+            homeStore: homeStore,
+            savedAnswers: savedAnswers
+        ) { server.client(for: $0, savedAnswers: savedAnswers) }
     }
 }

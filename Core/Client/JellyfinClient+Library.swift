@@ -43,7 +43,7 @@ extension JellyfinClient {
 
     /// The episode of a show that someone should watch next: where they stopped, or else the first one.
     public func episodeToPlay(in series: JellyfinItem, seasons: [JellyfinItem]) async throws -> JellyfinItem? {
-        let next: ItemsResponse = try await request(
+        let next: ItemsResponse = try await libraryRequest(
             path: "Shows/NextUp",
             query: [
                 "userId": session.userID,
@@ -57,7 +57,7 @@ extension JellyfinClient {
         if let episode = next.items.first { return episode }
         // Specials aren't where a show begins.
         guard let season = seasons.first(where: { $0.indexNumber != 0 }) ?? seasons.first else { return nil }
-        let first: ItemsResponse = try await request(
+        let first: ItemsResponse = try await libraryRequest(
             path: "Shows/\(series.id)/Episodes",
             query: ["userId": session.userID, "seasonId": season.id, "limit": "1", "enableUserData": "true"]
         )
@@ -148,7 +148,9 @@ extension JellyfinClient {
             query["includeItemTypes"] = itemTypes.joined(separator: ",")
         }
         Self.apply(filters, to: &query)
-        return try await request(path: "Items", query: query)
+        // What someone looked for is theirs, and would rarely be asked again.
+        return try await searchTerm == nil
+            ? libraryRequest(path: "Items", query: query) : request(path: "Items", query: query)
     }
 
     private static func apply(_ filters: LibraryFilters, to query: inout [String: String]) {
@@ -182,7 +184,7 @@ extension JellyfinClient {
 
     /// The kinds of movies and shows in every library.
     public func genres() async throws -> [String] {
-        let response: ItemsResponse = try await request(path: "Genres", query: [
+        let response: ItemsResponse = try await libraryRequest(path: "Genres", query: [
             "userId": session.userID,
             "includeItemTypes": Self.titleTypes.joined(separator: ","),
             "sortBy": "SortName",
@@ -210,15 +212,15 @@ extension JellyfinClient {
             studioQuery["parentId"] = parentID
             yearQuery["parentId"] = parentID
         }
-        async let genreResponse: ItemsResponse = request(
+        async let genreResponse: ItemsResponse = libraryRequest(
             path: "Genres",
             query: genreQuery
         )
-        async let studioResponse: ItemsResponse = request(
+        async let studioResponse: ItemsResponse = libraryRequest(
             path: "Studios",
             query: studioQuery
         )
-        async let yearResponse: ItemsResponse = request(
+        async let yearResponse: ItemsResponse = libraryRequest(
             path: "Years",
             query: yearQuery
         )
@@ -235,7 +237,7 @@ extension JellyfinClient {
     }
 
     public func item(id: String) async throws -> JellyfinItem {
-        try await request(
+        try await libraryRequest(
             path: "Items/\(id)",
             query: [
                 "userId": session.userID,
@@ -245,7 +247,7 @@ extension JellyfinClient {
     }
 
     public func similarItems(to itemID: String, limit: Int = 12) async throws -> [JellyfinItem] {
-        let result: ItemsResponse = try await request(
+        let result: ItemsResponse = try await libraryRequest(
             path: "Items/\(itemID)/Similar",
             query: [
                 "userId": session.userID,
@@ -268,7 +270,7 @@ extension JellyfinClient {
 
     private func videos(at path: String) async -> [JellyfinItem] {
         do {
-            return try await request(path: path, query: ["userId": session.userID])
+            return try await libraryRequest(path: path, query: ["userId": session.userID])
         } catch {
             Diagnostics.record("Loading extras", in: .network, error: error)
             return []
@@ -276,7 +278,7 @@ extension JellyfinClient {
     }
 
     public func seasons(for seriesID: String) async throws -> [JellyfinItem] {
-        let result: ItemsResponse = try await request(
+        let result: ItemsResponse = try await libraryRequest(
             path: "Shows/\(seriesID)/Seasons",
             query: [
                 "userId": session.userID,

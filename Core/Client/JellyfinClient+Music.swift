@@ -6,7 +6,7 @@ extension JellyfinClient {
         startIndex: Int = 0,
         limit: Int = ItemPages.defaultPageSize
     ) async throws -> ItemsResponse {
-        try await request(
+        try await libraryRequest(
             path: "Artists",
             query: [
                 "userId": session.userID,
@@ -35,7 +35,7 @@ extension JellyfinClient {
         if let artistID {
             query["artistIds"] = artistID
         }
-        return try await request(path: "Items", query: query)
+        return try await libraryRequest(path: "Items", query: query)
     }
 
     public func musicSongPage(
@@ -57,6 +57,7 @@ extension JellyfinClient {
         if let albumID {
             query["parentId"] = albumID
         }
-        return try await request(path: "Items", query: query)
+        return try await isRandom
+            ? request(path: "Items", query: query) : libraryRequest(path: "Items", query: query)
     }
 }

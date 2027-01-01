@@ -26,7 +26,7 @@ struct MacHomeView: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: Style.sectionSpacing) {
                 if let notice = home.noticeMessage {
-                    HomeNoticeView(message: notice) { reload() }
+                    NoticeView(title: appState.home.noticeTitle, message: notice) { reload() }
                         .padding(.horizontal, Style.margin)
                 }
                 if let days = appState.purchases.access.daysToMention, appState.purchases.isOffered {

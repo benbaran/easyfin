@@ -51,6 +51,11 @@ final class LibraryListModel {
 
     /// Without them, the menu still sorts.
     private func loadFilterOptions(appState: AppState) async {
-        filterOptions = (try? await appState.account.ask { try await $0.filterOptions(parentID: self.parentID) }) ?? .empty
+        let account = appState.account
+        if let options = try? await account.ask({ try await $0.filterOptions(parentID: self.parentID) }) {
+            filterOptions = options
+        } else {
+            filterOptions = await account.recall { try await $0.filterOptions(parentID: self.parentID) } ?? .empty
+        }
     }
 }

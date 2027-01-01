@@ -129,6 +129,79 @@ struct ItemPagerTests {
         #expect(pages == 1)
     }
 
+    @Test
+    func aListFromTheLastTimeStaysWhileTheLibraryIsAway() async {
+        var isAway = true
+        let library = library(of: 250)
+        let loader: ItemPager.PageLoader = { startIndex, limit in
+            if isAway { throw JellyfinClientError.notConnected }
+            return try await library(startIndex, limit)
+        }
+        // The first two pages were seen before.
+        let saved: ItemPager.PageLoader = { startIndex, limit in
+            if startIndex >= 200 { throw JellyfinClientError.notConnected }
+            return try await library(startIndex, limit)
+        }
+        await pager.load(appState: appState, saved: saved, using: loader)
+        #expect(pager.items.count == 100)
+        #expect(pager.errorMessage == nil)
+        #expect(pager.isOutOfDate)
+        await pager.loadMore(appState: appState)
+        #expect(pager.items.count == 200)
+        await pager.loadMore(appState: appState)
+        #expect(pager.items.count == 200)
+        #expect(pager.loadMoreErrorMessage != nil)
+
+        isAway = false
+        await pager.load(appState: appState, saved: saved, using: loader)
+        #expect(!pager.isOutOfDate)
+        #expect(pager.items.count == 200)
+        #expect(pager.pages.hasMore)
+    }
+
+    @Test
+    func aSlowLibraryIsShownAsItWasUntilItAnswers() async {
+        let gate = AsyncStream<Void>.makeStream()
+        let loading = Task {
+            await pager.load(appState: appState, saved: library(of: 3)) { _, _ in
+                for await _ in gate.stream { break }
+                return ItemsResponse(items: ["0", "new"].map(Self.item), totalRecordCount: 2)
+            }
+        }
+        #expect(await eventually { pager.items.count == 3 })
+        #expect(!pager.isLoading)
+        #expect(!pager.isOutOfDate)
+        gate.continuation.yield()
+        await loading.value
+        #expect(pager.items.map(\.id) == ["0", "new"])
+    }
+
+    @Test
+    func nothingIsSkippedWhenMoreLoadsWhileTheListIsBroughtUpToDate() async {
+        let gate = AsyncStream<Void>.makeStream(), refreshGate = AsyncStream<Void>.makeStream()
+        await pager.load(appState: appState, using: library(of: 900))
+        await pager.loadMore(appState: appState)
+        let longer = library(of: 901)
+        let refresh = Task {
+            await pager.load(appState: appState) { startIndex, limit in
+                if startIndex == 0 { for await _ in refreshGate.stream { break } }
+                if startIndex == 200 { for await _ in gate.stream { break } }
+                return try await longer(startIndex, limit)
+            }
+        }
+        #expect(await stays(for: .milliseconds(50)) { pager.items.count == 200 })
+        let more = Task { await pager.loadMore(appState: appState) }
+        #expect(await eventually { pager.isLoadingMore })
+        refreshGate.continuation.yield()
+        await refresh.value
+        // The list is longer now, so what's still on its way belongs in the middle of it.
+        #expect(pager.items.count == 600)
+        gate.continuation.yield()
+        await more.value
+        await pager.loadAll(appState: appState)
+        #expect(pager.items.map(\.id) == (0..<901).map(String.init))
+    }
+
     private func library(of count: Int) -> ItemPager.PageLoader {
         { startIndex, limit in
             let page = (startIndex..<min(startIndex + limit, count)).map { Self.item(String($0)) }

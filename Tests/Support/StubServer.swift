@@ -58,8 +58,8 @@ final class StubServer: @unchecked Sendable {
         return configuration
     }
 
-    func client(for session: JellyfinSession) -> JellyfinClient {
-        JellyfinClient(session: session, urlSession: urlSession)
+    func client(for session: JellyfinSession, savedAnswers: SavedAnswers? = nil) -> JellyfinClient {
+        JellyfinClient(session: session, urlSession: urlSession, savedAnswers: savedAnswers)
     }
 
     fileprivate static func reply(to request: URLRequest) -> Reply? {

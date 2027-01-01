@@ -71,6 +71,7 @@ struct ItemListView: View {
                     .padding(.bottom)
                     PageFooter(pager: pager)
                 }
+                .notesSavedItems(in: pager) { await model.load(appState: appState) }
             }
         }
         // A season is short and already in order, so it needs no filters.

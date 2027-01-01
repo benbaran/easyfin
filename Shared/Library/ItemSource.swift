@@ -25,6 +25,13 @@ enum ItemSource {
     }
 }
 
+extension ItemSource {
+    /// Searches aren't kept.
+    fileprivate var isKept: Bool {
+        if case .search = self { false } else { true }
+    }
+}
+
 enum MusicCategory {
     case artists
     case albums(artistID: String?)
@@ -33,7 +40,10 @@ enum MusicCategory {
 
 extension ItemPager {
     func load(_ source: ItemSource, appState: AppState, reset: Bool = false, cards: MediaCard.Shape? = nil) async {
-        await load(appState: appState, reset: reset, cards: cards) { startIndex, limit in
+        let saved: PageLoader = { startIndex, limit in
+            try await appState.account.ask { try await source.page(from: $0.recalling, startIndex: startIndex, limit: limit) }
+        }
+        await load(appState: appState, reset: reset, cards: cards, saved: source.isKept ? saved : nil) { startIndex, limit in
             try await appState.account.ask { try await source.page(from: $0, startIndex: startIndex, limit: limit) }
         }
     }

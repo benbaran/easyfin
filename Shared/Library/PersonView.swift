@@ -15,6 +15,7 @@ struct PersonView: View {
         Group {
             if !groupsWithTitles.isEmpty {
                 titles
+                    .notesSavedItems(in: pagers.values.first(where: \.isOutOfDate) ?? ItemPager()) { await load() }
             } else if pagers.values.contains(where: \.isLoading) {
                 LoadingStateView("Loading titles…")
             } else if let errorMessage {

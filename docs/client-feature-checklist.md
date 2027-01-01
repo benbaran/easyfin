@@ -263,15 +263,19 @@ Apple TV's remote-friendly controls rather than copying iPhone toolbar layouts.
 
 - [x] Add explicit offline download controls, the space they use, and a stop before the device is full.
 - [x] Add background transfers, progress, pausing, retry, and cleanup.
-- [ ] Define offline-safe image and metadata caching.
+- [x] Keep pictures and library pages for when there's no connection. Pictures have a folder of up to 250 MB, and pages one of up to 100 MB, both separate for each profile, outside backups, and emptied when the profile leaves. Searches are never kept.
+- [x] Browse without a connection: every page someone opened before, and the full list of titles in each movie and show library, up to 5,000, which the app saves while it has nothing else to do. A note says that it's from the last time.
+- [ ] Open the page of a title that nobody opened before without a connection. It only has its name, year, and description then, without its cast or episodes.
+- [ ] Search without a connection, in what was saved.
 - [x] Support offline playback for the person who downloaded, and resume synchronization.
 - [x] Keep the list of downloads when it can't be read yet, such as before the first unlock, and offer another try when a converted video ends early.
 - [x] Continue an original file where it was paused, also when someone resumes right away. Its place was still being saved then, and it started over.
 - [x] Continue a video that the server converts where it was paused. It arrives in pieces of a few seconds, so a pause or a lost connection only costs the piece that was on its way.
 - [ ] Do the same over a secure web address that uses HTTP/2. iOS asks for a hundred pieces at once there, and the server starts converting again for many of them, so these videos still come as one file and start over after a pause.
 - [x] Save data: a smaller picture when someone chooses it, downloads that wait for Wi-Fi, and nothing loaded ahead on mobile data.
-- [ ] Add large-library image and response caching.
-- [ ] Add performance tests for large browsing and search responses.
+- [x] Show a list from the last time when the library takes longer than half a second, and bring it up to date when the answer comes.
+- [x] Keep very long lists quick, with a test of 20,000 titles. Each page used to look through all the titles before it, which took a second in total and now takes 20 milliseconds.
+- [ ] Measure browsing and searching a real library of several thousand titles on an older Apple TV.
 
 **Exit criteria:** offline items can be downloaded, discovered, played, removed, and reconciled with server state without breaking online use.
 

@@ -70,6 +70,14 @@ class UITestCase: XCTestCase {
         XCTAssertTrue(app.buttons["profileDoneButton"].appears(within: 5))
     }
 
+    @MainActor
+    func attachScreenshot(named name: String) {
+        let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        screenshot.name = name
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+    }
+
     /// Rows below the bottom of the screen may not exist until they're scrolled into view.
     @MainActor
     func scrollTo(_ element: XCUIElement, in app: XCUIApplication) {

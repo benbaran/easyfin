@@ -18,9 +18,17 @@ final class PlaylistsModel {
     func load() async throws {
         guard let client = account.client else { return }
         let generation = loadGeneration.begin()
-        let playlists = try await client.playlists()
-        guard loadGeneration.isCurrent(generation) else { return }
-        all = playlists
+        do {
+            let playlists = try await client.playlists()
+            guard loadGeneration.isCurrent(generation) else { return }
+            all = playlists
+        } catch {
+            let saved = await account.recall { try await $0.playlists() } ?? []
+            if all.isEmpty, loadGeneration.isCurrent(generation) {
+                all = saved
+            }
+            throw error
+        }
     }
 
     func clear() {
@@ -30,6 +38,11 @@ final class PlaylistsModel {
 
     func items(in playlist: JellyfinItem) async throws -> [JellyfinItem] {
         try await account.ask { try await $0.playlistItems(playlist.id) }
+    }
+
+    /// What was in it the last time, for while the library doesn't answer.
+    func savedItems(in playlist: JellyfinItem) async -> [JellyfinItem] {
+        await account.recall { try await $0.playlistItems(playlist.id) } ?? []
     }
 
     func create(named name: String) async throws {

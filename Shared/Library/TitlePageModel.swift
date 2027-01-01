@@ -7,10 +7,14 @@ import Observation
 final class TitlePageModel {
     /// Longer seasons continue on their own page.
     private static let episodeLimit = 100
+    /// How long a page stays as short as the list knew it before the page from the last time appears.
+    private static let patience = Duration.milliseconds(500)
 
     private var page: TitlePage
     private(set) var isUpdating = false
     private(set) var errorMessage: String?
+    /// Whether the library told something about the title since the page opened.
+    private var hasNews = false
 
     init(item: JellyfinItem) {
         page = TitlePage(item: item)
@@ -56,7 +60,13 @@ final class TitlePageModel {
         guard let client = appState.client else { return }
         if let kept = appState.titlePages.page(for: item.id) {
             page = kept
+            hasNews = true
         }
+        let waiting = Task {
+            try? await Task.sleep(for: Self.patience)
+            await showSavedPage(appState: appState)
+        }
+        defer { waiting.cancel() }
         let revision = appState.account.revision
         do {
             try await loadDetails(with: client)
@@ -66,8 +76,21 @@ final class TitlePageModel {
                 appState.titlePages.keep(page)
             }
         } catch {
+            await showSavedPage(appState: appState)
             show(error, appState: appState)
         }
+    }
+
+    /// Fills the page with what it showed last, until the library answers.
+    private func showSavedPage(appState: AppState) async {
+        guard !hasNews, !Task.isCancelled else { return }
+        let saved = TitlePageModel(item: item)
+        await appState.account.recall {
+            try await saved.loadDetails(with: $0)
+            await saved.loadEpisodes(with: $0)
+        }
+        guard !hasNews, !Task.isCancelled else { return }
+        page = saved.page
     }
 
     /// Shows a change that was made here or anywhere else in the app.
@@ -113,6 +136,7 @@ final class TitlePageModel {
         async let similar = client.similarItems(to: itemID)
         async let extras = client.extras(for: itemID)
         page.item = try await details
+        hasNews = true
         page.similarItems = try await similar
         page.extras = await extras
         if isShow {

@@ -25,6 +25,7 @@ final class AccountModel {
     private let servers: ServerFinder
     private let recentSearches: RecentSearchesStore
     private let homeStore: HomeStore?
+    private let savedAnswers: SavedAnswers?
     private let makeClient: @MainActor (JellyfinSession) -> JellyfinClient
     private let locator: ServerLocator
     /// Asks the server whether the sign-in still works, before giving it up.
@@ -39,6 +40,7 @@ final class AccountModel {
         servers: ServerFinder,
         recentSearches: RecentSearchesStore,
         homeStore: HomeStore? = nil,
+        savedAnswers: SavedAnswers? = nil,
         locator: ServerLocator,
         makeClient: @escaping @MainActor (JellyfinSession) -> JellyfinClient
     ) {
@@ -46,6 +48,7 @@ final class AccountModel {
         self.servers = servers
         self.recentSearches = recentSearches
         self.homeStore = homeStore
+        self.savedAnswers = savedAnswers
         self.makeClient = makeClient
         self.locator = locator
         restoreSavedSignIns()
@@ -86,6 +89,12 @@ final class AccountModel {
         } catch {
             throw revision == asked ? error : CancellationError()
         }
+    }
+
+    /// What the library said the last time it was asked this, for while it doesn't answer.
+    @discardableResult
+    func recall<Answer>(_ question: @MainActor (JellyfinClient) async throws -> Answer) async -> Answer? {
+        try? await ask { try await question($0.recalling) }
     }
 
     // MARK: Finding the server
@@ -414,10 +423,9 @@ final class AccountModel {
             session = next
         }
         endOnServer([profile.session])
-        Task { await ArtworkCache.shared.removePictures(forProfile: profile.id) }
+        removeSavedLibrary(ofProfile: profile.id)
         savedProfiles = try credentialStore.loadProfiles()
         recentSearches.removeSearches(forProfile: profile.id)
-        homeStore?.removeHome(forProfile: profile.id)
         newPictures[profile.id] = nil
         // Whoever is watching goes on when someone else's profile is removed.
         if wasCurrent {
@@ -430,7 +438,10 @@ final class AccountModel {
             let endedSessions = savedProfiles.map(\.session)
             try credentialStore.delete()
             endOnServer(endedSessions)
-            Task { await ArtworkCache.shared.removeAll() }
+            Task {
+                await ArtworkCache.shared.removeAll()
+                await savedAnswers?.removeAll()
+            }
             session = nil
             savedProfiles = []
             recentSearches.removeAll()
@@ -438,6 +449,15 @@ final class AccountModel {
             didChange()
         } catch {
             errorMessage = UserFacingError.message(for: error)
+        }
+    }
+
+    /// Nothing of someone's library stays behind on this device.
+    private func removeSavedLibrary(ofProfile profileID: String) {
+        homeStore?.removeHome(forProfile: profileID)
+        Task {
+            await ArtworkCache.shared.removePictures(forProfile: profileID)
+            await savedAnswers?.removeAnswers(forProfile: profileID)
         }
     }
 
@@ -477,8 +497,7 @@ final class AccountModel {
         guard let expiredSession = session else { return }
         let profileID = SavedProfile.identifier(for: expiredSession)
         recentSearches.removeSearches(forProfile: profileID)
-        homeStore?.removeHome(forProfile: profileID)
-        Task { await ArtworkCache.shared.removePictures(forProfile: profileID) }
+        removeSavedLibrary(ofProfile: profileID)
         do {
             session = try credentialStore.remove(profileID)
             savedProfiles = try credentialStore.loadProfiles()
