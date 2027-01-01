@@ -24,6 +24,7 @@ final class VideoServer: @unchecked Sendable {
     private let lock = NSLock()
     private var currentTrouble: @Sendable (String) -> Trouble
     private var paths: [String] = []
+    private var starts: [Int] = []
     private var connections: [NWConnection] = []
     private var listener: NWListener?
     private(set) var port: UInt16 = 0
@@ -41,6 +42,8 @@ final class VideoServer: @unchecked Sendable {
     }
 
     var requestedPaths: [String] { lock.withLock { paths } }
+    /// Where in a file each request for only a part of it began.
+    var requestedStarts: [Int] { lock.withLock { starts } }
 
     func change(to trouble: @escaping @Sendable (String) -> Trouble) {
         lock.withLock { currentTrouble = trouble }
@@ -107,7 +110,8 @@ final class VideoServer: @unchecked Sendable {
             return
         }
         var status = 200
-        var headers = ["Accept-Ranges: bytes", "Content-Type: \(Self.contentType(of: path))"]
+        // With a tag, the system knows that the rest of a file still belongs to the beginning it has.
+        var headers = ["Accept-Ranges: bytes", "ETag: \"\(content.count)\"", "Content-Type: \(Self.contentType(of: path))"]
         switch trouble {
         case .silence: return
         case .status(let code):
@@ -121,6 +125,7 @@ final class VideoServer: @unchecked Sendable {
             let start = min(Int(bounds[0]) ?? 0, content.count - 1)
             let end = min(bounds.count > 1 ? Int(bounds[1]) ?? content.count - 1 : content.count - 1, content.count - 1)
             headers.append("Content-Range: bytes \(start)-\(end)/\(content.count)")
+            lock.withLock { starts.append(start) }
             content = content.subdata(in: start..<end + 1)
             status = 206
         }
