@@ -221,7 +221,7 @@ final class PlaybackUITests: UITestCase {
 
         let timeline = app.sliders["Playback position"]
         XCTAssertTrue(timeline.exists)
-        XCTAssertEqual(timeline.value as? String, "6:00 of 18:00")
+        XCTAssertEqual(timeline.value as? String, "6 minutes of 18 minutes")
         XCTAssertEqual(app.staticTexts["elapsedTime"].label, "6:00")
         app.buttons["10 seconds forward"].tap()
         XCTAssertEqual(app.staticTexts["elapsedTime"].label, "6:10")
