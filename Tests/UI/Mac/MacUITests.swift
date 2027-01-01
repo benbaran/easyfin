@@ -156,6 +156,30 @@ final class MacUITests: MacTestCase {
         XCTAssertTrue(app.windows["Profiles"].waitForExistence(timeout: 10))
     }
 
+    func testInvitingSomeoneFromTheMenu() {
+        let app = launchApp()
+        app.menuBars.menuBarItems["File"].click()
+        app.menuBars.menuItems["Invite Someone…"].click()
+        let name = app.textFields["inviteNameField"]
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        name.click()
+        name.typeText("Sam")
+        photographForReview("invite", in: app)
+        app.buttons["createInvitationButton"].click()
+        XCTAssertTrue(app.descendants(matching: .any)["sendInvitationButton"].firstMatch.waitForExistence(timeout: 10))
+        photographForReview("invite-ready", in: app)
+        app.sheets.buttons["Done"].click()
+        XCTAssertTrue(name.waitForNonExistence(timeout: 10))
+    }
+
+    /// Kept with the results, to see how a sheet looks on a real Mac.
+    private func photographForReview(_ name: String, in app: XCUIApplication) {
+        let picture = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
+        picture.name = name
+        picture.lifetime = .keepAlways
+        add(picture)
+    }
+
     func testSigningInOpensTheLibrary() {
         let app = launchApp(signedIn: false)
         app.buttons["confirmDiscoveredServerButton"].firstMatch.click()

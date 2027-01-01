@@ -1,4 +1,3 @@
-#if os(iOS)
 @testable import Cinewisp
 @testable import CinewispCore
 import Foundation
@@ -57,6 +56,49 @@ struct InvitationsModelTests {
     }
 
     @Test
+    func someoneOnlyGetsTheChosenLibraries() async throws {
+        let appState = try makeAppState()
+        await appState.account.locateServer()
+        let invitations = appState.invitations
+        try await invitations.load()
+        // Collections only show what someone may watch anyway.
+        #expect(invitations.libraries.map(\.name) == ["Movies", "Shows"])
+        let movies = try #require(invitations.libraries.first)
+
+        _ = try await invitations.invite("Sam", toWatch: .only([movies.id]))
+        #expect(library.access["Sam"] == ["collections", "movies"])
+        // The server replaces every permission at once.
+        #expect(library.keepsOtherPermissions)
+        try await invitations.load()
+        let sam = try #require(invitations.waiting.first)
+        #expect(invitations.summary(of: try #require(sam.access)) == "Movies")
+
+        try await invitations.setAccess(.everything, of: sam)
+        #expect(library.access["Sam"] == [])
+        #expect(invitations.waiting.first?.access == .everything)
+
+        library.add("Kim")
+        try await invitations.setAccess(.only([movies.id]), of: LibraryMember(id: "id-Kim", name: "Kim", hasJoined: true))
+        #expect(library.access["Kim"] == [])
+    }
+
+    /// A new account can watch everything until the choice is saved, so it must not stay without it.
+    @Test(arguments: [true, false])
+    func nobodyGetsMoreThanWasChosen(canRemove: Bool) async throws {
+        let appState = try makeAppState()
+        await appState.account.locateServer()
+        let invitations = appState.invitations
+        library.refusesAccess = true
+        library.refusesRemoval = !canRemove
+        await #expect(throws: JellyfinClientError.requestFailed(500)) {
+            try await invitations.invite("Sam", toWatch: .only(["movies"]))
+        }
+        #expect(library.passwords.keys.contains("Sam") == !canRemove)
+        // Whoever invited them can see it, and remove it later.
+        #expect(invitations.waiting.map(\.access) == (canRemove ? [] : [.everything]))
+    }
+
+    @Test
     func cancellingRemovesOnlySomeoneWhoHasNotJoined() async throws {
         let appState = try makeAppState()
         await appState.account.locateServer()
@@ -108,6 +150,7 @@ struct InvitationsModelTests {
         #expect(invitations.joined.isEmpty)
     }
 
+#if os(iOS)
     @Test
     func openingAnInvitationAsksFirst() async throws {
         let appState = try makeAppState()
@@ -128,6 +171,7 @@ struct InvitationsModelTests {
         #expect(appState.account.errorMessage?.contains("invitation") == true)
     }
 
+#endif
     @Test
     func joiningAtHomeKeepsTheAddressForLater() async throws {
         let appState = try makeAppState()
@@ -158,12 +202,21 @@ private final class MemberList: @unchecked Sendable {
         var name: String
         var password: String
         var hasJoined = false
+        /// Empty for everything.
+        var libraries: [String] = []
     }
 
     private let lock = NSLock()
     private var members: [Member] = []
     var isManager = true
     var unreachableHost: String?
+    var refusesAccess = false
+    var refusesRemoval = false
+    private(set) var keepsOtherPermissions = false
+
+    var access: [String: [String]] {
+        lock.withLock { Dictionary(uniqueKeysWithValues: members.map { ($0.name, $0.libraries) }) }
+    }
 
     var passwords: [String: String] {
         lock.withLock { Dictionary(uniqueKeysWithValues: members.map { ($0.name, $0.password) }) }
@@ -180,7 +233,10 @@ private final class MemberList: @unchecked Sendable {
     }
 
     private func json(_ member: Member) -> String {
-        #"{"Id":"id-\#(member.name)","Name":"\#(member.name)""# + (member.hasJoined ? #","LastLoginDate":"2026-12-26T22:31:50Z"}"# : "}")
+        let libraries = member.libraries.map { #""\#($0)""# }.joined(separator: ",")
+        let policy = #"{"EnableAllFolders":\#(member.libraries.isEmpty),"EnabledFolders":[\#(libraries)],"MaxActiveSessions":3}"#
+        return #"{"Id":"id-\#(member.name)","Name":"\#(member.name)","Policy":\#(policy)"#
+            + (member.hasJoined ? #","LastLoginDate":"2026-12-26T22:31:50Z"}"# : "}")
     }
 
     private func information(at path: String) -> StubServer.Reply {
@@ -188,8 +244,23 @@ private final class MemberList: @unchecked Sendable {
         case "/System/Info/Public": .init(json: #"{"Id":"server","ServerName":"Home","Version":"12.4.0"}"#)
         case "/Users/Me": .init(json: #"{"Policy":{"IsAdministrator":\#(isManager)}}"#)
         case "/Users": .init(json: "[\(members.map(json).joined(separator: ","))]")
-        default: .init(status: 404)
+        case "/Library/MediaFolders":
+            .init(json: #"""
+            {"Items":[{"Id":"movies","Name":"Movies","CollectionType":"movies"},{"Id":"shows","Name":"Shows"},
+            {"Id":"collections","Name":"Collections","CollectionType":"boxsets"}]}
+            """#)
+        default:
+            members.first { path == "/Users/id-\($0.name)" }.map { .init(json: json($0)) } ?? .init(status: 404)
         }
+    }
+
+    private func changeAccess(at path: String, to policy: [String: Any]) -> StubServer.Reply {
+        guard !refusesAccess, let index = members.firstIndex(where: { path == "/Users/id-\($0.name)/Policy" }) else {
+            return .init(status: 500)
+        }
+        keepsOtherPermissions = policy["MaxActiveSessions"] as? Int == 3
+        members[index].libraries = policy["EnabledFolders"] as? [String] ?? []
+        return .init(status: 204)
     }
 
     func answer(_ request: URLRequest) -> StubServer.Reply {
@@ -210,6 +281,10 @@ private final class MemberList: @unchecked Sendable {
                 guard let member = members.first(where: { $0.name == body["Username"] as? String }),
                       member.password == body["Pw"] as? String else { return .init(status: 401) }
                 return .init(json: #"{"AccessToken":"token","User":\#(json(member))}"#)
+            case ("DELETE", _):
+                guard !refusesRemoval else { return .init(status: 500) }
+                members.removeAll { path == "/Users/id-\($0.name)" }
+                return .init(status: 204)
             case ("POST", "/Users/Password"):
                 // Without an account in the address, it's the person who's signed in.
                 let query = request.url?.query() ?? ""
@@ -218,13 +293,9 @@ private final class MemberList: @unchecked Sendable {
                     members[index].password = body["NewPw"] as? String ?? ""
                 }
                 return .init(status: 204)
-            case ("DELETE", _):
-                members.removeAll { path == "/Users/id-\($0.name)" }
-                return .init(status: 204)
             default:
-                return .init(status: 404)
+                return changeAccess(at: path, to: body)
             }
         }
     }
 }
-#endif

@@ -59,7 +59,7 @@ This document is the short, prioritized product roadmap for Cinewisp. For detail
 ## Apple TV polish
 
 - [x] Sign in by scanning a code with an iPhone or iPad that's already signed in
-- [x] Invite someone with one link that explains how to get the app and signs them in
+- [x] Invite someone with one link that explains how to get the app and signs them in, choose which libraries they can watch, and do the same from a Mac
 - [ ] Each Apple TV user opens their own profile
 - [x] tvOS Top Shelf Continue Watching and Next Up, or recently added videos when there is nothing to continue
 - [x] Siri Remote playback, seeking, timeline, and focus feedback
@@ -134,8 +134,7 @@ use standard controls and symbols, one prominent primary action, consistent acti
 
 ## Recommended next milestone
 
-Let people share their library more easily: choose what a guest can watch, and invite from a Mac. Then review VoiceOver
-on every device, and make large libraries and browsing without a connection work better.
+Review VoiceOver on every device, and make large libraries and browsing without a connection work better.
 
 ## Project review follow-ups
 

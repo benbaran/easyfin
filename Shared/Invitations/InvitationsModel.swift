@@ -1,3 +1,4 @@
+#if !os(tvOS)
 import CinewispCore
 import Foundation
 import Observation
@@ -12,6 +13,8 @@ final class InvitationsModel {
     private(set) var waiting: [LibraryMember] = []
     /// People invited from this device who have joined.
     private(set) var joined: [LibraryMember] = []
+    /// What there is to share.
+    private(set) var libraries: [SharedLibrary] = []
 
     private let account: AccountModel
     private let defaults: UserDefaults
@@ -35,29 +38,63 @@ final class InvitationsModel {
     func clear() {
         waiting = []
         joined = []
+        libraries = []
     }
 
     /// Whether the library has an address that works outside the home.
     var worksAnywhere: Bool { addresses.contains { !JellyfinURL.isHomeOnly($0) } }
 
     func load() async throws {
-        let members = try await account.ask { try await $0.members() }
+        let members = try await account.ask { client in
+            let libraries = try await client.sharedLibraries()
+            let members = try await client.members()
+            self.libraries = libraries
+            return members
+        }
         let invited = members.filter { invitedIDs.contains($0.id) }
         waiting = invited.filter { !$0.hasJoined }
         joined = invited.filter(\.hasJoined)
     }
 
-    func invite(_ typedName: String) async throws -> Invitation {
+    /// The libraries someone can watch, in words.
+    func summary(of access: LibraryAccess) -> String {
+        guard access != .everything else { return "Everything" }
+        let names = libraries.filter(access.includes).map(\.name)
+        return names.isEmpty ? "Nothing" : names.formatted(.list(type: .and))
+    }
+
+    func invite(_ typedName: String, toWatch access: LibraryAccess = .everything) async throws -> Invitation {
         guard let name = Invitation.accountName(from: typedName) else { throw InvitationError.nameNotAllowed }
         let password = Invitation.makeTemporaryPassword()
-        let member = try await account.ask {
-            let member = try await $0.addMember(named: name, password: password)
-            // The account exists now, whoever is watching. Only what's remembered here can be removed later.
-            invitedIDs.insert(member.id)
-            return member
+        let member: LibraryMember
+        do {
+            member = try await account.ask { try await add(name, password: password, access: access, to: $0) }
+        } catch {
+            // An account that was made but couldn't be finished belongs in the list, where it can be changed or removed.
+            try? await load()
+            throw error
         }
         waiting.append(member)
         return try invitation(for: member, password: password)
+    }
+
+    private func add(
+        _ name: String, password: String, access: LibraryAccess, to client: JellyfinClient
+    ) async throws -> LibraryMember {
+        let member = try await client.addMember(named: name, password: password)
+        // The account exists now, whoever is watching. Only what's remembered here can be removed later.
+        invitedIDs.insert(member.id)
+        guard access != .everything else { return member }
+        do {
+            try await client.setAccess(access, ofMember: member.id)
+        } catch {
+            // A new account can watch everything, which isn't what was chosen.
+            if (try? await client.removeMember(member.id)) != nil {
+                invitedIDs.remove(member.id)
+            }
+            throw error
+        }
+        return LibraryMember(id: member.id, name: member.name, hasJoined: false, access: access)
     }
 
     /// Makes a new link for someone, which replaces the one they had.
@@ -68,6 +105,13 @@ final class InvitationsModel {
         guard waiting.contains(where: { $0.id == member.id }) else { throw InvitationError.alreadyJoined(member.name) }
         try await account.ask { try await $0.resetPassword(ofMember: member.id, to: password) }
         return try invitation(for: member, password: password)
+    }
+
+    /// Changes what someone who was invited can watch, from now on.
+    func setAccess(_ access: LibraryAccess, of member: LibraryMember) async throws {
+        guard invitedIDs.contains(member.id) else { return }
+        try await account.ask { try await $0.setAccess(access, ofMember: member.id) }
+        try await load()
     }
 
     /// Removes the account that was made for someone who hasn't joined.
@@ -108,3 +152,4 @@ final class InvitationsModel {
         )
     }
 }
+#endif

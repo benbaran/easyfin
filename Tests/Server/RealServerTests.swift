@@ -69,6 +69,48 @@ struct RealServerTests {
     }
 
     @Test
+    func aGuestOnlySeesTheChosenLibraries() async throws {
+        let client = try await server.signIn()
+        let libraries = try await client.sharedLibraries()
+        #expect(Set(libraries.map(\.name)) == ["Movies", "Shows", "Music"])
+        let movies = try #require(libraries.first { $0.name == "Movies" })
+        let member = try await client.addMember(named: "Kit", password: "for-this-test")
+        #expect(member.access == .everything)
+        try await client.setAccess(.only([movies.id]), ofMember: member.id)
+        #expect(try await client.members().first { $0.id == member.id }?.access?.includes(movies) == true)
+
+        let guest = try await server.signIn("Kit", password: "for-this-test", device: "kit")
+        #expect(try await guest.libraries().map(\.name) == ["Movies"])
+        let shows = ["Series"]
+        #expect(try await guest.itemPage(searchTerm: "Harbor Lights", itemTypes: shows).items.isEmpty)
+        let show = try #require(try await client.itemPage(searchTerm: "Harbor Lights", itemTypes: shows).items.first)
+        await #expect(throws: JellyfinClientError.self) { try await guest.item(id: show.id) }
+        // Their own playlists still work.
+        let movie = try await server.movie("Open Skies", guest)
+        let playlist = try await guest.createPlaylist(name: "Mine", itemIDs: [movie.id])
+        #expect(try await guest.playlistItems(playlist).map(\.name) == ["Open Skies"])
+        try await guest.deletePlaylist(playlist)
+
+        // A collection can hold titles from several libraries, and only shows a guest theirs.
+        let created: [String: String] = try await client.mutation(
+            path: "Collections", query: ["name": "Everything Good", "ids": "\(movie.id),\(show.id)"], body: [String: String]()
+        )
+        let collection = try #require(created["Id"])
+        try await client.setAccess(.only([movies.id]), ofMember: member.id)
+        // The server lists a new collection after a moment.
+        for _ in 0..<50 where try await client.itemPage(parentID: collection).items.count < 2 {
+            try await Task.sleep(for: .milliseconds(200))
+        }
+        #expect(try await client.itemPage(parentID: collection).items.count == 2)
+        #expect(try await guest.itemPage(parentID: collection).items.map(\.name) == ["Open Skies"])
+        try await client.delete(path: "Items/\(collection)")
+
+        try await client.setAccess(.everything, ofMember: member.id)
+        #expect(try await guest.libraries().contains { $0.name == "Shows" })
+        try await client.removeMember(member.id)
+    }
+
+    @Test
     func aProfileKeepsItsPicture() async throws {
         let client = try await server.signIn()
         let movie = try await server.movie("Open Skies", client)
@@ -83,7 +125,8 @@ struct RealServerTests {
     func librariesAndTheirTitlesAreListed() async throws {
         let client = try await server.signIn()
         let libraries = try await client.libraries()
-        #expect(Set(libraries.compactMap(\.collectionType)) == ["movies", "tvshows", "music"])
+        // Another test makes a collection, which gets a library of its own.
+        #expect(Set(libraries.compactMap(\.collectionType)).subtracting(["boxsets"]) == ["movies", "tvshows", "music"])
         let movies = try #require(libraries.first { $0.collectionType == "movies" })
         #expect(try await client.itemPage(parentID: movies.id).items.map(\.name) == ["Open Skies", "Quiet Harbor"])
         #expect(Set(try await client.latestItems(in: movies.id).map(\.name)) == ["Open Skies", "Quiet Harbor"])
@@ -190,9 +233,9 @@ struct RealServerTests {
         try await client.remove([try #require(entries.first?.playlistItemID)], fromPlaylist: list)
         #expect(try await client.playlistItems(list).map(\.id) == [sky.id])
         try await client.renamePlaylist(list, name: "Sunday")
-        #expect(try await client.playlists().map(\.name) == ["Sunday"])
+        #expect(try await client.playlists().first { $0.id == list }?.name == "Sunday")
         try await client.deletePlaylist(list)
-        #expect(try await client.playlists().isEmpty)
+        #expect(try await !client.playlists().contains { $0.id == list })
     }
 
     // MARK: Watching

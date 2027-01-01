@@ -22,6 +22,9 @@ struct MacLibraryView: View {
         }
         .itemActionPrompts(for: appState.actions)
         .newPlaylistPrompt(isPresented: $navigation.isCreatingPlaylist, playlists: appState.playlists)
+        .sheet(isPresented: $navigation.isInviting) {
+            PageInSheet { InviteView(isAllowed: nil) } close: { navigation.isInviting = false }
+        }
         .alert(
             "That didn't work",
             isPresented: Binding(
