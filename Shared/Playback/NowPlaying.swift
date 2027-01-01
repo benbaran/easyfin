@@ -83,7 +83,7 @@ final class NowPlaying {
                 await self?.account.locateServer(searchesNearby: true)
                 return self?.account.client
             },
-            presentableMessage: { [weak self] in self?.account.presentableMessage(for: $0) }
+            handleFailure: { [weak self] in self?.account.handleFailure($0) }
         )
 #if os(macOS)
         // Music plays along the bottom of the window. Only a video gets a window of its own.

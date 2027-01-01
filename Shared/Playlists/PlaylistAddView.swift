@@ -126,7 +126,7 @@ struct PlaylistAddView: View {
             addedIDs.insert(item.id)
             errorMessage = nil
         } catch {
-            errorMessage = appState.presentableMessage(for: error)
+            errorMessage = appState.handleFailure(error)
         }
     }
 }

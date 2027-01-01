@@ -8,27 +8,13 @@ struct SignInView: View {
         case signIn(DiscoveredServer)
     }
 
-    private enum Field {
-        case server
-        case username
-        case password
-    }
-
     @Environment(AppState.self) private var appState
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
-    @FocusState private var focusedField: Field?
-    @State private var server = ""
-    @State private var username = ""
-    @State private var password = ""
-    @State private var resolvedServer: DiscoveredServer?
-    @State private var quickConnectCode: String?
-    @State private var isWorking = false
+    @FocusState private var focusedField: SignInModel.Field?
+    @State private var model = SignInModel()
     @State private var isShowingServerOptions = false
     @State private var isShowingPasswordSignIn = false
     @State private var isShowingMoreSignInOptions = false
-    @State private var localError: String?
-    @State private var authenticationTask: Task<Void, Never>?
-    @State private var quickConnectTask: Task<Void, Never>?
     @State private var setupPath: [SetupRoute] = []
     private let onCancel: (() -> Void)?
 
@@ -37,6 +23,20 @@ struct SignInView: View {
     }
 
     var body: some View {
+        steps
+            .onDisappear { model.cancel() }
+            .onChange(of: model.missingField) { _, field in
+                guard let field else { return }
+                focusedField = field
+                model.missingField = nil
+            }
+            .task {
+                await appState.servers.search(automatic: true)
+            }
+    }
+
+    @ViewBuilder
+    private var steps: some View {
 #if os(tvOS)
         tvOSBody
 #else
@@ -44,7 +44,7 @@ struct SignInView: View {
             ScrollView {
                 VStack(spacing: Style.sectionSpacing) {
                     SignInHeader()
-                    if let message = localError ?? appState.account.errorMessage {
+                    if let message = model.errorMessage ?? appState.account.errorMessage {
                         ConnectionProblem(message: message, title: "We couldn't connect")
                     }
                     if appState.servers.isSearching, !isShowingServerOptions {
@@ -52,13 +52,13 @@ struct SignInView: View {
                     } else if let discoveredServer = appState.servers.suggestion,
                               !isShowingServerOptions {
                         FoundLibrary(server: discoveredServer) {
-                            Task { await select(discoveredServer) }
+                            Task { await connect(to: discoveredServer) }
                         } onChooseAnother: {
                             isShowingServerOptions = true
                         }
                     } else {
                         LibraryChoices { candidate in
-                            Task { await select(candidate) }
+                            Task { await connect(to: candidate) }
                         }
                         manualServerEntry
                     }
@@ -83,13 +83,6 @@ struct SignInView: View {
                 }
             }
         }
-
-        .onDisappear {
-            cancelAuthentication()
-        }
-        .task {
-            await appState.servers.search(automatic: true)
-        }
 #endif
     }
 
@@ -98,7 +91,7 @@ struct SignInView: View {
         ScrollView {
             VStack(spacing: Style.sectionSpacing) {
                 signInStepHeading(server)
-                if let message = localError ?? appState.account.errorMessage {
+                if let message = model.errorMessage ?? appState.account.errorMessage {
                     ConnectionProblem(message: message, title: "We couldn't sign you in")
                 }
                 authenticationOptions
@@ -116,9 +109,7 @@ struct SignInView: View {
                 }
             }
         }
-        .onDisappear {
-            cancelAuthentication()
-        }
+        .onDisappear { model.cancel() }
     }
 #endif
 
@@ -132,23 +123,23 @@ struct SignInView: View {
         ScrollView {
             VStack(spacing: Style.sectionSpacing) {
                 // Makes room for the code, or for the address and its buttons.
-                if resolvedServer == nil, !showsServerOptions {
+                if model.library == nil, !showsServerOptions {
                     SignInHeader()
                 }
-                if let message = localError ?? appState.account.errorMessage {
+                if let message = model.errorMessage ?? appState.account.errorMessage {
                     ConnectionProblem(message: message, title: "We couldn't connect")
                 }
-                if let resolvedServer {
-                    selectedServer(resolvedServer)
+                if let library = model.library {
+                    selectedServer(library)
                     authenticationOptions
                 } else if showsServerOptions {
                     LibraryChoices { candidate in
-                        Task { await select(candidate) }
+                        Task { await connect(to: candidate) }
                     }
                     manualServerEntry
                 } else if let discoveredServer = appState.servers.suggestion, !appState.servers.isSearching {
                     FoundLibrary(server: discoveredServer) {
-                        Task { await select(discoveredServer) }
+                        Task { await connect(to: discoveredServer) }
                     } onChooseAnother: {
                         isShowingServerOptions = true
                     }
@@ -163,12 +154,6 @@ struct SignInView: View {
             .frame(maxWidth: .infinity)
         }
         .scrollClipDisabled()
-        .onDisappear {
-            cancelAuthentication()
-        }
-        .task {
-            await appState.servers.search(automatic: true)
-        }
     }
 #endif
 
@@ -197,7 +182,7 @@ struct SignInView: View {
         VStack(spacing: Style.tightSpacing) {
             Text("Sign in to \(server.name)")
                 .font(.title2.bold())
-            if quickConnectCode == nil {
+            if model.code == nil {
                 Text("Use the name and password you were given for this library.")
                     .foregroundStyle(Style.detail)
             }
@@ -209,9 +194,9 @@ struct SignInView: View {
         VStack(alignment: .leading, spacing: Style.rowSpacing) {
             Text("Type the address")
                 .font(.headline)
-            TextField("Library address", text: $server)
+            TextField("Library address", text: $model.address)
                 .accessibilityIdentifier("serverAddressField")
-                .focused($focusedField, equals: .server)
+                .focused($focusedField, equals: .address)
 #if os(iOS)
                 .keyboardType(.URL)
                 .textInputAutocapitalization(.never)
@@ -219,13 +204,13 @@ struct SignInView: View {
                 .textContentType(.URL)
                 .inputField()
                 .onSubmit {
-                    Task { await resolveServer() }
+                    Task { await connectToTypedAddress() }
                 }
 
             Button {
-                Task { await resolveServer() }
+                Task { await connectToTypedAddress() }
             } label: {
-                if isWorking {
+                if model.isWorking {
                     ProgressView()
                         .actionLabel()
                 } else {
@@ -234,7 +219,7 @@ struct SignInView: View {
                 }
             }
             .quietButton()
-            .disabled(isWorking)
+            .disabled(model.isWorking)
             .accessibilityIdentifier("continueButton")
 
             Text("Ask the person who set up your library for its address.")
@@ -250,10 +235,9 @@ struct SignInView: View {
                 .font(.headline)
                 .accessibilityIdentifier("selectedServerRow")
             // The remote would land here once a code shows, where one press would throw the code away.
-            if quickConnectCode == nil {
+            if model.code == nil {
                 Button("Change") {
-                    cancelQuickConnect()
-                    resolvedServer = nil
+                    model.chooseAnotherLibrary()
                 }
                 .accessibilityIdentifier("changeServerButton")
             }
@@ -262,11 +246,11 @@ struct SignInView: View {
 
     @ViewBuilder
     private var authenticationOptions: some View {
-        if let quickConnectCode {
+        if let code = model.code {
             SignInCodeView(
-                code: quickConnectCode,
+                code: code,
                 cancelTitle: onCancel == nil ? "Cancel" : "Back to sign-in",
-                onCancel: cancelQuickConnect
+                onCancel: model.forgetCode
             )
         } else {
             passwordSignIn
@@ -286,13 +270,13 @@ struct SignInView: View {
                     .multilineTextAlignment(.center)
 
                 Button {
-                    authenticationTask = Task { await beginQuickConnect() }
+                    model.showCode(appState: appState)
                 } label: {
                     Label("Show a Code", systemImage: "qrcode")
                         .actionLabel()
                 }
                 .prominentButton()
-                .disabled(isWorking)
+                .disabled(model.isWorking)
                 .accessibilityIdentifier("quickConnectButton")
 
                 Button("Use a Name and Password") {
@@ -303,7 +287,7 @@ struct SignInView: View {
         .panel()
 #else
         VStack(spacing: Style.rowSpacing) {
-            TextField("Username", text: $username)
+            TextField("Username", text: $model.username)
                 .accessibilityIdentifier("usernameField")
                 .focused($focusedField, equals: .username)
 #if os(iOS)
@@ -314,16 +298,16 @@ struct SignInView: View {
                 .onSubmit { focusedField = .password }
                 .inputField()
 
-            SecureField("Password", text: $password)
+            SecureField("Password", text: $model.password)
                 .accessibilityIdentifier("passwordField")
                 .focused($focusedField, equals: .password)
                 .textContentType(.password)
                 .submitLabel(.go)
-                .onSubmit(startSigningIn)
+                .onSubmit(signIn)
                 .inputField()
 
-            Button(action: startSigningIn) {
-                if isWorking {
+            Button(action: signIn) {
+                if model.isWorking {
                     ProgressView()
                         .actionLabel()
                 } else {
@@ -332,7 +316,7 @@ struct SignInView: View {
                 }
             }
             .prominentButton()
-            .disabled(isWorking)
+            .disabled(model.isWorking)
             .accessibilityIdentifier("signInButton")
 
             Button {
@@ -348,13 +332,13 @@ struct SignInView: View {
 
             if isShowingMoreSignInOptions {
                 Button {
-                    authenticationTask = Task { await beginQuickConnect() }
+                    model.showCode(appState: appState)
                 } label: {
                     Label("Use a Code Instead", systemImage: "qrcode")
                         .actionLabel()
                 }
                 .quietButton()
-                .disabled(isWorking)
+                .disabled(model.isWorking)
                 .accessibilityIdentifier("quickConnectButton")
             }
         }
@@ -364,22 +348,22 @@ struct SignInView: View {
 
     private var usernamePasswordFields: some View {
         VStack(spacing: Style.rowSpacing) {
-            TextField("Username", text: $username)
+            TextField("Username", text: $model.username)
                 .accessibilityIdentifier("usernameField")
                 .focused($focusedField, equals: .username)
                 .submitLabel(.next)
                 .onSubmit { focusedField = .password }
-            SecureField("Password", text: $password)
+            SecureField("Password", text: $model.password)
                 .accessibilityIdentifier("passwordField")
                 .focused($focusedField, equals: .password)
                 .submitLabel(.go)
-                .onSubmit(startSigningIn)
-            Button(action: startSigningIn) {
+                .onSubmit(signIn)
+            Button(action: signIn) {
                 Text("Sign In")
                     .actionLabel()
             }
             .prominentButton()
-            .disabled(isWorking)
+            .disabled(model.isWorking)
             .accessibilityIdentifier("signInButton")
             Button("Use a Code Instead") {
                 isShowingPasswordSignIn = false
@@ -389,125 +373,36 @@ struct SignInView: View {
 
     private var cancelProfileSetupButton: some View {
         Button("Cancel") {
-            cancelAuthentication()
+            model.cancel()
             onCancel?()
         }
         .accessibilityIdentifier("cancelProfileSetupButton")
     }
 
-    private func select(_ candidate: DiscoveredServer) async {
-        isWorking = true
-        localError = nil
-        defer { isWorking = false }
-        do {
-            let resolved = try await appState.servers.resolve(candidate.address.absoluteString)
-            appState.account.errorMessage = nil
-            resolvedServer = resolved
-            server = candidate.address.absoluteString
-#if !os(tvOS)
-            setupPath.append(.signIn(resolved))
-#endif
+    private func connect(to candidate: DiscoveredServer) async {
+        guard let library = await model.connect(to: candidate, appState: appState) else { return }
 #if os(tvOS)
-            if appState.account.session == nil {
-                await beginQuickConnect()
-            }
-#endif
-        } catch {
-            localError = UserFacingError.message(for: error)
+        if appState.account.session == nil {
+            model.showCode(appState: appState)
         }
+#endif
+        open(library)
     }
 
-    private func resolveServer() async {
-        // Goes to the empty field, which explains more than a faint button would.
-        guard !server.isEmpty else {
-            focusedField = .server
-            return
-        }
-        isWorking = true
-        localError = nil
-        defer { isWorking = false }
-        do {
-            let resolved = try await appState.servers.resolve(server)
-            appState.account.errorMessage = nil
-            resolvedServer = resolved
-            server = resolved.address.absoluteString
+    private func connectToTypedAddress() async {
+        guard let library = await model.connectToTypedAddress(appState: appState) else { return }
+        open(library)
+    }
+
+    private func open(_ library: DiscoveredServer) {
 #if !os(tvOS)
-            setupPath.append(.signIn(resolved))
+        // A second press during the animation would open the page twice.
+        guard setupPath.isEmpty else { return }
+        setupPath.append(.signIn(library))
 #endif
-        } catch {
-            localError = UserFacingError.message(for: error)
-        }
     }
 
-    private func startSigningIn() {
-        guard !isWorking else { return }
-        authenticationTask = Task { await signIn() }
-    }
-
-    private func signIn() async {
-        guard !username.isEmpty else {
-            focusedField = .username
-            return
-        }
-        isWorking = true
-        localError = nil
-        defer { isWorking = false }
-        do {
-            guard let resolvedServer else {
-                throw JellyfinClientError.invalidServerURL
-            }
-            server = resolvedServer.address.absoluteString
-            try await appState.account.signIn(server: server, username: username, password: password)
-            password = ""
-        } catch JellyfinClientError.unauthorized where password.isEmpty {
-            // Some people have no password, so it's only asked for when it's needed.
-            localError = "Check the name, and type the password too if there is one."
-            focusedField = .password
-        } catch {
-            if !UserFacingError.isCancellation(error) {
-                localError = UserFacingError.message(for: error)
-            }
-        }
-    }
-
-    private func beginQuickConnect() async {
-        guard let resolvedServer else { return }
-        isWorking = true
-        localError = nil
-        defer { isWorking = false }
-        do {
-            let request = try await appState.account.beginQuickConnect(at: resolvedServer.address)
-            try Task.checkCancellation()
-            quickConnectCode = request.code
-            quickConnectTask = Task {
-                do {
-                    try await appState.account.completeQuickConnect(
-                        at: resolvedServer.address,
-                        secret: request.secret
-                    )
-                } catch is CancellationError {
-                    // The user cancelled Quick Connect.
-                } catch {
-                    localError = UserFacingError.message(for: error)
-                    quickConnectCode = nil
-                }
-            }
-        } catch {
-            if !UserFacingError.isCancellation(error) {
-                localError = UserFacingError.message(for: error)
-            }
-        }
-    }
-
-    private func cancelAuthentication() {
-        authenticationTask?.cancel()
-        authenticationTask = nil
-        cancelQuickConnect()
-    }
-
-    private func cancelQuickConnect() {
-        quickConnectTask?.cancel()
-        quickConnectTask = nil
-        quickConnectCode = nil
+    private func signIn() {
+        model.signIn(appState: appState)
     }
 }

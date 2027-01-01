@@ -566,7 +566,7 @@ struct PlaybackControllerTests {
             subtitleCheckPause: .milliseconds(10),
             deviceLanguages: deviceLanguages,
             findClient: findClient,
-            presentableMessage: { UserFacingError.message(for: $0) }
+            handleFailure: { UserFacingError.message(for: $0) }
         )
     }
 

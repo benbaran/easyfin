@@ -197,7 +197,7 @@ struct DownloadsModelTests {
             preferencesStore: PlaybackPreferencesStore(defaults: defaults),
             copyStore: VideoCopyStore(defaults: defaults),
             localVideos: downloads,
-            presentableMessage: { UserFacingError.message(for: $0) }
+            handleFailure: { UserFacingError.message(for: $0) }
         )
         await controller.prepare()
         #expect(controller.isLocal)
