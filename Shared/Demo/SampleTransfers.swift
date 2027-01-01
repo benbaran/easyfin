@@ -30,6 +30,8 @@ final class SampleTransfers: DownloadTransfers {
 
     func begin(resuming data: Data, for id: String) { move(id) }
 
+    func begin(_ pieces: DownloadPieces, like request: URLRequest, for id: String) throws { begin(request, for: id) }
+
     func pause(_ id: String) {
         guard isMoving(id) else { return }
         waiting.removeAll { $0 == id }

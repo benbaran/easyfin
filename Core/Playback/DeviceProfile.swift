@@ -120,23 +120,26 @@ struct DeviceProfile: Encodable {
         )
     }
 
-    /// A single file to keep on the device. The app shows its subtitles from files of their own.
-    static let downloads = DeviceProfile(
-        transcodingProfiles: [
-            TranscodingProfile(
-                type: "Video",
-                context: "Streaming",
-                protocolName: "http",
-                container: "mp4",
-                videoCodec: DeviceScreen.current.streamedCodecs,
-                audioCodec: "aac,ac3,eac3",
-                copyTimestamps: false,
-                enableSubtitlesInManifest: false
-            )
-        ],
-        subtitleProfiles: [SubtitleProfile(format: "vtt", method: "External")],
-        screen: .current
-    )
+    /// A video to keep on the device. The app shows its subtitles from files of their own.
+    /// - Parameter inPieces: Whether one that must be converted comes in many short pieces instead of a single file.
+    static func downloads(inPieces: Bool) -> DeviceProfile {
+        DeviceProfile(
+            transcodingProfiles: [
+                TranscodingProfile(
+                    type: "Video",
+                    context: "Streaming",
+                    protocolName: inPieces ? "hls" : "http",
+                    container: "mp4",
+                    videoCodec: DeviceScreen.current.streamedCodecs,
+                    audioCodec: "aac,ac3,eac3",
+                    copyTimestamps: false,
+                    enableSubtitlesInManifest: false
+                )
+            ],
+            subtitleProfiles: [SubtitleProfile(format: "vtt", method: "External")],
+            screen: .current
+        )
+    }
 
     private init(transcodingProfiles: [TranscodingProfile], subtitleProfiles: [SubtitleProfile], screen: DeviceScreen) {
         directPlayProfiles = [

@@ -2,7 +2,10 @@ import Foundation
 
 /// How to save a title on this device.
 public struct DownloadPlan: Sendable {
+    /// For the whole file, or for the list of its pieces.
     public let request: URLRequest
+    /// A converted video comes in pieces if the library can send them.
+    public let pieces: DownloadPieces?
     public let mediaSourceID: String?
     /// Exact for an original file, and an estimate for one the server converts while sending it.
     public let expectedBytes: Int64?
@@ -39,36 +42,73 @@ public extension JellyfinClient {
         expectedLanguages: ExpectedLanguages? = nil,
         maxBitrate: Int
     ) async throws -> DownloadPlan {
-        var body = PlaybackInfoRequest(
-            userID: session.userID,
-            mediaSourceID: nil,
-            startTimeTicks: 0,
-            maxStreamingBitrate: maxBitrate,
-            maxAudioChannels: 8,
-            // Subtitles are saved separately, so the picture doesn't have to be converted to include them.
-            subtitleStreamIndex: -1,
-            deviceProfile: .downloads
-        )
-        guard var source = try await playbackInfo(for: item.id, body: body)
-            .source(for: item.id, preferredID: preferredCopyID) else {
-            throw JellyfinClientError.noCompatiblePlayback
-        }
-        if source.supportsDirectPlay != true, let audioIndex = source.audioIndex(for: languages, orElse: expectedLanguages) {
+        func source(inPieces: Bool) async throws -> MediaSourceInfo {
+            var body = PlaybackInfoRequest(
+                userID: session.userID,
+                mediaSourceID: nil,
+                startTimeTicks: 0,
+                maxStreamingBitrate: maxBitrate,
+                maxAudioChannels: 8,
+                // Subtitles are saved separately, so the picture doesn't have to be converted to include them.
+                subtitleStreamIndex: -1,
+                deviceProfile: .downloads(inPieces: inPieces)
+            )
+            guard let source = try await playbackInfo(for: item.id, body: body)
+                .source(for: item.id, preferredID: preferredCopyID) else {
+                throw JellyfinClientError.noCompatiblePlayback
+            }
+            guard source.supportsDirectPlay != true,
+                  let audioIndex = source.audioIndex(for: languages, orElse: expectedLanguages) else { return source }
             body.mediaSourceID = source.id
             body.audioStreamIndex = audioIndex
-            source = try await playbackInfo(for: item.id, body: body).mediaSources.first ?? source
+            return try await playbackInfo(for: item.id, body: body).mediaSources.first ?? source
         }
-        let isOriginal = source.supportsDirectPlay == true
-        let url = isOriginal
-            ? directPlayURL(itemID: item.id, isAudio: false, source: source, playSessionID: nil, startTimeTicks: 0)
-            : source.transcodingUrl.flatMap(resolvedMediaURL)
-        guard let url else { throw JellyfinClientError.noCompatiblePlayback }
+
+        let first = try await source(inPieces: true)
+        if first.supportsDirectPlay == true {
+            let url = directPlayURL(itemID: item.id, isAudio: false, source: first, playSessionID: nil, startTimeTicks: 0)
+            return try downloadPlan(from: first, at: url)
+        }
+        guard let url = first.transcodingUrl.flatMap(resolvedMediaURL), url.pathExtension.lowercased() == "m3u8" else {
+            return try downloadPlan(from: first, at: first.transcodingUrl.flatMap(resolvedMediaURL))
+        }
+        if let pieces = try await pieces(at: url) {
+            return try downloadPlan(from: first, at: url, pieces: pieces)
+        }
+        // A single file works with every library, but a pause makes it start over.
+        let second = try await source(inPieces: false)
+        return try downloadPlan(from: second, at: second.transcodingUrl.flatMap(resolvedMediaURL))
+    }
+
+    private func pieces(at url: URL) async throws -> DownloadPieces? {
+        let connection = ConnectionObserver()
+        func list(_ url: URL) async throws -> String {
+            let data = try await Self.validatedData(for: mediaRequest(url), with: urlSession, delegate: connection)
+            return String(bytes: data, encoding: .utf8) ?? ""
+        }
+        do {
+            guard let stream = DownloadPieces.streamAddress(in: try await list(url), at: url) else { return nil }
+            let pieces = DownloadPieces(list: try await list(stream), at: stream, recipe: DownloadPieces.recipe(of: url))
+            return DownloadPieces.arriveInOrder(over: connection.kind) ? pieces : nil
+        } catch JellyfinClientError.requestFailed {
+            return nil
+        }
+    }
+
+    private func mediaRequest(_ url: URL) -> URLRequest {
         var request = URLRequest(url: url)
         for (name, value) in mediaRequestHeaders {
             request.setValue(value, forHTTPHeaderField: name)
         }
+        return request
+    }
+
+    private func downloadPlan(from source: MediaSourceInfo, at url: URL?, pieces: DownloadPieces? = nil) throws -> DownloadPlan {
+        guard let url else { throw JellyfinClientError.noCompatiblePlayback }
+        let isOriginal = source.supportsDirectPlay == true
         return DownloadPlan(
-            request: request,
+            request: mediaRequest(url),
+            pieces: pieces,
             mediaSourceID: source.id,
             expectedBytes: isOriginal || !source.needsVideoConversion ? source.size : Self.convertedSize(of: source, url: url),
             subtitles: (source.mediaStreams ?? [])
