@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Help with using the app
+    url: https://benbaran.github.io/easyfin/#support
+    about: Connecting to a library, playing videos, and how to reach us
+  - name: Report a security problem privately
+    url: https://github.com/benbaran/easyfin/security/advisories/new
+    about: Please don't open a public issue for these

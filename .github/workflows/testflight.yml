@@ -1,6 +1,6 @@
 name: TestFlight
 
-# Started by hand from the Actions tab. README.md explains the one-time setup.
+# Started by hand from the Actions tab. docs/releasing.md explains the one-time setup.
 on:
   workflow_dispatch:
     inputs:
