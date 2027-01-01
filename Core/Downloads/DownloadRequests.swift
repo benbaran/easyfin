@@ -81,12 +81,15 @@ public extension JellyfinClient {
     }
 
     private func pieces(at url: URL) async throws -> DownloadPieces? {
+        let connection = ConnectionObserver()
         func list(_ url: URL) async throws -> String {
-            String(bytes: try await Self.validatedData(for: mediaRequest(url), with: urlSession), encoding: .utf8) ?? ""
+            let data = try await Self.validatedData(for: mediaRequest(url), with: urlSession, delegate: connection)
+            return String(bytes: data, encoding: .utf8) ?? ""
         }
         do {
             guard let stream = DownloadPieces.streamAddress(in: try await list(url), at: url) else { return nil }
-            return DownloadPieces(list: try await list(stream), at: stream, recipe: DownloadPieces.recipe(of: url))
+            let pieces = DownloadPieces(list: try await list(stream), at: stream, recipe: DownloadPieces.recipe(of: url))
+            return DownloadPieces.arriveInOrder(over: connection.kind) ? pieces : nil
         } catch JellyfinClientError.requestFailed {
             return nil
         }

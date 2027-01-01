@@ -257,6 +257,7 @@ Apple TV's remote-friendly controls rather than copying iPhone toolbar layouts.
 - [x] Keep the list of downloads when it can't be read yet, such as before the first unlock, and offer another try when a converted video ends early.
 - [x] Continue an original file where it was paused, also when someone resumes right away. Its place was still being saved then, and it started over.
 - [x] Continue a video that the server converts where it was paused. It arrives in pieces of a few seconds, so a pause or a lost connection only costs the piece that was on its way.
+- [ ] Do the same over a secure web address that uses HTTP/2. iOS asks for a hundred pieces at once there, and the server starts converting again for many of them, so these videos still come as one file and start over after a pause.
 - [ ] Check downloads on a physical iPhone, also of a converted video: a locked screen, and moving from Wi-Fi to cellular.
 - [ ] Add low-bandwidth and metered-network controls.
 - [ ] Add large-library image and response caching.

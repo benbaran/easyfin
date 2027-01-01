@@ -18,6 +18,12 @@ struct DownloadPiecesTests {
     #EXT-X-ENDLIST
     """
 
+    /// Otherwise the system would ask for a hundred pieces at once, far ahead of what the library has converted.
+    @Test(arguments: [("http/1.1", true), ("h2", false), ("h3", false), (nil, true)])
+    func onlyComeOverConnectionsThatCarryOneAtATime(connection: String?, isInOrder: Bool) {
+        #expect(DownloadPieces.arriveInOrder(over: connection) == isInOrder)
+    }
+
     @Test
     func readsTheBeginningAndEveryPiece() throws {
         let address = try #require(URL(string: "http://library.test/videos/film/main.m3u8?ApiKey=secret"))

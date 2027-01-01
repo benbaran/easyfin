@@ -130,10 +130,11 @@ public final class JellyfinClient: Sendable {
     /// `CancellationError` so callers can tell a stopped request from a network failure.
     static func validatedData(
         for request: URLRequest,
-        with urlSession: URLSession
+        with urlSession: URLSession,
+        delegate: (any URLSessionTaskDelegate)? = nil
     ) async throws -> Data {
         do {
-            return try await checkedData(for: request, with: urlSession)
+            return try await checkedData(for: request, with: urlSession, delegate: delegate)
         } catch {
             if UserFacingError.isCancellation(error) {
                 throw CancellationError()
@@ -156,9 +157,10 @@ public final class JellyfinClient: Sendable {
 
     private static func checkedData(
         for request: URLRequest,
-        with urlSession: URLSession
+        with urlSession: URLSession,
+        delegate: (any URLSessionTaskDelegate)?
     ) async throws -> Data {
-        let (data, response) = try await urlSession.data(for: request)
+        let (data, response) = try await urlSession.data(for: request, delegate: delegate)
         guard let httpResponse = response as? HTTPURLResponse else {
             throw JellyfinClientError.invalidResponse
         }

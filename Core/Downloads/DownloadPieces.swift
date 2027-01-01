@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// A converted video as the library sends it: a beginning, and then many pieces of a few seconds. A pause only costs the
 /// piece that's on its way, while a converted file would have to start over.
@@ -26,6 +27,12 @@ public struct DownloadPieces: Equatable, Sendable {
         self.recipe = recipe
     }
 
+    /// Newer kinds of connections carry a hundred requests at once, whatever the limit is. The library would jump around in
+    /// the film and start converting again each time, so there a single file is better.
+    static func arriveInOrder(over connection: String?) -> Bool {
+        connection.map { $0.lowercased().hasPrefix("http/1") } ?? true
+    }
+
     /// The list of pieces that a list of streams leads to.
     static func streamAddress(in list: String, at address: URL) -> URL? {
         list.split(whereSeparator: \.isNewline).first { !$0.hasPrefix("#") }
@@ -40,6 +47,18 @@ public struct DownloadPieces: Equatable, Sendable {
             .map { "\($0.name)=\($0.value ?? "")" }
             .sorted()
         return ([components?.path ?? ""] + wishes).joined(separator: "&")
+    }
+}
+
+/// Notices over what kind of connection an answer came, such as "http/1.1" or "h2".
+final class ConnectionObserver: NSObject, URLSessionTaskDelegate, Sendable {
+    private let observed = OSAllocatedUnfairLock<String?>(initialState: nil)
+
+    var kind: String? { observed.withLock { $0 } }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didFinishCollecting metrics: URLSessionTaskMetrics) {
+        guard let kind = metrics.transactionMetrics.last?.networkProtocolName else { return }
+        observed.withLock { $0 = kind }
     }
 }
 
