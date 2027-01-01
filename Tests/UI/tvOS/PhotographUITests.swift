@@ -29,7 +29,7 @@ final class PhotographUITests: TVTestCase {
         moveDownUntilFocused(show)
         photograph("04-home-posters")
         XCUIRemote.shared.press(.select)
-        XCTAssertTrue(app.buttons["Play S2 E4"].appears(within: 10))
+        XCTAssertTrue(app.buttons["Play Season 2, Episode 4"].appears(within: 10))
         photograph("05-series-page")
         XCUIRemote.shared.press(.menu)
         assertFocused(show)

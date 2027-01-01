@@ -31,10 +31,14 @@ final class TitlePageModel {
     /// The title that Play starts: a show's next episode, or this title.
     var playableItem: JellyfinItem? { isShow ? episodeToPlay : item }
 
-    var playTitle: String {
-        guard let playableItem else { return "Play" }
-        let action = playableItem.hasProgress ? "Resume" : "Play"
-        guard isShow, let number = playableItem.episodeNumber else { return action }
+    var playTitle: String { playTitle(number: playableItem?.episodeNumber) }
+
+    /// The same in whole words, for people who hear it.
+    var spokenPlayTitle: String { playTitle(number: playableItem?.spokenEpisodeNumber) }
+
+    private func playTitle(number: String?) -> String {
+        let action = playableItem?.hasProgress == true ? "Resume" : "Play"
+        guard isShow, let number else { return action }
         return "\(action) \(number)"
     }
 

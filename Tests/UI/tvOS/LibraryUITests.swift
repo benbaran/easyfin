@@ -3,7 +3,7 @@ import XCTest
 /// Finding and organizing titles.
 final class LibraryUITests: TVTestCase {
     @MainActor
-    func testVersionsAreOfferedOnTheTitlePage() {
+    func testVersionsAreOfferedOnTheTitlePage() throws {
         continueAfterFailure = false
         let app = launchSignedInApp()
         let movie = app.buttons["continue-watching-demo-movie"]
@@ -17,6 +17,8 @@ final class LibraryUITests: TVTestCase {
         XCTAssertTrue(version.appears(within: 10))
         // The page ignores presses until it has finished sliding in.
         assertFocused(app.buttons["playButton"])
+        XCTAssertEqual(version.label, "Version, Automatic")
+        try app.performAccessibilityAudit(for: .sufficientElementDescription)
         // The system doesn't tell tests when a menu's button is highlighted, but Version is last in its row.
         for _ in 0..<5 {
             XCUIRemote.shared.press(.right)
@@ -83,8 +85,8 @@ final class LibraryUITests: TVTestCase {
         XCUIRemote.shared.press(.select)
 
         // A show starts with its next episode, and its seasons follow.
-        XCTAssertTrue(app.buttons["Play S2 E4"].appears(within: 10))
-        assertFocused(app.buttons["Play S2 E4"])
+        XCTAssertTrue(app.buttons["Play Season 2, Episode 4"].appears(within: 10))
+        assertFocused(app.buttons["Play Season 2, Episode 4"])
         let season = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Season 2'")).firstMatch
         moveDownUntilFocused(season)
         XCUIRemote.shared.press(.select)

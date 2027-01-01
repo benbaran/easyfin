@@ -192,10 +192,18 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
     }
 
     public var duration: String? {
+        minutes.map(Self.shortTime)
+    }
+
+    /// How long it takes to watch.
+    var minutes: Int? {
         guard let runTimeTicks, runTimeTicks > 0 else { return nil }
         // "0m" would look like nothing to watch.
-        let minutes = max(1, Int(runTimeTicks / 600_000_000))
-        return minutes >= 60 ? "\(minutes / 60)h \(minutes % 60)m" : "\(minutes)m"
+        return max(1, Int(runTimeTicks / 600_000_000))
+    }
+
+    private static func shortTime(_ minutes: Int) -> String {
+        minutes >= 60 ? "\(minutes / 60)h \(minutes % 60)m" : "\(minutes)m"
     }
 
     /// What kind of extra this is, in plain words. `nil` when its name already says so.
@@ -214,14 +222,15 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
     }
 
     public var remainingDuration: String? {
+        remainingMinutes.map { "\(Self.shortTime($0)) left" }
+    }
+
+    var remainingMinutes: Int? {
         guard let runTimeTicks,
               let playbackPositionTicks = userData?.playbackPositionTicks else {
             return nil
         }
-        let remainingMinutes = max(1, Int((runTimeTicks - playbackPositionTicks) / 600_000_000))
-        return remainingMinutes >= 60
-            ? "\(remainingMinutes / 60)h \(remainingMinutes % 60)m left"
-            : "\(remainingMinutes)m left"
+        return max(1, Int((runTimeTicks - playbackPositionTicks) / 600_000_000))
     }
 
     /// The line under the title on the lock screen and in Control Center.

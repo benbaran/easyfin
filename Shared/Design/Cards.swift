@@ -116,9 +116,7 @@ struct MediaCard: View {
 
     @ViewBuilder
     private var marks: some View {
-        let isFavorite = item.userData?.isFavorite == true
-        let isWatched = item.userData?.played == true
-        if !isWide || shape == .episode, isFavorite || isWatched {
+        if isFavorite || isWatched {
             HStack(spacing: Style.tightSpacing) {
                 if isFavorite {
                     Image(systemName: "heart.fill")
@@ -134,6 +132,10 @@ struct MediaCard: View {
             .padding(6)
         }
     }
+
+    private var showsMarks: Bool { addedState == nil && (!isWide || shape == .episode) }
+    private var isFavorite: Bool { showsMarks && item.userData?.isFavorite == true }
+    private var isWatched: Bool { showsMarks && item.userData?.played == true }
 
     private var pictureShape: CGFloat {
         if isWide { return 16 / 9 }
@@ -181,7 +183,17 @@ struct MediaCard: View {
     private var details: String { detailParts.joined(separator: " · ") }
 
     private var accessibilitySummary: String {
-        ([name] + detailParts).joined(separator: ", ")
+        ([name] + spokenDetails + [isFavorite ? "Favorite" : nil, isWatched ? "Watched" : nil].compactMap { $0 })
+            .joined(separator: ", ")
+    }
+
+    /// The same details as below the picture, in whole words.
+    private var spokenDetails: [String] {
+        let length = [(item.duration, item.spokenDuration), (item.remainingDuration, item.spokenRemainingDuration)]
+        let episode = [(item.episodeLabel, item.spokenEpisodeLabel), (item.numberedName, item.spokenNumberedName)]
+        return detailParts.map { part in
+            (length + episode).first { $0.0 == part }?.1 ?? part
+        }
     }
 }
 

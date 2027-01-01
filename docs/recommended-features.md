@@ -88,7 +88,7 @@ This document is the short, prioritized product roadmap for Cinewisp. For detail
 - [x] Popups with one consistent layout on every device, and seasons, albums, and artists shown as pictures
 - [x] Label the playback timeline seek control
 - [x] Verify Dynamic Type and 44-point touch targets for primary navigation and item actions
-- [ ] Complete a VoiceOver and Apple TV focus-visibility review across core workflows
+- [x] Complete a VoiceOver and Apple TV focus-visibility review across core workflows
 - [x] Verify iPad profile switching with test fixtures
 - [x] Apply a neutral black-and-white accent, accessible iOS Help toolbar dismissal, matching item-action widths, and native playlist editor actions with saving feedback; verify large-text Help, item actions, and create/rename/cancel journeys on iPhone and iPad
 - [x] Use one non-overlapping player control row with accessible icon labels and 44-point targets; verify compact iPhone and iPad video controls in portrait/landscape and compact iPhone music controls at normal and largest text sizes
@@ -134,7 +134,7 @@ use standard controls and symbols, one prominent primary action, consistent acti
 
 ## Recommended next milestone
 
-Review VoiceOver on every device, and make large libraries and browsing without a connection work better.
+Make large libraries and browsing without a connection work better.
 
 ## Project review follow-ups
 

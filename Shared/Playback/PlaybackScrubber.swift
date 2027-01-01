@@ -85,7 +85,7 @@ struct PlaybackScrubber: View {
                 Text("Playback position")
             }
             .accessibilityValue(
-                "\(PlaybackTime.text(controller.currentPlaybackSeconds)) of \(PlaybackTime.text(controller.duration))"
+                "\(SpokenTime.text(seconds: controller.currentPlaybackSeconds)) of \(SpokenTime.text(seconds: controller.duration))"
             )
         }
         .accessibilityIdentifier("playbackPosition")

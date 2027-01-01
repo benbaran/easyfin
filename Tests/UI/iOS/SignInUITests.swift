@@ -139,7 +139,7 @@ final class SignInUITests: UITestCase {
         XCTAssertTrue(app.tabBars.buttons["Search"].exists)
         XCTAssertTrue(app.buttons["profileButton"].exists)
         XCTAssertTrue(app.buttons["continue-watching-demo-movie"].appears(within: 5))
-        XCTAssertTrue(app.buttons["continue-watching-demo-movie"].label.contains("12m left"))
+        XCTAssertTrue(app.buttons["continue-watching-demo-movie"].label.contains("12 minutes left"))
         XCTAssertTrue(app.staticTexts["Next Up"].appears(within: 5))
         XCTAssertTrue(app.buttons["next-up-demo-episode"].exists)
         XCTAssertTrue(app.staticTexts["The Great Story · S2 E4 · 45m"].exists)

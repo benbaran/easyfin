@@ -73,6 +73,7 @@ struct MacNowPlayingBar: View {
                         .font(.headline)
                     if let detail {
                         Text(detail)
+                            .accessibilityLabel(spokenDetail ?? detail)
                             .foregroundStyle(Style.detail)
                     }
                 }
@@ -84,6 +85,8 @@ struct MacNowPlayingBar: View {
         .accessibilityIdentifier("mini-player")
         .help(controller.isMusic ? "Show what plays next" : "Show the player")
     }
+
+    private var spokenDetail: String? { detail == controller.item.episodeLabel ? controller.item.spokenEpisodeLabel : detail }
 
     private var detail: String? {
         guard !controller.isMusic else { return controller.item.nowPlayingArtist }
@@ -130,6 +133,9 @@ struct MacNowPlayingBar: View {
             }
             .labelsHidden()
             .controlSize(.mini)
+            .accessibilityValue(
+                "\(SpokenTime.text(seconds: seconds.wrappedValue)) of \(SpokenTime.text(seconds: controller.duration))"
+            )
             Text(PlaybackTime.text(controller.duration))
         }
         .font(.caption.monospacedDigit())

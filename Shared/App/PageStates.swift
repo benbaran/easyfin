@@ -89,6 +89,7 @@ struct PrimaryErrorView: View {
                 Text("Try Again").actionLabel()
             }
             .prominentButton()
+            .announces("\(title). \(message)")
 #if os(iOS)
             // The library can't be reached, but these are here.
             if !appState.downloads.finished.isEmpty {

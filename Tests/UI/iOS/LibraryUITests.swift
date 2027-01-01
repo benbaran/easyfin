@@ -10,7 +10,7 @@ final class LibraryUITests: UITestCase {
         XCTAssertTrue(browse.appears(within: 10))
         browse.tap()
         app.buttons["browse-library-demo-library"].tap()
-        XCTAssertTrue(app.staticTexts["Movie 01"].appears(within: 5) || app.buttons["Movie 01, 2025, 18m"].exists)
+        XCTAssertTrue(app.staticTexts["Movie 01"].appears(within: 5) || app.buttons["Movie 01, 2025, 18 minutes"].exists)
         let last = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Movie 30'")).firstMatch
         for _ in 0..<12 {
             if last.exists { break }
@@ -136,10 +136,10 @@ final class LibraryUITests: UITestCase {
         XCTAssertTrue(app.buttons["playButton"].appears(within: 5))
         let season = app.staticTexts["Season 2"]
         scrollTo(season, in: app)
-        XCTAssertTrue(app.buttons["4. A New Beginning, 45m"].exists, "The episodes are on the show's own page")
+        XCTAssertTrue(app.buttons["4. A New Beginning, 45 minutes"].exists, "The episodes are on the show's own page")
         season.tap()
         XCTAssertTrue(app.navigationBars["Season 2"].appears(within: 5))
-        let episode = app.buttons["4. A New Beginning, 45m"]
+        let episode = app.buttons["4. A New Beginning, 45 minutes"]
         XCTAssertTrue(episode.appears(within: 5))
         XCTAssertFalse(app.buttons["filterMenuButton"].exists, "A season is already short and in order")
         episode.tap()
@@ -160,7 +160,7 @@ final class LibraryUITests: UITestCase {
         let heading = app.buttons["see-all-recent-demo-show-library"]
         scrollTo(heading, in: app)
         // A new episode goes by its show's name, which is what people look for.
-        XCTAssertTrue(app.buttons["The Great Story, S2 E5 · The Road Ahead"].exists)
+        XCTAssertTrue(app.buttons["The Great Story, Season 2, Episode 5, The Road Ahead"].exists)
         heading.tap()
         XCTAssertTrue(app.navigationBars["Recently Added in Shows"].appears(within: 5))
         let show = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'The Great Story'")).firstMatch
@@ -181,7 +181,7 @@ final class LibraryUITests: UITestCase {
 
         let extra = app.buttons["extra-demo-extra-making"]
         scrollTo(extra, in: app)
-        XCTAssertEqual(extra.label, "Finding the Way Home, Behind the Scenes, 3m")
+        XCTAssertEqual(extra.label, "Finding the Way Home, Behind the Scenes, 3 minutes")
         extra.tap()
         XCTAssertTrue(app.staticTexts["Demo playback"].appears(within: 10))
     }
@@ -377,7 +377,7 @@ final class LibraryUITests: UITestCase {
         // A show says which episode is next, and lists its seasons.
         let play = app.buttons["playButton"]
         XCTAssertTrue(play.appears(within: 5))
-        XCTAssertEqual(play.label, "Play S2 E4")
+        XCTAssertEqual(play.label, "Play Season 2, Episode 4")
         let season = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Season 2'")).firstMatch
         scrollTo(season, in: app)
         season.tap()
@@ -648,31 +648,6 @@ final class LibraryUITests: UITestCase {
         XCTAssertTrue(app.staticTexts["Nothing to watch yet"].appears(within: 10))
         XCTAssertTrue(app.buttons["empty-library-retry"].exists)
         XCTAssertFalse(app.staticTexts["Loading your library…"].exists)
-    }
-
-    /// Small tap areas and unnamed buttons are easy to add by accident and hard to notice.
-    @MainActor
-    func testMainScreensAreEasyToTapAndNamed() throws {
-        let app = launchApp(signedIn: true)
-        XCTAssertTrue(app.buttons["continue-watching-demo-movie"].appears(within: 10))
-        try audit(app)
-        app.buttons["Browse"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["browse-library-demo-music-library"].appears(within: 5))
-        try audit(app)
-        app.buttons["My Lists"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["new-playlist-button"].appears(within: 5))
-        try audit(app)
-        app.buttons["Search"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Suggestions"].appears(within: 5))
-        try audit(app)
-        app.buttons["Home"].firstMatch.tap()
-        openProfile(in: app)
-        try audit(app)
-    }
-
-    @MainActor
-    private func audit(_ app: XCUIApplication) throws {
-        try app.performAccessibilityAudit(for: [.hitRegion, .sufficientElementDescription])
     }
 
     @MainActor

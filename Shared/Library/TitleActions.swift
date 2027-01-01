@@ -64,6 +64,7 @@ struct TitleActions: View {
 #endif
             }
             .prominentButton()
+            .accessibilityLabel(model.spokenPlayTitle)
             .accessibilityIdentifier("playButton")
 #if os(tvOS)
             .focused($isPlayActionFocused)
@@ -173,6 +174,7 @@ struct TitleActions: View {
                 copyID = $0
                 appState.choices.copies.choose($0, for: model.item.id, userID: userID)
             }
+            let details = "Version, \(choices.first { $0.id == copyID }?.title ?? "Automatic")"
             Menu {
                 Picker("Version", selection: selection) {
                     Text("Automatic").tag(String?.none)
@@ -182,13 +184,11 @@ struct TitleActions: View {
                 }
                 .pickerStyle(.inline)
             } label: {
-                TitleActionLabel(
-                    "Version",
-                    details: "Version, \(choices.first { $0.id == copyID }?.title ?? "Automatic")",
-                    systemImage: "square.stack"
-                )
+                TitleActionLabel("Version", details: details, systemImage: "square.stack")
             }
             .titleAction()
+            // Apple TV doesn't take a menu's name from its label.
+            .accessibilityLabel(details)
             .accessibilityIdentifier("versionButton")
             .task(id: model.item.id) {
                 copyID = appState.choices.copies.copyID(for: model.item.id, userID: userID)

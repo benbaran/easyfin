@@ -50,6 +50,11 @@ struct AutoplayCountdownView: View {
         .padding()
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Style.cornerRadius * 1.6))
         .accessibilityElement(children: .contain)
+        .announces(
+            asksFirst
+                ? "Are you still watching?"
+                : "\(episode.name) starts in \(SpokenTime.text(seconds: Double(Self.countdownSeconds)))"
+        )
         .onAppear {
             isPlayNowFocused = true
         }

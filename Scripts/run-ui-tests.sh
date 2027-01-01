@@ -59,6 +59,7 @@ run_ios() {
         CinewispUITests/SignInUITests/testManualAddressLoginCompletes
     )
     local -a group_2=(
+        CinewispUITests/AccessibilityUITests
         CinewispUITests/LibraryUITests
     )
     local -a group_3=(

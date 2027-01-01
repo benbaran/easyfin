@@ -176,6 +176,7 @@ struct ItemDetailView: View {
             if model.item.type == "Episode", let name = model.item.numberedName {
                 Text(name)
                     .font(.headline)
+                    .accessibilityLabel(model.item.spokenNumberedName)
             }
         }
     }
@@ -203,6 +204,20 @@ struct ItemDetailView: View {
         }
         .font(.subheadline)
         .foregroundStyle(Style.detail)
+        // One sentence, because "PG" and "8.7" mean little on their own.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spokenMetadata)
+    }
+
+    private var spokenMetadata: String {
+        [
+            model.item.productionYear.map(String.init),
+            model.item.officialRating.map { "Rated \($0)" },
+            model.item.spokenDuration,
+            model.item.communityRating.map { String(format: "%.1f out of 10 stars", $0) }
+        ]
+        .compactMap { $0 }
+        .joined(separator: ", ")
     }
 
 #if os(tvOS)
