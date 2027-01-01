@@ -6,10 +6,7 @@ import Testing
 @MainActor
 @Suite(.timeLimit(.minutes(2)))
 struct ItemPagerTests {
-    private let appState = AppState(
-        credentialStore: CredentialStore(dataStore: MemoryCredentials()),
-        defaults: UserDefaults(suiteName: "CinewispTests.\(UUID().uuidString)") ?? .standard
-    )
+    private let appState = AppState.forTest()
     private let pager = ItemPager()
 
     @Test

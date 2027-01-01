@@ -7,7 +7,7 @@ import Testing
 @MainActor
 @Suite(.fewVideosAtOnce, .timeLimit(.minutes(2)))
 struct PlaybackControllerTests {
-    private let defaults = UserDefaults(suiteName: "CinewispTests.\(UUID().uuidString)") ?? .standard
+    private let defaults = MemoryDefaults()
 
     @Test
     func startsPlaybackAndTellsTheServer() async {

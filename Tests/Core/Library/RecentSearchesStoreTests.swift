@@ -38,9 +38,7 @@ struct RecentSearchesStoreTests {
     }
 
     private func withStore(_ body: (RecentSearchesStore, UserDefaults) throws -> Void) throws {
-        let suiteName = "RecentSearchesTests.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suiteName))
-        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let defaults = MemoryDefaults()
         try body(RecentSearchesStore(defaults: defaults), defaults)
     }
 }

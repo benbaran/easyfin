@@ -25,15 +25,7 @@ extension WholeAppTests {
         }
     }
 
-    func newDefaults() throws -> UserDefaults {
-        try #require(UserDefaults(suiteName: "CinewispTests.\(UUID().uuidString)"))
-    }
-
     func makeAppState(server: StubServer) throws -> AppState {
-        AppState(
-            credentialStore: store,
-            defaults: try newDefaults(),
-            locator: ServerLocator(urlSession: server.urlSession, nearby: { [] })
-        ) { server.client(for: $0) }
+        AppState.forTest(store: store, server: server)
     }
 }

@@ -48,6 +48,6 @@ struct SearchModelTests {
     private func signedInAppState(server: StubServer) throws -> AppState {
         let store = CredentialStore(dataStore: MemoryCredentials())
         try store.save(StubServer.session(user: "ana"))
-        return AppState(credentialStore: store) { server.client(for: $0) }
+        return AppState.forTest(store: store, server: server)
     }
 }

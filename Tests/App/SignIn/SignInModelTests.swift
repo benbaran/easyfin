@@ -108,6 +108,54 @@ struct SignInModelTests: WholeAppTests {
         #expect(model.code == nil)
     }
 
+    /// Someone else's sign-in must not take over after they changed their mind.
+    @Test
+    func leavingWhileSigningInChangesNothing() async throws {
+        try store.save(StubServer.session(user: "ben"))
+        let gate = Gate()
+        let appState = try await connected(to: StubServer { request in
+            request.url?.path == "/Users/AuthenticateByName"
+                ? .init(json: #"{"AccessToken":"token","User":{"Id":"ana","Name":"Ana"}}"#, gate: gate)
+                : .init(json: Self.library)
+        })
+        model.username = "Ana"
+        model.password = "secret"
+        let signingIn = try #require(model.signIn(appState: appState))
+        #expect(await eventually { gate.isReached })
+        model.cancel()
+        gate.open()
+        await signingIn.value
+        #expect(appState.account.session?.userID == "ben")
+        #expect(appState.account.savedProfiles.map(\.session.userID) == ["ben"])
+        #expect(model.errorMessage == nil)
+        #expect(!model.isWorking)
+    }
+
+    @Test
+    func leavingWhileACodeIsShownChangesNothing() async throws {
+        try store.save(StubServer.session(user: "ben"))
+        let gate = Gate()
+        let server = StubServer { request in
+            switch request.url?.path {
+            case "/QuickConnect/Enabled": .init(json: "true")
+            case "/QuickConnect/Initiate": .init(json: #"{"Code":"123456","Secret":"secret","Authenticated":false}"#)
+            case "/QuickConnect/Connect":
+                .init(json: #"{"Code":"123456","Secret":"secret","Authenticated":true}"#, gate: gate)
+            case "/Users/AuthenticateWithQuickConnect":
+                .init(json: #"{"AccessToken":"token","User":{"Id":"ana","Name":"Ana"}}"#)
+            default: .init(json: Self.library)
+            }
+        }
+        let appState = try await connected(to: server)
+        await model.showCode(appState: appState)?.value
+        #expect(await eventually { gate.isReached })
+        model.cancel()
+        gate.open()
+        #expect(await stays(for: .milliseconds(300)) { appState.account.session?.userID == "ben" })
+        #expect(!server.requestedPaths.contains("/Users/AuthenticateWithQuickConnect"))
+        #expect(model.errorMessage == nil)
+    }
+
     private nonisolated static let library = #"{"Id":"home","ServerName":"Home","Version":"12.4.0"}"#
 
     private var address: URL {

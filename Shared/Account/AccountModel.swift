@@ -39,7 +39,7 @@ final class AccountModel {
         servers: ServerFinder,
         recentSearches: RecentSearchesStore,
         homeStore: HomeStore? = nil,
-        locator: ServerLocator = ServerLocator(),
+        locator: ServerLocator,
         makeClient: @escaping @MainActor (JellyfinSession) -> JellyfinClient
     ) {
         self.credentialStore = credentialStore

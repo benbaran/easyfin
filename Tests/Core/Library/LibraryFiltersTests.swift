@@ -6,9 +6,7 @@ import Testing
 struct LibraryFiltersTests {
     @Test
     func remembersFiltersPerLibrary() throws {
-        let suiteName = "CinewispLibraryFilters.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suiteName))
-        defer { UserDefaults.standard.removePersistentDomain(forName: suiteName) }
+        let defaults = MemoryDefaults()
         let store = LibraryFilterStore(defaults: defaults)
         let filters = LibraryFilters(
             sort: .year,

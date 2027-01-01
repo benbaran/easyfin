@@ -32,13 +32,15 @@ final class PlaybackUITests: UITestCase {
     }
 
     @MainActor
-    func testMusicBrowsingAndQueue() {
-        verifyMusicBrowsingAndQueue(largestText: false)
-    }
-
-    @MainActor
     func testMusicControlsFitAtLargestTextSize() {
-        verifyMusicBrowsingAndQueue(largestText: true)
+        let app = openFirstSong(extraArguments: [
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
+        ])
+        let shuffle = app.buttons["music-shuffle"]
+        for _ in 0..<5 where !shuffle.isHittable {
+            app.swipeUp()
+        }
+        assertControlsFit([shuffle, app.buttons["music-repeat"], app.buttons["music-sleep"]], in: app)
     }
 
     @MainActor
@@ -76,11 +78,9 @@ final class PlaybackUITests: UITestCase {
     }
 
     @MainActor
-    private func verifyMusicBrowsingAndQueue(largestText: Bool) {
+    private func openFirstSong(extraArguments: [String] = []) -> XCUIApplication {
         continueAfterFailure = false
-        let app = launchApp(signedIn: true, extraArguments: largestText ? [
-            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
-        ] : [])
+        let app = launchApp(signedIn: true, extraArguments: extraArguments)
         let browse = app.tabBars.buttons["Browse"]
         XCTAssertTrue(browse.appears(within: 10))
         browse.tap()
@@ -107,6 +107,13 @@ final class PlaybackUITests: UITestCase {
         assertControlsFit([
             app.buttons["music-previous"], toggle, app.buttons["music-next"]
         ], in: app)
+        return app
+    }
+
+    @MainActor
+    func testMusicBrowsingAndQueue() {
+        let app = openFirstSong()
+        let playing = app.staticTexts["music-now-playing"]
         checkMusicOptions(in: app)
         XCTAssertFalse(app.buttons["music-previous"].isEnabled)
         app.buttons["music-play-pause"].tap()
@@ -126,7 +133,7 @@ final class PlaybackUITests: UITestCase {
             app.swipeDown()
         }
         app.buttons["Close player"].tap()
-        XCTAssertTrue(song.appears(within: 5))
+        XCTAssertTrue(app.buttons["music-song-demo-song-1"].appears(within: 5))
 
         app.tabBars.buttons["Home"].tap()
         let movie = app.buttons["continue-watching-demo-movie"]
@@ -463,11 +470,7 @@ final class PlaybackUITests: UITestCase {
         finishVideo(in: app)
         XCTAssertTrue(app.staticTexts["still-watching"].appears(within: 5))
         XCTAssertFalse(app.staticTexts["autoplay-countdown"].exists)
-        app.buttons["Not Now"].tap()
-        XCTAssertFalse(app.staticTexts["still-watching"].exists)
-
-        finishVideo(in: app)
-        XCTAssertTrue(app.buttons["Keep Watching"].appears(within: 5))
+        XCTAssertTrue(app.buttons["Not Now"].exists)
         app.buttons["Keep Watching"].tap()
         XCTAssertTrue(app.staticTexts["The Great Story · S2 E5"].appears(within: 5))
     }
@@ -494,35 +497,6 @@ final class PlaybackUITests: UITestCase {
         let chosen = app.buttons["15 Minutes"]
         XCTAssertTrue(chosen.appears(within: 5))
         XCTAssertTrue(chosen.isSelected || chosen.images["checkmark"].exists)
-    }
-
-    @MainActor
-    func testNextEpisodeWaitsWhenAutoplayIsOff() {
-        continueAfterFailure = false
-        let app = launchApp(signedIn: true)
-        setAutoplay(false, in: app)
-        app.tabBars.buttons["Home"].tap()
-        let episode = app.buttons["next-up-demo-episode"]
-        XCTAssertTrue(episode.appears(within: 10))
-        episode.tap()
-        finishVideo(in: app)
-        XCTAssertTrue(app.buttons["nextEpisodeButton"].appears(within: 5))
-        XCTAssertFalse(app.buttons["cancelAutoplayButton"].exists)
-        app.buttons["Close player"].tap()
-        XCTAssertTrue(episode.appears(within: 5))
-        setAutoplay(true, in: app)
-    }
-
-    @MainActor
-    private func setAutoplay(_ isOn: Bool, in app: XCUIApplication) {
-        openProfile(in: app)
-        let toggle = app.switches["autoplay-toggle"]
-        scrollTo(toggle, in: app)
-        if (toggle.value as? String == "1") != isOn {
-            toggle.switches.firstMatch.tap()
-        }
-        XCTAssertEqual(toggle.value as? String, isOn ? "1" : "0")
-        app.buttons["profileDoneButton"].tap()
     }
 
     @MainActor

@@ -12,13 +12,33 @@ public enum CredentialStoreError: LocalizedError, Sendable {
     }
 }
 
+/// The system's storage for secrets. Tests stand in for it, because they must never touch real sign-ins.
+struct Keychain: Sendable {
+    var copy: @Sendable ([String: Any]) -> (status: OSStatus, data: Data?)
+    var add: @Sendable ([String: Any]) -> OSStatus
+    var update: @Sendable ([String: Any], [String: Any]) -> OSStatus
+    var delete: @Sendable ([String: Any]) -> OSStatus
+
+    static let system = Keychain(
+        copy: { query in
+            var item: CFTypeRef?
+            let status = SecItemCopyMatching(query as CFDictionary, &item)
+            return (status, item as? Data)
+        },
+        add: { SecItemAdd($0 as CFDictionary, nil) },
+        update: { SecItemUpdate($0 as CFDictionary, $1 as CFDictionary) },
+        delete: { SecItemDelete($0 as CFDictionary) }
+    )
+}
+
 struct KeychainCredentialDataStore: CredentialDataStoring {
+    var keychain = Keychain.system
+
     private static let service = "io.github.benbaran.easyfin.session"
     private static let account = "current"
 
     func load() throws -> Data? {
-        var item: CFTypeRef?
-        let status = SecItemCopyMatching(Self.baseQuery(returningData: true) as CFDictionary, &item)
+        let (status, data) = keychain.copy(Self.baseQuery(returningData: true))
 #if targetEnvironment(simulator)
         if status == errSecMissingEntitlement {
             return SimulatorCredentialCache.shared.value
@@ -27,7 +47,7 @@ struct KeychainCredentialDataStore: CredentialDataStoring {
         if status == errSecItemNotFound {
             return nil
         }
-        guard status == errSecSuccess, let data = item as? Data else {
+        guard status == errSecSuccess, let data else {
             throw CredentialStoreError.keychain(status)
         }
         return data
@@ -39,9 +59,9 @@ struct KeychainCredentialDataStore: CredentialDataStoring {
             kSecValueData as String: data,
             kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock
         ]
-        let status = SecItemCopyMatching(baseQuery as CFDictionary, nil)
+        let status = keychain.copy(baseQuery).status
         if status == errSecItemNotFound {
-            let addStatus = SecItemAdd(baseQuery.merging(values) { _, new in new } as CFDictionary, nil)
+            let addStatus = keychain.add(baseQuery.merging(values) { _, new in new })
 #if targetEnvironment(simulator)
             if addStatus == errSecMissingEntitlement {
                 SimulatorCredentialCache.shared.value = data
@@ -62,7 +82,7 @@ struct KeychainCredentialDataStore: CredentialDataStoring {
         guard status == errSecSuccess else {
             throw CredentialStoreError.keychain(status)
         }
-        let updateStatus = SecItemUpdate(baseQuery as CFDictionary, values as CFDictionary)
+        let updateStatus = keychain.update(baseQuery, values)
 #if targetEnvironment(simulator)
         if updateStatus == errSecMissingEntitlement {
             SimulatorCredentialCache.shared.value = data
@@ -75,7 +95,7 @@ struct KeychainCredentialDataStore: CredentialDataStoring {
     }
 
     func delete() throws {
-        let status = SecItemDelete(Self.baseQuery() as CFDictionary)
+        let status = keychain.delete(Self.baseQuery())
 #if targetEnvironment(simulator)
         if status == errSecMissingEntitlement {
             SimulatorCredentialCache.shared.value = nil

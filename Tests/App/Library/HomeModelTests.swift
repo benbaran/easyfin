@@ -149,9 +149,7 @@ struct HomeModelTests: WholeAppTests {
                 "UserData":{"PlaybackPositionTicks":9000000000,"PlayedPercentage":25,"Played":false}}],"TotalRecordCount":1}
                 """#)
         })
-        let suite = "AppStateTests.\(UUID().uuidString)"
-        let shared = TopShelfStore(defaults: try #require(UserDefaults(suiteName: suite)), imageDirectory: nil)
-        defer { UserDefaults().removePersistentDomain(forName: suite) }
+        let shared = TopShelfStore(defaults: MemoryDefaults(), imageDirectory: nil)
         let home = HomeModel(account: appState.account, playlists: appState.playlists, pictures: appState.pictures, topShelfStore: shared)
         await home.load()
 

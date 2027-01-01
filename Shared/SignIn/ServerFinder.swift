@@ -22,7 +22,7 @@ final class ServerFinder {
     private let store: SavedServerStore
     private let locator: ServerLocator
 
-    init(defaults: UserDefaults, locator: ServerLocator = ServerLocator()) {
+    init(defaults: UserDefaults, locator: ServerLocator) {
         self.locator = locator
         store = SavedServerStore(defaults: defaults)
         saved = store.load()

@@ -509,6 +509,7 @@ extension JellyfinClientTests {
         }
         let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
         _ = try await client.itemPage(filters: LibraryFilters(studio: "Disney+"), startIndex: 0)
+        #expect(server.requestedPaths == ["/Items"])
     }
 
     @Test
@@ -523,5 +524,6 @@ extension JellyfinClientTests {
         let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
         #expect(try await client.position(of: "film") == 900)
         _ = try await client.musicSongPage(limit: 1, isRandom: true)
+        #expect(server.requestedPaths == ["/UserItems/film/UserData", "/Items"])
     }
 }

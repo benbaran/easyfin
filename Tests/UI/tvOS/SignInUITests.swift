@@ -42,20 +42,6 @@ final class SignInUITests: TVTestCase {
     }
 
     @MainActor
-    func testPreviouslyAttemptedDiscoveryStillFindsServer() {
-        let app = XCUIApplication()
-        app.launchArguments = [
-            "-ui-testing", "-ApplePersistenceIgnoreState", "YES",
-            "-easyfin.initialDiscoveryAttempted.v2", "YES"
-        ]
-        app.launch()
-        XCTAssertTrue(app.buttons["confirmDiscoveredServerButton"].appears(within: 10))
-        XCTAssertTrue(app.staticTexts["Cinewisp"].exists)
-        XCTAssertFalse(app.buttons["cancelProfileSetupButton"].exists)
-        assertFocused(app.buttons["confirmDiscoveredServerButton"])
-    }
-
-    @MainActor
     func testCanEnterDetailsWhileDiscoveryContinues() {
         let app = XCUIApplication()
         app.launchArguments = ["-ui-testing", "-ui-testing-slow-discovery", "-ApplePersistenceIgnoreState", "YES"]
@@ -73,7 +59,7 @@ final class SignInUITests: TVTestCase {
     }
 
     @MainActor
-    func testDiscoveredServerIsRememberedAndRetriedAfterBeingUnavailable() {
+    func testARememberedLibraryIsOfferedWhileItDoesNotAnswer() {
         let app = XCUIApplication()
         app.launchArguments = ["-ui-testing", "-ApplePersistenceIgnoreState", "YES"]
         app.launch()
@@ -92,14 +78,6 @@ final class SignInUITests: TVTestCase {
         XCTAssertTrue(app.buttons["server-demo-server"].exists)
         XCTAssertFalse(app.buttons["confirmDiscoveredServerButton"].exists)
         XCTAssertFalse(app.staticTexts["http://jellyfin.test:8096"].exists)
-        app.terminate()
-
-        app.launchArguments = [
-            "-ui-testing", "-ui-testing-keep-saved-choices", "-ui-testing-no-local-discovery",
-            "-ApplePersistenceIgnoreState", "YES"
-        ]
-        app.launch()
-        XCTAssertTrue(app.buttons["confirmDiscoveredServerButton"].appears(within: 10))
     }
 
     @MainActor

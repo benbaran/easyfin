@@ -6,8 +6,8 @@ import Testing
 struct SavedServerStoreTests {
     @Test
     func remembersSortsAndDeduplicatesServers() throws {
-        let (store, suiteName) = makeStore()
-        defer { UserDefaults.standard.removePersistentDomain(forName: suiteName) }
+        let defaults = MemoryDefaults()
+        let store = SavedServerStore(defaults: defaults)
 
         #expect(store.load().isEmpty)
         store.remember(DiscoveredServer(
@@ -37,8 +37,8 @@ struct SavedServerStoreTests {
 
     @Test
     func keepsEveryAddressOfAServer() throws {
-        let (store, suiteName) = makeStore()
-        defer { UserDefaults.standard.removePersistentDomain(forName: suiteName) }
+        let defaults = MemoryDefaults()
+        let store = SavedServerStore(defaults: defaults)
         let first = try #require(URL(string: "http://192.0.2.1:8096"))
         let second = try #require(URL(string: "http://192.0.2.2:8096"))
         let away = try #require(URL(string: "https://away.example"))
@@ -61,8 +61,8 @@ struct SavedServerStoreTests {
 
     @Test
     func onlyTheLatestAddressesAreKept() throws {
-        let (store, suiteName) = makeStore()
-        defer { UserDefaults.standard.removePersistentDomain(forName: suiteName) }
+        let defaults = MemoryDefaults()
+        let store = SavedServerStore(defaults: defaults)
         for number in 1...7 {
             let address = try #require(URL(string: "http://192.168.1.\(number):8096"))
             store.remember(DiscoveredServer(id: "home", name: "Home", address: address, version: nil))
@@ -74,8 +74,8 @@ struct SavedServerStoreTests {
 
     @Test
     func twoHomesCanUseTheSameAddress() throws {
-        let (store, suiteName) = makeStore()
-        defer { UserDefaults.standard.removePersistentDomain(forName: suiteName) }
+        let defaults = MemoryDefaults()
+        let store = SavedServerStore(defaults: defaults)
         let address = try #require(URL(string: "http://192.168.1.5:8096"))
         let away = try #require(URL(string: "https://away.example"))
         store.remember(DiscoveredServer(id: "mine", name: "Mine", address: address, version: nil))
@@ -87,9 +87,8 @@ struct SavedServerStoreTests {
 
     @Test
     func loadsExistingSavedServersAndDiscoveryState() throws {
-        let (store, suiteName) = makeStore()
-        defer { UserDefaults.standard.removePersistentDomain(forName: suiteName) }
-        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        let defaults = MemoryDefaults()
+        let store = SavedServerStore(defaults: defaults)
         let server = SavedServer(
             id: "existing",
             name: "Home",
@@ -103,10 +102,9 @@ struct SavedServerStoreTests {
 
     @Test
     func forgetsServerAndRecoversFromMalformedStorage() throws {
-        let (store, suiteName) = makeStore()
-        defer { UserDefaults.standard.removePersistentDomain(forName: suiteName) }
+        let defaults = MemoryDefaults()
+        let store = SavedServerStore(defaults: defaults)
 
-        let defaults = try #require(UserDefaults(suiteName: suiteName))
         defaults.set(Data("not-json".utf8), forKey: "easyfin.savedServers")
         #expect(store.load().isEmpty)
 
@@ -123,8 +121,8 @@ struct SavedServerStoreTests {
 
     @Test
     func keepsDiscoveredServersAcrossStoreInstancesWithoutEvictingOlderOnes() throws {
-        let (store, suiteName) = makeStore()
-        defer { UserDefaults.standard.removePersistentDomain(forName: suiteName) }
+        let defaults = MemoryDefaults()
+        let store = SavedServerStore(defaults: defaults)
 
         for index in 0..<12 {
             store.rememberDiscovered(DiscoveredServer(
@@ -135,15 +133,14 @@ struct SavedServerStoreTests {
             ))
         }
 
-        let defaults = try #require(UserDefaults(suiteName: suiteName))
         let reloaded = SavedServerStore(defaults: defaults).load()
         #expect(Set(reloaded.map(\.id)) == Set((0..<12).map { "server-\($0)" }))
     }
 
     @Test
     func discoveringAgainPreservesTheLastConnectionTime() throws {
-        let (store, suiteName) = makeStore()
-        defer { UserDefaults.standard.removePersistentDomain(forName: suiteName) }
+        let defaults = MemoryDefaults()
+        let store = SavedServerStore(defaults: defaults)
         let address = try #require(URL(string: "http://server.local:8096"))
         store.remember(DiscoveredServer(id: "server", name: "Original", address: address, version: nil))
         let connectedAt = try #require(store.load().first?.lastConnected)
@@ -152,13 +149,5 @@ struct SavedServerStoreTests {
         let saved = try #require(store.load().first)
         #expect(saved.name == "Renamed")
         #expect(saved.lastConnected == connectedAt)
-    }
-
-    private func makeStore() -> (SavedServerStore, String) {
-        let suiteName = "CinewispTests.\(UUID().uuidString)"
-        guard let defaults = UserDefaults(suiteName: suiteName) else {
-            fatalError("Unable to create isolated user defaults.")
-        }
-        return (SavedServerStore(defaults: defaults), suiteName)
     }
 }

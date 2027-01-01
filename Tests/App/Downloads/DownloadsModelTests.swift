@@ -6,7 +6,7 @@ import Testing
 @MainActor
 @Suite(.timeLimit(.minutes(2)))
 struct DownloadsModelTests {
-    private let defaults = UserDefaults(suiteName: "CinewispTests.\(UUID().uuidString)") ?? .standard
+    private let defaults = MemoryDefaults()
     private let store = DownloadStore(root: .temporaryDirectory.appending(path: UUID().uuidString))
     private let credentials = MemoryCredentials()
 
@@ -263,7 +263,7 @@ struct DownloadsModelTests {
     private func makeAccount(_ server: StubServer) throws -> AccountModel {
         let credentialStore = CredentialStore(dataStore: credentials)
         try credentialStore.save(StubServer.session(user: "ben"))
-        return AppState(credentialStore: credentialStore, defaults: defaults) { server.client(for: $0) }.account
+        return AppState.forTest(store: credentialStore, server: server, defaults: defaults).account
     }
 
     private func makeDownloads(_ server: StubServer, account: AccountModel? = nil) throws -> DownloadsModel {

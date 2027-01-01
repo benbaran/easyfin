@@ -13,12 +13,8 @@ struct InvitationsModelTests {
     private func makeAppState() throws -> AppState {
         try store.save(StubServer.session(user: "ana"))
         let server = StubServer { [library] in library.answer($0) }
-        let defaults = try #require(UserDefaults(suiteName: "InvitationsModelTests.\(UUID().uuidString)"))
-        let appState = AppState(
-            credentialStore: store,
-            defaults: defaults,
-            locator: ServerLocator(urlSession: server.urlSession, nearby: { [] })
-        ) { server.client(for: $0) }
+        let defaults = MemoryDefaults()
+        let appState = AppState.forTest(store: store, server: server, defaults: defaults)
         appState.account.finishChoosingProfile()
         return appState
     }

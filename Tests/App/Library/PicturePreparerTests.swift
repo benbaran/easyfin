@@ -105,7 +105,7 @@ struct PicturePreparerTests {
     private func makePreparer(server: StubServer) throws -> (AccountModel, PicturePreparer) {
         let store = CredentialStore(dataStore: MemoryCredentials())
         try store.save(StubServer.session(user: "ana"))
-        let defaults = try #require(UserDefaults(suiteName: "PicturePreparerTests.\(UUID().uuidString)"))
+        let defaults = MemoryDefaults()
         let locator = ServerLocator(urlSession: server.urlSession, nearby: { [] })
         let account = AccountModel(
             credentialStore: store,

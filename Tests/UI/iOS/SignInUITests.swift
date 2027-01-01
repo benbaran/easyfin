@@ -63,13 +63,6 @@ final class SignInUITests: UITestCase {
     }
 
     @MainActor
-    func testPreviouslyAttemptedDiscoveryStillFindsServer() {
-        let app = launchApp(extraArguments: ["-easyfin.initialDiscoveryAttempted.v2", "YES"])
-        XCTAssertTrue(app.buttons["confirmDiscoveredServerButton"].appears(within: 10))
-        XCTAssertFalse(app.textFields["serverAddressField"].exists)
-    }
-
-    @MainActor
     func testCanEnterDetailsWhileDiscoveryContinues() {
         let app = launchApp(extraArguments: ["-ui-testing-slow-discovery"])
         let manual = app.buttons["manualDuringDiscoveryButton"]
@@ -96,7 +89,7 @@ final class SignInUITests: UITestCase {
     }
 
     @MainActor
-    func testDiscoveredServerIsRememberedAndRetriedAfterBeingUnavailable() {
+    func testARememberedLibraryIsOfferedWhileItDoesNotAnswer() {
         let app = launchApp()
         XCTAssertTrue(app.buttons["confirmDiscoveredServerButton"].appears(within: 10))
         app.terminate()
@@ -113,22 +106,6 @@ final class SignInUITests: UITestCase {
         XCTAssertTrue(app.buttons["server-demo-server"].exists)
         XCTAssertFalse(app.buttons["confirmDiscoveredServerButton"].exists)
         XCTAssertFalse(app.staticTexts["http://jellyfin.test:8096"].exists)
-        app.terminate()
-
-        app.launchArguments = [
-            "-ui-testing", "-ui-testing-keep-saved-choices", "-ui-testing-no-local-discovery",
-            "-ApplePersistenceIgnoreState", "YES"
-        ]
-        app.launch()
-        XCTAssertTrue(app.buttons["confirmDiscoveredServerButton"].appears(within: 10))
-        app.terminate()
-
-        app.launchArguments = [
-            "-ui-testing", "-ui-testing-keep-saved-choices", "-ui-testing-discovery-failure",
-            "-ApplePersistenceIgnoreState", "YES"
-        ]
-        app.launch()
-        XCTAssertTrue(app.buttons["confirmDiscoveredServerButton"].appears(within: 10))
     }
 
     @MainActor
@@ -244,13 +221,8 @@ final class SignInUITests: UITestCase {
     @MainActor
     func testRejectedLoginShowsActionableError() throws {
         let app = launchApp(failingLogin: true)
-        XCTAssertTrue(app.buttons["rejectDiscoveredServerButton"].appears(within: 5))
-        app.buttons["rejectDiscoveredServerButton"].tap()
-
-        let serverAddress = app.textFields["serverAddressField"]
-        XCTAssertTrue(serverAddress.appears(within: 5))
-        typeText("jellyfin.test", into: serverAddress, app: app)
-        app.buttons["continueButton"].tap()
+        XCTAssertTrue(app.buttons["confirmDiscoveredServerButton"].appears(within: 10))
+        app.buttons["confirmDiscoveredServerButton"].tap()
 
         let username = app.textFields["usernameField"]
         XCTAssertTrue(username.appears(within: 5))

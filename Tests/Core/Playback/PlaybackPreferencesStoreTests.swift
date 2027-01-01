@@ -6,9 +6,7 @@ import Testing
 struct PlaybackPreferencesStoreTests {
     @Test
     func persistsPlaybackSpeedAndSubtitleAppearance() throws {
-        let suiteName = "CinewispPlaybackTests.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suiteName))
-        defer { UserDefaults.standard.removePersistentDomain(forName: suiteName) }
+        let defaults = MemoryDefaults()
         let store = PlaybackPreferencesStore(defaults: defaults)
 
         #expect(store.load() == .defaults)
@@ -30,9 +28,7 @@ struct PlaybackPreferencesStoreTests {
 
     @Test
     func loadsExistingPlaybackPreferences() throws {
-        let suiteName = "CinewispPlaybackTests.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suiteName))
-        defer { UserDefaults.standard.removePersistentDomain(forName: suiteName) }
+        let defaults = MemoryDefaults()
         let preferences = PlaybackPreferences(playbackSpeed: 1.5, subtitleAppearance: .largest)
         defaults.set(try JSONEncoder().encode(preferences), forKey: "easyfin.playbackPreferences")
 
@@ -41,9 +37,7 @@ struct PlaybackPreferencesStoreTests {
 
     @Test
     func keepsChoicesSavedBeforeNewerSettingsExisted() throws {
-        let suiteName = "CinewispPlaybackTests.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suiteName))
-        defer { UserDefaults.standard.removePersistentDomain(forName: suiteName) }
+        let defaults = MemoryDefaults()
         let saved = #"{"playbackSpeed":1.25,"subtitleAppearance":"large"}"#
         defaults.set(Data(saved.utf8), forKey: "easyfin.playbackPreferences")
 
@@ -65,9 +59,7 @@ struct PlaybackPreferencesStoreTests {
 
     @Test
     func recoversFromMalformedPreferences() throws {
-        let suiteName = "CinewispPlaybackTests.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suiteName))
-        defer { UserDefaults.standard.removePersistentDomain(forName: suiteName) }
+        let defaults = MemoryDefaults()
         defaults.set(Data("invalid".utf8), forKey: "easyfin.playbackPreferences")
 
         #expect(PlaybackPreferencesStore(defaults: defaults).load() == .defaults)

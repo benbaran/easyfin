@@ -59,12 +59,7 @@ struct AppStateTests: WholeAppTests {
         let isHome = Flag()
         let server = StubServer { isHome.isSet ? try library.reply($0) : .init(status: 503) }
         let appStore = SilentPurchaseStore()
-        let appState = AppState(
-            credentialStore: store,
-            defaults: try newDefaults(),
-            locator: ServerLocator(urlSession: server.urlSession, nearby: { [] }),
-            purchaseStore: appStore
-        ) { server.client(for: $0) }
+        let appState = AppState.forTest(store: store, server: server, purchaseStore: appStore)
         let (changes, network) = AsyncStream<Void>.makeStream()
         let following = Task { await appState.followConnection(changes) }
         await appState.home.load()

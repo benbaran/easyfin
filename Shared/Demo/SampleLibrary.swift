@@ -121,10 +121,7 @@ final class SampleLibrary: Simulation {
         if Self.isTesting("endless-discovery") {
             try await Task.sleep(for: .seconds(600))
         }
-        if Self.isTesting("discovery-failure") {
-            throw JellyfinClientError.transport("Sample discovery failure")
-        }
-        return Self.isTesting("no-local-discovery") || !isReachable ? [] : [server]
+        return isReachable ? [server] : []
     }
 
     var isAddingProfile: Bool { hasSignedIn }

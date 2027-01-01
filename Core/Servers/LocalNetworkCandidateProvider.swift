@@ -14,7 +14,7 @@ public enum LocalNetworkCandidateProvider {
         }
         defer { freeifaddrs(interfaces) }
 
-        var prefixes: Set<UInt32> = []
+        var ownAddresses: [UInt32] = []
         var interface = firstInterface
         while true {
             let data = interface.pointee
@@ -26,31 +26,30 @@ public enum LocalNetworkCandidateProvider {
                 let address = UnsafeRawPointer(addressPointer)
                     .assumingMemoryBound(to: sockaddr_in.self)
                     .pointee.sin_addr.s_addr
-                let octets = address.bigEndian
-                if octets >> 24 != 127 {
-                    prefixes.insert(octets & 0xFFFF_FF00)
-                }
+                ownAddresses.append(address.bigEndian)
             }
             guard let next = data.ifa_next else { break }
             interface = next
         }
 
-        return prefixes
+        return serverURLs(near: ownAddresses)
+#endif
+    }
+
+    /// Everywhere a library could be in the same home as these addresses of this device.
+    static func serverURLs(near ownAddresses: [UInt32]) -> [URL] {
+        ownAddresses
+            // This device itself.
+            .filter { $0 >> 24 != 127 }
+            .map { $0 & 0xFFFF_FF00 }
+            .uniqued()
             .flatMap { prefix in
                 (1...254).compactMap { host in
                     let address = prefix | UInt32(host)
-                    let octets = [
-                        (address >> 24) & 0xFF,
-                        (address >> 16) & 0xFF,
-                        (address >> 8) & 0xFF,
-                        address & 0xFF
-                    ]
-                    let host = octets.map(String.init).joined(separator: ".")
-                    return URL(string: "http://\(host):8096")
+                    let octets = [24, 16, 8, 0].map { String((address >> $0) & 0xFF) }
+                    return URL(string: "http://\(octets.joined(separator: ".")):8096")
                 }
             }
-            .uniqued()
-#endif
     }
 }
 
