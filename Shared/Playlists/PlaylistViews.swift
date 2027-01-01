@@ -166,6 +166,7 @@ struct PlaylistView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Play \(item.name)")
+        .accessibilityValue(item.spokenEpisodeLabel ?? item.spokenDuration ?? "")
     }
 
     private func picture(of item: JellyfinItem) -> some View {

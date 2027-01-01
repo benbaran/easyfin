@@ -27,6 +27,8 @@ struct HomeHeroView: View {
                         .frame(minWidth: Style.heroActionWidth, minHeight: Style.buttonHeight)
                 }
                 .prominentButton()
+                // Moving the highlight here doesn't read the title above.
+                .accessibilityLabel("\(action) \(item.seriesName ?? item.name)")
                 .itemMenu(item, isInContinueWatching: item.hasProgress, showDetails: showDetails)
                 .accessibilityIdentifier(identifier)
                 .focused(focus, equals: identifier)
@@ -90,6 +92,7 @@ struct HomeHeroView: View {
                 .font(.subheadline)
                 .foregroundStyle(.white.opacity(0.85))
                 .lineLimit(1)
+                .accessibilityLabel(spokenDetails)
         }
         if item.hasProgress {
             WatchedBar(item: item)
@@ -104,5 +107,12 @@ struct HomeHeroView: View {
         return [first, item.hasProgress ? item.remainingDuration : item.duration]
             .compactMap { $0 }
             .joined(separator: " · ")
+    }
+
+    private var spokenDetails: String {
+        let first = item.type == "Episode" ? item.spokenNumberedName : item.productionYear.map(String.init)
+        return [first, item.hasProgress ? item.spokenRemainingDuration : item.spokenDuration]
+            .compactMap { $0 }
+            .joined(separator: ", ")
     }
 }

@@ -17,6 +17,7 @@ No simulator can show these.
 - [ ] Verify AV1, HDR, and Dolby Vision on physical devices, including one without an AV1 decoder and one without HDR.
 - [ ] Ask Siri for a title, and open one from Spotlight, on a physical iPhone and Apple TV.
 - [ ] Verify the widget on a physical iPhone and iPad.
+- [ ] Listen to the app with VoiceOver on a physical iPhone, Apple TV, and Mac, also while a video waits and when the next episode counts down.
 - [ ] Check downloads on a physical iPhone, also of a converted video: a locked screen, and moving from Wi-Fi to cellular.
 - [ ] Verify the sleep timer on physical devices with the screen locked and while using AirPlay.
 - [ ] On physical devices, check that a video with subtitles keeps playing in time when it moves to AirPlay and back, and that surround sound reaches a receiver.
@@ -192,7 +193,7 @@ No simulator can show these.
 - [x] Keep title pages inside the screen's margins: a wide picture used to stretch the page past both edges. Demo Mode now has a wide scene so a UI test can catch this.
 - [x] Label the playback timeline seek control, isolate the open panel from other player controls, and test timeline navigation with the Apple TV remote.
 - [x] Verify Dynamic Type and 44-point touch targets for primary navigation and item actions.
-- [ ] Review VoiceOver reading order and Apple TV focus visibility across core workflows, including dialogs and player panels.
+- [x] Review what VoiceOver reads and in which order, and what Apple TV highlights, across core workflows, including dialogs and player panels. Cards now say Favorite and Watched, lengths and episode numbers are whole words, every button has a name, and problems, waits, and the next episode are read out when they appear.
 - [x] Keep Demo Mode and automated UI coverage current for the first navigation change.
 - [x] Verify profile switching on iPad with test fixtures, including tapping the center of a profile row.
 - [x] Apply a fixed accessible iOS Help toolbar dismissal, matching item-action widths, and native playlist editor actions with visible saving feedback; verify large-text Help and item actions plus playlist create/rename/cancel journeys on iPhone and iPad.
@@ -555,7 +556,7 @@ The owner's verdict on the Mac Catalyst copy was that the interface didn't match
 - [x] Very wide and tall windows. A title's picture grows with the window, and is never taller than the whole picture.
 - [x] Open a title from Siri, Spotlight, or a link while another title is open. Before, the old one stayed. The fix is in the code that all devices share.
 - [x] Go back with ⌘[, refresh any page with ⌘R, and find every player choice in the menu bar.
-- [ ] Use the whole app with VoiceOver. As far as we know, macOS doesn't enlarge the text of apps from other companies, so there's nothing to do for that.
+- [x] Review names, values, and order for VoiceOver. As far as we know, macOS doesn't enlarge the text of apps from other companies, so there's nothing to do for that.
 - [x] Mac UI tests and Demo Mode (`make demo-mac`).
 
 ### 6. Sell it once

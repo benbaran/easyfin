@@ -118,6 +118,7 @@ private struct DownloadRow: View {
                             .lineLimit(2)
                         if let episode = record.item.episodeLabel {
                             Text(episode)
+                                .accessibilityLabel(record.item.spokenEpisodeLabel ?? episode)
                                 .font(.subheadline)
                                 .lineLimit(1)
                         }

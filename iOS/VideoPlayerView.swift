@@ -191,6 +191,7 @@ struct VideoPlayerView: View {
                 if let episode = controller.item.episodeLabel {
                     Text(episode)
                         .font(.subheadline)
+                        .accessibilityLabel(controller.item.spokenEpisodeLabel ?? episode)
                 }
                 if controller.simulation != nil {
                     Text("Demo playback")
@@ -262,7 +263,7 @@ struct VideoPlayerView: View {
                         .accessibilityIdentifier("elapsedTime")
                     PlaybackScrubber(controller: controller, scrubSeconds: $scrubSeconds)
                     Text("-" + PlaybackTime.text(controller.duration - shownSeconds))
-                        .accessibilityLabel("\(PlaybackTime.text(controller.duration - shownSeconds)) left")
+                        .accessibilityLabel("\(SpokenTime.text(seconds: controller.duration - shownSeconds)) left")
                 }
                 .font(.footnote.monospacedDigit())
                 .environment(\.layoutDirection, .leftToRight)

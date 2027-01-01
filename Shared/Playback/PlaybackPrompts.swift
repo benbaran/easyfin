@@ -52,6 +52,7 @@ struct PlaybackPrompts: View {
                             .font(.headline)
                     }
                 }
+                .announces("You can go to the next episode")
                 .accessibilityIdentifier("nextEpisodeButton")
             }
             if let segment = controller.activeSkipSegment, let title = segment.actionTitle {
@@ -62,6 +63,7 @@ struct PlaybackPrompts: View {
                         .font(.headline)
                         .frame(minHeight: Style.buttonHeight)
                 }
+                .announces("You can \(title.lowercased())")
                 .accessibilityIdentifier("skipSegmentButton")
             }
         }

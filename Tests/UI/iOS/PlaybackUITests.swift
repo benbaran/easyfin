@@ -221,7 +221,7 @@ final class PlaybackUITests: UITestCase {
 
         let timeline = app.sliders["Playback position"]
         XCTAssertTrue(timeline.exists)
-        XCTAssertEqual(timeline.value as? String, "6:00 of 18:00")
+        XCTAssertEqual(timeline.value as? String, "6 minutes of 18 minutes")
         XCTAssertEqual(app.staticTexts["elapsedTime"].label, "6:00")
         app.buttons["10 seconds forward"].tap()
         XCTAssertEqual(app.staticTexts["elapsedTime"].label, "6:10")
@@ -435,7 +435,7 @@ final class PlaybackUITests: UITestCase {
         XCTAssertFalse(app.buttons["skipSegmentButton"].exists)
         XCTAssertTrue(next.isHittable)
         next.tap()
-        XCTAssertTrue(app.staticTexts["The Great Story · S2 E5"].appears(within: 5))
+        XCTAssertTrue(app.staticTexts["The Great Story, Season 2, Episode 5"].appears(within: 5))
         XCTAssertFalse(next.exists)
         app.buttons["Close player"].tap()
         XCTAssertTrue(episode.appears(within: 5))
@@ -457,7 +457,7 @@ final class PlaybackUITests: UITestCase {
 
         finishVideo(in: app)
         XCTAssertTrue(app.staticTexts["autoplay-countdown"].appears(within: 5))
-        XCTAssertTrue(app.staticTexts["The Great Story · S2 E5"].appears(within: 25))
+        XCTAssertTrue(app.staticTexts["The Great Story, Season 2, Episode 5"].appears(within: 25))
     }
 
     @MainActor
@@ -472,7 +472,7 @@ final class PlaybackUITests: UITestCase {
         XCTAssertFalse(app.staticTexts["autoplay-countdown"].exists)
         XCTAssertTrue(app.buttons["Not Now"].exists)
         app.buttons["Keep Watching"].tap()
-        XCTAssertTrue(app.staticTexts["The Great Story · S2 E5"].appears(within: 5))
+        XCTAssertTrue(app.staticTexts["The Great Story, Season 2, Episode 5"].appears(within: 5))
     }
 
     @MainActor

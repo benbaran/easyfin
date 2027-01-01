@@ -21,6 +21,7 @@ struct MiniPlayerView: View {
                             .font(.subheadline.weight(.semibold))
                         if let detail {
                             Text(detail)
+                                .accessibilityLabel(spokenDetail ?? detail)
                                 .font(.caption)
                                 .foregroundStyle(Style.detail)
                         }
@@ -70,6 +71,8 @@ struct MiniPlayerView: View {
             }
         }
     }
+
+    private var spokenDetail: String? { detail == controller.item.episodeLabel ? controller.item.spokenEpisodeLabel : detail }
 
     private var detail: String? {
         guard !controller.isMusic else { return controller.item.nowPlayingArtist }

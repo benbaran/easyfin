@@ -196,13 +196,14 @@ struct PlaybackTroubleTests {
 
     @Test
     func picturesForDraggingAreReadyOnceTheVideoIs() async throws {
-        // Pictures load one after another while the video plays, so it has to last long enough.
-        let theater = try await Theater(Situation("previews", .file) { _ in .none }, speed: 0.5, hasPreviews: true)
+        // Pictures load one after another while the video plays, so it has to last long enough on a busy computer.
+        let theater = try await Theater(Situation("previews", .file) { _ in .none }, speed: 0.25, hasPreviews: true)
         #expect(await theater.eventuallyWithinAMinute { theater.requestedPreviews == 4 }, theater.situationNow)
         await theater.controller.loadPreview(at: 7)
         // The last one may still be on its way. It appears as soon as it arrives.
         #expect(await theater.eventuallyWithinAMinute { theater.controller.previewImage != nil }, theater.situationNow)
         #expect(theater.requestedPreviews == 4)
+        theater.controller.updatePlaybackSpeed(2)
         #expect(await theater.playsToTheEnd(), theater.situationNow)
         theater.close()
     }

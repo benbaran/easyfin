@@ -42,11 +42,7 @@ struct PlaybackWaitView: View {
         // Very large text would cover the controls.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .animation(.easeInOut(duration: 0.2), value: title)
-        .onChange(of: title) { _, title in
-            if let title {
-                AccessibilityNotification.Announcement(title).post()
-            }
-        }
+        .announces(title)
     }
 
     /// Whether the timeline is close below, as on an iPhone held sideways.

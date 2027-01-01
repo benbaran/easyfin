@@ -49,7 +49,7 @@ final class PhotographUITests: MacTestCase {
         corner.click(forDuration: 0.2, thenDragTo: home.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.2)))
         photograph("12-small-home\(suffix)", home)
         app.descendants(matching: .any)["sidebar-Movies"].firstMatch.click()
-        app.buttons["The Great Adventure, 2025, 18m"].firstMatch.click()
+        app.buttons["The Great Adventure, 2025, 18 minutes, Favorite"].firstMatch.click()
         XCTAssertTrue(app.windows["The Great Adventure"].waitForExistence(timeout: 10))
         photograph("13-small-title\(suffix)", app.windows["The Great Adventure"])
     }

@@ -47,6 +47,7 @@ struct MessageLabel: View {
                 .foregroundStyle(.red)
         }
         .font(.subheadline)
+        .announces(message)
     }
 }
 
@@ -61,6 +62,17 @@ struct AppMark: View {
 }
 
 extension View {
+    /// Reads something out with VoiceOver as soon as it appears or changes, because its focus stays where it was.
+    func announces(_ message: String?) -> some View {
+        onChange(of: message, initial: true) { _, message in
+            guard let message else { return }
+            var words = AttributedString(message)
+            // Otherwise the button someone just used is read instead.
+            words.accessibilitySpeechAnnouncementPriority = .high
+            AccessibilityNotification.Announcement(words).post()
+        }
+    }
+
     /// Keeps a message in the middle of the screen from becoming one very long line.
     func centeredMessage() -> some View {
         frame(maxWidth: Style.readableWidth)

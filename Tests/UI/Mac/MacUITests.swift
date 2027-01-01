@@ -69,7 +69,7 @@ final class MacUITests: MacTestCase {
     func testPageKeysMoveThePage() {
         let app = launchApp(arguments: ["-ui-testing-large-library"])
         app.descendants(matching: .any)["sidebar-Movies"].firstMatch.click()
-        let first = app.buttons["Movie 01, 2025, 18m"].firstMatch
+        let first = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Movie 01,'")).firstMatch
         XCTAssertTrue(first.waitForExistence(timeout: 10))
         XCTAssertTrue(first.isHittable)
 
@@ -82,7 +82,7 @@ final class MacUITests: MacTestCase {
     func testGoingBackKeepsThePlaceOnThePage() {
         let app = launchApp(arguments: ["-ui-testing-large-library"])
         app.descendants(matching: .any)["sidebar-Movies"].firstMatch.click()
-        let first = app.buttons["Movie 01, 2025, 18m"].firstMatch
+        let first = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Movie 01,'")).firstMatch
         XCTAssertTrue(first.waitForExistence(timeout: 10))
         app.typeKey(.pageDown, modifierFlags: [])
         XCTAssertTrue(wait(until: { !first.exists || !first.isHittable }))

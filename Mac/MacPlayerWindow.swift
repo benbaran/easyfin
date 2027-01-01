@@ -196,6 +196,7 @@ private struct MacPlayerView: View {
             if let episode = controller.item.episodeLabel {
                 Text(episode)
                     .font(.subheadline)
+                    .accessibilityLabel(controller.item.spokenEpisodeLabel ?? episode)
             }
         }
         .lineLimit(1)
@@ -212,6 +213,7 @@ private struct MacPlayerView: View {
                         .accessibilityIdentifier("elapsedTime")
                     PlaybackScrubber(controller: controller, scrubSeconds: $scrubSeconds)
                     Text("-" + PlaybackTime.text(controller.duration - shownSeconds))
+                        .accessibilityLabel("\(SpokenTime.text(seconds: controller.duration - shownSeconds)) left")
                 }
                 .font(.callout.monospacedDigit())
             }
