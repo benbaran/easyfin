@@ -10,7 +10,7 @@ final class LibraryUITests: UITestCase {
         XCTAssertTrue(browse.appears(within: 10))
         browse.tap()
         app.buttons["browse-library-demo-library"].tap()
-        XCTAssertTrue(app.staticTexts["Movie 01"].appears(within: 5) || app.buttons["Movie 01, 2025, 18 minutes"].exists)
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Movie 01,'")).firstMatch.appears(within: 5))
         let last = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Movie 30'")).firstMatch
         for _ in 0..<12 {
             if last.exists { break }
