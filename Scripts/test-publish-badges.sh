@@ -26,13 +26,13 @@ check() {
     fi
 }
 
-good="build passing brightgreen,tests passing brightgreen,coverage 92.44% brightgreen"
+good="build passing brightgreen,tests passing brightgreen,core coverage 92.44% brightgreen"
 check "$good" 92.44 success success success
 check "$good" 10 success cancelled success
 check "$good" 10 skipped success success
-check "build passing brightgreen,tests failing red,coverage 84.99% red" 84.99 success success failure
-check "build failing red,tests passing brightgreen,coverage 85% brightgreen" 85 failure success success
-check "build passing brightgreen,tests failing red,coverage unknown lightgrey" "" success failure success
+check "build passing brightgreen,tests failing red,core coverage 84.99% red" 84.99 success success failure
+check "build failing red,tests passing brightgreen,core coverage 85% brightgreen" 85 failure success success
+check "build passing brightgreen,tests failing red,core coverage unknown lightgrey" "" success failure success
 
 if [[ "$(git -C "$work_dir/remote" for-each-ref --format='%(refname)')" != refs/heads/badges ||
     "$(git -C "$work_dir/remote" rev-list --count badges)" != 1 ]]; then

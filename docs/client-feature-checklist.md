@@ -317,7 +317,7 @@ before changing behavior. Work already planned in other phases is not repeated h
 - [x] Restart a GitHub simulator that is stuck on its startup screen, and skip the slow system report after a failed test.
 - [ ] Automate signed TestFlight uploads, including entitlement and embedded-profile checks.
   - [x] Add a TestFlight workflow that signs, checks, uploads, and publishes release notes. The signing and checking steps were verified locally for Apple TV.
-  - [ ] Add the signing details described in the README, then verify the first upload for each platform.
+  - [ ] Add the signing details described in [Releasing](releasing.md), then verify the first upload for each platform.
 - [x] Automate build numbers, release tags, and release notes.
 - [x] Include `CinewispTVUITests` and `CinewispTopShelf` in SwiftLint.
 - [x] Update `actions/upload-artifact` to a release that supports the current GitHub Actions Node.js runtime.
@@ -567,10 +567,11 @@ The owner's verdict on the Mac Catalyst copy was that the interface didn't match
 - [x] Create the Mac Installer Distribution certificate and the App Store profile, then sign a package and check it.
 - [x] Say in the privacy policy that Cinewisp is also on the Mac.
 - [ ] Say so on the website, once people can get it.
-- [x] Prepare Mac screenshots and text for the same App Store page. They show freely licensed films, and nothing was uploaded yet.
+- [x] Prepare Mac screenshots and text for the same App Store page. They show freely licensed films.
 - [x] Add the Mac to the App Store record. The owner approved it on December 31, 2026. Once both versions are approved, the Mac can't be removed from it again.
 - [x] Upload to TestFlight. Build 197 was the first one for the Mac.
-- [ ] Submit for review. The owner tried a local copy, because nothing plays in TestFlight without the free trial.
+- [x] Submit for review. The owner tried a local copy, because nothing plays in TestFlight without the free trial, and then approved sending version 1.0.2 on December 31, 2026.
+- [ ] Release it once Apple has approved it.
 
 **Exit criteria:** it feels like it was made for a Mac, and someone who bought Cinewisp on an iPhone can install it, sign in, watch, and send a film to a TV, without paying again or reading instructions.
 

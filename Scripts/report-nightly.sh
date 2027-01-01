@@ -13,7 +13,7 @@ result="$1"
 run_url="$2"
 title="Nightly validation is failing"
 issue="$(
-    gh issue list --state open --author "app/github-actions" --limit 100 --json number,title |
+    gh issue list --state open --author "github-actions[bot]" --limit 100 --json number,title |
         jq -r --arg title "$title" '[.[] | select(.title == $title)][0].number // empty'
 )"
 

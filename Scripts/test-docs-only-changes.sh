@@ -43,6 +43,8 @@ docs="$(commit_changes docs)"
 assert_mode true "$base" "$docs"
 
 touch "$test_dir/docs/.nojekyll"
+mkdir -p "$test_dir/docs/images"
+printf 'picture\n' >"$test_dir/docs/images/home.jpg"
 added="$(commit_changes added)"
 assert_mode true "$docs" "$added"
 
