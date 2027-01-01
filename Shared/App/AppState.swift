@@ -38,7 +38,7 @@ final class AppState {
 #if !os(tvOS)
     let downloads: DownloadsModel
 #endif
-#if os(iOS)
+#if !os(tvOS)
     let invitations: InvitationsModel
 #endif
 
@@ -92,7 +92,7 @@ final class AppState {
             localVideos: localVideos, simulation: simulation
         )
         outsideRequests = OutsideRequests(account: account, home: home, nowPlaying: nowPlaying)
-#if os(iOS)
+#if !os(tvOS)
         invitations = InvitationsModel(account: account, defaults: defaults)
 #endif
         actions.onChange = { [weak self] in self?.noteChange($0) }
@@ -106,7 +106,7 @@ final class AppState {
             titlePages.clear()
             playlists.clear()
             actions.clear()
-#if os(iOS)
+#if !os(tvOS)
             invitations.clear()
 #endif
             // However someone new became the current profile, Home and the widget are theirs now.

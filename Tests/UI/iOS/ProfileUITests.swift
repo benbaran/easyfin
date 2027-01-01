@@ -90,6 +90,16 @@ final class ProfileUITests: UITestCase {
         let problem = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'name can'")).firstMatch
         XCTAssertTrue(problem.appears(within: 5))
         typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4), into: name, app: app, expecting: "Sam")
+        let libraries = app.buttons["invite-libraries"]
+        XCTAssertTrue(libraries.label.contains("Everything"))
+        libraries.tap()
+        let music = app.switches["share-Music"]
+        XCTAssertTrue(music.appears(within: 5))
+        music.switches.firstMatch.tap()
+        attachScreenshot(named: "invite-libraries")
+        app.navigationBars.buttons["Invite Someone"].tap()
+        XCTAssertTrue(libraries.appears(within: 5))
+        XCTAssertTrue(libraries.label.contains("Movies and Shows"))
         attachScreenshot(named: "invite-name")
         create.tap()
 
@@ -99,6 +109,7 @@ final class ProfileUITests: UITestCase {
         attachScreenshot(named: "invite-ready")
         let waiting = app.buttons["waiting-Sam"]
         XCTAssertTrue(waiting.exists)
+        XCTAssertTrue(waiting.label.contains("Movies and Shows"))
         waiting.tap()
         let cancel = app.buttons["Cancel Invitation"]
         XCTAssertTrue(cancel.appears(within: 5))
@@ -120,6 +131,17 @@ final class ProfileUITests: UITestCase {
         invite.tap()
         let guest = app.buttons["joined-Alex"]
         XCTAssertTrue(guest.appears(within: 5))
+        guest.tap()
+        app.buttons["Choose Libraries"].tap()
+        let movies = app.switches["share-Movies"]
+        XCTAssertTrue(movies.appears(within: 5))
+        let save = app.buttons["saveAccessButton"]
+        XCTAssertFalse(save.isEnabled)
+        movies.switches.firstMatch.tap()
+        attachScreenshot(named: "guest-libraries")
+        save.tap()
+        XCTAssertTrue(guest.appears(within: 5))
+        XCTAssertTrue(guest.label.contains("Shows and Music"))
         guest.tap()
         let remove = app.buttons["Remove from Library"]
         XCTAssertTrue(remove.appears(within: 5))

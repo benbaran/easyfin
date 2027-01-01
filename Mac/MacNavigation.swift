@@ -25,6 +25,7 @@ final class MacNavigation {
     var query = ""
     var isSearching = false
     var isCreatingPlaylist = false
+    var isInviting = false
     private(set) var refreshCount = 0
 
     var searchTerm: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }

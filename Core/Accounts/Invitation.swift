@@ -114,22 +114,26 @@ public enum InvitationError: LocalizedError, Equatable, Sendable {
 }
 
 /// Someone with an account in the library.
-public struct LibraryMember: Decodable, Equatable, Identifiable, Sendable {
+public struct LibraryMember: Decodable, Hashable, Identifiable, Sendable {
     public let id: String
     public let name: String
     /// Whether they ever signed in.
     public let hasJoined: Bool
+    /// `nil` when the server doesn't say.
+    public let access: LibraryAccess?
 
     enum CodingKeys: String, CodingKey {
         case id = "Id"
         case name = "Name"
         case lastSignIn = "LastLoginDate"
+        case access = "Policy"
     }
 
-    public init(id: String, name: String, hasJoined: Bool) {
+    public init(id: String, name: String, hasJoined: Bool, access: LibraryAccess? = nil) {
         self.id = id
         self.name = name
         self.hasJoined = hasJoined
+        self.access = access
     }
 
     public init(from decoder: Decoder) throws {
@@ -137,6 +141,7 @@ public struct LibraryMember: Decodable, Equatable, Identifiable, Sendable {
         id = try container.decode(String.self, forKey: .id)
         name = try container.decode(String.self, forKey: .name)
         hasJoined = try container.decodeIfPresent(String.self, forKey: .lastSignIn) != nil
+        access = try? container.decode(LibraryAccess.self, forKey: .access)
     }
 }
 

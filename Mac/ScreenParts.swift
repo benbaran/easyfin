@@ -151,3 +151,21 @@ struct PictureHeight: Layout {
         }
     }
 }
+
+/// A page that iPhone opens from a list, in a window of its own size with a button to close it.
+struct PageInSheet<Content: View>: View {
+    @Environment(AppState.self) private var appState
+    @ViewBuilder let content: Content
+    let close: () -> Void
+
+    var body: some View {
+        NavigationStack {
+            content
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) { Button("Done", action: close) }
+                }
+        }
+        .environment(appState)
+        .popupSize()
+    }
+}

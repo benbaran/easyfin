@@ -81,7 +81,8 @@ extension SampleLibrary {
         case ("GET", ["Users"]):
             return .json(members.map(Self.description))
         case (_, ["Users", "New"]):
-            let member = LibraryMember(id: UUID().uuidString, name: request.body["Name"] as? String ?? "", hasJoined: false)
+            let name = request.body["Name"] as? String ?? ""
+            let member = LibraryMember(id: UUID().uuidString, name: name, hasJoined: false, access: .everything)
             members.append(member)
             return .json(Self.description(of: member))
         case (_, ["Users", "Password"]):
@@ -94,12 +95,30 @@ extension SampleLibrary {
         case ("POST", ["UserImage"]):
             return .done
         default:
-            return nil
+            return memberAnswer(request)
         }
     }
 
+    /// What one person may watch.
+    private func memberAnswer(_ request: Request) -> Answer? {
+        guard request.path.count > 1, request.path[0] == "Users",
+              let index = members.firstIndex(where: { $0.id == request.path[1] }) else { return nil }
+        guard request.method == "POST" else { return .json(Self.description(of: members[index])) }
+        let some = request.body["EnabledFolders"] as? [String] ?? []
+        members[index] = LibraryMember(
+            id: members[index].id, name: members[index].name, hasJoined: members[index].hasJoined,
+            access: request.body["EnableAllFolders"] as? Bool == true ? .everything : .only(Set(some))
+        )
+        return .done
+    }
+
     private static func description(of member: LibraryMember) -> [String: Any] {
-        var description = ["Id": member.id, "Name": member.name]
+        var description: [String: Any] = ["Id": member.id, "Name": member.name]
+        if case .only(let some) = member.access {
+            description["Policy"] = ["EnableAllFolders": false, "EnabledFolders": some.sorted()] as [String: Any]
+        } else {
+            description["Policy"] = ["EnableAllFolders": true, "EnabledFolders": [String]()] as [String: Any]
+        }
         description["LastLoginDate"] = member.hasJoined ? "2026-01-01T12:00:00Z" : nil
         return description
     }
@@ -108,7 +127,7 @@ extension SampleLibrary {
 
     private func listAnswer(_ request: Request) throws -> Answer? {
         switch request.path {
-        case ["UserViews"]:
+        case ["UserViews"], ["Library", "MediaFolders"]:
             return .encoded(everything(try libraries()))
         case ["UserItems", "Resume"]:
             return .encoded(everything(resumeItems))

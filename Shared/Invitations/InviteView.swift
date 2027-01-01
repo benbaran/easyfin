@@ -1,3 +1,4 @@
+#if !os(tvOS)
 import CinewispCore
 import SwiftUI
 
@@ -56,8 +57,10 @@ struct InviteView: View {
 private struct InvitationsView: View {
     @Environment(AppState.self) private var appState
     @State private var name = ""
+    @State private var access = LibraryAccess.everything
     @State private var ready: Invitation?
     @State private var selected: LibraryMember?
+    @State private var changing: LibraryMember?
     @State private var errorMessage: String?
     @State private var isWorking = false
     @FocusState private var isTyping: Bool
@@ -89,6 +92,7 @@ private struct InvitationsView: View {
                 Section(titled: "Waiting to Join") {
                     ForEach(invitations.waiting) { member in
                         choices(for: member) {
+                            accessButton(for: member)
                             Button("Make a New Link", systemImage: "link") {
                                 perform { ready = try await invitations.inviteAgain(member) }
                             }
@@ -104,6 +108,7 @@ private struct InvitationsView: View {
                 Section(titled: "Joined") {
                     ForEach(invitations.joined) { member in
                         choices(for: member) {
+                            accessButton(for: member)
                             Button("Remove from Library", systemImage: "person.badge.minus", role: .destructive) {
                                 selected = member
                             }
@@ -115,6 +120,7 @@ private struct InvitationsView: View {
         }
         .alignedRows()
         .disabled(isWorking)
+        .navigationDestination(item: $changing) { MemberAccessView(member: $0) }
         .task {
             do {
                 try await invitations.load()
@@ -155,12 +161,30 @@ private struct InvitationsView: View {
     private func choices(for member: LibraryMember, @ViewBuilder _ actions: () -> some View) -> some View {
         Menu(content: actions) {
             HStack {
-                Text(member.name)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(member.name)
+                    if canChoose, let access = member.access {
+                        Text(invitations.summary(of: access))
+                            .font(.subheadline)
+                            .foregroundStyle(Style.detail)
+                    }
+                }
+                .multilineTextAlignment(.leading)
                 Spacer()
                 Image(systemName: "ellipsis")
                     .foregroundStyle(Style.detail)
             }
             .contentShape(Rectangle())
+        }
+    }
+
+    /// With a single library, there's nothing to choose.
+    private var canChoose: Bool { invitations.libraries.count > 1 }
+
+    @ViewBuilder
+    private func accessButton(for member: LibraryMember) -> some View {
+        if canChoose {
+            Button("Choose Libraries", systemImage: "rectangle.stack") { changing = member }
         }
     }
 
@@ -173,10 +197,21 @@ private struct InvitationsView: View {
                 .focused($isTyping)
                 .submitLabel(.done)
                 .onSubmit(create)
+                .onChange(of: name) { errorMessage = nil }
                 .accessibilityIdentifier("inviteNameField")
+            if canChoose {
+                NavigationLink {
+                    PageList { LibraryPicker(libraries: invitations.libraries, access: $access) }
+                        .alignedRows()
+                        .screenTitle("Can Watch")
+                } label: {
+                    LabeledContent("Can Watch", value: invitations.summary(of: access))
+                }
+                .accessibilityIdentifier("invite-libraries")
+            }
             problem
         } footer: {
-            Text("They get their own profile and can watch everything in \(libraryName).")
+            Text("They get their own profile in \(libraryName).")
                 .foregroundStyle(Style.detail)
         }
         Section {
@@ -212,6 +247,7 @@ private struct InvitationsView: View {
                 }
                 Button {
                     name = ""
+                    access = .everything
                     ready = nil
                 } label: {
                     Text("Invite Someone Else").actionLabel(fillsRow: true)
@@ -234,7 +270,7 @@ private struct InvitationsView: View {
     private func create() {
         guard !name.isEmpty else { return }
         isTyping = false
-        perform { ready = try await invitations.invite(name) }
+        perform { ready = try await invitations.invite(name, toWatch: access) }
     }
 
     private func perform(_ action: @escaping () async throws -> Void) {
@@ -253,89 +289,4 @@ private struct InvitationsView: View {
         }
     }
 }
-
-/// Opens an invitation: the guest chooses a password, and they're in.
-struct AcceptInvitationView: View {
-    @Environment(AppState.self) private var appState
-    @Environment(\.dismiss) private var dismiss
-    @State private var password = NewPassword()
-    @State private var errorMessage: String?
-    @State private var isWorking = false
-    @FocusState private var focus: Field?
-    let invitation: Invitation
-
-    private enum Field {
-        case password, repeated
-    }
-
-    var body: some View {
-        NavigationStack {
-            PageList {
-                Section {
-                    SecureField("Choose a password", text: $password.text)
-                        .textContentType(.newPassword)
-                        .focused($focus, equals: .password)
-                        .submitLabel(.next)
-                        .onSubmit { focus = .repeated }
-                        .accessibilityIdentifier("newPasswordField")
-                    SecureField("Type it again", text: $password.repeated)
-                        .textContentType(.newPassword)
-                        .focused($focus, equals: .repeated)
-                        .submitLabel(.join)
-                        .onSubmit(join)
-                        .accessibilityIdentifier("repeatPasswordField")
-                    if let errorMessage {
-                        MessageLabel(message: errorMessage)
-                    }
-                } header: {
-                    ListHeading(title: "Welcome, \(invitation.username)")
-                } footer: {
-                    Text("Use at least \(NewPassword.minimumLength) characters. To sign in on another device, "
-                        + "you'll need this password and your name, \(invitation.username).")
-                        .foregroundStyle(Style.detail)
-                }
-                Section {
-                    FormButton("Join", isWorking: isWorking, action: join)
-                        .disabled(!password.isFilledIn || isWorking)
-                        .accessibilityIdentifier("joinButton")
-                } footer: {
-                    Text("Only join if you know who sent this.")
-                        .foregroundStyle(Style.detail)
-                }
-            }
-            .alignedRows()
-            .screenTitle("Join \(invitation.libraryName)")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                        .disabled(isWorking)
-                }
-            }
-        }
-        // Closing it halfway could leave someone unsure which password counts.
-        .interactiveDismissDisabled(isWorking)
-        .onAppear { focus = .password }
-    }
-
-    private func join() {
-        guard !isWorking else { return }
-        if let problem = password.problem {
-            errorMessage = problem.rawValue
-            focus = problem == .tooShort ? .password : .repeated
-            return
-        }
-        isWorking = true
-        errorMessage = nil
-        Task {
-            defer { isWorking = false }
-            do {
-                try await appState.account.join(invitation, choosing: password.text)
-                dismiss()
-            } catch let error as InvitationError {
-                errorMessage = error.errorDescription
-            } catch {
-                errorMessage = UserFacingError.message(for: error)
-            }
-        }
-    }
-}
+#endif

@@ -47,6 +47,7 @@ private struct MacProfileSettings: View {
     @Environment(AppState.self) private var appState
     @State private var openedProfile: SavedProfile?
     @State private var isShowingAwayAddress = false
+    @State private var isInviting = false
     @State private var isAddingProfile = false
     @State private var isConfirmingSignOut = false
 
@@ -75,6 +76,7 @@ private struct MacProfileSettings: View {
             if appState.account.session != nil {
                 Section {
                     Button("Watch away from home…") { isShowingAwayAddress = true }
+                    Button("Invite Someone…") { isInviting = true }
                 }
                 Section {
                     Button("Sign Out of All Profiles…", role: .destructive) { isConfirmingSignOut = true }
@@ -84,10 +86,13 @@ private struct MacProfileSettings: View {
         .settingsPage()
         // In sheets, because a page opened inside this window would confuse its row of panes.
         .sheet(item: $openedProfile) { profile in
-            page { ProfileView(profileID: profile.id) } close: { openedProfile = nil }
+            PageInSheet { ProfileView(profileID: profile.id) } close: { openedProfile = nil }
         }
         .sheet(isPresented: $isShowingAwayAddress) {
-            page { AwayAddressView() } close: { isShowingAwayAddress = false }
+            PageInSheet { AwayAddressView() } close: { isShowingAwayAddress = false }
+        }
+        .sheet(isPresented: $isInviting) {
+            PageInSheet { InviteView(isAllowed: nil) } close: { isInviting = false }
         }
         .sheet(isPresented: $isAddingProfile) {
             SignInView { isAddingProfile = false }
@@ -101,17 +106,6 @@ private struct MacProfileSettings: View {
         } message: {
             Text("Everyone will need to sign in again on this Mac, and all downloads are removed from it.")
         }
-    }
-
-    private func page(@ViewBuilder content: () -> some View, close: @escaping () -> Void) -> some View {
-        NavigationStack {
-            content()
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) { Button("Done", action: close) }
-                }
-        }
-        .environment(appState)
-        .popupSize()
     }
 }
 

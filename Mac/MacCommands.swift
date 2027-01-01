@@ -16,6 +16,9 @@ struct MacCommands: Commands {
             Button("New Playlist…") { inMainWindow { navigation.isCreatingPlaylist = true } }
                 .keyboardShortcut("n")
                 .disabled(!isBrowsing)
+            Divider()
+            Button("Invite Someone…") { inMainWindow { navigation.isInviting = true } }
+                .disabled(!isBrowsing)
         }
         CommandGroup(after: .textEditing) {
             Button("Find…") { inMainWindow { navigation.isSearching = true } }

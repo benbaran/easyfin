@@ -173,7 +173,7 @@ No simulator can show these.
   - [x] List who joined, and delete someone's account there after asking. Accounts made elsewhere aren't listed. Guests can choose Ask to Delete My Account in Profile, which writes the message for them.
   - [x] Say when an invitation only works on the home Wi-Fi, and offer to set up watching away from home first.
   - [x] Link the page to Cinewisp in the App Store.
-  - [ ] Choose which libraries a guest sees when inviting them. New accounts see everything, and a server's own dashboard can limit that.
+  - [x] Choose which libraries a guest sees when inviting them, and change it later. An account that can't be limited right away is removed again, so nobody sees more than was chosen. Checked against a real Jellyfin 12.4 server, also for collections that mix libraries.
 - [ ] Open each Apple TV user's own profile automatically. Apple doesn't say whether existing sign-ins survive when an app starts keeping users apart, so this needs a physical Apple TV with two users before it ships.
 - [x] Return to sign-in with a plain explanation when the server no longer accepts a saved sign-in.
 - [x] Identify each device to the server as iPhone, iPad, or Apple TV with the installed app version, so Quick Connect approvals and the server's device list are recognizable.
@@ -544,7 +544,8 @@ The owner's verdict on the Mac Catalyst copy was that the interface didn't match
 - [x] Sign-in with a real library.
 - [x] Profiles with a real library.
 - [ ] Music with a real library.
-- [ ] Invite people from a Mac. Only iPhone and iPad can do that so far.
+- [x] Invite people from a Mac, from the File menu or Settings.
+- [ ] Open an invitation on a Mac. Its page only explains iPhone and iPad so far.
 - [x] Keep downloads going when the app quits. A sandboxed copy quit during the first of three files. macOS fetched the rest, and the app had all three after it opened again.
 - [x] Downloads from a real library, also after quitting and without a connection.
 - [x] Leave the widget out of the first version. The sidebar and the Dock icon already open the app in one click.
