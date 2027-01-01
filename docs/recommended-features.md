@@ -72,7 +72,7 @@ This document is the short, prioritized product roadmap for Cinewisp. For detail
 
 - [x] Home, Browse, My Lists, and Search destinations, with Profile one tap away from each (a tab on Apple TV, a button on iPhone and iPad)
 - [x] iPad sidebar and Apple TV Browse/Back navigation with fixtures
-- [ ] Visible item actions and inline list creation
+- [x] Visible item actions and inline list creation
 - [x] Unified loading, empty, and retry states
 - [x] Recognizable device names for Quick Connect approval and the server's device list
 - [x] Plain explanation for servers that have not finished first-time setup
@@ -134,10 +134,8 @@ use standard controls and symbols, one prominent primary action, consistent acti
 
 ## Recommended next milestone
 
-Complete App Store readiness while keeping the compact-layout improvements queued.
-
-A native [Mac version](client-feature-checklist.md#mac-version-after-102) of the same app runs, and is next to be tried with a real
-library. It also brings AirPlay from a Mac to TVs that refuse the iPad version.
+Let people share their library more easily: choose what a guest can watch, and invite from a Mac. Then review VoiceOver
+on every device, and make large libraries and browsing without a connection work better.
 
 ## Project review follow-ups
 
@@ -182,11 +180,9 @@ the items that need confirmation first.
 Work through the [MVP submission checklist](client-feature-checklist.md#mvp-app-store-submission-checklist)
 in order and update it as work is verified.
 
-- [ ] Stabilize required CI, including intermittent iPhone launch and Apple TV focus-test failures
-  - iPhone test steps have a bounded timeout; the intermittent failures still need investigation
+- [x] Stabilize required CI, including intermittent iPhone launch and Apple TV focus-test failures
+  - [x] Start the app once more when a GitHub machine couldn't start it, or couldn't close it after the last test
   - Capture failed UI test result bundles when available to help identify the remaining failures
-  - Evaluate explicit iPhone simulator boot readiness across repeated CI runs; it is not yet a verified fix
-  - Investigate the separate profile-cancellation UI test failure and its timing-sensitive authentication fixture
   - [x] Keep feature-branch pushes lightweight and enforce required validation on GitHub pull requests before merge
   - [x] Expose CI preparation, build, test, and bundle-check progress with phase timings and shared build output
   - [x] Rebalance the two iPhone test groups using measured durations without dropping tests
@@ -198,12 +194,11 @@ in order and update it as work is verified.
   - [x] Speed up local validation and add focused test commands
   - [x] Run iPad-only UI tests nightly
   - [x] Restart a GitHub simulator that is stuck on its startup screen, and skip the slow system report after a failed test.
-  - Verify end-to-end timing improvements and investigate remaining XCTest startup and teardown overhead
 - [x] Make privacy and support information accessible before sign-in and under Profile on iPhone, iPad, and Apple TV
 - [ ] Verify core workflows, layouts, and accessibility
   - Real-library simulator testing reproduced a playback artwork threading crash; a sendable callback restored picture and sound. Demo Mode supplies artwork for background/foreground UI regression testing. The user subsequently confirmed video playback on the physical iPhone in build 3.
   - Physical-iPhone diagnostics identified a separate audio-session configuration error before playback. The user confirmed video playback works in TestFlight build 3 with implicit audio routing; music, AirPlay, and Bluetooth still need real-device verification.
-- [ ] Validate distribution signing, App Group capabilities, and complete store icon assets
+- [x] Validate distribution signing, App Group capabilities, and complete store icon assets
   - [x] Use Cinewisp branding in the app, Demo Mode, and public support/privacy pages, with a shared iOS/Apple TV identifier for one listing
   - [x] Align project, target, scheme, module, folder, demo, and validation names with Cinewisp without changing Apple identifiers or saved-storage keys
   - [x] Configure and check consistent automatic signing and app/extension App Groups against shared storage

@@ -11,7 +11,7 @@ class MacTestCase: XCTestCase {
         let app = XCUIApplication()
         // The setting comes first. After another option, macOS takes "YES" for a file to open, and shows no window.
         app.launchArguments = ["-ApplePersistenceIgnoreState", "YES", "-ui-testing"] + (signedIn ? ["-ui-testing-signed-in"] : []) + arguments
-        app.launch()
+        app.launchOnAnyMachine()
         if signedIn {
             XCTAssertTrue(app.windows["Home"].waitForExistence(timeout: 20))
         }

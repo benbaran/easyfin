@@ -6,7 +6,7 @@ class TVTestCase: XCTestCase {
     func launchSignedInApp(extraArguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-ui-testing", "-ApplePersistenceIgnoreState", "YES"] + extraArguments
-        app.launch()
+        app.launchOnAnyMachine()
         let server = app.buttons["confirmDiscoveredServerButton"]
         XCTAssertTrue(server.appears(within: 10))
         assertFocused(server)

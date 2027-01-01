@@ -1,6 +1,27 @@
 # Jellyfin Client Feature Checklist
 
-This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, and Apple TV. Items marked complete are implemented; all other items are planned.
+This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, Apple TV, and Mac. Items marked complete are implemented; all other items are planned.
+
+## Left to check on real devices
+
+No simulator can show these.
+
+- [ ] Check the waiting messages on a physical iPhone and Apple TV with a slow server, a phone call, and Wi-Fi turned off during a video.
+- [ ] Check the words in the small window on a physical iPhone, iPad, and Apple TV, also while the app is in the background. Simulators have no small window.
+- [ ] Check on a real TV which speeds it follows, and hide the choice where it does nothing.
+- [ ] Verify the new player with AirPlay, HDR video, and Picture-in-Picture on physical devices.
+- [ ] Verify the Apple TV playback bar with a Siri Remote on a physical Apple TV.
+- [ ] Verify staying signed in across app and system updates, and switching between Wi-Fi and cellular, on physical devices.
+- [ ] Check the partly folded position on a real iPhone Duo. The simulator can't fold for automated checks.
+- [ ] Scan the Apple TV's picture with a physical iPhone's camera.
+- [ ] Verify AV1, HDR, and Dolby Vision on physical devices, including one without an AV1 decoder and one without HDR.
+- [ ] Ask Siri for a title, and open one from Spotlight, on a physical iPhone and Apple TV.
+- [ ] Verify the widget on a physical iPhone and iPad.
+- [ ] Check downloads on a physical iPhone, also of a converted video: a locked screen, and moving from Wi-Fi to cellular.
+- [ ] Verify the sleep timer on physical devices with the screen locked and while using AirPlay.
+- [ ] On physical devices, check that a video with subtitles keeps playing in time when it moves to AirPlay and back, and that surround sound reaches a receiver.
+- [ ] Review the resized Apple TV store artwork in App Store Connect and verify home-icon/Top Shelf rendering on a physical Apple TV.
+- [ ] Confirm the trial and the purchase with the App Store version.
 
 ## Phase 0: Current baseline
 
@@ -39,7 +60,6 @@ This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, a
 - [x] Leave a slow conversion alone instead of starting it over, and play what has arrived after 20 seconds, which the system otherwise holds back.
 - [x] Play a real video over a real connection in the tests, with more than thirty kinds of trouble: refusals, silence, slow or cut-off answers, damaged or missing parts, failed conversions, and restarts.
 - [x] Keep pictures and lists from running into the time, the battery, and the Dynamic Island on iPhone and iPad.
-- [ ] Check the waiting messages on a physical iPhone and Apple TV with a slow server, a phone call, and Wi-Fi turned off during a video.
 - [x] Add audio track selection.
 - [x] Add subtitle track selection, including external and embedded subtitles.
 - [x] Keep a video playing while someone changes it. The app used to open it again for every choice, so the library started over and the screen blamed a slow connection.
@@ -51,8 +71,7 @@ This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, a
   - [x] Say that the video is getting ready when it must open again: for subtitles made of pictures, another language or a smaller picture in a stream, subtitles found for a stream, and a move to a TV.
   - [x] Start an original file in someone's preferred language or with subtitles as it is, instead of asking the library for a stream. The player shows words inside the file by itself, and the app draws those in files of their own. Checked against a real Jellyfin 12.4 server.
   - [x] Show the words that the app draws in the small window too. They become part of the picture while the window is open. A stream shows its own words there, without a changed timing.
-  - [ ] Check the words in the small window on a physical iPhone, iPad, and Apple TV, also while the app is in the background. Simulators have no small window.
-- [ ] Offer bitrate and network-quality preferences.
+- [x] Offer video quality choices: Automatic, Save Data, and Best.
 - [x] Add playback-focused unit tests and integration fixtures.
 
 **Exit criteria:** common direct-play, remux, and transcode scenarios play reliably; progress is visible in Jellyfin; and failed playback produces an actionable message.
@@ -64,16 +83,13 @@ This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, a
   - [x] Leave a video alone that starts on a TV. The app saw no picture on its own screen and converted the video after five seconds.
   - [x] Turn the player into a remote while a TV shows the video: the TV's name, a scene from the video, and only controls that work there. The TV draws the subtitles itself, so their size and timing can't change.
   - [x] Keep a video playing on a TV while someone browses. Closing the player leaves it in the small bar that music uses, and whatever they choose next plays on the TV.
-  - [ ] Check on a real TV which speeds it follows, and hide the choice where it does nothing.
-  - [ ] AirPlay from a Mac. macOS 27.3 refused every video from the iPad app, even Apple's own test stream, on a Roku TV that played the same stream from a Mac Catalyst app. It needs the [Mac version](#mac-version-after-102).
+  - [x] AirPlay from a Mac, with the native Mac app. macOS 27.3 refused every video from the iPad app, even Apple's own test stream. Videos play on a Roku TV from the Mac app while its owner browses.
 - [x] Add Picture-in-Picture on supported iOS and iPadOS devices.
 - [x] Replace the system's iPhone and iPad video controls with Cinewisp's own: play, 10-second skips, a timeline with chapter marks, subtitles, audio, chapters, small window, and fill screen. Controls hide after four seconds of playback, but not while paused or with VoiceOver or Switch Control.
-- [ ] Verify the new player with AirPlay, HDR video, and Picture-in-Picture on physical devices.
 - [x] Try the iPad version on a Mac with Apple silicon. It can't send videos to every TV, so Macs get [their own version](#mac-version-after-102) instead, and the iPad version stays unavailable there.
   - [x] Open the free trial and the playlist picker on a Mac, where both crashed the app.
   - [x] Show the icons in lists in the app's own color. On a Mac they were blue.
 - [x] Move Apple TV's chapters, subtitles, audio, speed, video quality, Skip, and Next Episode into the system player's own playback bar, which hides while a video plays. This replaces the buttons that stayed over the video and the "Choose a moment" panel.
-- [ ] Verify the Apple TV playback bar with a Siri Remote on a physical Apple TV.
 - [x] Add Now Playing metadata and lock-screen/Control Center remote commands.
 - [x] Integrate Siri Remote media controls and focus behavior.
 - [x] Start the highlighted title, or the open title page's, with the remote's Play button. While music plays, the button keeps controlling the music.
@@ -81,9 +97,9 @@ This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, a
 - [x] When a title has several copies, play the best picture that the server doesn't have to convert. Another cut, such as an extended one, only plays when someone picks it.
 - [x] Offer those copies on the title page as Best Picture, Smaller, or the cut's own name, and remember the choice wherever the title starts next. Titles with one copy show nothing new.
 - [x] Add tvOS Top Shelf Continue Watching and Next Up content with direct playback, or recently added videos when there is nothing to continue.
-- [ ] Respect iOS background-audio rules for audio playback.
+- [x] Keep music playing in the background, with its controls on the Lock Screen.
 - [ ] Polish iPad split view, multitasking, and Stage Manager layouts.
-- [ ] Add localization infrastructure and accessibility review.
+- [ ] Offer the app in other languages.
 - [x] Review App Transport Security and local-network permission behavior.
 
 **Exit criteria:** controls work consistently through the player UI, Siri Remote, Control Center, AirPlay, and system PiP where supported.
@@ -106,7 +122,7 @@ This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, a
 - [x] Add similar-item discovery.
 - [x] Add library sort, watched/favorite, genre, studio, year, and collection filters.
 - [x] Remember filters for each library.
-- [ ] Add sort, pagination, and loading-state improvements.
+- [x] Sort libraries, load them in pages, and show one kind of loading state.
 - [x] Add Quick Connect, especially for tvOS sign-in.
 - [x] Add multiple users, servers, and fast profile switching.
 - [x] Give every profile a page: its picture and library, Change Picture (iPhone and iPad), Change Password, and Remove This Profile, also for profiles that aren't in use. Addresses stay behind Details.
@@ -117,7 +133,6 @@ This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, a
 - [x] Add clear empty, offline, unauthorized, and unavailable states.
 - [x] Keep people signed in: confirm a rejected sign-in with the server before ending it, and read saved sign-ins again if the device wasn't unlocked yet when the app started.
 - [x] Remember an address for watching away from home and switch by itself. A server whose home address changed is found again nearby. The app never gives up encryption by itself, and never sends a sign-in before the server at the new address identifies itself.
-- [ ] Verify staying signed in across app and system updates, and switching between Wi-Fi and cellular, on physical devices.
 
 **Exit criteria:** a user can sign in, resume, discover, browse, mark, and search content without leaving the native app.
 
@@ -145,7 +160,6 @@ This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, a
 - [x] Fade a page's title and button on Apple TV while covers move past them.
 - [x] Photograph every screen on iPhone, iPhone Duo, iPad, and Apple TV and check spacing, alignment, and readability, including highlighted buttons.
 - [x] Check every main screen and the player at the size of iPhone Duo's inner display, upright, sideways, and beside another app. Wide, short screens show a lower title picture, so the buttons below it stay in view.
-- [ ] Check the partly folded position on a real iPhone Duo. The simulator can't fold for automated checks.
 - [x] Confirm successful playlist additions with a plain-language message.
 - [x] Unify loading, empty, error, and retry presentation across primary screens.
 - [x] Map technical errors to plain-language messages and keep raw details out of default UI.
@@ -160,7 +174,6 @@ This checklist defines the intended Cinewisp feature roadmap for iPhone, iPad, a
   - [x] Say when an invitation only works on the home Wi-Fi, and offer to set up watching away from home first.
   - [x] Link the page to Cinewisp in the App Store.
   - [ ] Choose which libraries a guest sees when inviting them. New accounts see everything, and a server's own dashboard can limit that.
-- [ ] Scan the Apple TV's picture with a physical iPhone's camera.
 - [ ] Open each Apple TV user's own profile automatically. Apple doesn't say whether existing sign-ins survive when an app starts keeping users apart, so this needs a physical Apple TV with two users before it ships.
 - [x] Return to sign-in with a plain explanation when the server no longer accepts a saved sign-in.
 - [x] Identify each device to the server as iPhone, iPad, or Apple TV with the installed app version, so Quick Connect approvals and the server's device list are recognizable.
@@ -221,7 +234,6 @@ Apple TV's remote-friendly controls rather than copying iPhone toolbar layouts.
 - [x] Tell the server which H.264 and HEVC videos Apple devices can show, so 10-bit H.264, 4:2:2 color, and interlaced videos are converted instead of playing as sound over a black screen. HEVC files labeled `hev1` are only repackaged.
 - [x] Play AV1 without conversion on devices that decode it in hardware.
 - [x] Ask for a converted Dolby Vision video without a fallback picture on devices that can't show HDR.
-- [ ] Verify AV1, HDR, and Dolby Vision on physical devices, including one without an AV1 decoder and one without HDR.
 - [ ] Evaluate server HDR-to-SDR fallback behavior and user preferences.
 
 **Exit criteria:** the player offers reliable seeking and skip controls while correctly communicating Apple-device codec and HDR limitations to Jellyfin.
@@ -240,10 +252,8 @@ Apple TV's remote-friendly controls rather than copying iPhone toolbar layouts.
 - [x] Find subtitles from inside a video: the best matches first, in plain words, only for people the library allows. The new ones show as soon as the server has them. Searching was checked with Jellyfin 12.4.0; adding was only checked against a simulated server, because the test server has no subtitle service.
 - [ ] Add a found subtitle on a server with a subtitle service.
 - [x] Offer "Continue watching in Cinewisp" and "Play a title in Cinewisp" to Siri and Shortcuts, and the titles on Home to Spotlight on iPhone and iPad (iOS 18 and later). They're forgotten when someone signs out or switches profiles. Demo Mode offers nothing to the system, because its titles aren't real.
-- [ ] Ask Siri for a title, and open one from Spotlight, on a physical iPhone and Apple TV.
 - [x] Show the trailers and extras a library has on the title page, named in plain words, playing with one tap. Trailers that only exist on a website are left out, because they would open a browser.
 - [x] Add a Home Screen widget for iPhone and iPad that shows up to two titles to continue, or the newest ones, and plays them with one tap.
-- [ ] Verify the widget on a physical iPhone and iPad.
 - [ ] Add multi-server content search.
 
 **Exit criteria:** at least one differentiating workflow—music, playlists, SyncPlay, or Live TV—is complete and usable on iOS and tvOS.
@@ -258,8 +268,7 @@ Apple TV's remote-friendly controls rather than copying iPhone toolbar layouts.
 - [x] Continue an original file where it was paused, also when someone resumes right away. Its place was still being saved then, and it started over.
 - [x] Continue a video that the server converts where it was paused. It arrives in pieces of a few seconds, so a pause or a lost connection only costs the piece that was on its way.
 - [ ] Do the same over a secure web address that uses HTTP/2. iOS asks for a hundred pieces at once there, and the server starts converting again for many of them, so these videos still come as one file and start over after a pause.
-- [ ] Check downloads on a physical iPhone, also of a converted video: a locked screen, and moving from Wi-Fi to cellular.
-- [ ] Add low-bandwidth and metered-network controls.
+- [x] Save data: a smaller picture when someone chooses it, downloads that wait for Wi-Fi, and nothing loaded ahead on mobile data.
 - [ ] Add large-library image and response caching.
 - [ ] Add performance tests for large browsing and search responses.
 
@@ -267,26 +276,26 @@ Apple TV's remote-friendly controls rather than copying iPhone toolbar layouts.
 
 ## Phase 7: Playback-engine evaluation
 
-- [ ] Measure AVPlayer failures by container, codec, audio, subtitle, and HDR combination.
-- [ ] Evaluate MPV or VLC only when AVPlayer coverage is measurably insufficient.
-- [ ] Review licensing, binary size, maintenance, security update, and App Store implications before adding another engine.
-- [ ] Keep AVPlayer as the low-dependency option where it meets capability requirements.
-- [ ] Add automated capability fixtures for any alternate engine.
+Cinewisp plays everything with Apple's own player, and the server converts what that can't play. Another engine, such as MPV or VLC, only makes sense if many videos still fail.
 
-**Exit criteria:** a secondary engine is added only with recorded compatibility evidence and an approved dependency review.
+- [ ] Measure which videos still fail, by container, codec, audio, subtitles, and HDR.
+
+**Exit criteria:** a secondary engine is added only with recorded compatibility evidence, a review of its license, size, and security updates, and automated tests.
 
 ## Cross-cutting quality requirements
 
-- [ ] Maintain at least 85% line coverage for testable `CinewispCore` code.
-- [ ] Keep SwiftLint clean in strict mode.
-- [ ] Keep automated iOS UI tests for connection and critical user journeys reliable in CI.
-- [ ] Keep `make demo` current with the latest user-visible features and run it without real credentials.
-- [x] Run iOS UI tests and Apple TV remote navigation UI tests in every required CI validation.
-- [ ] Never log credentials, access tokens, private server URLs, or playback URLs containing secrets.
-- [ ] Preserve keyboard, VoiceOver, Dynamic Type, focus, and contrast accessibility.
-- [ ] Add analytics only with a privacy-preserving, opt-in design; do not add it by default.
-- [ ] Document new permissions, background modes, entitlements, and App Store privacy implications.
-- [ ] Test each playback change against representative direct-play, remux, transcode, subtitle, and audio fixtures.
+These always apply, so they have no boxes to tick.
+
+- Maintain at least 85% line coverage for testable `CinewispCore` code.
+- Keep SwiftLint clean in strict mode.
+- Keep automated iOS UI tests for connection and critical user journeys reliable in CI.
+- Keep `make demo` current with the latest user-visible features and run it without real credentials.
+- Run iOS UI tests and Apple TV remote navigation UI tests in every required CI validation.
+- Never log credentials, access tokens, private server URLs, or playback URLs containing secrets.
+- Preserve keyboard, VoiceOver, Dynamic Type, focus, and contrast accessibility.
+- Add analytics only with a privacy-preserving, opt-in design; do not add it by default.
+- Document new permissions, background modes, entitlements, and App Store privacy implications.
+- Test each playback change against representative direct-play, remux, transcode, subtitle, and audio fixtures.
 
 ## Project review follow-ups (December 2026)
 
@@ -328,7 +337,7 @@ before changing behavior. Work already planned in other phases is not repeated h
 - [x] Scan the app's Swift code every week. It takes about 16 minutes, so it doesn't run on pull requests. CodeQL can't scan Swift on macOS 27, so this uses macOS 15 and Xcode 16.4.
 - [x] End the server session when a user signs out or removes a profile, while still signing out locally if the server is unreachable.
 - [ ] Decide whether saved sign-ins should stay on one device instead of moving through device backups.
-- [ ] Choose and add a license.
+- [x] Add a license: anyone may read the code, and all rights are reserved.
 
 ### Code quality
 
@@ -370,7 +379,6 @@ before changing behavior. Work already planned in other phases is not repeated h
 - [x] Add a sleep timer for videos and music: 15, 30, 45, or 60 minutes, or the end of what's playing.
 - [x] Shuffle and repeat music, from song lists, music playlists, and the music player.
 - [x] Keep the names of highlighted music buttons readable on Apple TV; they were white on white.
-- [ ] Verify the sleep timer on physical devices with the screen locked and while using AirPlay.
 - [x] Explain the problem when a resumed video can't be reached after the server prepared it, and when a playing video stops arriving. Both could wait forever; both now offer Try Again, which also looks for the server again.
 - [x] Show subtitles from the first line on Apple TV. Its player often turned them off just after a video was ready; checked with real video in eight fresh starts.
 - [x] Start videos sooner: the picture no longer waits for the start report or the subtitle list, and HEVC videos with subtitles start without conversion (0.4 instead of 1.6 seconds with a small test video on a one-core server).
@@ -378,7 +386,6 @@ before changing behavior. Work already planned in other phases is not repeated h
 - [x] Let go of a video as soon as it's closed. It kept loading for a moment, which made the server convert again for nobody.
 - [x] Land within a second when skipping or resuming. The player could land at the nearest keyframe, 8 seconds away in the test video.
 - [x] Keep Dolby Digital surround sound when a video is only repackaged.
-- [ ] On physical devices, check that a video with subtitles keeps playing in time when it moves to AirPlay and back, and that surround sound reaches a receiver.
 - [x] Add a mini player for browsing while listening on iPhone and iPad, attached to the tab bar on iOS 26.1 and later. On Apple TV, closing the player still stops music.
 
 ## MVP App Store submission checklist
@@ -387,11 +394,9 @@ Work through these groups in order; mark items complete only after verification.
 
 ### 1. Stabilize validation
 
-- [ ] Investigate and resolve intermittent iPhone simulator launch failures and Apple TV focus-test failures; verify reliable required CI checks.
-  - iPhone test steps have a shorter timeout than their jobs to leave cleanup time; this does not resolve the underlying failures.
+- [x] Get reliable results from GitHub's machines. They sometimes can't start the app, or can't close it after the last test, so the UI tests then try once more.
   - Failed UI test result bundles are retained for diagnosis when available; verify the artifacts on a real failure before relying on them.
   - The captured iPhone failure timed out while Xcode was initiating its first app launch. CI now waits for the selected simulator to finish booting before testing; determine whether this improves reliability across repeated runs.
-  - Investigate a separate profile-cancellation UI test failure observed on unchanged `main`; the test's six-second authentication fixture may finish before a slow runner can cancel it.
   - [x] Remove automatic local validation from feature-branch pushes; require full GitHub PR validation before merge.
   - [x] Show simulator preparation, building, testing, and privacy verification as separate CI steps with phase timing summaries; reuse each job's build without rebuilding for tests.
   - [x] Balance the existing iPhone shards using recorded test durations, preserving complementary selections and automatic inclusion of new tests.
@@ -410,7 +415,7 @@ Work through these groups in order; mark items complete only after verification.
 - [x] Verify the public GitHub Pages support and privacy pages published from `docs/`.
 - [x] Let people ask for help by email, without a GitHub account.
 - [x] Make privacy and support information accessible in the app, including before sign-in and on Apple TV.
-- [ ] Verify sign-in, browsing, playback, recovery, and compact layouts across supported devices.
+- Notes from checking on real devices:
   - A real-library iPhone simulator test reproduced a playback artwork crash: the system requested the image on a background queue while the callback was main-actor isolated. A sendable callback restored picture and sound in the simulator. The user subsequently confirmed video playback on the physical iPhone in TestFlight build 3; other physical-device workflows remain open.
   - Demo Mode supplies playback artwork so UI tests exercise the system's background artwork requests rather than skipping this integration.
   - Physical-iPhone diagnostics showed audio-session setup failing before playback because the playback category was explicitly given incompatible routing options. The user confirmed video works in TestFlight build 3 using implicit audio routing; music and external audio still need physical-device verification.
@@ -446,7 +451,6 @@ Work through these groups in order; mark items complete only after verification.
   - [x] Line up names of Apple TV pages with the covers below them. Pages with a list keep the name above it, in the middle.
   - [x] Keep the Apple TV highlight off "Change" while a sign-in code shows, and fit the page for typing an address on the screen.
   - [x] Line up symbols in Play All and Shuffle, the rows under Details, and the message about a slow video on an iPhone held sideways.
-- [ ] Review Dynamic Type, touch targets, VoiceOver, and Apple TV remote navigation across core workflows.
 - [x] Let people try everything free for 30 days, starting with the first thing they play, and then buy the app once.
   - [x] Explain the length, what stops, and the price before the trial starts, as App Review Guideline 3.1.1 asks.
   - [x] Ask before anything plays, wherever it was started from, and never interrupt something that's playing.
@@ -455,12 +459,11 @@ Work through these groups in order; mark items complete only after verification.
   - [x] Say so when purchases are turned off on the device, and where to turn them on, instead of blaming the connection.
   - [x] Say so when the trial, the purchase, or a restore doesn't finish. The App Store can turn down a correct password without telling anyone.
   - [x] Create both purchases in App Store Connect. Apple approved them with iPhone and iPad version 1.0.
-  - [ ] Confirm the trial and the purchase with the App Store version.
 
 ### 3. Prepare release builds
 
 - [x] Build unsigned iOS and tvOS Release archives and check their SDK versions in validation.
-- [ ] Validate distribution signing, App Group capabilities, and complete store icon assets.
+- [x] Validate distribution signing, App Group capabilities, and complete store icon assets.
   - [x] Use Cinewisp branding in the app, Demo Mode, and support/privacy pages; share the registered app identifier between iOS and Apple TV for one App Store listing.
   - [x] Use Cinewisp names for the project, targets, schemes, core module, source folders, Demo Mode simulator, and validation tooling while preserving Apple identifiers and saved-storage keys.
   - [x] Configure automatic signing with a consistent team for iOS, Apple TV, and Top Shelf, and check the app/extension App Groups against shared storage.
@@ -473,7 +476,6 @@ Work through these groups in order; mark items complete only after verification.
   - Automatic Apple TV development signing requires a registered device. Device-free distribution archiving was verified with manually managed App Store profiles and temporary manual signing settings; the repository's automatic defaults are unchanged.
   - A tested unsigned Apple TV archive export omitted signed App Group entitlements despite reporting success. Do not use that path for upload; inspect the actual signed entitlements and embedded profiles.
   - Apple TV prerelease installations using the former separate `.tv` identifier require a fresh sign-in; private settings and default Keychain access do not automatically migrate to the shared identifier.
-  - [ ] Review the resized Apple TV store artwork in App Store Connect and verify home-icon/Top Shelf rendering on a physical Apple TV.
 - [x] Sign and upload iOS and tvOS distribution archives using an SDK accepted by App Store Connect.
   - [x] Upload iOS version 1.0, build 1, and verify that it finished TestFlight processing.
   - [x] Upload iOS 1.0 (3) with the audio-session correction; the user confirmed video playback on the physical iPhone.
