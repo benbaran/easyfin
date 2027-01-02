@@ -58,7 +58,7 @@ extension PlaybackController {
     }
 
     /// What to tell the viewer about the current wait.
-    var shownWait: PlaybackWait? { waiting.wait ?? simulation?.playbackWait }
+    var shownWait: PlaybackWait? { simulation?.playbackWait ?? waiting.wait }
 
     private func isLibraryAnswering() async -> Bool {
         guard !isLocal, simulation == nil else { return true }

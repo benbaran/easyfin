@@ -594,6 +594,8 @@ final class PlaybackUITests: UITestCase {
             XCUIDevice.shared.orientation = orientation
             XCTAssertTrue(explanation.appears(within: 10))
             XCTAssertTrue(explanation.label.contains("Converting this video…"), explanation.label)
+            // The other controls only come once the video is open.
+            XCTAssertTrue(app.buttons["10 seconds back"].appears(within: 10))
             waitUntilStill(app.buttons["Close player"])
             let controls = [
                 app.buttons["Close player"],
