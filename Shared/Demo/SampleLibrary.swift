@@ -117,10 +117,11 @@ final class SampleLibrary: Simulation {
 
     var isReachable: Bool { !Self.isTesting("server-unavailable") }
 
-    /// For a connection that's lost after the first look around: nothing in a library is answered a second time.
+    /// For a connection that's lost after the first look around: nothing in a library is answered a second time,
+    /// and no search at all.
     func isGone(for request: Request) -> Bool {
         guard Self.isTesting("connection-lost"), request.path.first == "Items" else { return false }
-        return !earlierRequests.insert("\(request.path) \(request.query.sorted { $0.key < $1.key })").inserted
+        return request.query["searchTerm"] != nil || !earlierRequests.insert("\(request.path) \(request.query.sorted { $0.key < $1.key })").inserted
     }
 
     private func discoverServers() async throws -> [DiscoveredServer] {

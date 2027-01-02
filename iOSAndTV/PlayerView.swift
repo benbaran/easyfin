@@ -41,7 +41,7 @@ struct PlayerView: View {
                         }
 #endif
                 }
-            } else {
+            } else if !isOver {
                 WaitingScreen(controller: controller)
             }
         }
@@ -59,7 +59,7 @@ struct PlayerView: View {
 #if os(iOS)
         .safeAreaInset(edge: .top, spacing: 0) {
             // A video has its own controls once it's ready.
-            if controller.isMusic || controller.errorMessage != nil || controller.player == nil {
+            if controller.isMusic || controller.errorMessage != nil || (controller.player == nil && !isOver) {
                 topControls
                     .foregroundStyle(.white)
                     .padding(.horizontal)
@@ -79,6 +79,11 @@ struct PlayerView: View {
         }
         // Players are always dark, whatever the device uses elsewhere.
         .environment(\.colorScheme, .dark)
+    }
+
+    /// A video ends before its screen has slid away. Loading again would only flash there.
+    private var isOver: Bool {
+        controller.player == nil && controller.errorMessage == nil && !controller.isPreparing && !controller.isReconnecting
     }
 
 #if os(tvOS)

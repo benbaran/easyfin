@@ -13,6 +13,9 @@ private enum DetailLibraryFilter: Hashable {
 }
 
 struct ItemDetailView: View {
+    /// The ones that made the title. Some list a dozen that only helped.
+    private static let studioCount = 3
+
     @Environment(AppState.self) private var appState
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 #if !os(tvOS)
@@ -231,7 +234,7 @@ struct ItemDetailView: View {
     @ViewBuilder
     private var metadataSections: some View {
         let filters = (model.item.genres ?? []).map(DetailLibraryFilter.genre)
-            + (model.item.studios ?? []).map { .studio($0.name) }
+            + (model.item.studios ?? []).prefix(Self.studioCount).map { .studio($0.name) }
         if !filters.isEmpty {
             let links = ForEach(filters, id: \.self) { filter in
                 NavigationLink(value: filter) {
@@ -241,14 +244,14 @@ struct ItemDetailView: View {
                 }
                 .quietButton()
             }
-#if os(macOS)
-            // Many mice can't scroll sideways.
-            WrappingRow(spacing: Style.spacing) { links }
-#else
+#if os(tvOS)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: Style.spacing) { links }
             }
             .scrollClipDisabled()
+#else
+            // All of them in view. Many mice can't scroll sideways either.
+            WrappingRow(spacing: Style.spacing) { links }
 #endif
         }
     }

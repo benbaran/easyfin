@@ -55,6 +55,10 @@ final class SystemTransfers: DownloadTransfers {
     private var attempts: [String: String] = [:]
     /// Hands over the pieces of one video after the other, so the library only converts one at a time.
     private var queueing: Task<Void, Never>?
+    /// Pieces that the app asks for little by little, and how to ask for them.
+    private var pacer = PiecePacer()
+    private var paced: [String: (pieces: DownloadPieces, request: URLRequest)] = [:]
+    private var isAwake = true
     /// Paused downloads whose place is still being saved.
     private var pausing: [String: Task<Void, Never>] = [:]
     private var backgroundWaiters: [CheckedContinuation<Void, Never>] = []
@@ -65,7 +69,13 @@ final class SystemTransfers: DownloadTransfers {
         let (events, continuation) = AsyncStream<DownloadEvent>.makeStream()
         self.events = events
         self.continuation = continuation
-        delegate = DownloadDelegate(store: store, events: continuation)
+        let (arrivals, arrivalContinuation) = AsyncStream<PieceArrival>.makeStream()
+        delegate = DownloadDelegate(store: store, events: continuation, arrivals: arrivalContinuation)
+        Task { [weak self] in
+            for await arrival in arrivals {
+                self?.arrived(arrival)
+            }
+        }
     }
 
     nonisolated static var backgroundConfiguration: URLSessionConfiguration {
@@ -95,22 +105,106 @@ final class SystemTransfers: DownloadTransfers {
             continuation.yield(.finished(id: id))
             return
         }
-        // A long film has more than a thousand, which takes the system a moment.
+        if pieces.needsPace {
+            paced[id] = (pieces, request)
+            pacer.add(id, missing: missing, of: pieces)
+            askForPacedPieces()
+        } else {
+            handOver(missing.map { (PieceName(id: id, attempt: attempt, index: $0), nil) }, of: pieces, like: request)
+        }
+    }
+
+    /// A long film has more than a thousand, which takes the system a moment.
+    private func handOver(_ names: [(piece: PieceName, date: Date?)], of pieces: DownloadPieces, like request: URLRequest) {
         queueing = Task.detached { [session, queueing] in
             await queueing?.value
-            for index in missing {
-                guard await self.attempts[id] == attempt else { return }
-                var request = request
-                request.url = pieces.addresses[index]
-                let task = session.downloadTask(with: request)
-                task.taskDescription = PieceName(id: id, attempt: attempt, index: index).text
-                task.resume()
+            for (name, date) in names {
+                guard await self.attempts[name.id] == name.attempt else { return }
+                Self.begin(name, at: date, of: pieces, like: request, in: session)
             }
         }
     }
 
+    private nonisolated static func begin(
+        _ name: PieceName, at date: Date?, of pieces: DownloadPieces, like request: URLRequest, in session: URLSession
+    ) {
+        var request = request
+        request.url = pieces.addresses[name.index]
+        let task = session.downloadTask(with: request)
+        task.taskDescription = name.text
+        task.earliestBeginDate = date
+        task.resume()
+    }
+
+    // MARK: At the library's pace
+
+    private func askForPacedPieces() {
+        guard isAwake else {
+            sleep()
+            return
+        }
+        handOver(pacer.next().map { ($0, nil) })
+    }
+
+    private func handOver(_ schedule: [(piece: PiecePacer.Piece, date: Date?)]) {
+        for (id, part) in Dictionary(grouping: schedule, by: \.piece.id) {
+            guard let attempt = attempts[id], let (pieces, request) = paced[id] else { continue }
+            handOver(part.map { (PieceName(id: id, attempt: attempt, index: $0.piece.index), $0.date) }, of: pieces, like: request)
+        }
+    }
+
+    private func arrived(_ arrival: PieceArrival) {
+        let piece = arrival.piece
+        guard paced[piece.id] != nil, attempts[piece.id] == piece.attempt else { return }
+        pacer.arrived(.init(id: piece.id, index: piece.index), at: arrival.date)
+        askForPacedPieces()
+    }
+
+    /// The app may sleep at any moment now, so the system gets everything that's left.
+    /// - Returns: Once the system has it.
+    @discardableResult
+    func sleep() -> Task<Void, Never>? {
+        isAwake = false
+        handOver(pacer.schedule(from: .now).map { ($0.piece, $0.date) })
+        return queueing
+    }
+
+#if os(macOS)
+    /// The app is about to end, so nothing may happen later.
+    func end() {
+        for (piece, date) in pacer.schedule(from: .now) {
+            guard let attempt = attempts[piece.id], let (pieces, request) = paced[piece.id] else { continue }
+            Self.begin(PieceName(id: piece.id, attempt: attempt, index: piece.index), at: date, of: pieces, like: request, in: session)
+        }
+    }
+#endif
+
+    /// Asks as quickly as the library allows again, instead of waiting for the time of each piece.
+    func wakeUp() async {
+        guard !isAwake else { return }
+        isAwake = true
+        await queueing?.value
+        guard !paced.isEmpty else { return }
+        let waiting = await session.allTasks.compactMap { task -> (task: URLSessionTask, piece: PieceName)? in
+            guard let piece = PieceName(task.taskDescription), paced[piece.id] != nil, attempts[piece.id] == piece.attempt,
+                  let date = task.earliestBeginDate, date > .now, task.countOfBytesReceived == 0 else { return nil }
+            return (task, piece)
+        }
+        // It may have gone to sleep again meanwhile.
+        guard isAwake else { return }
+        waiting.reversed().forEach { $0.task.cancel() }
+        pacer.takeBack(waiting.map { .init(id: $0.piece.id, index: $0.piece.index) })
+        askForPacedPieces()
+    }
+
+    // MARK: Stopping
+
     /// What arrived stays, and a later attempt goes on from there.
     private func stopPieces(_ id: String) -> Task<Void, Never>? {
+        if paced.removeValue(forKey: id) != nil {
+            pacer.remove(id)
+            askForPacedPieces()
+        }
         guard let attempt = attempts.removeValue(forKey: id) else { return nil }
         return Task { [session, queueing] in
             await queueing?.value
@@ -189,121 +283,6 @@ final class SystemTransfers: DownloadTransfers {
         let waiters = backgroundWaiters
         backgroundWaiters = []
         waiters.forEach { $0.resume() }
-    }
-}
-
-/// What a piece is called while the system moves it, which is all that's left after the app was closed.
-private struct PieceName {
-    let id: String
-    let attempt: String
-    let index: Int
-
-    init(id: String, attempt: String, index: Int) {
-        self.id = id
-        self.attempt = attempt
-        self.index = index
-    }
-
-    init?(_ text: String?) {
-        guard let parts = text?.split(separator: "\n"), parts.count == 3, let index = Int(parts[2]) else { return nil }
-        self.init(id: String(parts[0]), attempt: String(parts[1]), index: index)
-    }
-
-    var text: String { "\(id)\n\(attempt)\n\(index)" }
-}
-
-/// Hears from the system on its own thread. A finished file must be moved before the system deletes it.
-private final class DownloadDelegate: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
-    private let store: DownloadStore
-    private let events: AsyncStream<DownloadEvent>.Continuation
-    private let lock = NSLock()
-    private var lastReports: [String: Date] = [:]
-    /// When one piece fails, so do the others. Once is enough to hear.
-    private var endedAttempts: Set<String> = []
-
-    init(store: DownloadStore, events: AsyncStream<DownloadEvent>.Continuation) {
-        self.store = store
-        self.events = events
-    }
-
-    func urlSession(
-        _ session: URLSession,
-        downloadTask: URLSessionDownloadTask,
-        didWriteData bytesWritten: Int64,
-        totalBytesWritten: Int64,
-        totalBytesExpectedToWrite: Int64
-    ) {
-        guard let id = downloadTask.taskDescription, PieceName(id) == nil, isReportDue(for: id) else { return }
-        events.yield(.progress(
-            id: id,
-            received: totalBytesWritten,
-            expected: totalBytesExpectedToWrite > 0 ? totalBytesExpectedToWrite : nil
-        ))
-    }
-
-    /// The system reports many times a second, more than anyone can see.
-    private func isReportDue(for id: String) -> Bool {
-        lock.withLock {
-            if let last = lastReports[id], last.timeIntervalSinceNow > -0.5 { return false }
-            lastReports[id] = .now
-            return true
-        }
-    }
-
-    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
-        guard let name = downloadTask.taskDescription else { return }
-        let status = (downloadTask.response as? HTTPURLResponse)?.statusCode ?? 0
-        guard (200..<300).contains(status) else {
-            Diagnostics.record("Downloading a video", in: .playback, error: JellyfinClientError.requestFailed(status))
-            report(.failed(id: PieceName(name)?.id ?? name, resumeData: nil), from: name)
-            return
-        }
-        do {
-            if let piece = PieceName(name) {
-                try keep(location, as: piece)
-            } else {
-                try store.keep(location, for: name)
-                events.yield(.finished(id: name))
-            }
-        } catch {
-            Diagnostics.record("Keeping a download", in: .storage, error: error)
-            report(.failed(id: PieceName(name)?.id ?? name, resumeData: nil), from: name)
-        }
-    }
-
-    private func keep(_ file: URL, as piece: PieceName) throws {
-        guard let received = try store.keepPiece(file, index: piece.index, attempt: piece.attempt, for: piece.id) else { return }
-        if received.isComplete {
-            events.yield(.finished(id: piece.id))
-        } else if received.share > 0, isReportDue(for: piece.id) {
-            // Nobody knows the size of a converted video before it's done, but how long it plays is certain.
-            events.yield(.progress(id: piece.id, received: received.bytes, expected: Int64(Double(received.bytes) / received.share)))
-        }
-    }
-
-    private func report(_ event: DownloadEvent, from name: String) {
-        if let attempt = PieceName(name)?.attempt, !lock.withLock({ endedAttempts.insert(attempt).inserted }) { return }
-        events.yield(event)
-    }
-
-    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
-        guard let error, let name = task.taskDescription else { return }
-        let id = PieceName(name)?.id ?? name
-        // A piece is so short that it simply comes again.
-        let resumeData = PieceName(name) == nil ? (error as? URLError)?.downloadTaskResumeData : nil
-        if (error as? URLError)?.code == .cancelled {
-            // Without a reason, someone paused or removed it.
-            if (error as NSError).userInfo[NSURLErrorBackgroundTaskCancelledReasonKey] != nil {
-                report(.interrupted(id: id, resumeData: resumeData), from: name)
-            }
-            return
-        }
-        Diagnostics.record("Downloading a video", in: .playback, error: error)
-        report(.failed(id: id, resumeData: resumeData), from: name)
-    }
-
-    func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {
-        events.yield(.allDelivered)
     }
 }
 #endif

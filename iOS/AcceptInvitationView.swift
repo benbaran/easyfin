@@ -60,7 +60,7 @@ struct AcceptInvitationView: View {
             }
         }
         // Closing it halfway could leave someone unsure which password counts.
-        .interactiveDismissDisabled(isWorking)
+        .keepsTyping(isWorking || !(password.text + password.repeated).isEmpty)
         .onAppear { focus = .password }
     }
 

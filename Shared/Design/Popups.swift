@@ -37,6 +37,16 @@ extension View {
 #endif
     }
 
+    /// Keeps a swipe from closing the popup and losing what someone typed. Its buttons still close it.
+    @ViewBuilder
+    func keepsTyping(_ hasTyped: Bool) -> some View {
+#if os(tvOS)
+        self
+#else
+        interactiveDismissDisabled(hasTyped)
+#endif
+    }
+
     /// Apple TV would otherwise show the screen behind through this one.
     @ViewBuilder
     func opaqueScreen() -> some View {

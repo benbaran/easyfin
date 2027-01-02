@@ -38,14 +38,20 @@ struct TitleActions: View {
         }
 #else
         playButton
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(spacing: Style.spacing))
-            : AnyLayout(HStackLayout(alignment: .top, spacing: Style.tightSpacing))
-        layout {
-            otherActions
+        if dynamicTypeSize.isAccessibilitySize {
+            // Each one is a full-size button that sets its own width.
+            VStack(spacing: Style.spacing) { otherActions }
+        } else {
+            // A narrow window, or larger text, has no room for six names beside each other.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: Style.tightSpacing) { otherActions }
+                LazyVGrid(
+                    columns: Array(repeating: GridItem(spacing: Style.tightSpacing, alignment: .top), count: 3),
+                    spacing: Style.spacing
+                ) { otherActions }
+            }
+            .frame(maxWidth: Style.actionWidth)
         }
-        // With very large text, each one is a full-size button that sets its own width.
-        .frame(maxWidth: dynamicTypeSize.isAccessibilitySize ? nil : Style.actionWidth)
 #endif
     }
 

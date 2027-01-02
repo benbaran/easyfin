@@ -16,9 +16,9 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
     public let albumPictureTag: String?
     public let officialRating: String?
     public let communityRating: Double?
-    public let genres: [String]?
-    public let studios: [JellyfinStudio]?
-    public let people: [JellyfinPerson]?
+    public private(set) var genres: [String]?
+    public private(set) var studios: [JellyfinStudio]?
+    public internal(set) var people: [JellyfinPerson]?
     public let runTimeTicks: Int64?
     public let imageTags: [String: String]?
     public let backdropImageTags: [String]?
@@ -420,6 +420,18 @@ public struct JellyfinStudio: Codable, Equatable, Hashable, Sendable, Identifiab
     public enum CodingKeys: String, CodingKey {
         case id = "Id"
         case name = "Name"
+    }
+}
+
+extension JellyfinItem {
+    /// Lists say less about a title than its own page does.
+    func filled(from older: JellyfinItem?) -> JellyfinItem {
+        guard let older else { return self }
+        var item = self
+        item.genres = genres ?? older.genres
+        item.studios = studios ?? older.studios
+        item.people = people ?? older.people
+        return item
     }
 }
 

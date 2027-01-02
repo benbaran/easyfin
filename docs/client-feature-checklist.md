@@ -100,7 +100,8 @@ No simulator can show these.
 - [x] Offer those copies on the title page as Best Picture, Smaller, or the cut's own name, and remember the choice wherever the title starts next. Titles with one copy show nothing new.
 - [x] Add tvOS Top Shelf Continue Watching and Next Up content with direct playback, or recently added videos when there is nothing to continue.
 - [x] Keep music playing in the background, with its controls on the Lock Screen.
-- [ ] Polish iPad split view, multitasking, and Stage Manager layouts.
+- [x] Look at every main screen in the window widths of iPad split view and Stage Manager, from 320 to 981 points. In the narrowest, a title's buttons now take two rows instead of cutting off their names, and Browse keeps two columns.
+- [x] Close a video without flashing the loading sign.
 - [ ] Offer the app in other languages.
 - [x] Review App Transport Security and local-network permission behavior.
 
@@ -207,7 +208,7 @@ No simulator can show these.
 - [x] Sign in from the keyboard: its button goes from the name to the password, and then signs in.
 - [x] Use plain words during setup ("library" and "address") and one clear "Connect to…" action.
 - [x] Use the same app name in every platform's build, checked before each release.
-- [ ] Review long genre/studio and music-queue rows, and unsaved-edit dismissal on compact screens.
+- [x] Review long genre/studio and music-queue rows, and unsaved-edit dismissal on compact screens. Genres and the first three studios continue on the next line instead of outside the screen, long song names wrap, and a swipe no longer closes a popup with a half-typed password or address.
 - [x] Scroll Home to the Recently Added movie in its UI journey instead of assuming it's already visible.
 
 **Design guidance:** use Apple's [Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons),
@@ -264,16 +265,17 @@ Apple TV's remote-friendly controls rather than copying iPhone toolbar layouts.
 
 - [x] Add explicit offline download controls, the space they use, and a stop before the device is full.
 - [x] Add background transfers, progress, pausing, retry, and cleanup.
-- [x] Keep pictures and library pages for when there's no connection. Pictures have a folder of up to 250 MB, and pages one of up to 100 MB, both separate for each profile, outside backups, and emptied when the profile leaves. Searches are never kept.
+- [x] Keep pictures and library pages for when there's no connection. Pictures have a folder of up to 250 MB, and pages one of up to 100 MB, both separate for each profile, outside backups, and emptied when the profile leaves. Answers to searches are never kept.
 - [x] Browse without a connection: every page someone opened before, and the full list of titles in each movie and show library, up to 5,000, which the app saves while it has nothing else to do. A note says that it's from the last time.
-- [ ] Open the page of a title that nobody opened before without a connection. It only has its name, year, and description then, without its cast or episodes.
-- [ ] Search without a connection, in what was saved.
+- [x] Open the page of a title that nobody opened before without a connection, with its cast and episodes. While it has nothing else to do, the app saves them once a week for up to 5,000 movies and shows, and as many seasons and episodes, in each library.
+- [x] Search without a connection, in everything that was saved. Names that begin with the word come first, and a note says that the library can't be reached.
 - [x] Support offline playback for the person who downloaded, and resume synchronization.
 - [x] Keep the list of downloads when it can't be read yet, such as before the first unlock, and offer another try when a converted video ends early.
 - [x] Continue an original file where it was paused, also when someone resumes right away. Its place was still being saved then, and it started over.
 - [x] Continue a video that the server converts where it was paused. It arrives in pieces of a few seconds, so a pause or a lost connection only costs the piece that was on its way.
   - [x] Ask for nothing more after a pause. On a busy device, the next pieces could still start for a moment.
-- [ ] Do the same over a secure web address that uses HTTP/2. iOS asks for a hundred pieces at once there, and the server starts converting again for many of them, so these videos still come as one file and start over after a pause.
+- [x] Do the same over a secure web address that uses HTTP/2. iOS asks for all pieces at once there, and the last of a 10-minute film waited almost a minute for the server, which may also convert again for pieces far ahead. So the app asks for three at a time while it's open, and leaves the system a time for each of the others when it closes, a little slower than they arrived.
+- [x] Start a waiting download again by itself after a moment without the library. It waited until someone opened the app again or the device found another network.
 - [x] Save data: a smaller picture when someone chooses it, downloads that wait for Wi-Fi, and nothing loaded ahead on mobile data.
 - [x] Show a list from the last time when the library takes longer than half a second, and bring it up to date when the answer comes.
 - [x] Keep very long lists quick, with a test of 20,000 titles. Each page used to look through all the titles before it, which took a second in total and now takes 20 milliseconds.

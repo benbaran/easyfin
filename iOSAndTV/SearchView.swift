@@ -192,5 +192,6 @@ struct SearchView: View {
             }
             .padding(.vertical)
         }
+        .notesSavedItems(model.isOutOfDate) { await model.search(for: term, appState: appState) }
     }
 }

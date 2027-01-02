@@ -12,10 +12,22 @@ struct SampleServerTests {
 
     init() async throws {
         appState = library.makeAppState()
-        try await appState.account.signIn(server: "jellyfin.test", username: "Sam", password: "secret")
+        try await signIn()
         // Signing in opens Home by itself.
         let home = appState.home
         #expect(await eventually { !home.isLoading && !home.recommendedItems.isEmpty })
+    }
+
+    /// All suites start at once. On a slow machine, the first answer can take longer than the app waits for a library.
+    private func signIn() async throws {
+        for _ in 0..<5 {
+            do {
+                return try await appState.account.signIn(server: "jellyfin.test", username: "Sam", password: "secret")
+            } catch JellyfinClientError.transport {
+                continue
+            }
+        }
+        try await appState.account.signIn(server: "jellyfin.test", username: "Sam", password: "secret")
     }
 
     @Test

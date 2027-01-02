@@ -14,6 +14,12 @@ final class PicturePreparer {
         fileprivate var id: String { "\(item.id)-\(type)-\(width)" }
     }
 
+    private struct WaitingDetails {
+        let libraryID: String
+        let details: TitleDetails
+        var startIndex = 0
+    }
+
     /// Long enough for Home and a few libraries. What someone opened last matters most.
     private static let waitingLimit = 400
     /// A few screens of posters.
@@ -22,6 +28,8 @@ final class PicturePreparer {
     private static let savedTitleLimit = 5_000
     /// The rest of a library is only for browsing without a connection, so it may be a little old.
     private static let savedTitlesLifetime: TimeInterval = 24 * 60 * 60
+    /// Casts and lists of episodes hardly change, and asking for all of them is more work for the server.
+    private static let savedDetailsLifetime: TimeInterval = 7 * 24 * 60 * 60
     /// The server is probably gone, so the next list that loads starts again.
     private static let failureLimit = 3
 
@@ -33,6 +41,9 @@ final class PicturePreparer {
     private var finished: Set<String> = []
     /// Where to go on in each library.
     private var waitingLibraries: [(library: JellyfinItem, startIndex: Int)] = []
+    /// Libraries whose titles nobody may have opened yet, after everything else.
+    private var waitingDetails: [WaitingDetails] = []
+    private var hasWork: Bool { !waiting.isEmpty || !waitingLibraries.isEmpty || !waitingDetails.isEmpty }
     private let filterStore: LibraryFilterStore
     private var work: Task<Void, Never>?
 
@@ -84,7 +95,7 @@ final class PicturePreparer {
     }
 
     private func begin() {
-        guard work == nil, !waiting.isEmpty || !waitingLibraries.isEmpty else { return }
+        guard work == nil, hasWork else { return }
         // Background work may get no time at all on a busy device. This only waits for the library, one picture at a time.
         work = Task(priority: .utility) {
             await saveWaiting()
@@ -100,25 +111,19 @@ final class PicturePreparer {
         work = nil
         waiting = []
         waitingLibraries = []
+        waitingDetails = []
         finished = []
     }
 
     private func saveWaiting() async {
         var failures = 0
-        while !waiting.isEmpty || !waitingLibraries.isEmpty, !Task.isCancelled {
+        while hasWork, !Task.isCancelled {
             guard canWork(), let client = account.client else {
                 try? await Task.sleep(for: pause)
                 continue
             }
             do {
-                if waiting.isEmpty {
-                    let next = waitingLibraries.removeFirst()
-                    try await openLibrary(next.library, at: next.startIndex, with: client)
-                } else {
-                    let picture = waiting.removeFirst()
-                    finished.insert(picture.id)
-                    try await client.prepareArtwork(for: picture.item, type: picture.type, maxWidth: picture.width)
-                }
+                try await saveNext(with: client)
                 failures = 0
             } catch {
                 guard !Task.isCancelled else { return }
@@ -127,8 +132,38 @@ final class PicturePreparer {
             if failures == Self.failureLimit {
                 waiting = []
                 waitingLibraries = []
+                waitingDetails = []
                 finished = []
             }
+        }
+    }
+
+    private func saveNext(with client: JellyfinClient) async throws {
+        if !waiting.isEmpty {
+            let picture = waiting.removeFirst()
+            finished.insert(picture.id)
+            try await client.prepareArtwork(for: picture.item, type: picture.type, maxWidth: picture.width)
+        } else if !waitingLibraries.isEmpty {
+            let next = waitingLibraries.removeFirst()
+            try await openLibrary(next.library, at: next.startIndex, with: client)
+        } else if !waitingDetails.isEmpty {
+            var next = waitingDetails.removeFirst()
+            let rest = try await client.save(
+                next.details, ofLibrary: next.libraryID, startIndex: next.startIndex, noOlderThan: Self.savedDetailsLifetime
+            )
+            if let rest, rest < Self.savedTitleLimit, !Task.isCancelled {
+                next.startIndex = rest
+                waitingDetails.append(next)
+            }
+        }
+    }
+
+    private static func details(in library: JellyfinItem) -> [TitleDetails] {
+        switch library.collectionType {
+        case "movies": [.titles]
+        // A library of mixed titles has no kind.
+        case "tvshows", nil: [.titles, .episodes]
+        default: []
         }
     }
 
@@ -147,6 +182,7 @@ final class PicturePreparer {
             waitingLibraries.append((library, next))
         }
         if isBeginning {
+            waitingDetails += Self.details(in: library).map { WaitingDetails(libraryID: library.id, details: $0) }
             prepare(Array(page.items.prefix(Self.libraryPreviewCount)), as: .poster)
         }
     }

@@ -380,6 +380,10 @@ final class ProfileUITests: UITestCase {
         enter("wrong", new: "long enough", repeated: "long enough", in: app)
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Your current password'"))
             .firstMatch.appears(within: 5))
+        // A swipe doesn't throw away what someone typed.
+        let top = app.navigationBars["Change Password"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        top.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
+        XCTAssertFalse(save.waitForNonExistence(timeout: 2))
         let current = app.secureTextFields["current-password-field"]
         current.tap()
         // Tapping a password again selects nothing, but typing replaces what's hidden there.

@@ -52,5 +52,6 @@ struct MacSearchView: View {
             }
             .padding(.vertical, Style.topSpacing)
         }
+        .notesSavedItems(model.isOutOfDate) { await model.search(for: navigation.searchTerm, appState: appState) }
     }
 }

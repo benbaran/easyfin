@@ -32,6 +32,10 @@ final class DownloadsModel {
     /// How much room the device has, or `nil` when it doesn't say. Tests supply their own.
     private let freeBytes: () -> Int64?
     private var isStarting = false
+    /// How long to wait after the library couldn't be reached. Tests are quicker.
+    private let firstRetryDelay: Duration
+    private var retryDelay: Duration
+    private var retry: Task<Void, Never>?
     /// Downloads that went on from where they stopped, rather than from the beginning.
     private var continued: Set<String> = []
     /// How much of a video in pieces was here when one of them failed.
@@ -43,10 +47,13 @@ final class DownloadsModel {
         choices: SavedChoices,
         store: DownloadStore,
         transfers: any DownloadTransfers,
+        retryDelay: Duration = .seconds(5),
         freeBytes: @escaping () -> Int64? = DownloadsModel.freeBytes,
         videoLength: @escaping @Sendable (URL) async -> Double? = { await DownloadsModel.length(of: $0) }
     ) {
         self.videoLength = videoLength
+        firstRetryDelay = retryDelay
+        self.retryDelay = retryDelay
         self.account = account
         defaults = choices.defaults
         self.freeBytes = freeBytes
@@ -202,6 +209,7 @@ final class DownloadsModel {
         guard !isStarting else { return }
         isStarting = true
         defer { isStarting = false }
+        retry?.cancel()
         while visible.count(where: { $0.expectedSeconds != nil && transfers.isMoving($0.id) }) < Self.convertedAtOnce,
               let record = visible.first(where: { $0.state == .waiting && !transfers.isMoving($0.id) }) {
             guard await start(record) else { return }
@@ -257,9 +265,12 @@ final class DownloadsModel {
                 transfers.begin(request, for: record.id)
             }
             save()
+            retryDelay = firstRetryDelay
         } catch JellyfinClientError.notConnected, JellyfinClientError.transport {
-            // It keeps waiting, and starts when the app opens again or the connection comes back.
+            // It also starts when the app opens again or the connection comes back. A library that only restarts, or a
+            // connection that drops for a moment, changes nothing that would tell.
             save()
+            tryAgainLater()
             return false
         } catch {
             update(record.id) { $0.state = .failed }
@@ -267,6 +278,18 @@ final class DownloadsModel {
             errorMessage = (error as? DownloadProblem)?.errorDescription ?? account.handleFailure(error)
         }
         return true
+    }
+
+    private func tryAgainLater() {
+        retry?.cancel()
+        let delay = retryDelay
+        retryDelay = min(delay * 2, .seconds(300))
+        retry = Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled else { return }
+            // Whatever comes next must not cancel the work that this begins.
+            Task { await self?.startWaiting() }
+        }
     }
 
     private func isWaiting(_ id: String) -> Bool {

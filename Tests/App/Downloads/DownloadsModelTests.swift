@@ -88,6 +88,22 @@ struct DownloadsModelTests {
         #expect(await eventually { downloads.finished.count == 2 })
     }
 
+    /// Nothing tells the app that the library has restarted, so it has to ask.
+    @Test
+    func waitingDownloadsStartByThemselvesAfterAMomentWithoutTheLibrary() async throws {
+        let attempts = Counter()
+        let working = library()
+        let server = StubServer { request in
+            request.url?.path.hasSuffix("PlaybackInfo") == true && attempts.next() <= 2
+                ? .init(failure: URLError(.networkConnectionLost)) : try working.reply(request)
+        }
+        let downloads = try makeDownloads(server)
+        await downloads.add([Self.episode("one", 1), Self.episode("two", 2)])
+        #expect(downloads.visible.map(\.state) == [.waiting, .waiting])
+        #expect(await eventually { downloads.finished.count == 2 })
+        #expect(downloads.errorMessage == nil)
+    }
+
     @Test
     func aListThatCannotBeReadYetKeepsEveryDownload() async throws {
         let server = library()
@@ -276,7 +292,7 @@ struct DownloadsModelTests {
         DownloadsModel(
             account: account, choices: SavedChoices(defaults: defaults), store: store,
             transfers: SystemTransfers(store: store, configuration: server.configuration),
-            freeBytes: { freeBytes }
+            retryDelay: .milliseconds(50), freeBytes: { freeBytes }
         )
     }
 
