@@ -38,6 +38,7 @@ This document is the short, prioritized product roadmap for Cinewisp. For detail
 - [x] Show the server's preview pictures while choosing a moment; they were read in the wrong order and never appeared
 - [x] Apple TV playback in the system's own player, with subtitles, audio, speed, video quality, chapters, Skip, and Next Episode in its playback bar, hidden while a video plays
 - [x] Control Center and Now Playing controls
+- [x] Movies and episodes in several files, played and downloaded as one, with a choice of parts in the player
 
 ## Home and discovery
 

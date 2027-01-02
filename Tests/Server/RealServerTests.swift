@@ -285,6 +285,47 @@ struct RealServerTests {
         #expect(try await client.resumeItems().isEmpty)
     }
 
+    /// The server counts such a title as watched after its first file.
+    @Test
+    func aTitleInTwoFilesGoesOnUntilTheLastOneEnds() async throws {
+        let client = try await server.signIn()
+        let show = try #require(try await client.itemPage(searchTerm: "Harbor Lights", itemTypes: ["Series"]).items.first)
+        let season = try #require(try await client.seasons(for: show.id).first { $0.indexNumber == 1 })
+        let episode = try #require(try await client.itemPage(parentID: season.id).items.first { $0.indexNumber == 2 })
+        #expect(episode.partCount == 2)
+        let parts = try await client.parts(of: episode)
+        #expect(parts.map(\.part?.number) == [1, 2])
+        #expect(JellyfinItem.partToPlay(in: parts) == 0)
+        #expect(try await client.length(of: episode) > (episode.runTimeTicks ?? 0) * 3 / 2)
+
+        func watch(_ part: JellyfinItem, until ticks: Int64) async throws {
+            let plan = try await client.playbackPlan(for: part)
+            #expect(try await server.canPlay(plan, client))
+            try await client.reportPlaybackStarted(plan)
+            try await client.reportPlaybackStopped(plan, positionTicks: ticks)
+            try await client.settle(part, stoppedAt: ticks)
+        }
+        let end = try #require(episode.runTimeTicks)
+        try await watch(parts[0], until: end)
+        #expect(try await client.resumeItems().map(\.id) == [episode.id])
+        #expect(try await client.userData(of: episode.id).played == false)
+        #expect(JellyfinItem.partToPlay(in: try await client.parts(of: episode)) == 1)
+
+        try await watch(parts[1], until: end / 2)
+        #expect(try await client.resumeItems().map(\.id) == [episode.id])
+        #expect(JellyfinItem.partToPlay(in: try await client.parts(of: episode)) == 1)
+        #expect(try await client.position(of: parts[1].id) == end / 2)
+
+        try await watch(parts[1], until: end)
+        #expect(try await client.userData(of: episode.id).played == true)
+        #expect(try await client.resumeItems().isEmpty)
+        #expect(JellyfinItem.partToPlay(in: try await client.parts(of: episode)) == 0)
+
+        _ = try await client.setPlayed(false, forAllOf: episode)
+        #expect(try await client.userData(of: episode.id).played == false)
+        #expect(try await client.userData(of: parts[1].id).played == false)
+    }
+
     @Test
     func languagesAndSubtitlesCanBeChosen() async throws {
         let client = try await server.signIn()

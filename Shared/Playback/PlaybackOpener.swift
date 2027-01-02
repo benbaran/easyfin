@@ -50,6 +50,13 @@ final class PlaybackOpener {
 
     // MARK: Asking
 
+    /// The files to play for a title. Without a connection, it's those that are here.
+    func parts(of item: JellyfinItem, from client: JellyfinClient) async throws -> [JellyfinItem] {
+        let local = localVideos?.parts(of: item) ?? []
+        guard !local.isEmpty else { return try await client.parts(of: item) }
+        return await answerSoon { try await client.parts(of: item) } ?? local
+    }
+
     func plan(for item: JellyfinItem, _ request: Request, from client: JellyfinClient) async throws -> PlaybackPlan {
         let preferences = preferencesStore.load()
         if let local = localVideos?.video(for: item) {

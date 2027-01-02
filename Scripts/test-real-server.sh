@@ -73,6 +73,10 @@ for episode in "01/S01E01" "01/S01E02" "02/S02E01"; do
     cp "$media/Movies/Quiet Harbor (2021)/Quiet Harbor (2021).mp4" \
         "$media/Shows/Harbor Lights/Season ${episode%/*}/Harbor Lights ${episode#*/}.mp4"
 done
+# This one is in two files, which the server lists as one episode.
+season="$media/Shows/Harbor Lights/Season 01"
+mv "$season/Harbor Lights S01E02.mp4" "$season/Harbor Lights S01E02 - part1.mp4"
+cp "$season/Harbor Lights S01E02 - part1.mp4" "$season/Harbor Lights S01E02 - part2.mp4"
 # This one also holds its own words.
 ffmpeg "${picture[@]}" "${sound[@]}" -i "$work_dir/words.srt" -map 0:v -map 1:a -map 2:a -map 3:s -map 3:s \
     -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac -c:s mov_text -metadata:s:a:0 language=eng \

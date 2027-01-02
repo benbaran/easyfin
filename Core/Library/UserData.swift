@@ -23,17 +23,21 @@ public struct UserData: Codable, Equatable, Hashable, Sendable {
     public let played: Bool?
     public let playedPercentage: Double?
     public let isFavorite: Bool?
+    /// As the server writes it.
+    public let lastPlayed: String?
 
     public init(
         playbackPositionTicks: Int64?,
         played: Bool?,
         playedPercentage: Double? = nil,
-        isFavorite: Bool? = nil
+        isFavorite: Bool? = nil,
+        lastPlayed: String? = nil
     ) {
         self.playbackPositionTicks = playbackPositionTicks
         self.played = played
         self.playedPercentage = playedPercentage
         self.isFavorite = isFavorite
+        self.lastPlayed = lastPlayed
     }
 
     public enum CodingKeys: String, CodingKey {
@@ -41,5 +45,6 @@ public struct UserData: Codable, Equatable, Hashable, Sendable {
         case played = "Played"
         case playedPercentage = "PlayedPercentage"
         case isFavorite = "IsFavorite"
+        case lastPlayed = "LastPlayedDate"
     }
 }

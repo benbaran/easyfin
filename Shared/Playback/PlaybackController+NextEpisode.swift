@@ -15,20 +15,30 @@ struct NextEpisodeOpening {
     let upkeep: Task<Void, Never>
 }
 
-/// Opens the next episode during the last minute, so it starts without a wait.
+/// Opens the next episode, or the next part of a movie, during the last minute, so it starts without a wait.
 extension PlaybackController {
     private var currentChoices: NextEpisodeOpening.Choices {
         NextEpisodeOpening.Choices(languages: preferencesStore.load().languages, bitrate: maxBitrate)
     }
 
     func openNextEpisodeIfNeeded() {
-        guard nextOpening == nil, shouldPromptForNextEpisode, let nextEpisode, let player,
-              canOpenNextEpisode(after: player), localVideos?.video(for: nextEpisode) == nil else { return }
-        openAhead(nextEpisode)
+        guard nextOpening == nil, isInLastMinute, let player, let next = nextToOpen, canOpenAhead(after: player),
+              localVideos?.video(for: next) == nil else { return }
+        openAhead(next)
+    }
+
+    /// What will likely follow by itself.
+    private var nextToOpen: JellyfinItem? {
+        if let part = queue.nextPart { return part }
+        guard shouldPromptForNextEpisode, sleepTimer != .endOfItem, !asksIfStillWatching,
+              preferencesStore.load().autoplaysNextEpisode else { return nil }
+        return nextEpisode
     }
 
     func openAhead(_ nextEpisode: JellyfinItem) {
-        let video = Task { () -> OpenedVideo? in
+        var request = request
+        request.startTimeTicks = nextEpisode.part.map { _ in 0 }
+        let video = Task { [request] () -> OpenedVideo? in
             // Without it, the episode only starts as slowly as any other.
             guard let plan = try? await opener.plan(for: nextEpisode, request, from: client), !Task.isCancelled else { return nil }
             let video = open(plan, subtitleDelay: 0)
@@ -42,12 +52,10 @@ extension PlaybackController {
         nextOpening = NextEpisodeOpening(itemID: nextEpisode.id, choices: currentChoices, video: video, upkeep: keepNextEpisodeReady(video))
     }
 
-    /// Everything here costs the library work or someone's data, so it only happens if the next episode will likely play.
-    private func canOpenNextEpisode(after player: AVPlayer) -> Bool {
+    /// Everything here costs the library work or someone's data, so it only happens if the next video can start well.
+    private func canOpenAhead(after player: AVPlayer) -> Bool {
         guard simulation == nil, !isMusic, !isOnTelevision, !recovery.usesServerSubtitlePlaylists, !recovery.convertsVideo,
-              sleepTimer != .endOfItem, !asksIfStillWatching,
-              player.timeControlStatus == .playing, !NetworkConditions.shared.isDataLimited,
-              preferencesStore.load().autoplaysNextEpisode else { return false }
+              player.timeControlStatus == .playing, !NetworkConditions.shared.isDataLimited else { return false }
         return secondsAhead(in: player) >= min(20, duration - currentPlaybackSeconds - 2)
     }
 
@@ -65,9 +73,15 @@ extension PlaybackController {
         }
     }
 
+    /// Whether a video opens as it would right after the one before it.
+    private func isFresh(_ request: PlaybackOpener.Request) -> Bool {
+        request.audioStreamIndex == nil && request.subtitleStreamIndex == nil && request.mediaSourceID == nil
+            && (request.startTimeTicks == nil || item.part != nil && request.startTimeTicks == 0)
+    }
+
     /// The current title, if it was opened ahead of time and nothing changed since.
-    func takeNextEpisode() async -> OpenedVideo? {
-        guard let opening = nextOpening else { return nil }
+    func takeNextEpisode(for request: PlaybackOpener.Request) async -> OpenedVideo? {
+        guard isFresh(request), let opening = nextOpening else { return nil }
         guard opening.itemID == item.id, opening.choices == currentChoices, !recovery.usesServerSubtitlePlaylists else {
             forgetNextEpisode()
             return nil

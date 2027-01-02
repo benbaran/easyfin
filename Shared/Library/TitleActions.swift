@@ -137,9 +137,9 @@ struct TitleActions: View {
 #if !os(tvOS)
     @ViewBuilder
     private var downloadAction: some View {
-        if let record = appState.downloads.record(for: model.item.id) {
-            let progress = (record.progress ?? 0).formatted(.percent.precision(.fractionLength(0)))
-            let name = switch record.state {
+        if let download = appState.downloads.download(of: model.item) {
+            let progress = download.progress.formatted(.percent.precision(.fractionLength(0)))
+            let name = switch download.state {
             case .waiting: "Waiting"
             case .downloading: progress
             case .paused: "Paused"
@@ -147,12 +147,12 @@ struct TitleActions: View {
             case .finished: "On Device"
             }
             Menu {
-                DownloadChoices(record: record) { appState.downloads.remove([record]) }
+                DownloadChoices(download: download) { appState.downloads.remove(download.records) }
             } label: {
                 TitleActionLabel(
                     name,
-                    details: record.state == .finished ? "Downloaded" : "Download, \(name)",
-                    systemImage: record.state == .finished ? "arrow.down.circle.fill" : "arrow.down.circle.dotted"
+                    details: download.state == .finished ? "Downloaded" : "Download, \(name)",
+                    systemImage: download.state == .finished ? "arrow.down.circle.fill" : "arrow.down.circle.dotted"
                 )
             }
             .titleAction()

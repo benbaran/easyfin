@@ -137,6 +137,10 @@ final class TitlePageModel {
         async let extras = client.extras(for: itemID)
         page.item = try await details
         hasNews = true
+        if item.isSplit {
+            // The library only says how long the first part is.
+            page.item.totalTicks = try? await client.length(of: item)
+        }
         page.similarItems = try await similar
         page.extras = await extras
         if isShow {

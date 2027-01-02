@@ -44,10 +44,16 @@ final class MovieTheater {
     {"Type":"Subtitle","Index":6,"Language":"fra","IsTextSubtitleStream":false}
     """
 
-    /// - Parameter isShow: Whether an episode called "next" follows the one that plays.
+    /// What the library was told about a whole title in several parts: that it's watched, or where it goes on.
+    var titleMarks: [String] { reports.titleMarks }
+
+    /// - Parameters:
+    ///   - isShow: Whether an episode called "next" follows the one that plays.
+    ///   - isSplit: Whether the movie is in two files, of which the second is called "next".
     init(
         _ source: Source,
         isShow: Bool = false,
+        isSplit: Bool = false,
         languages: PlaybackLanguages = PlaybackLanguages(subtitles: .off),
         hasWords: Bool = true,
         wordsAfter gate: Gate? = nil,
@@ -98,6 +104,7 @@ final class MovieTheater {
                 {"Id":"next","Name":"Two","Type":"Episode","SeriesId":"show","RunTimeTicks":80000000}],"TotalRecordCount":2}
                 """)
             }
+            if isSplit, let answer = Self.splitAnswer(request, reports) { return answer }
             guard path.hasSuffix("PlaybackInfo") else { return .init(json: StubServer.items([])) }
             reports.recordOpening(request)
             return .init(json: """
@@ -122,7 +129,7 @@ final class MovieTheater {
             item: JellyfinItem(
                 id: "movie", name: "One", type: isShow ? "Episode" : "Movie", overview: nil, productionYear: nil,
                 seriesID: isShow ? "show" : nil,
-                runTimeTicks: 80_000_000, imageTags: nil, backdropImageTags: nil, userData: nil
+                runTimeTicks: 80_000_000, imageTags: nil, backdropImageTags: nil, userData: nil, partCount: isSplit ? 2 : nil
             ),
             preferencesStore: preferences,
             copyStore: VideoCopyStore(defaults: defaults),
@@ -137,6 +144,25 @@ final class MovieTheater {
     }
 
     deinit { media.stop() }
+
+    /// As a real server answers about a title in two files, each of which was watched.
+    private nonisolated static func splitAnswer(_ request: URLRequest, _ reports: Reports) -> StubServer.Reply? {
+        switch request.url?.path {
+        case "/Items/movie":
+            return .init(json: #"{"Id":"movie","Name":"One","Type":"Movie","RunTimeTicks":80000000,"PartCount":2}"#)
+        case "/Videos/movie/AdditionalParts":
+            return .init(json: #"{"Items":[{"Id":"next","Name":"File","Type":"Video","RunTimeTicks":80000000}],"TotalRecordCount":1}"#)
+        case "/UserPlayedItems/movie":
+            reports.mark("watched")
+        case "/UserItems/movie/UserData" where request.httpMethod == "POST":
+            reports.mark(request.jsonBody?["Played"] as? Bool == false ? "goes on" : "unclear")
+        case "/UserItems/movie/UserData", "/UserItems/next/UserData":
+            break
+        default:
+            return nil
+        }
+        return .init(json: #"{"PlaybackPositionTicks":0,"Played":true}"#)
+    }
 
     /// A player that can't get one of the listed subtitles gives up on the whole stream.
     private static func words(seconds: Int) -> [String: Data] {
@@ -207,6 +233,11 @@ private final class Reports: @unchecked Sendable {
     private let lock = NSLock()
     private var count = 0
     private var openings: [[Bool]] = []
+    private var marks: [String] = []
+
+    var titleMarks: [String] { lock.withLock { marks } }
+
+    func mark(_ mark: String) { lock.withLock { marks.append(mark) } }
 
     var paused: Int { lock.withLock { count } }
     var kept: [[Bool]] { lock.withLock { openings } }

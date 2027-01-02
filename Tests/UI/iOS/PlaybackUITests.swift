@@ -513,6 +513,30 @@ final class PlaybackUITests: UITestCase {
         XCTAssertTrue(chosen.isSelected || chosen.images["checkmark"].exists)
     }
 
+    /// The library keeps this episode in two files, which play like one.
+    @MainActor
+    func testATitleInTwoPartsPlaysEither() {
+        continueAfterFailure = false
+        let app = launchApp(signedIn: true)
+        XCTAssertTrue(app.buttons["continue-watching-demo-movie"].appears(within: 10))
+        let episode = app.buttons["The Great Story, Season 2, Episode 5, The Road Ahead"]
+        scrollTo(episode, in: app)
+        episode.tap()
+        XCTAssertTrue(app.buttons["playButton"].appears(within: 5))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '45'")).firstMatch.appears(within: 5))
+        app.buttons["playButton"].tap()
+        XCTAssertTrue(app.staticTexts["The Road Ahead · Part 1"].appears(within: 10))
+        app.buttons["trackMenuButton"].tap()
+        XCTAssertTrue(app.buttons["Part"].appears(within: 5))
+        app.buttons["Part"].tap()
+        // A menu that opens slowly ignores the first tap.
+        if !app.buttons["Part 2"].appears(within: 5) {
+            app.buttons["Part"].tap()
+        }
+        app.buttons["Part 2"].tap()
+        XCTAssertTrue(app.staticTexts["The Road Ahead · Part 2"].appears(within: 5))
+    }
+
     @MainActor
     private func finishVideo(in app: XCUIApplication) {
         XCTAssertTrue(app.buttons["chaptersButton"].appears(within: 10))

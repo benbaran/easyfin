@@ -62,15 +62,41 @@ public struct PlaybackQueue: Equatable, Sendable {
 
     /// Adds what's still arriving from a long list. While shuffled, each one lands somewhere after the current item.
     public mutating func append(_ more: [JellyfinItem]) {
+        // The files of one title stay together.
+        let start = (currentParts.last ?? index) + 1
         for item in more {
             originalPositions?.append(items.count)
             items.append(item)
             if originalPositions != nil {
-                let place = Int.random(in: (index + 1)...(items.count - 1))
+                let place = Int.random(in: start...(items.count - 1))
                 items.swapAt(place, items.count - 1)
                 originalPositions?.swapAt(place, items.count - 1)
             }
         }
+    }
+
+    /// Puts the files of the current item in its place, and moves to one of them.
+    public mutating func split(into parts: [JellyfinItem], startingAt part: Int) {
+        guard parts.indices.contains(part) else { return }
+        items.replaceSubrange(index...index, with: parts)
+        if let positions = originalPositions {
+            let position = positions[index]
+            var shifted = positions.map { $0 > position ? $0 + parts.count - 1 : $0 }
+            shifted.replaceSubrange(index...index, with: parts.indices.map { position + $0 })
+            originalPositions = shifted
+        }
+        index += part
+    }
+
+    /// Where the files of the current title are, or nothing if it's in one piece.
+    public var currentParts: [Int] {
+        guard let part = current.part else { return [] }
+        return items.indices.filter { items[$0].part?.titleID == part.titleID }
+    }
+
+    /// The next file of the current title, if it has one.
+    public var nextPart: JellyfinItem? {
+        currentParts.first { $0 > index }.map { items[$0] }
     }
 
     public mutating func shuffle() {

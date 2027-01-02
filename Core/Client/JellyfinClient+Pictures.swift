@@ -7,7 +7,7 @@ import FoundationNetworking
 extension JellyfinClient {
     public func imageURL(for item: JellyfinItem, type: String = "Primary", maxWidth: Int = 600) -> URL? {
         var components = URLComponents(
-            url: session.address.appendingPathComponent("Items/\(item.id)/Images/\(type)"),
+            url: session.address.appendingPathComponent("Items/\(item.titleID)/Images/\(type)"),
             resolvingAgainstBaseURL: false
         )
         components?.queryItems = [
@@ -51,7 +51,7 @@ extension JellyfinClient {
     /// The server gives a picture a new tag when it changes. Without one, a saved copy could be outdated.
     private static func artworkKey(for item: JellyfinItem, type: String, maxWidth: Int) -> String? {
         let tag = type == "Backdrop" ? item.backdropImageTags?.first : item.imageTags?[type]
-        return tag.map { "\(item.id)|\(type)|\(maxWidth)|\($0)" }
+        return tag.map { "\(item.titleID)|\(type)|\(maxWidth)|\($0)" }
     }
 
     /// Saves artwork before it's needed, so it can appear at once. Asks for nothing when it's already saved.

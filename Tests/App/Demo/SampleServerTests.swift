@@ -31,6 +31,14 @@ struct SampleServerTests {
     }
 
     @Test
+    func theSecondEpisodeIsInTwoFiles() async throws {
+        let client = try #require(appState.client)
+        let episode = try await client.item(id: "demo-episode-2")
+        #expect(try await client.parts(of: episode).map(\.name) == ["The Road Ahead · Part 1", "The Road Ahead · Part 2"])
+        #expect(try await client.length(of: episode) == 27_000_000_000)
+    }
+
+    @Test
     func homeHasEveryRow() {
         #expect(appState.home.libraries.map(\.name) == ["Movies", "Shows", "Music"])
         #expect(appState.home.resumeItems.map(\.id) == ["demo-movie"])

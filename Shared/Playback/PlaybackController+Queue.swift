@@ -152,11 +152,11 @@ extension PlaybackController {
     }
 
     var shouldPromptForNextEpisode: Bool {
-        guard queue.isAtEnd,
-              nextEpisode != nil,
-              let durationTicks = item.runTimeTicks else {
-            return false
-        }
+        queue.isAtEnd && nextEpisode != nil && isInLastMinute
+    }
+
+    var isInLastMinute: Bool {
+        guard let durationTicks = item.runTimeTicks else { return false }
         let duration = Ticks.seconds(durationTicks)
         return currentPlaybackSeconds >= max(0, duration - 60)
     }

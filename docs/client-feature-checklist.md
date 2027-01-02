@@ -235,6 +235,8 @@ Apple TV's remote-friendly controls rather than copying iPhone toolbar layouts.
 - [x] Show subtitles earlier or later, up to 5 seconds, from the Subtitles menu. The server counts their times from another moment, so the app draws text subtitles itself once they move; not over AirPlay.
 - [ ] Add an audio timing offset if the playback engine supports one.
 - [x] Tell the server which H.264 and HEVC videos Apple devices can show, so 10-bit H.264, 4:2:2 color, and interlaced videos are converted instead of playing as sound over a black screen. HEVC files labeled `hev1` are only repackaged.
+- [x] Play movies and episodes that the library keeps in several files from beginning to end, and show their whole length. Jellyfin 12.4.0 counts such a title as watched after its first file and leaves it out of Continue Watching during the others, so Cinewisp corrects both. Checked against that server; the lists still can't show a length, because the server only gives the first file's.
+- [x] Download all files of such a title together, and play them without a connection.
 - [x] Play AV1 without conversion on devices that decode it in hardware.
 - [x] Ask for a converted Dolby Vision video without a fallback picture on devices that can't show HDR.
 - [ ] Evaluate server HDR-to-SDR fallback behavior and user preferences.

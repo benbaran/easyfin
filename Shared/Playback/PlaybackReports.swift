@@ -52,6 +52,14 @@ final class PlaybackReports {
         }
     }
 
+    /// The library only knows about the file, so the whole title needs its own place.
+    func settle(_ part: JellyfinItem, at ticks: Int64, to client: JellyfinClient) {
+        stopped = Task { [stopped] in
+            await stopped?.value
+            try? await client.settle(part, stoppedAt: ticks)
+        }
+    }
+
     /// The same video is about to open in another way.
     func interrupt(_ plan: PlaybackPlan, at ticks: Int64, to client: JellyfinClient) async {
         await started?.value

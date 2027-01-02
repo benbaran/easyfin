@@ -205,11 +205,13 @@ extension SampleLibrary {
     // MARK: One title
 
     private func titleAnswer(_ request: Request) throws -> Answer? {
-        guard request.method == "GET", request.path.count >= 2, ["Items", "Shows"].contains(request.path[0]) else { return nil }
+        guard request.method == "GET", request.path.count >= 2, ["Items", "Shows", "Videos"].contains(request.path[0]) else { return nil }
         let id = request.path[1]
         switch Array(request.path.dropFirst(2)) {
         case []:
             return try item(id: id).map(details)
+        case ["AdditionalParts"]:
+            return .encoded(everything(id == Self.followingEpisode.id ? [Self.followingEpisodePart] : []))
         case ["Similar"]:
             return .encoded(everything(similarItems(to: id)))
         case ["LocalTrailers"]:

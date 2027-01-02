@@ -191,7 +191,8 @@ final class SampleLibrary: Simulation {
 
     func item(id: String) -> JellyfinItem? {
         let titles = playlists + Self.tracks + Self.extras + largeLibrary + [
-            Self.movie, Self.episode, Self.followingEpisode, Self.series, Self.season, Self.collection, Self.artist, Self.album
+            Self.movie, Self.episode, Self.followingEpisode, Self.followingEpisodePart, Self.series, Self.season, Self.collection,
+            Self.artist, Self.album
         ]
         return titles.first { $0.id == id }.map(marked)
     }

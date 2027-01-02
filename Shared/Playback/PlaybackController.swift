@@ -194,7 +194,8 @@ final class PlaybackController {
         await preparePlayback(
             audioStreamIndex: selectedAudioIndex,
             subtitleStreamIndex: selectedSubtitleIndex,
-            startTimeTicks: startingFromCurrentItem ? nil : retryPositionTicks,
+            // The next part follows from its start, even if someone once stopped in it.
+            startTimeTicks: startingFromCurrentItem ? item.part.map { _ in 0 } : retryPositionTicks,
             mediaSourceID: startingFromCurrentItem ? nil : retryMediaSourceID
         )
     }
@@ -231,10 +232,15 @@ final class PlaybackController {
         }
         do {
             try audioSession.activate(forMusic: isMusic)
+            try await findParts(fromBeginning: startTimeTicks == 0)
             isLocal = localVideos?.video(for: item) != nil
             openedBitrate = maxBitrate
-            let isFresh = audioStreamIndex == nil && subtitleStreamIndex == nil && startTimeTicks == nil && mediaSourceID == nil
-            let openedEarly = isFresh && !searchesForServer ? await takeNextEpisode() : nil
+            var request = request
+            request.audioStreamIndex = audioStreamIndex
+            request.subtitleStreamIndex = subtitleStreamIndex
+            request.startTimeTicks = startTimeTicks
+            request.mediaSourceID = mediaSourceID
+            let openedEarly = searchesForServer ? nil : await takeNextEpisode(for: request)
             guard preparationGeneration.isCurrent(generation) else {
                 openedEarly.map { opener.discard($0, from: client) }
                 return
@@ -243,11 +249,6 @@ final class PlaybackController {
                 start(openedEarly)
                 return
             }
-            var request = request
-            request.audioStreamIndex = audioStreamIndex
-            request.subtitleStreamIndex = subtitleStreamIndex
-            request.startTimeTicks = startTimeTicks
-            request.mediaSourceID = mediaSourceID
             let plan = try await opener.plan(for: item, request, from: client)
             guard preparationGeneration.isCurrent(generation) else { return }
             if let simulation {
@@ -430,6 +431,9 @@ final class PlaybackController {
         }
         let saved = isLocal && !hasFailed ? localVideos?.stopped(itemID: playbackPlan.itemID, at: Ticks.seconds(positionTicks)) : nil
         reports.stop(playbackPlan, at: positionTicks, hasFailed: hasFailed, saved: saved, to: client)
+        if let part = playlist.first(where: { $0.id == playbackPlan.itemID && $0.part != nil }) {
+            reports.settle(part, at: positionTicks, to: client)
+        }
         self.playbackPlan = nil
         self.player = nil
     }

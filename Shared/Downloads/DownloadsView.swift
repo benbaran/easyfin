@@ -139,7 +139,9 @@ private struct DownloadRow: View {
             control
         }
         .contextMenu {
-            DownloadChoices(record: record, remove: remove)
+            if let download = TitleDownload([record]) {
+                DownloadChoices(download: download, remove: remove)
+            }
         }
     }
 
@@ -223,24 +225,34 @@ private struct DownloadRow: View {
     }
 }
 
-/// What someone can do with a video that's here or on its way.
+/// What someone can do with a title that's here or on its way.
 struct DownloadChoices: View {
     @Environment(AppState.self) private var appState
-    let record: DownloadRecord
+    let download: TitleDownload
     let remove: () -> Void
 
     var body: some View {
-        switch record.state {
+        switch download.state {
         case .waiting, .downloading:
-            Button("Pause Download", systemImage: "pause") { appState.downloads.pause(record) }
+            Button("Pause Download", systemImage: "pause") {
+                download.records.filter { [.waiting, .downloading].contains($0.state) }.forEach(appState.downloads.pause)
+            }
         case .paused:
-            Button("Resume Download", systemImage: "arrow.down") { Task { await appState.downloads.resume(record) } }
+            Button("Resume Download", systemImage: "arrow.down", action: goOn)
         case .failed:
-            Button("Try Again", systemImage: "arrow.clockwise") { Task { await appState.downloads.resume(record) } }
+            Button("Try Again", systemImage: "arrow.clockwise", action: goOn)
         case .finished:
             EmptyView()
         }
         Button("Remove Download", systemImage: "trash", role: .destructive, action: remove)
+    }
+
+    private func goOn() {
+        Task {
+            for record in download.records where [.paused, .failed].contains(record.state) {
+                await appState.downloads.resume(record)
+            }
+        }
     }
 }
 
@@ -250,8 +262,8 @@ struct DownloadMenuItem: View {
     let item: JellyfinItem
 
     var body: some View {
-        if let record = appState.downloads.record(for: item.id) {
-            DownloadChoices(record: record) { appState.downloads.remove([record]) }
+        if let download = appState.downloads.download(of: item) {
+            DownloadChoices(download: download) { appState.downloads.remove(download.records) }
         } else if item.isDownloadable {
             Button("Download", systemImage: "arrow.down.circle") {
                 Task { await appState.downloads.add([item]) }

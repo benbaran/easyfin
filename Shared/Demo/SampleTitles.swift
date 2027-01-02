@@ -134,6 +134,7 @@ extension SampleLibrary {
         )
     )
 
+    /// The library keeps this one in two files.
     static let followingEpisode = JellyfinItem(
         id: "demo-episode-2",
         name: "The Road Ahead",
@@ -144,10 +145,17 @@ extension SampleLibrary {
         parentIndexNumber: 2,
         indexNumber: 5,
         seriesID: "demo-series",
-        runTimeTicks: 27_000_000_000,
+        runTimeTicks: 15_000_000_000,
         imageTags: nil,
         backdropImageTags: nil,
-        userData: nil
+        userData: nil,
+        partCount: 2
+    )
+
+    /// The server lists it only as a part of its episode.
+    static let followingEpisodePart = JellyfinItem(
+        id: "demo-episode-2-part", name: "The Road Ahead", type: "Video", overview: nil, productionYear: nil,
+        runTimeTicks: 12_000_000_000, imageTags: nil, backdropImageTags: nil, userData: nil
     )
 
     static let series = JellyfinItem(

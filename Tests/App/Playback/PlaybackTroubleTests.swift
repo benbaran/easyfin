@@ -448,6 +448,7 @@ private final class Shelf: LocalVideos {
         )
     }
 
+    func parts(of item: JellyfinItem) -> [JellyfinItem] { [] }
     func subtitles(for item: JellyfinItem, index: Int) async -> SubtitleCues? { nil }
     func nextEpisode(after item: JellyfinItem) -> JellyfinItem? { nil }
     func serverKnows(_ progress: OfflineProgress) {}

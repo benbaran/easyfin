@@ -96,6 +96,11 @@ final class DownloadsModel {
         visible.first { $0.item.id == itemID }
     }
 
+    /// Everything that's here of a title, which the library may keep in several files.
+    func download(of title: JellyfinItem) -> TitleDownload? {
+        TitleDownload(visible.filter { $0.item.titleID == title.titleID })
+    }
+
     func pictureURL(for record: DownloadRecord) -> URL { store.pictureURL(for: record.id) }
 
     var isWaitingForWiFi: Bool {
@@ -112,16 +117,20 @@ final class DownloadsModel {
     func add(_ items: [JellyfinItem]) async {
         guard let userID = account.session?.userID else { return }
         loadRecords()
+        var files: [JellyfinItem] = []
         do {
             if try await account.ask({ try await $0.canDownload() }) == false {
                 errorMessage = "Your library doesn't allow downloads. The person who looks after it can turn them on."
                 return
             }
+            for item in items where item.isDownloadable {
+                files += item.isSplit ? try await account.ask { try await $0.parts(of: item) } : [item]
+            }
         } catch {
             errorMessage = account.handleFailure(error)
             return
         }
-        for item in items where item.isDownloadable && record(for: item.id) == nil {
+        for item in files where record(for: item.id) == nil {
             records.append(DownloadRecord(item: item, userID: userID))
         }
         save()

@@ -18,7 +18,9 @@ extension DownloadsModel: LocalVideos {
         defer { isSendingProgress = false }
         for progress in progressStore.pending(for: client.session.userID) {
             do {
-                try await client.send(progress)
+                if try await client.send(progress) != nil, let part = record(for: progress.itemID)?.item, part.part != nil {
+                    try await client.settle(part, stoppedAt: progress.isPlayed ? part.runTimeTicks ?? 0 : progress.positionTicks)
+                }
                 progressStore.remove(progress)
             } catch JellyfinClientError.requestFailed(404) {
                 // It's no longer in the library.
@@ -52,6 +54,10 @@ extension DownloadsModel: LocalVideos {
         )
     }
 
+    func parts(of item: JellyfinItem) -> [JellyfinItem] {
+        finished.map(\.item).filter { $0.titleID == item.titleID }.sorted { ($0.part?.number ?? 0) < ($1.part?.number ?? 0) }
+    }
+
     func subtitles(for item: JellyfinItem, index: Int) async -> SubtitleCues? {
         guard let record = record(for: item.id) else { return nil }
         let url = store.subtitlesURL(for: record.id, index: index)
@@ -65,7 +71,7 @@ extension DownloadsModel: LocalVideos {
         guard item.type == "Episode", let seriesID = item.seriesID else { return nil }
         func order(_ item: JellyfinItem) -> [Int] { [item.parentIndexNumber ?? 0, item.indexNumber ?? 0] }
         return finished.map(\.item)
-            .filter { $0.seriesID == seriesID && order(item).lexicographicallyPrecedes(order($0)) }
+            .filter { $0.seriesID == seriesID && ($0.part?.number ?? 1) == 1 && order(item).lexicographicallyPrecedes(order($0)) }
             .min { order($0).lexicographicallyPrecedes(order($1)) }
     }
 

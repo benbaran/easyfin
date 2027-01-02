@@ -37,6 +37,48 @@ struct DownloadsModelTests {
     }
 
     @Test
+    func everyFileOfATitleArrivesAndPlaysWithoutTheServer() async throws {
+        let working = library(), isAway = Switch()
+        let server = StubServer { request in
+            if isAway.isOn { return .init(failure: URLError(.notConnectedToInternet)) }
+            switch request.url?.path {
+            case "/Items/film":
+                return .init(json: #"{"Id":"film","Name":"Film","Type":"Movie","RunTimeTicks":36000000000,"PartCount":2}"#)
+            case "/Videos/film/AdditionalParts":
+                return .init(json: #"{"Items":[{"Id":"rest","Name":"File","Type":"Video","RunTimeTicks":36000000000}],"TotalRecordCount":1}"#)
+            default:
+                return try working.reply(request)
+            }
+        }
+        let film = JellyfinItem(
+            id: "film", name: "Film", type: "Movie", overview: nil, productionYear: nil,
+            runTimeTicks: 36_000_000_000, imageTags: nil, backdropImageTags: nil, userData: nil, partCount: 2
+        )
+        let account = try makeAccount(server)
+        let downloads = makeDownloads(server, account: account)
+        await downloads.add([film])
+        #expect(downloads.visible.map(\.item.name) == ["Film · Part 1", "Film · Part 2"])
+        #expect(await eventually { downloads.download(of: film)?.state == .finished })
+
+        isAway.isOn = true
+        let controller = PlaybackController(
+            client: try #require(account.client), item: film,
+            preferencesStore: PlaybackPreferencesStore(defaults: defaults), copyStore: VideoCopyStore(defaults: defaults),
+            localVideos: downloads, handleFailure: { UserFacingError.message(for: $0) }
+        )
+        await controller.prepare()
+        #expect(controller.errorMessage == nil)
+        #expect(controller.parts.map(\.id) == ["film", "rest"])
+        await controller.playPart(controller.parts[1])
+        #expect(controller.isLocal)
+        #expect(controller.item.id == "rest")
+        controller.stop()
+
+        downloads.remove(try #require(downloads.download(of: film)).records)
+        #expect(downloads.visible.isEmpty)
+    }
+
+    @Test
     func removingWatchedDownloadsMakesRoomAndKeepsTheRest() async throws {
         let downloads = try makeDownloads(library())
         await downloads.add([Self.episode("one", 1), Self.episode("two", 2)])

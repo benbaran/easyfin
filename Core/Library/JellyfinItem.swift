@@ -38,7 +38,13 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
     public let copies: [VideoCopy]?
     /// What a video that belongs to another title is, such as "Trailer" or "DeletedScene".
     public let extraType: String?
+    /// How many files the library has for this title, when it's in several.
+    public let partCount: Int?
+    /// Which of those files this is. Only the app says so.
+    public let part: VideoPart?
     public let userData: UserData?
+    /// The length of all the files together, once it's known.
+    public var totalTicks: Int64?
 
     public init(
         id: String,
@@ -73,7 +79,9 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
         parentLogoID: String? = nil,
         parentLogoTag: String? = nil,
         copies: [VideoCopy]? = nil,
-        extraType: String? = nil
+        extraType: String? = nil,
+        partCount: Int? = nil,
+        part: VideoPart? = nil
     ) {
         self.id = id
         self.name = name
@@ -107,6 +115,8 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
         self.parentLogoTag = parentLogoTag
         self.copies = copies
         self.extraType = extraType
+        self.partCount = partCount
+        self.part = part
         self.userData = userData
     }
 
@@ -143,6 +153,8 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
         case parentLogoTag = "ParentLogoImageTag"
         case copies = "MediaSources"
         case extraType = "ExtraType"
+        case partCount = "PartCount"
+        case part = "CinewispPart"
         case userData = "UserData"
     }
 
@@ -197,7 +209,7 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
 
     /// How long it takes to watch.
     var minutes: Int? {
-        guard let runTimeTicks, runTimeTicks > 0 else { return nil }
+        guard let runTimeTicks = totalTicks ?? (isSplit ? nil : runTimeTicks), runTimeTicks > 0 else { return nil }
         // "0m" would look like nothing to watch.
         return max(1, Int(runTimeTicks / 600_000_000))
     }
@@ -226,7 +238,8 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
     }
 
     var remainingMinutes: Int? {
-        guard let runTimeTicks,
+        guard !isSplit,
+              let runTimeTicks,
               let playbackPositionTicks = userData?.playbackPositionTicks else {
             return nil
         }
@@ -245,9 +258,11 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
         id: String? = nil,
         name: String? = nil,
         playlistItemID: String? = nil,
+        runTimeTicks: Int64? = nil,
+        part: VideoPart? = nil,
         userData: UserData? = nil
     ) -> JellyfinItem {
-        JellyfinItem(
+        var copy = JellyfinItem(
             id: id ?? self.id,
             name: name ?? self.name,
             type: type,
@@ -266,7 +281,7 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
             genres: genres,
             studios: studios,
             people: people,
-            runTimeTicks: runTimeTicks,
+            runTimeTicks: runTimeTicks ?? self.runTimeTicks,
             imageTags: imageTags,
             backdropImageTags: backdropImageTags,
             userData: userData ?? self.userData,
@@ -280,8 +295,12 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
             parentLogoID: parentLogoID,
             parentLogoTag: parentLogoTag,
             copies: copies,
-            extraType: extraType
+            extraType: extraType,
+            partCount: partCount,
+            part: part ?? self.part
         )
+        copy.totalTicks = part == nil ? totalTicks : nil
+        return copy
     }
 
     /// The item whose picture represents this one: songs usually share their album's cover, and a season
