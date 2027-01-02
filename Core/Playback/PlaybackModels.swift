@@ -220,3 +220,11 @@ public struct TrickplayTilePosition: Equatable, Sendable {
     public let column: Int
     public let row: Int
 }
+
+/// What the library makes new, even if the device should be able to play the original.
+public enum PlaybackConversion: Sendable {
+    case asNeeded
+    case sound
+    /// The picture too.
+    case everything
+}

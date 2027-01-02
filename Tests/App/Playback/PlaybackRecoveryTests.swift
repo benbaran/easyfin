@@ -82,6 +82,20 @@ final class PlaybackRecoveryTests {
         #expect(recovery.isRestMissing(at: 50, of: 100))
     }
 
+    @Test
+    func aSilentFileGetsNewSoundOnceAndKeepsItsPicture() {
+        #expect(hearsNothing())
+        #expect(recovery.conversion == .sound)
+        #expect(!recovery.convertsVideo)
+        #expect(!hearsNothing())
+        // If that doesn't play either, everything is made new.
+        #expect(next(after: .unreadable, in: .init()) == .openAgain(afterAWhile: false))
+        #expect(recovery.conversion == .everything)
+        #expect(!hearsNothing())
+    }
+
+    private func hearsNothing() -> Bool { recovery.nextWhenSilent() }
+
     private func next(after problem: PlaybackProblem?, in situation: PlaybackRecovery.Situation) -> PlaybackRecovery.Step {
         recovery.next(after: problem, in: situation)
     }

@@ -285,7 +285,15 @@ Apple TV's remote-friendly controls rather than copying iPhone toolbar layouts.
 
 Cinewisp plays everything with Apple's own player, and the server converts what that can't play. Another engine, such as MPV or VLC, only makes sense if many videos still fail.
 
-- [ ] Measure which videos still fail, by container, codec, audio, subtitles, and HDR.
+- [x] Measure which videos still fail, by container, codec, audio, subtitles, and HDR. In January 2027, the app played 146 kinds from a real Jellyfin 12.4 library on a Mac and a simulated iPhone, with a check of the picture, sound, subtitles, skipping, and the end of each.
+  - [x] Play the sound of every MP4. Apple's player finds none when it's MP3 or an unusual kind of surround sound, and showed these videos silently. The server now makes new sound for them, and the picture stays as it is.
+  - [ ] Notice the same in a download, which can only be fixed while the server is there.
+  - [ ] Skip past the end of an incomplete file without a long wait.
+  - [ ] End a video on time when its clock starts late, such as a recording of a TV channel in MKV.
+  - [ ] Show the picture from the start when the sound begins seconds later.
+  - [ ] Measure Dolby Vision, and HDR on a real screen.
+
+So no second engine is needed for now.
 
 **Exit criteria:** a secondary engine is added only with recorded compatibility evidence, a review of its license, size, and security updates, and automated tests.
 

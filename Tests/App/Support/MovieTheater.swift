@@ -10,10 +10,13 @@ final class MovieTheater {
     enum Source {
         /// The first holds two languages and no picture, and the second a picture without sound.
         case original, originalPicture, stream
+        /// The library lists two languages, but the player finds none of them in the file.
+        case originalWithoutSound
         /// Nothing of it ever arrives.
         case silentStream
 
-        var sendsOriginal: Bool { self == .original || self == .originalPicture }
+        var sendsOriginal: Bool { [.original, .originalPicture, .originalWithoutSound].contains(self) }
+        var hasPicture: Bool { self == .originalPicture || self == .originalWithoutSound }
     }
 
     let controller: PlaybackController
@@ -24,6 +27,8 @@ final class MovieTheater {
     var openings: Int { openings(of: "movie") }
     var keptReady: Int { library.requestedPaths.count { $0.hasSuffix("Playing/Ping") } }
     var discarded: Int { library.requestedPaths.count { $0.hasSuffix("ActiveEncodings") } }
+    /// Whether the picture and the sound were to stay as they are, each time the movie opened.
+    var kept: [[Bool]] { reports.kept }
     var stops: Int { library.requestedPaths.count { $0.hasSuffix("Playing/Stopped") } }
     var wordRequests: Int { library.requestedPaths.count { $0.hasSuffix(".vtt") } }
     var pauseReports: Int { reports.paused }
@@ -63,7 +68,7 @@ final class MovieTheater {
 
         """
         let video = try await TestVideo.shared.value
-        let file = source == .originalPicture ? video.file : try await TestVideo.twoLanguages.value
+        let file = source.hasPicture ? video.file : try await TestVideo.twoLanguages.value
         let media = try await VideoServer(
             video: video,
             pages: Self.words(seconds: video.seconds).merging([
@@ -75,6 +80,9 @@ final class MovieTheater {
         let reports = Reports()
         self.reports = reports
         let address = media.address("/master.m3u8")
+        let sounds = source == .originalPicture ? "" : """
+        {"Type":"Audio","Index":1,"Language":"eng","IsDefault":true},{"Type":"Audio","Index":2,"Language":"fra"},
+        """
         let library = StubServer { request in
             let path = request.url?.path ?? ""
             if path.hasSuffix(".vtt") {
@@ -91,11 +99,12 @@ final class MovieTheater {
                 """)
             }
             guard path.hasSuffix("PlaybackInfo") else { return .init(json: StubServer.items([])) }
+            reports.recordOpening(request)
             return .init(json: """
             {"PlaySessionId":"play","MediaSources":[{
               "Id":"source","Container":"mp4","SupportsDirectPlay":\(source.sendsOriginal && Self.takesOriginal(request)),"SupportsTranscoding":true,
               "TranscodingUrl":"\(address)?SegmentContainer=mp4&TranscodeReasons=ContainerNotSupported","DefaultAudioStreamIndex":1,"MediaStreams":[
-                {"Type":"Audio","Index":1,"Language":"eng","IsDefault":true},{"Type":"Audio","Index":2,"Language":"fra"},
+                \(sounds)
                 \(Self.subtitles)
               ]
             }]}
@@ -193,12 +202,20 @@ final class MovieTheater {
     }
 }
 
-/// What the server hears about a paused video.
+/// What the server hears about the video.
 private final class Reports: @unchecked Sendable {
     private let lock = NSLock()
     private var count = 0
+    private var openings: [[Bool]] = []
 
     var paused: Int { lock.withLock { count } }
+    var kept: [[Bool]] { lock.withLock { openings } }
+
+    func recordOpening(_ request: URLRequest) {
+        let body = request.jsonBody
+        let choices = ["AllowVideoStreamCopy", "AllowAudioStreamCopy"].map { body?[$0] as? Bool != false }
+        lock.withLock { openings.append(choices) }
+    }
 
     func record(_ request: URLRequest) {
         guard request.jsonBody?["IsPaused"] as? Bool == true else { return }

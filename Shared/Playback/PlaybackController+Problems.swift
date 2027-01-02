@@ -161,6 +161,18 @@ extension PlaybackController {
         }
     }
 
+    /// Apple's player also leaves out sound that it can't read, and doesn't call that a problem either.
+    func checkSound(of plan: PlaybackPlan) async {
+        guard plan.isOriginal, !plan.audioTracks.isEmpty, !isMusic, !isLocal, let playerItem = player?.currentItem,
+              let sounds = try? await playerItem.asset.loadTracks(withMediaType: .audio), sounds.isEmpty,
+              playerItem === player?.currentItem, recovery.nextWhenSilent() else { return }
+        Diagnostics.record("Finding sound in the original", in: .playback, error: nil)
+        let episodes = unattendedEpisodes
+        await switchTracks(audioIndex: selectedAudioIndex, subtitleIndex: selectedSubtitleIndex)
+        // Nobody touched anything.
+        unattendedEpisodes = episodes
+    }
+
     /// The player even shortens the length of a video to match what it got.
     var endedTooEarly: Bool {
         guard !isMusic, !isLocal, simulation == nil, let player, let length = playbackPlan?.duration else { return false }

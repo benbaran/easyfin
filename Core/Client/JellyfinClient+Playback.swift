@@ -11,7 +11,7 @@ extension JellyfinClient {
     ///     AirPlay. The server then has to convert more videos.
     ///   - choosesOriginalTracks: Whether the app picks the sound and shows the words of an original file by itself.
     ///     The server then sends more videos as they are. See `PlaybackPlan.needsSoundChoice`.
-    ///   - convertsVideo: Whether to make a new picture and sound even if the original should play, because it didn't.
+    ///   - conversion: What to make new even if the original should play, because it didn't.
     public func playbackPlan(
         for item: JellyfinItem,
         startTimeTicks: Int64? = nil,
@@ -24,7 +24,7 @@ extension JellyfinClient {
         maxBitrate: Int = VideoQuality.unlimitedBitrate,
         usesServerSubtitlePlaylists: Bool = false,
         choosesOriginalTracks: Bool = false,
-        convertsVideo: Bool = false
+        conversion: PlaybackConversion = .asNeeded
     ) async throws -> PlaybackPlan {
         var requestBody = PlaybackInfoRequest(
             userID: session.userID,
@@ -39,11 +39,13 @@ extension JellyfinClient {
                 showsSubtitlesOfOriginals: choosesOriginalTracks
             )
         )
-        if convertsVideo {
+        if conversion != .asNeeded {
             requestBody.enableDirectPlay = false
+            requestBody.allowAudioStreamCopy = false
+        }
+        if conversion == .everything {
             requestBody.enableDirectStream = false
             requestBody.allowVideoStreamCopy = false
-            requestBody.allowAudioStreamCopy = false
         }
         var response = try await playbackInfo(for: item.id, body: requestBody)
         if response.mediaSources.count > 1,
@@ -66,7 +68,7 @@ extension JellyfinClient {
                     maxBitrate: maxBitrate,
                     usesServerSubtitlePlaylists: usesServerSubtitlePlaylists,
                     choosesOriginalTracks: choosesOriginalTracks,
-                    convertsVideo: convertsVideo
+                    conversion: conversion
                 )
             }
         }

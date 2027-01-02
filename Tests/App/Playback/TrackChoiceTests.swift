@@ -184,10 +184,31 @@ struct TrackChoiceTests {
     /// The file has fewer languages than the library lists, so it's unclear which is which.
     @Test
     func aLanguageThePlayerCannotFindComesFromAStream() async throws {
-        let theater = try await MovieTheater(.originalPicture, languages: PlaybackLanguages(audio: "fra", subtitles: .off))
+        let theater = try await MovieTheater(.originalWithoutSound, languages: PlaybackLanguages(audio: "fra", subtitles: .off))
         #expect(await eventually { theater.controller.playbackPlan?.isOriginal == false })
         #expect(theater.controller.selectedAudioIndex == 2)
         #expect(theater.controller.errorMessage == nil)
+        theater.controller.stop()
+    }
+
+    /// Apple's player shows the picture, and doesn't say that it leaves out the sound.
+    @Test
+    func anOriginalWhoseSoundThePlayerCannotFindGetsNewSound() async throws {
+        let theater = try await MovieTheater(.originalWithoutSound)
+        let controller = theater.controller
+        #expect(await eventually { controller.playbackPlan?.isOriginal == false })
+        #expect(theater.openings == 2)
+        // The picture stays as it is.
+        #expect(theater.kept == [[true, true], [true, false]])
+        #expect(controller.errorMessage == nil)
+        controller.stop()
+    }
+
+    @Test
+    func anOriginalThatHasNoSoundPlaysAsItIs() async throws {
+        let theater = try await MovieTheater(.originalPicture)
+        #expect(await eventually { theater.controller.hasPlayed })
+        #expect(await stays(for: .milliseconds(300)) { theater.openings == 1 })
         theater.controller.stop()
     }
 
