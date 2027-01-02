@@ -657,6 +657,15 @@ final class LibraryUITests: UITestCase {
         XCTAssertTrue(movie.exists)
         XCTAssertTrue(app.buttons["notice-retry"].exists)
         attachScreenshot(named: "connection-lost")
+
+        // What was saved can still be found.
+        app.tabBars.buttons["Search"].tap()
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.appears(within: 5))
+        typeText("great adv", into: field, app: app)
+        XCTAssertTrue(app.buttons["search-result-demo-movie"].appears(within: 10))
+        XCTAssertTrue(app.buttons["notice-retry"].exists)
+        attachScreenshot(named: "connection-lost-search")
     }
 
     @MainActor

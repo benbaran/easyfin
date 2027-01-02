@@ -197,6 +197,27 @@ struct RealServerTests {
         #expect(try await client.setPlayed(false, for: first.id).played == false)
     }
 
+    /// The saved details of titles that nobody opened have to say which show and season an episode belongs to.
+    @Test
+    func savedTitlesCanBeFoundAndOpenedLater() async throws {
+        let answers = SavedAnswers(directory: .temporaryDirectory.appending(path: UUID().uuidString))
+        let client = JellyfinClient(session: try await server.signIn().session, urlSession: .shared, savedAnswers: answers)
+        for library in try await client.libraries() where library.collectionType != "music" {
+            for details in TitleDetails.allCases {
+                #expect(try await client.save(details, ofLibrary: library.id, startIndex: 0, noOlderThan: 60) == nil)
+            }
+        }
+        let saved = client.recalling
+        let film = try #require(try await saved.itemPage(searchTerm: "open", itemTypes: SearchGroup.movies.itemTypes).items.first)
+        #expect(try await saved.item(id: film.id).people?.map(\.name) == ["Sam Example"])
+        let show = try #require(try await saved.itemPage(searchTerm: "harbor", itemTypes: SearchGroup.shows.itemTypes).items.first)
+        let seasons = try await saved.seasons(for: show.id)
+        #expect(seasons.map(\.indexNumber) == [1, 2])
+        #expect(try await saved.itemPage(parentID: seasons[0].id).items.map(\.indexNumber) == [1, 2])
+        #expect(try await saved.episodeToPlay(in: show, seasons: seasons) != nil)
+        await answers.removeAll()
+    }
+
     @Test
     func musicIsListedByArtistAlbumAndSong() async throws {
         let client = try await server.signIn()

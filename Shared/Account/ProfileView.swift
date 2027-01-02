@@ -246,6 +246,7 @@ private struct ChangePasswordView: View {
         }
         .alignedRows()
         .screenTitle("Change Password")
+        .keepsTyping(!isDone && !(current + new.text + new.repeated).isEmpty)
     }
 
     private func save() {
@@ -310,6 +311,7 @@ struct AddressForm: View {
                 .autocorrectionDisabled()
 #endif
                 .onSubmit(save)
+                .keepsTyping(!address.isEmpty)
                 .accessibilityIdentifier("\(identifier)-field")
             if let errorMessage {
                 MessageLabel(message: errorMessage)

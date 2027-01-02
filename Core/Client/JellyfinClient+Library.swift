@@ -52,7 +52,8 @@ extension JellyfinClient {
                 "fields": "Overview",
                 "enableUserData": "true",
                 "enableResumable": "true"
-            ]
+            ],
+            orElse: { Self.episodeToPlay(of: series.id, in: $0) }
         )
         if let episode = next.items.first { return episode }
         // Specials aren't where a show begins.
@@ -117,6 +118,9 @@ extension JellyfinClient {
         startIndex: Int = 0,
         limit: Int = ItemPages.defaultPageSize
     ) async throws -> ItemsResponse {
+        if let searchTerm, !searchTerm.isEmpty, answerSource == .saved {
+            return try await savedPage(searchTerm: searchTerm, itemTypes: itemTypes, startIndex: startIndex, limit: limit)
+        }
         var query = [
             "userId": session.userID,
             "startIndex": String(startIndex),
@@ -149,8 +153,11 @@ extension JellyfinClient {
         }
         Self.apply(filters, to: &query)
         // What someone looked for is theirs, and would rarely be asked again.
-        return try await searchTerm == nil
-            ? libraryRequest(path: "Items", query: query) : request(path: "Items", query: query)
+        guard searchTerm == nil else { return try await request(path: "Items", query: query) }
+        return try await libraryRequest(path: "Items", query: query) { [itemTypes] titles in
+            let known = Self.known(in: titles, parentID: parentID, personID: personID, itemTypes: itemTypes)
+            return known.isEmpty ? nil : Self.page(of: known, startIndex: startIndex, limit: limit)
+        }
     }
 
     private static func apply(_ filters: LibraryFilters, to query: inout [String: String]) {
@@ -242,7 +249,8 @@ extension JellyfinClient {
             query: [
                 "userId": session.userID,
                 "fields": "Overview,Genres,Studios,People,ProductionYear"
-            ]
+            ],
+            orElse: { $0[id] }
         )
     }
 
@@ -253,7 +261,9 @@ extension JellyfinClient {
                 "userId": session.userID,
                 "limit": String(limit),
                 "fields": "Overview,ProductionYear,ImageTags"
-            ]
+            ],
+            // A page is fine without them.
+            orElse: { _ in ItemsResponse(items: [], totalRecordCount: 0) }
         )
         return result.items
     }
@@ -284,7 +294,8 @@ extension JellyfinClient {
                 "userId": session.userID,
                 "enableUserData": "true",
                 "fields": "Overview,ProductionYear,ImageTags"
-            ]
+            ],
+            orElse: { Self.seasons(of: seriesID, in: $0) }
         )
         return result.items
     }

@@ -24,6 +24,15 @@ struct FileCache {
         return data
     }
 
+    /// Every file of a profile with the time it was saved, the oldest first.
+    func files(forProfile profileID: String) -> [(file: URL, saved: Date)] {
+        let files = try? FileManager.default.contentsOfDirectory(
+            at: folder(for: profileID), includingPropertiesForKeys: [.creationDateKey]
+        )
+        return (files ?? []).map { ($0, (try? $0.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? .distantPast) }
+            .sorted { $0.saved < $1.saved }
+    }
+
     func exists(_ file: URL) -> Bool { FileManager.default.fileExists(atPath: file.path) }
 
     /// Files that were used recently are the last to be removed. The system may refuse, which changes little.

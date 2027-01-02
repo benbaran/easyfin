@@ -45,9 +45,39 @@ struct SearchModelTests {
         #expect(model.needsSearch(for: "harbor"))
     }
 
-    private func signedInAppState(server: StubServer) throws -> AppState {
+    @Test
+    func searchesWhatWasSavedWithoutAConnection() async throws {
+        let savedAnswers = SavedAnswers(directory: .temporaryDirectory.appending(path: UUID().uuidString))
+        let server = StubServer { _ in .init(json: StubServer.items(["Harbor", "Lighthouse"])) }
+        let appState = try signedInAppState(server: server, savedAnswers: savedAnswers)
+        _ = try await appState.client?.itemPage(parentID: "movies")
+
+        server.reply = { _ in .init(failure: URLError(.cannotConnectToHost)) }
+        await model.search(for: "har", appState: appState)
+        #expect(model.pager(for: .movies).items.map(\.id) == ["Harbor"])
+        #expect(model.isOutOfDate)
+        // The note says so already.
+        #expect(model.errorMessage == nil)
+
+        // Another word doesn't show what the last one found.
+        await model.search(for: "xyz", appState: appState)
+        #expect(model.groupsWithResults.isEmpty)
+        #expect(!model.isOutOfDate)
+        #expect(model.errorMessage != nil)
+
+        // Coming back to the results asks the library again.
+        await model.search(for: "har", appState: appState)
+        #expect(model.needsSearch(for: "har"))
+        server.reply = { _ in .init(json: StubServer.items(["Harbor"])) }
+        await model.search(for: "har", appState: appState)
+        #expect(!model.isOutOfDate)
+        #expect(!model.needsSearch(for: "har"))
+        await savedAnswers.removeAll()
+    }
+
+    private func signedInAppState(server: StubServer, savedAnswers: SavedAnswers? = nil) throws -> AppState {
         let store = CredentialStore(dataStore: MemoryCredentials())
         try store.save(StubServer.session(user: "ana"))
-        return AppState.forTest(store: store, server: server)
+        return AppState.forTest(store: store, server: server, savedAnswers: savedAnswers)
     }
 }

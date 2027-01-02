@@ -15,7 +15,8 @@ extension Style {
     static let cornerRadius: CGFloat = 10
     static let wideCardWidth: CGFloat = 220
     static let posterWidth: CGFloat = 108
-    static let libraryWidth: CGFloat = 150
+    /// Two fit side by side in the narrowest window on an iPad.
+    static let libraryWidth: CGFloat = 136
     static let thumbnailSize: CGFloat = 44
     static let readableWidth: CGFloat = 480
     /// With the padding a button adds, this makes a 44-point target.

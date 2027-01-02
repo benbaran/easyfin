@@ -1,7 +1,7 @@
 import Foundation
 
 /// Which piece of a converted video to ask for next, and when, over a connection that carries a hundred requests at once.
-/// Asked for everything, the library would jump around in the film and start converting again each time.
+/// Asked for everything, the library may jump around in the film, and the last pieces wait a minute or longer for an answer.
 ///
 /// While the app is open, a few pieces are on their way, and each one that arrives makes room for another. A closed app
 /// can't do that, so the system gets all the others beforehand, each with a time that follows how quickly they arrived.

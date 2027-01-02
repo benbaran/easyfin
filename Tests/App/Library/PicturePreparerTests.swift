@@ -70,11 +70,12 @@ struct PicturePreparerTests {
         }
         let (_, preparer) = try makePreparer(server: server)
         for _ in 0..<2 {
-            preparer.prepareLibraries([Self.item("movies")])
-            #expect(await eventually { server.requestedPaths.contains("/Items/film/Images/Primary") })
+            preparer.prepareLibraries([Self.item("movies", library: "movies")])
+            // The last question is for the casts.
+            #expect(await eventually { server.requestedPaths.count == 3 })
             #expect(await isIdle(server))
         }
-        #expect(server.requestedPaths == ["/Items", "/Items/film/Images/Primary"])
+        #expect(server.requestedPaths == ["/Items", "/Items/film/Images/Primary", "/Items"])
         await cache.removeAll()
     }
 
@@ -86,8 +87,9 @@ struct PicturePreparerTests {
             return .init(json: StubServer.items((start..<min(start + 100, 230)).map(String.init), total: 230))
         }
         let (account, preparer) = try makePreparer(server: server)
-        preparer.prepareLibraries([Self.item("movies")])
-        #expect(await eventually { server.requestedPaths.count == 3 })
+        preparer.prepareLibraries([Self.item("movies", library: "movies")])
+        // Three pages of titles, and three with their casts.
+        #expect(await eventually { server.requestedPaths.count == 6 })
         #expect(await isIdle(server))
         // The library's own screen finds all of it.
         for start in [0, 100, 200] {
@@ -102,10 +104,41 @@ struct PicturePreparerTests {
 
         // The next time, only the beginning is worth another question.
         preparer.clear()
-        preparer.prepareLibraries([Self.item("movies")])
-        #expect(await eventually { server.requestedPaths.count == 4 })
+        preparer.prepareLibraries([Self.item("movies", library: "movies")])
+        #expect(await eventually { server.requestedPaths.count == 7 })
         #expect(await isIdle(server))
-        #expect(server.requestedPaths.count == 4)
+        #expect(server.requestedPaths.count == 7)
+        await savedAnswers.removeAll()
+    }
+
+    /// Nobody opened this show while the library was there.
+    @Test
+    func aShowHasItsEpisodesWithoutAConnection() async throws {
+        let server = StubServer { request in
+            request.url?.query()?.contains("Episode") == true ? .init(json: """
+            {"Items":[{"Id":"season","Name":"Season 1","Type":"Season","SeriesId":"show","IndexNumber":1},
+            {"Id":"pilot","Name":"Pilot","Type":"Episode","SeriesId":"show","ParentIndexNumber":1,"IndexNumber":1}],"TotalRecordCount":2}
+            """) : .init(json: #"{"Items":[{"Id":"show","Name":"Show","Type":"Series","People":[{"Id":"kim","Name":"Kim"}]}],"TotalRecordCount":1}"#)
+        }
+        let (_, preparer) = try makePreparer(server: server)
+        preparer.prepareLibraries([Self.item("shows", library: "tvshows")])
+        // The list, the casts, and the episodes.
+        #expect(await eventually { server.requestedPaths.count == 3 })
+        #expect(await isIdle(server))
+
+        server.reply = { _ in .init(failure: URLError(.cannotConnectToHost)) }
+        let store = CredentialStore(dataStore: MemoryCredentials())
+        try store.save(StubServer.session(user: "ana"))
+        let appState = AppState.forTest(store: store, server: server, savedAnswers: savedAnswers)
+        let page = TitlePageModel(item: JellyfinItem(
+            id: "show", name: "Show", type: "Series", overview: nil, productionYear: nil,
+            runTimeTicks: nil, imageTags: nil, backdropImageTags: nil, userData: nil
+        ))
+        await page.load(appState: appState)
+        #expect(page.item.people?.map(\.name) == ["Kim"])
+        #expect(page.episodes.map(\.id) == ["pilot"])
+        #expect(page.playableItem?.id == "pilot")
+        #expect(page.errorMessage != nil)
         await savedAnswers.removeAll()
     }
 
@@ -151,10 +184,10 @@ struct PicturePreparerTests {
         return (account, PicturePreparer(account: account, filterStore: LibraryFilterStore(defaults: defaults), pause: .milliseconds(20)))
     }
 
-    private static func item(_ id: String) -> JellyfinItem {
+    private static func item(_ id: String, library: String? = nil) -> JellyfinItem {
         JellyfinItem(
             id: id, name: id, type: "Movie", overview: nil, productionYear: nil,
-            runTimeTicks: nil, imageTags: ["Primary": "tag"], backdropImageTags: nil, userData: nil
+            runTimeTicks: nil, imageTags: ["Primary": "tag"], backdropImageTags: nil, userData: nil, collectionType: library
         )
     }
 }

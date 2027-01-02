@@ -54,6 +54,9 @@ final class ItemPager {
         isLoading = !hadItems
         isLoadingMore = false
         loadMoreErrorMessage = nil
+        // What was saved of another list says nothing about this one.
+        showsSavedItems = showsSavedItems && !reset
+        isOutOfDate = isOutOfDate && !reset
         let waiting = Task {
             try? await Task.sleep(for: Self.patience)
             await showSavedItems(instead: current)
@@ -211,8 +214,12 @@ struct PageFooter: View {
 extension View {
     /// Says below a list that it's from the last time, because the library doesn't answer.
     func notesSavedItems(in pager: ItemPager, retry: @escaping () async -> Void) -> some View {
+        notesSavedItems(pager.isOutOfDate, retry: retry)
+    }
+
+    func notesSavedItems(_ isOutOfDate: Bool, retry: @escaping () async -> Void) -> some View {
         safeAreaInset(edge: .bottom) {
-            if pager.isOutOfDate {
+            if isOutOfDate {
                 NoticeView(title: "Can't reach your library", message: "This is what was here last time.") {
                     Task { await retry() }
                 }
