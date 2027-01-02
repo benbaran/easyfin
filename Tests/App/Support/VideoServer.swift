@@ -13,6 +13,8 @@ final class VideoServer: @unchecked Sendable {
         /// Hangs up after this share of the answer.
         case cutOff(Double)
         case nonsense
+        /// What Jellyfin sends for the missing rest of an incomplete file.
+        case empty
     }
 
     static let filePath = "/file.mp4"
@@ -117,8 +119,7 @@ final class VideoServer: @unchecked Sendable {
         case .status(let code):
             send(status: code, headers: [], body: Data(), on: connection)
             return
-        case .nonsense: content = Data(repeating: 0x5A, count: content.count)
-        default: break
+        default: content = Self.spoil(content, with: trouble)
         }
         if let range = lines.first(where: { $0.lowercased().hasPrefix("range: bytes=") }) {
             let bounds = range.dropFirst("range: bytes=".count).split(separator: "-", omittingEmptySubsequences: false)
@@ -144,6 +145,19 @@ final class VideoServer: @unchecked Sendable {
             })
         default:
             send(status: status, headers: headers, body: content, on: connection)
+        }
+    }
+
+    /// What the app gets when it asks by itself, without a player.
+    func answer(at path: String) -> Data? {
+        content(at: path).map { Self.spoil($0, with: lock.withLock { currentTrouble(path) }) }
+    }
+
+    private static func spoil(_ content: Data, with trouble: Trouble) -> Data {
+        switch trouble {
+        case .nonsense: Data(repeating: 0x5A, count: content.count)
+        case .empty: Data(count: 24)
+        default: content
         }
     }
 

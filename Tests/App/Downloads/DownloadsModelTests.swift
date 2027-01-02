@@ -230,6 +230,9 @@ struct DownloadsModelTests {
     func aTitleInSeveralLanguagesWaitsForAChoice() async throws {
         let working = library()
         let server = StubServer { request in
+            if request.url?.lastPathComponent == "stream.mp4" {
+                #expect(request.url?.query() == "AudioStreamIndex=2")
+            }
             guard request.url?.lastPathComponent == "PlaybackInfo" else { return try working.reply(request) }
             let sound = request.jsonBody?["AudioStreamIndex"] as? Int ?? 1
             return .init(json: """
@@ -247,10 +250,31 @@ struct DownloadsModelTests {
         await downloads.add([question.title], language: question.languages.first { $0.code == "spa" })
         #expect(await eventually { downloads.finished.count == 1 })
         #expect(downloads.record(for: "one")?.audioLanguage == "spa")
-        let plan = try await downloads.account.ask {
-            try await $0.downloadPlan(for: question.title, wishes: await downloads.wishes(for: question.title, language: "spa", client: $0))
+    }
+
+    @Test("An original that's silent here is fetched again with new sound, once")
+    func aSilentDownloadGetsNewSound() async throws {
+        let working = library()
+        let server = StubServer { request in
+            guard request.url?.lastPathComponent == "PlaybackInfo" else { return try working.reply(request) }
+            let isOriginal = request.jsonBody?["EnableDirectPlay"] as? Bool == true
+            #expect(request.jsonBody?["AllowAudioStreamCopy"] as? Bool == isOriginal)
+            return .init(json: """
+            {"MediaSources":[{"Id":"source","Container":"mp4","Size":5,"SupportsDirectPlay":\(isOriginal),
+              "TranscodingUrl":"/videos/one/stream.mp4?new","MediaStreams":[{"Type":"Audio","Index":1}]}]}
+            """)
         }
-        #expect(plan.request.url?.query() == "AudioStreamIndex=2")
+        let account = try makeAccount(server)
+        let downloads = DownloadsModel(
+            account: account, choices: SavedChoices(defaults: defaults), store: store,
+            transfers: SystemTransfers(store: store, configuration: server.configuration),
+            freeBytes: { nil }, hasSound: { _ in false }
+        )
+        await downloads.add([Self.episode("one", 1)])
+        #expect(await eventually { downloads.finished.count == 1 })
+        #expect(downloads.record(for: "one")?.makesNewSound == true)
+        #expect(server.requestedPaths.filter { $0.hasSuffix("/stream") || $0.hasSuffix("/stream.mp4") }
+            == ["/Videos/one/stream", "/videos/one/stream.mp4"])
     }
 
     /// Nobody is asked when there's nothing to choose, or when the library can't say.

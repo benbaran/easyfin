@@ -11,6 +11,8 @@ enum PlaybackProblem: LocalizedError, Equatable {
     case unreadable
     /// The video ended long before it should.
     case partMissing
+    /// The library has nothing after this moment, because its file is incomplete.
+    case endMissing
     case brokenDownload
     case subtitlesNotReady
     /// The system won't send the video to the TV. macOS refuses every video from an iPad app on some TVs.
@@ -36,6 +38,8 @@ enum PlaybackProblem: LocalizedError, Equatable {
             "This file may be damaged, or a kind that can't play here."
         case .partMissing:
             "Part of this video is damaged or missing. You can skip ahead."
+        case .endMissing:
+            "The rest of this video is missing. Tell the person who manages your library that the file is incomplete."
         case .brokenDownload:
             "This download can't play. Delete it, then download it again."
         case .subtitlesNotReady:

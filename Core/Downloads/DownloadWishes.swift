@@ -7,17 +7,21 @@ public struct DownloadWishes: Sendable {
     /// What they'd expect to hear if they never picked a language.
     public var expectedLanguages: ExpectedLanguages?
     public var maxBitrate: Int
+    /// Whether the library makes new sound, because Apple's player finds none in the original.
+    public var makesNewSound: Bool
 
     public init(
         copyID: String? = nil,
         languages: PlaybackLanguages = PlaybackLanguages(),
         expectedLanguages: ExpectedLanguages? = nil,
-        maxBitrate: Int
+        maxBitrate: Int,
+        makesNewSound: Bool = false
     ) {
         self.copyID = copyID
         self.languages = languages
         self.expectedLanguages = expectedLanguages
         self.maxBitrate = maxBitrate
+        self.makesNewSound = makesNewSound
     }
 }
 

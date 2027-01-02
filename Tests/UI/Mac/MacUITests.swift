@@ -173,7 +173,9 @@ final class MacUITests: MacTestCase {
     }
 
     func testOpeningAnInvitationAsksForAPassword() throws {
-        let app = launchApp()
+        // Opening a link in an app that runs already would start another copy of it, so this starts with the link.
+        let app = XCUIApplication()
+        app.launchArguments = Self.arguments(signedIn: true)
         let details = #"{"a":["https://watch.example"],"i":"server","l":"Home Library","p":"temporary","u":"Sam"}"#
         let code = Data(details.utf8).base64EncodedString().replacingOccurrences(of: "=", with: "")
         app.open(try XCTUnwrap(URL(string: "easyfin://invite?code=\(code)")))
@@ -182,6 +184,7 @@ final class MacUITests: MacTestCase {
         photographForReview("accept-invitation", in: app)
         app.sheets.buttons["Cancel"].click()
         XCTAssertTrue(password.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(app.windows["Home"].exists)
     }
 
     /// Kept with the results, to see how a sheet looks on a real Mac.

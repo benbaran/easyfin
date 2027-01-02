@@ -117,6 +117,29 @@ extension JellyfinClientTests {
         #expect(isOriginal || plan.request.url?.query()?.contains("AudioStreamIndex=3") == true)
     }
 
+    @Test("An incomplete file ends where the server's pieces have no contents", arguments: [(1.0, false), (5.0, true), (9.0, true), (20.0, false)])
+    func knowsWhereAnIncompleteFileEnds(seconds: Double, hasNothing: Bool) async throws {
+        server.reply = { request in
+            switch request.url?.lastPathComponent {
+            case "master.m3u8": response(to: request, json: "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1000\nmain.m3u8")
+            case "main.m3u8": response(to: request, json: """
+                #EXTM3U
+                #EXT-X-MAP:URI="start.mp4"
+                #EXTINF:4,\n0.mp4\n#EXTINF:4,\n1.mp4\n#EXTINF:4,\n2.mp4
+                #EXT-X-ENDLIST
+                """)
+            case "2.mp4": response(to: request, json: String(repeating: " ", count: 24))
+            default: response(to: request, json: String(repeating: "picture", count: 1_000))
+            }
+        }
+        let client = JellyfinClient(session: session(), urlSession: stubbedURLSession())
+        let address = try #require(URL(string: "https://library.test/videos/movie-id/master.m3u8"))
+        #expect(await client.hasNothing(after: seconds, in: address) == hasNothing)
+        #expect(await client.isIncomplete(address))
+        let file = try #require(URL(string: "https://library.test/videos/movie-id/stream.mp4"))
+        #expect(await !client.hasNothing(after: seconds, in: file))
+    }
+
     private static func conversion(of request: URLRequest) -> String {
         let profile = request.jsonBody?["DeviceProfile"] as? [String: Any]
         let wishes = profile?["TranscodingProfiles"] as? [[String: Any]]

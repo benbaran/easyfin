@@ -137,7 +137,11 @@ final class ProfileUITests: UITestCase {
         XCTAssertTrue(movies.appears(within: 5))
         let save = app.buttons["saveAccessButton"]
         XCTAssertFalse(save.isEnabled)
-        movies.switches.firstMatch.tap()
+        // A busy simulator sometimes misses a tap while the page is still moving.
+        for _ in 0..<3 where !save.isEnabled {
+            movies.switches.firstMatch.tap()
+            _ = save.wait(for: \.isEnabled, toEqual: true, timeout: 5)
+        }
         attachScreenshot(named: "guest-libraries")
         save.tap()
         XCTAssertTrue(guest.appears(within: 5))

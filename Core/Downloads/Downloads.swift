@@ -21,6 +21,10 @@ public struct DownloadRecord: Codable, Equatable, Identifiable, Sendable {
     public var mediaSourceID: String?
     /// The spoken language someone picked for it.
     public var audioLanguage: String?
+    /// Whether it's an original file with sound that Apple's player may not find.
+    public var mayBeSilent: Bool?
+    /// Whether the original turned out to be silent here. The library makes new sound for it then.
+    public var makesNewSound: Bool?
     /// How many seconds the video should have, when the server converts it and a missing end would go unnoticed.
     public var expectedSeconds: Double?
     /// Where it comes from. The system can only continue a download from the same place.

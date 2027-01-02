@@ -12,6 +12,8 @@ public struct DownloadPlan: Sendable {
     public let subtitles: [DownloadedSubtitles]
     /// How many seconds a converted video should have. An original file has a known size instead.
     public let expectedSeconds: Double?
+    /// Whether it's an original file with sound that Apple's player may not find.
+    public let mayBeSilent: Bool
 }
 
 extension VideoQuality {
@@ -77,6 +79,10 @@ public extension JellyfinClient {
             subtitleStreamIndex: -1,
             deviceProfile: .downloads(inPieces: inPieces)
         )
+        if wishes.makesNewSound {
+            body.enableDirectPlay = false
+            body.allowAudioStreamCopy = false
+        }
         guard let source = try await playbackInfo(for: item.id, body: body)
             .source(for: item.id, preferredID: wishes.copyID) else {
             throw JellyfinClientError.noCompatiblePlayback
@@ -90,13 +96,8 @@ public extension JellyfinClient {
 
     private func pieces(at url: URL) async throws -> DownloadPieces? {
         let connection = ConnectionObserver()
-        func list(_ url: URL) async throws -> String {
-            let data = try await Self.validatedData(for: mediaRequest(url), with: urlSession, delegate: connection)
-            return String(bytes: data, encoding: .utf8) ?? ""
-        }
         do {
-            guard let stream = DownloadPieces.streamAddress(in: try await list(url), at: url) else { return nil }
-            var pieces = DownloadPieces(list: try await list(stream), at: stream, recipe: DownloadPieces.recipe(of: url))
+            var pieces = try await streamPieces(at: url, delegate: connection)
             pieces?.needsPace = DownloadPieces.needPace(over: connection.kind)
             return pieces
         } catch JellyfinClientError.requestFailed {
@@ -104,7 +105,20 @@ public extension JellyfinClient {
         }
     }
 
-    private func mediaRequest(_ url: URL) -> URLRequest {
+    /// The pieces of a stream that the server makes.
+    internal func streamPieces(at url: URL, delegate: ConnectionObserver? = nil) async throws -> DownloadPieces? {
+        func list(_ url: URL) async throws -> String {
+            let data = try await Self.validatedData(for: mediaRequest(url), with: urlSession, delegate: delegate)
+            return String(bytes: data, encoding: .utf8) ?? ""
+        }
+        let recipe = DownloadPieces.recipe(of: url)
+        let first = try await list(url)
+        if let pieces = DownloadPieces(list: first, at: url, recipe: recipe) { return pieces }
+        guard let stream = DownloadPieces.streamAddress(in: first, at: url) else { return nil }
+        return DownloadPieces(list: try await list(stream), at: stream, recipe: recipe)
+    }
+
+    internal func mediaRequest(_ url: URL) -> URLRequest {
         var request = URLRequest(url: url)
         for (name, value) in mediaRequestHeaders {
             request.setValue(value, forHTTPHeaderField: name)
@@ -123,7 +137,8 @@ public extension JellyfinClient {
             subtitles: (source.mediaStreams ?? [])
                 .filter { $0.type == "Subtitle" && $0.isText == true }
                 .map { DownloadedSubtitles(track: playbackTrack($0)) },
-            expectedSeconds: isOriginal ? nil : source.runTimeTicks.map(Ticks.seconds)
+            expectedSeconds: isOriginal ? nil : source.runTimeTicks.map(Ticks.seconds),
+            mayBeSilent: isOriginal && source.mediaStreams?.contains { $0.type == "Audio" } == true
         )
     }
 
