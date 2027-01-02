@@ -278,7 +278,7 @@ struct WatchedBar: View {
     }
 
     private var progress: CGFloat {
-        CGFloat(min(max(item.userData?.playedPercentage ?? 0, 0), 100) / 100)
+        item.watchedFraction
     }
 }
 

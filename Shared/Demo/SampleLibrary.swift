@@ -191,7 +191,8 @@ final class SampleLibrary: Simulation {
 
     func item(id: String) -> JellyfinItem? {
         let titles = playlists + Self.tracks + Self.extras + largeLibrary + [
-            Self.movie, Self.episode, Self.followingEpisode, Self.series, Self.season, Self.collection, Self.artist, Self.album
+            Self.movie, Self.episode, Self.followingEpisode, Self.followingEpisodePart, Self.series, Self.season, Self.collection,
+            Self.artist, Self.album
         ]
         return titles.first { $0.id == id }.map(marked)
     }
@@ -417,11 +418,16 @@ final class SampleLibrary: Simulation {
     /// The sound and subtitles of every sample video.
     var tracks: [[String: Any]] {
         func track(_ index: Int, _ type: String, _ title: String, isDefault: Bool = false) -> [String: Any] {
-            ["Index": index, "Type": type, "Title": title, "IsDefault": isDefault, "IsTextSubtitleStream": type == "Subtitle"]
+            var track: [String: Any] = [
+                "Index": index, "Type": type, "Title": title, "IsDefault": isDefault, "IsTextSubtitleStream": type == "Subtitle"
+            ]
+            track["Language"] = ["English": "eng", "Spanish": "spa"][title]
+            return track
         }
         return [
             track(1, "Audio", "English", isDefault: true),
             track(2, "Audio", "Director's commentary"),
+            track(20, "Audio", "Spanish"),
             track(3, "Subtitle", "English", isDefault: true),
             track(4, "Subtitle", "Spanish")
         ] + (0..<addedSubtitles).map { track(5 + $0, "Subtitle", "Added subtitles") }

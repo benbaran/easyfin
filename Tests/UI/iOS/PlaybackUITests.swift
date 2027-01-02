@@ -54,7 +54,9 @@ final class PlaybackUITests: UITestCase {
         for _ in 0..<5 where !shuffle.isHittable {
             app.swipeUp()
         }
-        assertControlsFit([shuffle, app.buttons["music-repeat"], app.buttons["music-sleep"]], in: app)
+        assertControlsFit([
+            app.buttons["music-lyrics"], shuffle, app.buttons["music-repeat"], app.buttons["music-sleep"]
+        ], in: app)
     }
 
     @MainActor
@@ -165,7 +167,24 @@ final class PlaybackUITests: UITestCase {
         for _ in 0..<5 where !shuffle.isHittable {
             app.swipeUp()
         }
-        assertControlsFit([shuffle, app.buttons["music-repeat"], app.buttons["music-sleep"]], in: app)
+        let lyrics = app.buttons["music-lyrics"]
+        XCTAssertTrue(lyrics.appears(within: 5))
+        assertControlsFit([lyrics, shuffle, app.buttons["music-repeat"], app.buttons["music-sleep"]], in: app)
+        lyrics.tap()
+        let line = app.buttons["lyric-1"]
+        XCTAssertTrue(line.appears(within: 5))
+        XCTAssertFalse(app.buttons["music-queue-1"].exists)
+        line.tap()
+        XCTAssertTrue(line.isSelected)
+        let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        screenshot.name = "music-lyrics"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+        lyrics.tap()
+        XCTAssertTrue(line.waitForNonExistence(timeout: 5))
+        for _ in 0..<5 where !shuffle.isHittable {
+            app.swipeUp()
+        }
         XCTAssertEqual(shuffle.value as? String, "Off")
         shuffle.tap()
         XCTAssertEqual(shuffle.value as? String, "On")
@@ -511,6 +530,30 @@ final class PlaybackUITests: UITestCase {
         let chosen = app.buttons["15 Minutes"]
         XCTAssertTrue(chosen.appears(within: 5))
         XCTAssertTrue(chosen.isSelected || chosen.images["checkmark"].exists)
+    }
+
+    /// The library keeps this episode in two files, which play like one.
+    @MainActor
+    func testATitleInTwoPartsPlaysEither() {
+        continueAfterFailure = false
+        let app = launchApp(signedIn: true)
+        XCTAssertTrue(app.buttons["continue-watching-demo-movie"].appears(within: 10))
+        let episode = app.buttons["The Great Story, Season 2, Episode 5, The Road Ahead"]
+        scrollTo(episode, in: app)
+        episode.tap()
+        XCTAssertTrue(app.buttons["playButton"].appears(within: 5))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '45'")).firstMatch.appears(within: 5))
+        app.buttons["playButton"].tap()
+        XCTAssertTrue(app.staticTexts["The Road Ahead · Part 1"].appears(within: 10))
+        app.buttons["trackMenuButton"].tap()
+        XCTAssertTrue(app.buttons["Part"].appears(within: 5))
+        app.buttons["Part"].tap()
+        // A menu that opens slowly ignores the first tap.
+        if !app.buttons["Part 2"].appears(within: 5) {
+            app.buttons["Part"].tap()
+        }
+        app.buttons["Part 2"].tap()
+        XCTAssertTrue(app.staticTexts["The Road Ahead · Part 2"].appears(within: 5))
     }
 
     @MainActor

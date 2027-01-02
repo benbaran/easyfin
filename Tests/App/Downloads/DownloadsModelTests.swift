@@ -37,6 +37,48 @@ struct DownloadsModelTests {
     }
 
     @Test
+    func everyFileOfATitleArrivesAndPlaysWithoutTheServer() async throws {
+        let working = library(), isAway = Switch()
+        let server = StubServer { request in
+            if isAway.isOn { return .init(failure: URLError(.notConnectedToInternet)) }
+            switch request.url?.path {
+            case "/Items/film":
+                return .init(json: #"{"Id":"film","Name":"Film","Type":"Movie","RunTimeTicks":36000000000,"PartCount":2}"#)
+            case "/Videos/film/AdditionalParts":
+                return .init(json: #"{"Items":[{"Id":"rest","Name":"File","Type":"Video","RunTimeTicks":36000000000}],"TotalRecordCount":1}"#)
+            default:
+                return try working.reply(request)
+            }
+        }
+        let film = JellyfinItem(
+            id: "film", name: "Film", type: "Movie", overview: nil, productionYear: nil,
+            runTimeTicks: 36_000_000_000, imageTags: nil, backdropImageTags: nil, userData: nil, partCount: 2
+        )
+        let account = try makeAccount(server)
+        let downloads = makeDownloads(server, account: account)
+        await downloads.add([film])
+        #expect(downloads.visible.map(\.item.name) == ["Film · Part 1", "Film · Part 2"])
+        #expect(await eventually { downloads.download(of: film)?.state == .finished })
+
+        isAway.isOn = true
+        let controller = PlaybackController(
+            client: try #require(account.client), item: film,
+            preferencesStore: PlaybackPreferencesStore(defaults: defaults), copyStore: VideoCopyStore(defaults: defaults),
+            localVideos: downloads, handleFailure: { UserFacingError.message(for: $0) }
+        )
+        await controller.prepare()
+        #expect(controller.errorMessage == nil)
+        #expect(controller.parts.map(\.id) == ["film", "rest"])
+        await controller.playPart(controller.parts[1])
+        #expect(controller.isLocal)
+        #expect(controller.item.id == "rest")
+        controller.stop()
+
+        downloads.remove(try #require(downloads.download(of: film)).records)
+        #expect(downloads.visible.isEmpty)
+    }
+
+    @Test
     func removingWatchedDownloadsMakesRoomAndKeepsTheRest() async throws {
         let downloads = try makeDownloads(library())
         await downloads.add([Self.episode("one", 1), Self.episode("two", 2)])
@@ -182,6 +224,69 @@ struct DownloadsModelTests {
         await reopened.setUsesCellular(true)
         #expect(!FileManager.default.fileExists(atPath: store.resumeURL(for: record.id).path))
         #expect(reopened.record(for: "two")?.state == .paused)
+    }
+
+    @Test
+    func aTitleInSeveralLanguagesWaitsForAChoice() async throws {
+        let working = library()
+        let server = StubServer { request in
+            if request.url?.lastPathComponent == "stream.mp4" {
+                #expect(request.url?.query() == "AudioStreamIndex=2")
+            }
+            guard request.url?.lastPathComponent == "PlaybackInfo" else { return try working.reply(request) }
+            let sound = request.jsonBody?["AudioStreamIndex"] as? Int ?? 1
+            return .init(json: """
+            {"MediaSources":[{"Id":"source","Container":"avi","Size":5,"SupportsDirectPlay":false,"DefaultAudioStreamIndex":\(sound),
+              "TranscodingUrl":"/videos/one/stream.mp4?AudioStreamIndex=\(sound)","MediaStreams":[
+              {"Type":"Audio","Index":1,"Language":"eng"},{"Type":"Audio","Index":2,"Language":"spa"}]}]}
+            """)
+        }
+        let downloads = try makeDownloads(server)
+        await downloads.choose(Self.episode("one", 1))
+        #expect(downloads.visible.isEmpty)
+        let question = try #require(downloads.languageQuestion)
+        #expect(Set(question.languages.map(\.code)) == ["eng", "spa"])
+
+        await downloads.add([question.title], language: question.languages.first { $0.code == "spa" })
+        #expect(await eventually { downloads.finished.count == 1 })
+        #expect(downloads.record(for: "one")?.audioLanguage == "spa")
+    }
+
+    @Test("An original that's silent here is fetched again with new sound, once")
+    func aSilentDownloadGetsNewSound() async throws {
+        let working = library()
+        let server = StubServer { request in
+            guard request.url?.lastPathComponent == "PlaybackInfo" else { return try working.reply(request) }
+            let isOriginal = request.jsonBody?["EnableDirectPlay"] as? Bool == true
+            #expect(request.jsonBody?["AllowAudioStreamCopy"] as? Bool == isOriginal)
+            return .init(json: """
+            {"MediaSources":[{"Id":"source","Container":"mp4","Size":5,"SupportsDirectPlay":\(isOriginal),
+              "TranscodingUrl":"/videos/one/stream.mp4?new","MediaStreams":[{"Type":"Audio","Index":1}]}]}
+            """)
+        }
+        let account = try makeAccount(server)
+        let downloads = DownloadsModel(
+            account: account, choices: SavedChoices(defaults: defaults), store: store,
+            transfers: SystemTransfers(store: store, configuration: server.configuration),
+            freeBytes: { nil }, hasSound: { _ in false }
+        )
+        await downloads.add([Self.episode("one", 1)])
+        #expect(await eventually { downloads.finished.count == 1 })
+        #expect(downloads.record(for: "one")?.makesNewSound == true)
+        #expect(server.requestedPaths.filter { $0.hasSuffix("/stream") || $0.hasSuffix("/stream.mp4") }
+            == ["/Videos/one/stream", "/videos/one/stream.mp4"])
+    }
+
+    /// Nobody is asked when there's nothing to choose, or when the library can't say.
+    @Test(arguments: [200, 500])
+    func aTitleWithoutAChoiceIsAddedRightAway(status: Int) async throws {
+        let working = library()
+        let downloads = try makeDownloads(StubServer { request in
+            status != 200 && request.url?.lastPathComponent == "PlaybackInfo" ? .init(status: status) : try working.reply(request)
+        })
+        await downloads.choose(Self.episode("one", 1))
+        #expect(downloads.languageQuestion == nil)
+        #expect(downloads.record(for: "one") != nil)
     }
 
     @Test

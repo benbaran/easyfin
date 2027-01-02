@@ -264,12 +264,14 @@ struct PlaybackTroubleTests {
          .conversionFailed, "couldn't start"),
         (Situation("a conversion that fails halfway", .converted) { Self.isLate($0) ? .status(500) : .none },
          .conversionFailed, "stopped"),
-        (Situation("missing parts, even converted", .parts) { Self.isLate($0) ? .status(404) : .none }, .partMissing, "stopped")
+        (Situation("missing parts, even converted", .parts) { Self.isLate($0) ? .status(404) : .none }, .partMissing, "stopped"),
+        (Situation("an incomplete file", .parts) { Self.isLate($0) ? .empty : .none }, .endMissing, "stopped")
     ])
     func saysWhatWentWrong(situation: Situation, problem: PlaybackProblem, title: String) async throws {
         let theater = try await Theater(situation, canConvert: false, givesUp: [.tooSlow, .conversionTooSlow].contains(problem))
         #expect(await theater.eventuallyWithinAMinute { theater.controller.errorMessage != nil }, theater.situationNow)
-        #expect(theater.controller.problem == problem)
+        // Whether anything follows is only known a moment later.
+        #expect(await eventually { theater.controller.problem == problem }, theater.situationNow)
         #expect(theater.controller.errorMessage == problem.errorDescription)
         #expect(theater.controller.errorTitle.hasSuffix(title))
         #expect(theater.controller.waiting.wait == nil)
@@ -448,6 +450,7 @@ private final class Shelf: LocalVideos {
         )
     }
 
+    func parts(of item: JellyfinItem) -> [JellyfinItem] { [] }
     func subtitles(for item: JellyfinItem, index: Int) async -> SubtitleCues? { nil }
     func nextEpisode(after item: JellyfinItem) -> JellyfinItem? { nil }
     func serverKnows(_ progress: OfflineProgress) {}
@@ -518,6 +521,9 @@ private final class Theater {
         let sheet = TestPicture.png(width: 20, height: 10)
         let library = StubServer { request in
             guard request.url?.path.hasSuffix("PlaybackInfo") == true else {
+                if let part = request.url.flatMap({ media.answer(at: $0.path) }) {
+                    return .init(data: part)
+                }
                 if !answersOtherQuestions, request.url?.path == "/Users/Me" {
                     return .init(failure: URLError(.cannotConnectToHost))
                 }

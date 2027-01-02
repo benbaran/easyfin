@@ -95,18 +95,18 @@ extension JellyfinClient {
                 path: "Shows/\(seriesID)/Episodes",
                 query: [
                     "userId": session.userID,
-                    "startItemId": item.id,
+                    "startItemId": item.titleID,
                     "limit": "2",
                     "isMissing": "false",
                     "fields": "Overview,ProductionYear,ImageTags,BackdropImageTags",
                     "enableUserData": "true"
                 ]
             )
-            return result.items.first { $0.id != item.id }
+            return result.items.first { $0.id != item.titleID }
         }
         guard let seriesName = item.seriesName else { return nil }
         let candidates = try await nextUpItems(limit: 40)
-        return candidates.first { $0.seriesName == seriesName && $0.id != item.id }
+        return candidates.first { $0.seriesName == seriesName && $0.id != item.titleID }
     }
 
     public func itemPage(
@@ -239,8 +239,7 @@ extension JellyfinClient {
 
     /// Where someone stopped, on whichever device they watched last.
     public func position(of itemID: String) async throws -> Int64? {
-        let userData: UserData = try await request(path: "UserItems/\(itemID)/UserData", query: ["userId": session.userID])
-        return userData.playbackPositionTicks
+        try await userData(of: itemID).playbackPositionTicks
     }
 
     public func item(id: String) async throws -> JellyfinItem {

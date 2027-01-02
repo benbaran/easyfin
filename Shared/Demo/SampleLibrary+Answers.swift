@@ -15,6 +15,7 @@ extension SampleLibrary {
         guard !isGone(for: request) else { throw URLError(.cannotConnectToHost) }
         return try accountAnswer(request)
             ?? listAnswer(request)
+            ?? musicAnswer(request)
             ?? titleAnswer(request)
             ?? markingAnswer(request)
             ?? playlistAnswer(request)
@@ -202,14 +203,27 @@ extension SampleLibrary {
         )
     }
 
+    private func musicAnswer(_ request: Request) -> Answer? {
+        switch request.path.last {
+        case "InstantMix":
+            return .encoded(everything(songs(onAlbum: nil)))
+        case "Lyrics" where request.path.contains(Self.tracks[0].id):
+            return .json(["Lyrics": Self.lyrics.enumerated().map { ["Text": $1, "Start": $0 * 50_000_000] as [String: Any] }])
+        default:
+            return nil
+        }
+    }
+
     // MARK: One title
 
     private func titleAnswer(_ request: Request) throws -> Answer? {
-        guard request.method == "GET", request.path.count >= 2, ["Items", "Shows"].contains(request.path[0]) else { return nil }
+        guard request.method == "GET", request.path.count >= 2, ["Items", "Shows", "Videos"].contains(request.path[0]) else { return nil }
         let id = request.path[1]
         switch Array(request.path.dropFirst(2)) {
         case []:
             return try item(id: id).map(details)
+        case ["AdditionalParts"]:
+            return .encoded(everything(id == Self.followingEpisode.id ? [Self.followingEpisodePart] : []))
         case ["Similar"]:
             return .encoded(everything(similarItems(to: id)))
         case ["LocalTrailers"]:

@@ -3,6 +3,8 @@ import SwiftUI
 
 /// Now playing for music: artwork, controls, and the queue.
 struct MusicPlayerView: View {
+    private static let smallCoverSize: CGFloat = 100
+
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 #if os(tvOS)
     @FocusState private var isPlayFocused: Bool
@@ -11,7 +13,11 @@ struct MusicPlayerView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
 #endif
+    @State private var wantsLyrics = false
     let controller: PlaybackController
+
+    /// Not every song has any, and then the queue takes their place.
+    private var shownLyrics: Lyrics? { wantsLyrics ? controller.lyrics : nil }
 
     var body: some View {
         GeometryReader { screen in
@@ -30,20 +36,32 @@ struct MusicPlayerView: View {
     private func content(isUpright: Bool) -> some View {
         if isWide, !isUpright {
             HStack(spacing: Style.sectionSpacing * 2) {
-                nowPlaying
+                nowPlaying(isCompact: isShort)
                     .frame(maxWidth: .infinity)
-                ScrollView {
-                    queue
-                        .padding(.vertical)
+                if let shownLyrics {
+                    LyricsView(controller: controller, lyrics: shownLyrics)
+                } else {
+                    ScrollView {
+                        queue
+                            .padding(.vertical)
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .frame(maxWidth: .infinity)
                 }
-                .scrollBounceBehavior(.basedOnSize)
-                .frame(maxWidth: .infinity)
             }
             .padding(.horizontal, Style.sectionSpacing)
+        } else if let shownLyrics {
+            VStack(spacing: Style.sectionSpacing) {
+                // The words need the room.
+                nowPlaying(isCompact: true)
+                    .padding(.horizontal)
+                LyricsView(controller: controller, lyrics: shownLyrics)
+            }
+            .padding(.top)
         } else {
             ScrollView {
                 VStack(spacing: Style.sectionSpacing) {
-                    nowPlaying
+                    nowPlaying(isCompact: isShort)
                     queue
                 }
                 .padding()
@@ -61,9 +79,10 @@ struct MusicPlayerView: View {
 #endif
     }
 
-    private var nowPlaying: some View {
+    /// - Parameter isCompact: Whether the cover is small and beside the song's name.
+    private func nowPlaying(isCompact: Bool) -> some View {
         VStack(spacing: Style.sectionSpacing) {
-            song
+            song(isCompact: isCompact)
             HStack(spacing: Style.sectionSpacing) {
                 Button {
                     Task { await controller.playPrevious() }
@@ -96,9 +115,13 @@ struct MusicPlayerView: View {
             .labelStyle(.iconOnly)
             .font(.title3)
             ViewThatFits(in: .horizontal) {
-                options
-                options.labelStyle(.iconOnly)
+                HStack(spacing: Style.spacing) { options }
+                HStack(spacing: Style.spacing) { options }.labelStyle(.iconOnly)
+                // With very large text, they need a second line.
+                WrappingRow(spacing: Style.spacing) { options }.labelStyle(.iconOnly)
             }
+            .menuOrder(.fixed)
+            .font(.subheadline)
         }
 #if os(tvOS)
         .focusSection()
@@ -106,16 +129,20 @@ struct MusicPlayerView: View {
         .multilineTextAlignment(.center)
     }
 
-    private var song: some View {
-        let layout = isShort
+    private func song(isCompact: Bool) -> some View {
+        let size = isCompact ? Self.smallCoverSize : artworkSize
+        let layout = isCompact
             ? AnyLayout(HStackLayout(spacing: Style.sectionSpacing)) : AnyLayout(VStackLayout(spacing: Style.sectionSpacing))
         return layout {
-            AuthenticatedArtworkImage(client: controller.client, item: controller.item, maxWidth: 800)
-                .frame(width: artworkSize, height: artworkSize)
-                .background(Style.artworkBackground)
-                .clipShape(RoundedRectangle(cornerRadius: Style.cornerRadius * 1.6))
-                .accessibilityHidden(true)
-            VStack(spacing: Style.tightSpacing) {
+            // With very large text, the words need that room too.
+            if isWide || !isCompact {
+                AuthenticatedArtworkImage(client: controller.client, item: controller.item, maxWidth: 800)
+                    .frame(width: size, height: size)
+                    .background(Style.artworkBackground)
+                    .clipShape(RoundedRectangle(cornerRadius: Style.cornerRadius * 1.6))
+                    .accessibilityHidden(true)
+            }
+            VStack(alignment: isCompact ? .leading : .center, spacing: Style.tightSpacing) {
                 Text(controller.item.name)
                     .font(.title2.bold())
                     .accessibilityIdentifier("music-now-playing")
@@ -176,49 +203,56 @@ struct MusicPlayerView: View {
 #endif
     }
 
+    @ViewBuilder
     private var options: some View {
-        HStack(spacing: Style.spacing) {
+        if controller.lyrics != nil {
             Button {
-                controller.setShuffled(!controller.isShuffled)
+                wantsLyrics.toggle()
             } label: {
-                optionLabel("Shuffle", systemImage: "shuffle", choice: controller.isShuffled ? "On" : nil)
+                optionLabel("Lyrics", systemImage: "quote.bubble", choice: wantsLyrics ? "On" : nil)
             }
-            .modifier(OptionStyle(isOn: controller.isShuffled))
-            .accessibilityValue(controller.isShuffled ? "On" : "Off")
-            .accessibilityIdentifier("music-shuffle")
-            Menu {
-                ForEach(RepeatMode.allCases) { mode in
-                    ChoiceButton(title: mode.title, isSelected: controller.repeatMode == mode) {
-                        controller.setRepeatMode(mode)
-                    }
-                    .accessibilityIdentifier("repeat-\(mode.rawValue)")
-                }
-            } label: {
-                optionLabel(
-                    "Repeat",
-                    systemImage: controller.repeatMode == .one ? "repeat.1" : "repeat",
-                    choice: controller.repeatMode == .off ? nil : controller.repeatMode.title
-                )
-            }
-            .modifier(OptionStyle(isOn: controller.repeatMode != .off))
-            .accessibilityValue(controller.repeatMode.title)
-            .accessibilityIdentifier("music-repeat")
-            Menu {
-                SleepTimerChoices(controller: controller)
-            } label: {
-                optionLabel(
-                    "Sleep",
-                    systemImage: "moon.zzz",
-                    choice: controller.sleepTimer == .off ? nil : controller.sleepTimer.title(for: controller.item)
-                )
-            }
-            .modifier(OptionStyle(isOn: controller.sleepTimer != .off))
-            .accessibilityLabel("Sleep Timer")
-            .accessibilityValue(controller.sleepTimer.title(for: controller.item))
-            .accessibilityIdentifier("music-sleep")
+            .modifier(OptionStyle(isOn: wantsLyrics))
+            .accessibilityValue(wantsLyrics ? "On" : "Off")
+            .accessibilityIdentifier("music-lyrics")
         }
-        .menuOrder(.fixed)
-        .font(.subheadline)
+        Button {
+            controller.setShuffled(!controller.isShuffled)
+        } label: {
+            optionLabel("Shuffle", systemImage: "shuffle", choice: controller.isShuffled ? "On" : nil)
+        }
+        .modifier(OptionStyle(isOn: controller.isShuffled))
+        .accessibilityValue(controller.isShuffled ? "On" : "Off")
+        .accessibilityIdentifier("music-shuffle")
+        Menu {
+            ForEach(RepeatMode.allCases) { mode in
+                ChoiceButton(title: mode.title, isSelected: controller.repeatMode == mode) {
+                    controller.setRepeatMode(mode)
+                }
+                .accessibilityIdentifier("repeat-\(mode.rawValue)")
+            }
+        } label: {
+            optionLabel(
+                "Repeat",
+                systemImage: controller.repeatMode == .one ? "repeat.1" : "repeat",
+                choice: controller.repeatMode == .off ? nil : controller.repeatMode.title
+            )
+        }
+        .modifier(OptionStyle(isOn: controller.repeatMode != .off))
+        .accessibilityValue(controller.repeatMode.title)
+        .accessibilityIdentifier("music-repeat")
+        Menu {
+            SleepTimerChoices(controller: controller)
+        } label: {
+            optionLabel(
+                "Sleep",
+                systemImage: "moon.zzz",
+                choice: controller.sleepTimer == .off ? nil : controller.sleepTimer.title(for: controller.item)
+            )
+        }
+        .modifier(OptionStyle(isOn: controller.sleepTimer != .off))
+        .accessibilityLabel("Sleep Timer")
+        .accessibilityValue(controller.sleepTimer.title(for: controller.item))
+        .accessibilityIdentifier("music-sleep")
     }
 
     /// - Parameter choice: What's turned on. Apple TV spells it out instead of using color.
@@ -228,7 +262,7 @@ struct MusicPlayerView: View {
 #endif
         return Label(title, systemImage: systemImage)
             .lineLimit(1)
-            .frame(minHeight: Style.buttonHeight)
+            .frame(minWidth: Style.iconButtonSize, minHeight: Style.buttonHeight)
     }
 
     /// Very large text needs the whole width for the song's name.
@@ -242,7 +276,6 @@ struct MusicPlayerView: View {
     private var artworkSize: CGFloat {
 #if os(iOS)
         if dynamicTypeSize.isAccessibilitySize { return 160 }
-        if isShort { return 100 }
         return horizontalSizeClass == .regular ? 360 : 240
 #else
         dynamicTypeSize.isAccessibilitySize ? 160 : 360

@@ -19,6 +19,12 @@ public struct DownloadRecord: Codable, Equatable, Identifiable, Sendable {
     /// The server only estimates this for a video it converts.
     public var expectedBytes: Int64?
     public var mediaSourceID: String?
+    /// The spoken language someone picked for it.
+    public var audioLanguage: String?
+    /// Whether it's an original file with sound that Apple's player may not find.
+    public var mayBeSilent: Bool?
+    /// Whether the original turned out to be silent here. The library makes new sound for it then.
+    public var makesNewSound: Bool?
     /// How many seconds the video should have, when the server converts it and a missing end would go unnoticed.
     public var expectedSeconds: Double?
     /// Where it comes from. The system can only continue a download from the same place.
@@ -27,7 +33,8 @@ public struct DownloadRecord: Codable, Equatable, Identifiable, Sendable {
     public var chapters: [PlaybackChapter] = []
     public var segments: [PlaybackSegment] = []
 
-    public init(item: JellyfinItem, userID: String) {
+    public init(item: JellyfinItem, userID: String, audioLanguage: String? = nil) {
+        self.audioLanguage = audioLanguage
         id = Self.identifier(itemID: item.id, userID: userID)
         self.item = item
         self.userID = userID

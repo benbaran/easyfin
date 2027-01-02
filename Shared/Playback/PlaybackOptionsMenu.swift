@@ -32,6 +32,11 @@ struct PlaybackOptionsMenu: View {
 
     var body: some View {
         Menu {
+            if !controller.parts.isEmpty {
+                Menu("Part") {
+                    PartChoices(controller: controller)
+                }
+            }
             Menu("Playback Speed") {
                 SpeedChoices(controller: controller)
             }
@@ -77,6 +82,20 @@ struct ChoiceButton: View {
 }
 
 #if !os(tvOS)
+/// For a title that the library keeps in several files.
+struct PartChoices: View {
+    let controller: PlaybackController
+
+    var body: some View {
+        ForEach(controller.parts) { part in
+            ChoiceButton(title: "Part \(part.part?.number ?? 1)", isSelected: part.id == controller.item.id) {
+                Task { await controller.playPart(part) }
+            }
+            .accessibilityIdentifier("part-\(part.part?.number ?? 1)")
+        }
+    }
+}
+
 struct SpeedChoices: View {
     let controller: PlaybackController
 

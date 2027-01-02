@@ -12,7 +12,12 @@ extension PlaybackController {
         waiting.begin { [weak self] in
             self?.waitConditions ?? PlaybackWaitMonitor.Conditions()
         } isLibraryAnswering: { [weak self] in
-            await self?.isLibraryAnswering() ?? true
+            guard let self else { return true }
+            let isAnswering = await isLibraryAnswering()
+            if isAnswering {
+                await checkEnd()
+            }
+            return isAnswering
         } onTrouble: { [weak self] trouble in
             self?.handle(trouble)
         }
@@ -73,6 +78,16 @@ extension PlaybackController {
         }
         defer { limit.cancel() }
         return await answer.value
+    }
+
+    /// An incomplete file ends before its stated length. Nobody has to wait for the rest then.
+    private func checkEnd() async {
+        guard let playbackPlan, !isMusic, !isLocal, !isPreparing, !isReconnecting, let waitingItem = player?.currentItem,
+              await client.hasNothing(after: currentPlaybackSeconds, in: playbackPlan.url),
+              // It may have continued meanwhile, or something else may play.
+              isBuffering, waitingItem === player?.currentItem else { return }
+        Diagnostics.record("Playback", in: .playback, error: PlaybackProblem.endMissing)
+        showFailure(PlaybackProblem.endMissing)
     }
 
     func handle(_ trouble: PlaybackWaitMonitor.Trouble) {

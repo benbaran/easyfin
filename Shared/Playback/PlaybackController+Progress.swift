@@ -61,7 +61,7 @@ extension PlaybackController {
             sleepClock.wakeUp()
         }
         isBuffering = player.timeControlStatus == .waitingToPlayAtSpecifiedRate
-        if !isMusic, sleepTimer != .endOfItem, !sleepClock.isAsleep,
+        if !isMusic, sleepTimer != .endOfItem || queue.nextPart != nil, !sleepClock.isAsleep,
            let duration = player.currentItem?.duration.seconds,
            duration.isFinite,
            seconds >= max(0, duration - 0.25), !endedTooEarly {
@@ -162,7 +162,9 @@ extension PlaybackController {
             handlePlaybackFailure(PlaybackProblem.partMissing)
             return
         }
-        if sleepClock.itemEnded(item.id) {
+        if queue.nextPart != nil, !sleepClock.isAsleep {
+            await playNext()
+        } else if sleepClock.itemEnded(item.id) {
             if isMusic {
                 rewindMusic()
             }

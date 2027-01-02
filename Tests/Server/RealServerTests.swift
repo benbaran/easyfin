@@ -228,6 +228,11 @@ struct RealServerTests {
         let songs = try await client.musicSongPage(albumID: album.id).items
         #expect(songs.map(\.name) == ["Song 1", "Song 2", "Song 3"])
         #expect(try await client.musicSongPage(limit: 1, isRandom: true).items.count == 1)
+        #expect(try await client.lyrics(of: try #require(songs.first).id)?.lines.map(\.start) == [1, 3.5])
+        #expect(try await client.lyrics(of: try #require(songs.last).id) == nil)
+        for item in [album, try #require(songs.first)] {
+            #expect(try await client.similarSongs(to: item).count == 3)
+        }
         let plan = try await client.playbackPlan(for: try #require(songs.first))
         #expect(try await server.canPlay(plan, client))
     }
@@ -283,6 +288,47 @@ struct RealServerTests {
         try await client.reportPlaybackStopped(resumed, positionTicks: place)
         #expect(try await client.forgetPosition(of: movie.id).playbackPositionTicks == 0)
         #expect(try await client.resumeItems().isEmpty)
+    }
+
+    /// The server counts such a title as watched after its first file.
+    @Test
+    func aTitleInTwoFilesGoesOnUntilTheLastOneEnds() async throws {
+        let client = try await server.signIn()
+        let show = try #require(try await client.itemPage(searchTerm: "Harbor Lights", itemTypes: ["Series"]).items.first)
+        let season = try #require(try await client.seasons(for: show.id).first { $0.indexNumber == 1 })
+        let episode = try #require(try await client.itemPage(parentID: season.id).items.first { $0.indexNumber == 2 })
+        #expect(episode.partCount == 2)
+        let parts = try await client.parts(of: episode)
+        #expect(parts.map(\.part?.number) == [1, 2])
+        #expect(JellyfinItem.partToPlay(in: parts) == 0)
+        #expect(try await client.length(of: episode) > (episode.runTimeTicks ?? 0) * 3 / 2)
+
+        func watch(_ part: JellyfinItem, until ticks: Int64) async throws {
+            let plan = try await client.playbackPlan(for: part)
+            #expect(try await server.canPlay(plan, client))
+            try await client.reportPlaybackStarted(plan)
+            try await client.reportPlaybackStopped(plan, positionTicks: ticks)
+            try await client.settle(part, stoppedAt: ticks)
+        }
+        let end = try #require(episode.runTimeTicks)
+        try await watch(parts[0], until: end)
+        #expect(try await client.resumeItems().map(\.id) == [episode.id])
+        #expect(try await client.userData(of: episode.id).played == false)
+        #expect(JellyfinItem.partToPlay(in: try await client.parts(of: episode)) == 1)
+
+        try await watch(parts[1], until: end / 2)
+        #expect(try await client.resumeItems().map(\.id) == [episode.id])
+        #expect(JellyfinItem.partToPlay(in: try await client.parts(of: episode)) == 1)
+        #expect(try await client.position(of: parts[1].id) == end / 2)
+
+        try await watch(parts[1], until: end)
+        #expect(try await client.userData(of: episode.id).played == true)
+        #expect(try await client.resumeItems().isEmpty)
+        #expect(JellyfinItem.partToPlay(in: try await client.parts(of: episode)) == 0)
+
+        _ = try await client.setPlayed(false, forAllOf: episode)
+        #expect(try await client.userData(of: episode.id).played == false)
+        #expect(try await client.userData(of: parts[1].id).played == false)
     }
 
     @Test
@@ -355,12 +401,34 @@ struct RealServerTests {
         let client = try await server.signIn()
         #expect(try await client.canDownload())
         let movie = try await client.item(id: try await server.movie("Quiet Harbor", client).id)
-        let plan = try await client.downloadPlan(for: movie, maxBitrate: VideoQuality.unlimitedBitrate)
+        let plan = try await client.downloadPlan(for: movie, wishes: DownloadWishes(maxBitrate: VideoQuality.unlimitedBitrate))
         let (file, response) = try await URLSession.shared.download(for: plan.request)
         defer { try? FileManager.default.removeItem(at: file) }
         #expect((response as? HTTPURLResponse)?.statusCode == 200)
         let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize.map(Int64.init)
         #expect(size == plan.expectedBytes)
+    }
+
+    @Test
+    func aConvertedDownloadHasTheChosenLanguage() async throws {
+        let client = try await server.signIn()
+        let movie = try await client.item(id: try await server.movie("Open Skies", client).id)
+        var wishes = DownloadWishes(maxBitrate: 400_000)
+        #expect(try await client.downloadLanguages(for: movie, wishes: wishes).map(\.code) == ["eng", "fra"])
+        wishes.languages = PlaybackLanguages(audio: "fra")
+        #expect(try await client.downloadLanguages(for: movie, wishes: wishes).map(\.code) == ["fra", "eng"])
+        let plan = try await client.downloadPlan(for: movie, wishes: wishes)
+        let pieces = try #require(plan.pieces)
+        let store = DownloadStore(root: .temporaryDirectory.appending(path: UUID().uuidString))
+        defer { try? FileManager.default.removeItem(at: store.root) }
+        for index in try store.begin(pieces, attempt: "first", for: "film") {
+            var request = plan.request
+            request.url = pieces.addresses[index]
+            _ = try store.keepPiece(try await URLSession.shared.download(for: request).0, index: index, attempt: "first", for: "film")
+        }
+        // The server doesn't label the sound, but each language of this film is a tone of its own.
+        let pitch = try await server.pitch(of: store.videoURL(for: "film"))
+        #expect((650...670).contains(pitch))
     }
 
     /// The server starts converting again after each pause, and Apple's player must not notice where.
@@ -372,7 +440,7 @@ struct RealServerTests {
         defer { try? FileManager.default.removeItem(at: store.root) }
         var received: DownloadStore.PiecesReceived?
         for attempt in ["first", "second", "third"] {
-            let plan = try await client.downloadPlan(for: movie, maxBitrate: bitrate)
+            let plan = try await client.downloadPlan(for: movie, wishes: DownloadWishes(maxBitrate: bitrate))
             let pieces = try #require(plan.pieces)
             let missing = try store.begin(pieces, attempt: attempt, for: "film")
             #expect(attempt == "first" || missing.count < pieces.addresses.count)
@@ -418,6 +486,25 @@ private struct RealServer {
         // The player adds an option for only the foreign parts of each language in a file.
         let options = (group?.options ?? []).filter { !$0.hasMediaCharacteristic(.containsOnlyForcedSubtitles) }
         return options.map { $0.locale?.language.languageCode?.identifier(.alpha2) }
+    }
+
+    /// How high the sound of a video is, in waves per second.
+    func pitch(of file: URL) async throws -> Double {
+        let asset = AVURLAsset(url: file)
+        let track = try #require(try await asset.loadTracks(withMediaType: .audio).first)
+        let reader = try AVAssetReader(asset: asset)
+        let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
+            AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false,
+            AVNumberOfChannelsKey: 1, AVSampleRateKey: 48_000
+        ])
+        reader.add(output)
+        reader.startReading()
+        var samples: [Int16] = []
+        while let data = try output.copyNextSampleBuffer()?.dataBuffer?.dataBytes() {
+            samples += data.withUnsafeBytes { Array($0.bindMemory(to: Int16.self)) }
+        }
+        let waves = zip(samples, samples.dropFirst()).count { $0 < 0 && $1 >= 0 }
+        return Double(waves) / (Double(samples.count) / 48_000)
     }
 
     /// How many pictures Apple's own player finds in a file, in the order they follow each other.

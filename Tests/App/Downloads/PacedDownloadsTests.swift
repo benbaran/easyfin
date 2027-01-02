@@ -12,12 +12,15 @@ struct PacedDownloadsTests {
 
     @Test
     func onlyAFewPiecesAreOnTheirWayAtOnce() async throws {
-        let load = Load()
-        let server = try await Self.server(load)
+        let server = try await Self.server()
         defer { server.stop() }
+        let load = Load()
+        server.change(to: { [store] path in
+            if Self.isPiece(path) { load.add(saved: store.receivedPieces(for: "one")) }
+            return .delay(0.05)
+        })
         let transfers = try await begin(server)
         #expect(await eventually { store.hasVideo(for: "one") })
-        // Counted until the answer arrives, which can take a moment longer than sending it.
         #expect(load.most <= PiecePacer.atOnce)
         #expect(Self.pieces(of: server).count == 9)
         transfers.forget("one")
@@ -25,7 +28,7 @@ struct PacedDownloadsTests {
 
     @Test
     func aSleepingAppHasHandedOverEverything() async throws {
-        let server = try await Self.server(Load())
+        let server = try await Self.server()
         defer { server.stop() }
         server.change(to: { $0 == "/opening.mp4" || $0 == "/part0.m4s" ? .delay(0.3) : .none })
         let transfers = try await begin(server)
@@ -39,7 +42,7 @@ struct PacedDownloadsTests {
 
     @Test
     func aPauseStopsWhatWasHandedOver() async throws {
-        let server = try await Self.server(Load())
+        let server = try await Self.server()
         defer { server.stop() }
         // These stay on their way, so there's no room for the next one.
         let silent = (3...5).map { "/part\($0).m4s" }
@@ -79,31 +82,27 @@ struct PacedDownloadsTests {
         try transfers.begin(pieces, like: URLRequest(url: address), for: "one")
     }
 
-    private static func server(_ load: Load) async throws -> VideoServer {
-        try await VideoServer(video: try await TestVideo.shared.value) { _ in
-            load.add()
-            return .delay(0.1)
-        }
+    private static func server() async throws -> VideoServer {
+        try await VideoServer(video: try await TestVideo.shared.value) { _ in .delay(0.1) }
     }
 
-    private static func pieces(of server: VideoServer) -> [String] {
-        server.requestedPaths.filter { $0.hasSuffix(".m4s") || $0 == "/opening.mp4" }
+    private nonisolated static func isPiece(_ path: String) -> Bool {
+        path.hasSuffix(".m4s") || path == "/opening.mp4"
     }
+
+    private static func pieces(of server: VideoServer) -> [String] { server.requestedPaths.filter(isPiece) }
 }
 
-/// How many answers were being prepared at the same time.
+/// How many pieces were asked for and not here yet. It needs no clock, which a slow machine would put off.
 private final class Load: Sendable {
-    private let state = OSAllocatedUnfairLock(initialState: (now: 0, most: 0))
+    private let state = OSAllocatedUnfairLock(initialState: (asked: 0, most: 0))
 
     var most: Int { state.withLock { $0.most } }
 
-    func add() {
+    func add(saved: Int) {
         state.withLock {
-            $0.now += 1
-            $0.most = max($0.most, $0.now)
-        }
-        DispatchQueue.global().asyncAfter(deadline: .now() + 0.1) { [state] in
-            state.withLock { $0.now -= 1 }
+            $0.asked += 1
+            $0.most = max($0.most, $0.asked - saved)
         }
     }
 }

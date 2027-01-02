@@ -235,6 +235,8 @@ Apple TV's remote-friendly controls rather than copying iPhone toolbar layouts.
 - [x] Show subtitles earlier or later, up to 5 seconds, from the Subtitles menu. The server counts their times from another moment, so the app draws text subtitles itself once they move; not over AirPlay.
 - [ ] Add an audio timing offset if the playback engine supports one.
 - [x] Tell the server which H.264 and HEVC videos Apple devices can show, so 10-bit H.264, 4:2:2 color, and interlaced videos are converted instead of playing as sound over a black screen. HEVC files labeled `hev1` are only repackaged.
+- [x] Play movies and episodes that the library keeps in several files from beginning to end, and show their whole length. Jellyfin 12.4.0 counts such a title as watched after its first file and leaves it out of Continue Watching during the others, so Cinewisp corrects both. Checked against that server; the lists still can't show a length, because the server only gives the first file's.
+- [x] Download all files of such a title together, and play them without a connection.
 - [x] Play AV1 without conversion on devices that decode it in hardware.
 - [x] Ask for a converted Dolby Vision video without a fallback picture on devices that can't show HDR.
 - [ ] Evaluate server HDR-to-SDR fallback behavior and user preferences.
@@ -247,7 +249,7 @@ Apple TV's remote-friendly controls rather than copying iPhone toolbar layouts.
 - [x] Add fixture-tested artist, album, and song navigation and a simple music player and queue.
 - [x] Verify music playback, transcoding, and automatic queue advancement against Jellyfin 10.11.6 on iOS and tvOS simulators.
 - [x] Restore sign-in and authenticated-request compatibility with Jellyfin 12.4.0 by sending the standard `Authorization` header instead of the legacy `X-Emby-Authorization` and `X-MediaBrowser-Token` headers that newer servers reject.
-- [ ] Add lyrics and Instant Mix where practical.
+- [x] Show a song's lyrics in the music player, with the current line highlighted when the library knows the times, and play songs that go well with one from its menu. Checked against Jellyfin 12.4.0.
 - [ ] Add SyncPlay group playback.
 - [ ] Add Live TV channel browsing and guide data.
 - [ ] Add Live TV playback and recordings.
@@ -289,9 +291,9 @@ Cinewisp plays everything with Apple's own player, and the server converts what 
 
 - [x] Measure which videos still fail, by container, codec, audio, subtitles, and HDR. In January 2027, the app played 146 kinds from a real Jellyfin 12.4 library on a Mac and a simulated iPhone, with a check of the picture, sound, subtitles, skipping, and the end of each.
   - [x] Play the sound of every MP4. Apple's player finds none when it's MP3 or an unusual kind of surround sound, and showed these videos silently. The server now makes new sound for them, and the picture stays as it is.
-  - [ ] Notice the same in a download, which can only be fixed while the server is there.
-  - [ ] Skip past the end of an incomplete file without a long wait.
-  - [ ] End a video on time when its clock starts late, such as a recording of a TV channel in MKV.
+  - [x] Notice the same in a download as soon as it arrives, and fetch it again with new sound while the server is there.
+  - [x] Say right away that the rest of an incomplete file is missing. Viewers used to wait, and then read that the library was slow.
+  - [ ] End a video on time when its clock starts late, such as a recording of a TV channel in MKV. Jellyfin 12.4.0 counts the time before the beginning as part of the length, and repeats the last pictures until then.
   - [ ] Show the picture from the start when the sound begins seconds later.
   - [ ] Measure Dolby Vision, and HDR on a real screen.
 
@@ -563,7 +565,8 @@ The owner's verdict on the Mac Catalyst copy was that the interface didn't match
 - [x] Profiles with a real library.
 - [ ] Music with a real library.
 - [x] Invite people from a Mac, from the File menu or Settings.
-- [ ] Open an invitation on a Mac. Its page only explains iPhone and iPad so far.
+- [x] Open an invitation on a Mac, where the guest chooses a password. The app used to open and then do nothing.
+- [ ] Say on the invitation page that a Mac works too, once a version that opens invitations is in the Mac App Store.
 - [x] Keep downloads going when the app quits. A sandboxed copy quit during the first of three files. macOS fetched the rest, and the app had all three after it opened again.
 - [x] Downloads from a real library, also after quitting and without a connection.
 - [x] Leave the widget out of the first version. The sidebar and the Dock icon already open the app in one click.

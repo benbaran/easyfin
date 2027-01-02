@@ -142,6 +142,20 @@ final class NowPlaying {
         }
     }
 
+    /// Songs that go well with a song, an album, or an artist. A song comes first itself.
+    @discardableResult
+    func playSimilarSongs(to item: JellyfinItem) -> Task<Void, Never> {
+        actions.perform { [weak self] actions in
+            guard let self else { return }
+            let songs = try await account.ask { try await $0.similarSongs(to: item) }
+            guard let first = songs.first, songs.count > 1 else {
+                actions.errorMessage = "Your library has no similar songs yet."
+                return
+            }
+            play(first, queue: songs)
+        }
+    }
+
     /// Music, or a video on a TV, that goes on while its full screen is closed.
     var minimizedPlayback: PlaybackController? {
         isPlayerPresented ? nil : playback

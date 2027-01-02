@@ -18,17 +18,21 @@ final class DownloadsModel {
     /// Whether `records` holds what was saved. Until the device is first unlocked, the list can't be read.
     private var hasLoadedRecords = false
     var errorMessage: String?
+    /// A title that waits until someone says which language it should have.
+    var languageQuestion: LanguageQuestion?
     private(set) var usesCellular: Bool
 
     let account: AccountModel
     private let defaults: UserDefaults
     let store: DownloadStore
     let progressStore: OfflineProgressStore
-    private let copyStore: VideoCopyStore
-    private let preferencesStore: PlaybackPreferencesStore
+    let copyStore: VideoCopyStore
+    let preferencesStore: PlaybackPreferencesStore
     private let transfers: any DownloadTransfers
     /// How many seconds of video a file has, or `nil` when that can't be told. Tests supply their own.
     private let videoLength: @Sendable (URL) async -> Double?
+    /// Whether the player finds sound in a file, or `nil` when that can't be told. Tests supply their own.
+    private let hasSound: @Sendable (URL) async -> Bool?
     /// How much room the device has, or `nil` when it doesn't say. Tests supply their own.
     private let freeBytes: () -> Int64?
     private var isStarting = false
@@ -49,8 +53,10 @@ final class DownloadsModel {
         transfers: any DownloadTransfers,
         retryDelay: Duration = .seconds(5),
         freeBytes: @escaping () -> Int64? = DownloadsModel.freeBytes,
-        videoLength: @escaping @Sendable (URL) async -> Double? = { await DownloadsModel.length(of: $0) }
+        videoLength: @escaping @Sendable (URL) async -> Double? = { await DownloadsModel.length(of: $0) },
+        hasSound: @escaping @Sendable (URL) async -> Bool? = { await DownloadsModel.hasSound(in: $0) }
     ) {
+        self.hasSound = hasSound
         self.videoLength = videoLength
         firstRetryDelay = retryDelay
         self.retryDelay = retryDelay
@@ -96,6 +102,11 @@ final class DownloadsModel {
         visible.first { $0.item.id == itemID }
     }
 
+    /// Everything that's here of a title, which the library may keep in several files.
+    func download(of title: JellyfinItem) -> TitleDownload? {
+        TitleDownload(visible.filter { $0.item.titleID == title.titleID })
+    }
+
     func pictureURL(for record: DownloadRecord) -> URL { store.pictureURL(for: record.id) }
 
     var isWaitingForWiFi: Bool {
@@ -109,20 +120,24 @@ final class DownloadsModel {
     // MARK: Choosing
 
     /// Adds videos that aren't here yet, in this order.
-    func add(_ items: [JellyfinItem]) async {
+    func add(_ items: [JellyfinItem], language: DownloadLanguage? = nil) async {
         guard let userID = account.session?.userID else { return }
         loadRecords()
+        var files: [JellyfinItem] = []
         do {
             if try await account.ask({ try await $0.canDownload() }) == false {
                 errorMessage = "Your library doesn't allow downloads. The person who looks after it can turn them on."
                 return
             }
+            for item in items where item.isDownloadable {
+                files += item.isSplit ? try await account.ask { try await $0.parts(of: item) } : [item]
+            }
         } catch {
             errorMessage = account.handleFailure(error)
             return
         }
-        for item in items where item.isDownloadable && record(for: item.id) == nil {
-            records.append(DownloadRecord(item: item, userID: userID))
+        for item in files where record(for: item.id) == nil {
+            records.append(DownloadRecord(item: item, userID: userID, audioLanguage: language?.code))
         }
         save()
         await startWaiting()
@@ -229,16 +244,9 @@ final class DownloadsModel {
                 save()
                 return true
             }
-            let preferences = preferencesStore.load()
             let plan = try await client.downloadPlan(
                 for: record.item,
-                preferredCopyID: copyStore.copyID(for: record.item.id, userID: record.userID),
-                languages: preferences.languages,
-                expectedLanguages: preferences.languages.audio == nil ? ExpectedLanguages(
-                    device: Locale.preferredLanguages,
-                    account: (try? await client.accountLanguages()) ?? AccountLanguages()
-                ) : nil,
-                maxBitrate: preferences.videoQuality.downloadBitrate
+                wishes: await wishes(for: record, client: client)
             )
             guard hasRoom(for: plan.expectedBytes ?? 0) else {
                 throw DownloadProblem.full
@@ -257,6 +265,7 @@ final class DownloadsModel {
                 }
                 $0.mediaSourceID = plan.mediaSourceID
                 $0.expectedSeconds = plan.expectedSeconds
+                $0.mayBeSilent = plan.mayBeSilent
                 $0.address = client.session.address
             }
             if let pieces = plan.pieces {
@@ -401,9 +410,17 @@ final class DownloadsModel {
         // While it's checked, it shouldn't look like one that still has to start.
         update(id) { $0.state = .downloading }
         let isComplete = await isComplete(record)
+        let isSilent = record.mayBeSilent == true ? await hasSound(store.videoURL(for: id)) == false : false
         // Someone may have removed it, or started it again, during the check.
         guard records.contains(where: { $0.id == id }), !transfers.isMoving(id) else { return }
-        if isComplete {
+        if isSilent {
+            store.removeVideo(for: id)
+            update(id) {
+                $0.state = .waiting
+                $0.receivedBytes = 0
+                $0.makesNewSound = true
+            }
+        } else if isComplete {
             update(id) {
                 $0.state = .finished
                 $0.receivedBytes = store.videoSize(for: id)
@@ -427,6 +444,10 @@ final class DownloadsModel {
     nonisolated static func length(of file: URL) async -> Double? {
         let seconds = try? await AVURLAsset(url: file).load(.duration).seconds
         return seconds.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
+    }
+
+    nonisolated static func hasSound(in file: URL) async -> Bool? {
+        try? await !AVURLAsset(url: file).loadTracks(withMediaType: .audio).isEmpty
     }
 
     private func restart(_ id: String, resumeData: Data?) {

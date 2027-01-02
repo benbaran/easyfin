@@ -55,9 +55,21 @@ extension PlaybackController {
         guard simulation == nil, !isLocal,
               case .openAgain(let afterAWhile) = recovery.next(after: problem, in: situation) else {
             showFailure(problem ?? error)
+            Task { await lookForMissingEnd() }
             return
         }
         reconnect(after: afterAWhile ? second * 2 : .zero)
+    }
+
+    /// Skipping ahead or trying again doesn't help when the library's file is incomplete, and nothing follows.
+    private func lookForMissingEnd() async {
+        guard let shown = problem, shown == .partMissing || shown == .conversionFailed, hasPlayed, let playbackPlan,
+              case let position = currentPlaybackSeconds,
+              // The player reads ahead, and may fail long before it shows the last picture that's there.
+              await client.isIncomplete(playbackPlan.url),
+              // Someone may have tried again, or chosen something else.
+              problem == shown, errorMessage != nil, currentPlaybackSeconds == position else { return }
+        showFailure(PlaybackProblem.endMissing)
     }
 
     func reconnect(after delay: Duration = .zero) {

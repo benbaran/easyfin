@@ -13,6 +13,8 @@ struct TelevisionPlayerView: UIViewControllerRepresentable {
     /// What the player shows. Menus are rebuilt only when this changes, so an open one isn't interrupted.
     struct Content: Equatable {
         let item: JellyfinItem
+        /// Only for a title that the library keeps in several files.
+        let parts: [JellyfinItem]
         let chapters: [PlaybackChapter]
         let audioTracks: [PlaybackTrack]
         let subtitleTracks: [PlaybackTrack]
@@ -37,6 +39,7 @@ struct TelevisionPlayerView: UIViewControllerRepresentable {
         let offersNextEpisode = controller.shouldPromptForNextEpisode && controller.autoplayEpisode == nil
         content = Content(
             item: controller.item,
+            parts: controller.parts,
             chapters: controller.playbackContext.chapters,
             audioTracks: controller.playbackPlan?.audioTracks ?? [],
             subtitleTracks: controller.playbackPlan?.subtitleTracks ?? [],
@@ -175,6 +178,9 @@ struct TelevisionPlayerView: UIViewControllerRepresentable {
                 }
             ))
         }
+        if !content.parts.isEmpty {
+            menus.append(parts)
+        }
         menus += [speeds, qualities, sleepTimers]
         return menus
     }
@@ -216,6 +222,19 @@ struct TelevisionPlayerView: UIViewControllerRepresentable {
                 controller.updateSubtitleAppearance(appearance)
             }
         })
+    }
+
+    private var parts: UIMenu {
+        UIMenu(
+            title: "Part",
+            image: UIImage(systemName: "square.stack"),
+            options: .singleSelection,
+            children: content.parts.map { part in
+                choice("Part \(part.part?.number ?? 1)", isSelected: part.id == content.item.id) {
+                    Task { await controller.playPart(part) }
+                }
+            }
+        )
     }
 
     private var speeds: UIMenu {

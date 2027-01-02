@@ -505,6 +505,10 @@ final class LibraryUITests: UITestCase {
         XCTAssertTrue(download.appears(within: 5))
         scrollTo(download, in: app)
         download.tap()
+        let question = app.alerts["Choose a Language"]
+        XCTAssertTrue(question.appears(within: 5))
+        attachScreenshot(named: "download-language")
+        question.buttons["Spanish"].tap()
         // On a busy machine, the sample download takes far longer than its usual few seconds.
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == 'Downloaded'")).firstMatch.appears(within: 120))
 

@@ -7,10 +7,14 @@ class MacTestCase: XCTestCase {
         continueAfterFailure = false
     }
 
+    static func arguments(signedIn: Bool) -> [String] {
+        // The setting comes first. After another option, macOS takes "YES" for a file to open, and shows no window.
+        ["-ApplePersistenceIgnoreState", "YES", "-ui-testing"] + (signedIn ? ["-ui-testing-signed-in"] : [])
+    }
+
     func launchApp(signedIn: Bool = true, arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        // The setting comes first. After another option, macOS takes "YES" for a file to open, and shows no window.
-        app.launchArguments = ["-ApplePersistenceIgnoreState", "YES", "-ui-testing"] + (signedIn ? ["-ui-testing-signed-in"] : []) + arguments
+        app.launchArguments = Self.arguments(signedIn: signedIn) + arguments
         app.launchOnAnyMachine()
         if signedIn {
             XCTAssertTrue(app.windows["Home"].waitForExistence(timeout: 20))

@@ -13,6 +13,8 @@ struct LocalVideo {
 @MainActor
 protocol LocalVideos: AnyObject {
     func video(for item: JellyfinItem) -> LocalVideo?
+    /// The files of a title that are here, in their order.
+    func parts(of item: JellyfinItem) -> [JellyfinItem]
     func subtitles(for item: JellyfinItem, index: Int) async -> SubtitleCues?
     func nextEpisode(after item: JellyfinItem) -> JellyfinItem?
     /// Remembers where someone stopped, until the server knows it too.

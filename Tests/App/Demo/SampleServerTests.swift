@@ -31,6 +31,33 @@ struct SampleServerTests {
     }
 
     @Test
+    func aSongHasWordsAndOthersThatFit() async throws {
+        let song = SampleLibrary.tracks[0]
+        await appState.nowPlaying.playSimilarSongs(to: SampleLibrary.album).value
+        let playback = try #require(appState.nowPlaying.playback)
+        #expect(playback.playlist.map(\.id) == SampleLibrary.tracks.map(\.id))
+        await playback.prepare()
+        #expect(await eventually { playback.lyrics != nil })
+        #expect(playback.currentLyric?.text == SampleLibrary.lyrics.first)
+        playback.seek(to: 5)
+        #expect(playback.currentLyric?.text == SampleLibrary.lyrics[1])
+
+        // The next song has none, so the words of this one must not stay.
+        await playback.playNext()
+        #expect(playback.item.id != song.id)
+        #expect(playback.lyrics == nil)
+        appState.nowPlaying.stopPlayback()
+    }
+
+    @Test
+    func theSecondEpisodeIsInTwoFiles() async throws {
+        let client = try #require(appState.client)
+        let episode = try await client.item(id: "demo-episode-2")
+        #expect(try await client.parts(of: episode).map(\.name) == ["The Road Ahead · Part 1", "The Road Ahead · Part 2"])
+        #expect(try await client.length(of: episode) == 27_000_000_000)
+    }
+
+    @Test
     func homeHasEveryRow() {
         #expect(appState.home.libraries.map(\.name) == ["Movies", "Shows", "Music"])
         #expect(appState.home.resumeItems.map(\.id) == ["demo-movie"])
@@ -92,7 +119,7 @@ struct SampleServerTests {
         let client = try #require(appState.client)
         let movie = try #require(try await appState.outsideRequests.item(id: "demo-movie"))
         let plan = try await client.playbackPlan(for: movie, expectedLanguages: ExpectedLanguages(device: ["de-DE"]))
-        #expect(plan.audioTracks.map(\.name) == ["English", "Director's commentary"])
+        #expect(plan.audioTracks.map(\.name) == ["English", "Director's commentary", "Spanish"])
         #expect(plan.subtitleTracks.map(\.name) == ["English", "Spanish"])
         #expect(plan.selectedAudioIndex == 1)
         #expect(plan.selectedSubtitleIndex == 3)

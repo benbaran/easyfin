@@ -378,7 +378,7 @@ final class HomeModel {
                 title: item.name,
                 subtitle: item.episodeLabel ?? item.remainingDuration,
                 imageFileName: imageFileName,
-                progress: item.hasProgress ? item.userData?.playedPercentage.map { min(max($0 / 100, 0), 1) } : nil
+                progress: item.hasProgress ? item.watchedFraction : nil
             ))
         }
         return entries

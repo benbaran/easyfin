@@ -99,6 +99,12 @@ extension SampleLibrary {
         userData: nil
     )
 
+    /// The words of the first song. Each line takes five seconds.
+    static let lyrics = [
+        "First light on the morning road", "Every window turns to gold", "", "We don't need to know the way",
+        "We have got the whole long day", "", "First light, and the road goes on", "Sing until the night is gone"
+    ]
+
     static let tracks = [
         JellyfinItem(
             id: "demo-song-1", name: "First Light", type: "Audio", overview: nil,
@@ -134,6 +140,7 @@ extension SampleLibrary {
         )
     )
 
+    /// The library keeps this one in two files.
     static let followingEpisode = JellyfinItem(
         id: "demo-episode-2",
         name: "The Road Ahead",
@@ -144,10 +151,17 @@ extension SampleLibrary {
         parentIndexNumber: 2,
         indexNumber: 5,
         seriesID: "demo-series",
-        runTimeTicks: 27_000_000_000,
+        runTimeTicks: 15_000_000_000,
         imageTags: nil,
         backdropImageTags: nil,
-        userData: nil
+        userData: nil,
+        partCount: 2
+    )
+
+    /// The server lists it only as a part of its episode.
+    static let followingEpisodePart = JellyfinItem(
+        id: "demo-episode-2-part", name: "The Road Ahead", type: "Video", overview: nil, productionYear: nil,
+        runTimeTicks: 12_000_000_000, imageTags: nil, backdropImageTags: nil, userData: nil
     )
 
     static let series = JellyfinItem(

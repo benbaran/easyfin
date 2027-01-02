@@ -123,7 +123,7 @@ struct MediaSourceInfo: Decodable {
         let current = streams.first { $0.index == defaultAudioStreamIndex }
         guard current?.language != language else { return nil }
         let matches = streams.filter { $0.language == language }
-        return (matches.first { $0.isDefault == true } ?? matches.first)?.index
+        return (matches.first { $0.isDefault == true } ?? matches.first { !$0.isExtra } ?? matches.first)?.index
     }
 
     /// The subtitles to switch to so they match what the viewer picked before, or -1 for none.

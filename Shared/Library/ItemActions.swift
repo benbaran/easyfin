@@ -26,7 +26,7 @@ final class ItemActions {
     }
 
     func setPlayed(_ isPlayed: Bool, for item: JellyfinItem) async throws {
-        try await update(item) { try await $0.setPlayed(isPlayed, for: item.id) }
+        try await update(item) { try await $0.setPlayed(isPlayed, forAllOf: item) }
         // Watching something changes what comes next.
         Task { await home.load() }
     }
@@ -36,14 +36,14 @@ final class ItemActions {
     }
 
     func removeFromContinueWatching(_ item: JellyfinItem) async throws {
-        try await update(item) { try await $0.forgetPosition(of: item.id) }
+        try await update(item) { try await $0.forgetPosition(ofAllOf: item) }
         Task { await home.load() }
     }
 
     /// Reads where someone stopped, after watching.
     func refresh(_ item: JellyfinItem) async {
-        guard let userData = try? await account.ask({ try await $0.item(id: item.id).userData }) else { return }
-        publish(ItemChange(itemID: item.id, userData: userData))
+        guard let userData = try? await account.ask({ try await $0.item(id: item.titleID).userData }) else { return }
+        publish(ItemChange(itemID: item.titleID, userData: userData))
     }
 
     /// Does something chosen from a menu, where there's no room to explain a problem.
@@ -116,6 +116,13 @@ private struct ItemMenu: ViewModifier {
                 } label: {
                     Label("Start from Beginning", systemImage: "arrow.counterclockwise")
                 }
+            }
+        }
+        if item.hasSimilarSongs {
+            Button {
+                appState.nowPlaying.playSimilarSongs(to: item)
+            } label: {
+                Label("Play Similar Songs", systemImage: "music.note.list")
             }
         }
         if let showDetails {
@@ -191,6 +198,9 @@ private struct ItemActionPrompts: ViewModifier {
             } message: { message in
                 Text(message)
             }
+#if !os(tvOS)
+            .downloadPrompts(for: appState.downloads)
+#endif
     }
 }
 

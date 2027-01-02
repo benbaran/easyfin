@@ -77,6 +77,8 @@ final class PlaybackController {
     var retryMediaSourceID: String?
     var hasSimulatedFailure = false
     let previews = PlaybackPreviews()
+    var lyrics: Lyrics?
+    var lyricsItemID: String?
     private var contextItemID: String?
     /// While the player moves, it still reports where it was.
     var pendingSeeks = 0
@@ -194,7 +196,8 @@ final class PlaybackController {
         await preparePlayback(
             audioStreamIndex: selectedAudioIndex,
             subtitleStreamIndex: selectedSubtitleIndex,
-            startTimeTicks: startingFromCurrentItem ? nil : retryPositionTicks,
+            // The next part follows from its start, even if someone once stopped in it.
+            startTimeTicks: startingFromCurrentItem ? item.part.map { _ in 0 } : retryPositionTicks,
             mediaSourceID: startingFromCurrentItem ? nil : retryMediaSourceID
         )
     }
@@ -231,10 +234,15 @@ final class PlaybackController {
         }
         do {
             try audioSession.activate(forMusic: isMusic)
+            try await findParts(fromBeginning: startTimeTicks == 0)
             isLocal = localVideos?.video(for: item) != nil
             openedBitrate = maxBitrate
-            let isFresh = audioStreamIndex == nil && subtitleStreamIndex == nil && startTimeTicks == nil && mediaSourceID == nil
-            let openedEarly = isFresh && !searchesForServer ? await takeNextEpisode() : nil
+            var request = request
+            request.audioStreamIndex = audioStreamIndex
+            request.subtitleStreamIndex = subtitleStreamIndex
+            request.startTimeTicks = startTimeTicks
+            request.mediaSourceID = mediaSourceID
+            let openedEarly = searchesForServer ? nil : await takeNextEpisode(for: request)
             guard preparationGeneration.isCurrent(generation) else {
                 openedEarly.map { opener.discard($0, from: client) }
                 return
@@ -243,11 +251,6 @@ final class PlaybackController {
                 start(openedEarly)
                 return
             }
-            var request = request
-            request.audioStreamIndex = audioStreamIndex
-            request.subtitleStreamIndex = subtitleStreamIndex
-            request.startTimeTicks = startTimeTicks
-            request.mediaSourceID = mediaSourceID
             let plan = try await opener.plan(for: item, request, from: client)
             guard preparationGeneration.isCurrent(generation) else { return }
             if let simulation {
@@ -312,10 +315,7 @@ final class PlaybackController {
         if plan.startTimeTicks > 0, abs(nextPlayer.currentTime().seconds - currentPlaybackSeconds) > 1 {
             move(nextPlayer, to: currentPlaybackSeconds)
         }
-        if !isMusic {
-            loadPlaybackContext(for: item.id)
-            checkSubtitlePermission()
-        }
+        loadExtras()
         startRemoteControls(for: nextPlayer)
         loadNextEpisode(for: plan.itemID)
         watchProgress(of: nextPlayer)
@@ -351,10 +351,7 @@ final class PlaybackController {
         currentPlaybackSeconds = Ticks.seconds(plan.startTimeTicks)
         // Sample videos have no media, so they wait for the viewer instead of pretending to play.
         isPlaying = isMusic
-        if !isMusic {
-            loadPlaybackContext(for: item.id)
-            checkSubtitlePermission()
-        }
+        loadExtras()
         startRemoteControls(for: nextPlayer)
         loadNextEpisode(for: plan.itemID)
     }
@@ -384,6 +381,16 @@ final class PlaybackController {
     }
 
     var isConverted: Bool { recovery.convertsVideo || playbackPlan?.isConverted == true }
+
+    /// What someone can do besides watching or listening.
+    private func loadExtras() {
+        if isMusic {
+            loadLyrics(for: item)
+        } else {
+            loadPlaybackContext(for: item.id)
+            checkSubtitlePermission()
+        }
+    }
 
     private func loadPlaybackContext(for itemID: String) {
         if contextItemID != itemID {
@@ -430,6 +437,9 @@ final class PlaybackController {
         }
         let saved = isLocal && !hasFailed ? localVideos?.stopped(itemID: playbackPlan.itemID, at: Ticks.seconds(positionTicks)) : nil
         reports.stop(playbackPlan, at: positionTicks, hasFailed: hasFailed, saved: saved, to: client)
+        if let part = playlist.first(where: { $0.id == playbackPlan.itemID && $0.part != nil }) {
+            reports.settle(part, at: positionTicks, to: client)
+        }
         self.playbackPlan = nil
         self.player = nil
     }
