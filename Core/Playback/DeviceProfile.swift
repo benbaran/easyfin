@@ -143,9 +143,8 @@ struct DeviceProfile: Encodable {
 
     private init(transcodingProfiles: [TranscodingProfile], subtitleProfiles: [SubtitleProfile], screen: DeviceScreen) {
         directPlayProfiles = [
-            DirectPlayProfile(
-                type: "Video", videoCodec: screen.codecs, audioCodec: "aac,ac3,eac3,mp3,alac,flac", container: "mp4,m4v,mov"
-            ),
+            // MP3 is missing because AVPlayer doesn't find it in an MP4 file, and plays the video without any sound.
+            DirectPlayProfile(type: "Video", videoCodec: screen.codecs, audioCodec: "aac,ac3,eac3,alac,flac", container: "mp4,m4v,mov"),
             DirectPlayProfile(type: "Audio", videoCodec: nil, audioCodec: "aac,mp3,alac", container: "mp3,aac,m4a,mp4"),
             DirectPlayProfile(type: "Audio", videoCodec: nil, audioCodec: "flac", container: "flac")
         ]

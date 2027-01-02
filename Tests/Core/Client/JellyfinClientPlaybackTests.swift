@@ -460,11 +460,16 @@ extension JellyfinClientTests {
         let repackaged = try await client.playbackPlan(for: playbackItem())
         #expect(!repackaged.isConverted)
         #expect(repackaged.duration == 60)
-        let converted = try await client.playbackPlan(for: playbackItem(), convertsVideo: true)
+        let converted = try await client.playbackPlan(for: playbackItem(), conversion: .everything)
         #expect(converted.isConverted)
         let flags = ["EnableDirectPlay", "EnableDirectStream", "AllowVideoStreamCopy", "AllowAudioStreamCopy"]
         #expect(flags.allSatisfy { requested.all.first?[$0] as? Bool == true })
         #expect(flags.allSatisfy { requested.all.last?[$0] as? Bool == false })
+
+        // Only the sound is the problem, so the picture stays as it is.
+        let withNewSound = try await client.playbackPlan(for: playbackItem(), conversion: .sound)
+        #expect(!withNewSound.isConverted)
+        #expect(flags.map { requested.all.last?[$0] as? Bool } == [false, true, true, false])
     }
 
     struct LanguageCase {

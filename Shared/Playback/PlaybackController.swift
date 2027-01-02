@@ -270,7 +270,7 @@ final class PlaybackController {
     var request: PlaybackOpener.Request {
         PlaybackOpener.Request(
             maxBitrate: maxBitrate,
-            convertsVideo: recovery.convertsVideo,
+            conversion: recovery.conversion,
             usesOriginalTracks: recovery.usesOriginalTracks,
             usesServerSubtitlePlaylists: recovery.usesServerSubtitlePlaylists
         )
@@ -320,6 +320,7 @@ final class PlaybackController {
         loadNextEpisode(for: plan.itemID)
         watchProgress(of: nextPlayer)
         Task { await startSubtitles(for: plan) }
+        Task { await checkSound(of: plan) }
         reports.start(plan, to: client)
         if plan.needsSoundChoice {
             // Nobody should hear another language first.

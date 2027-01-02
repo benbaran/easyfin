@@ -46,6 +46,17 @@ struct DeviceProfileTests {
         }
     }
 
+    /// Apple's player finds no sound in an MP4 video with MP3, and plays it silently.
+    @Test
+    func neverTakesAVideoWithMP3AsItIs() throws {
+        for profile in [DeviceProfile(), .downloads(inPieces: true), .downloads(inPieces: false)] {
+            let sent = try Sent(profile)
+            #expect(sent.directPlayProfiles[0].audioCodec == "aac,ac3,eac3,alac,flac")
+            // Songs are files of their own, where MP3 is fine.
+            #expect(sent.directPlayProfiles[1].audioCodec?.contains("mp3") == true)
+        }
+    }
+
     @Test
     func neverConvertsAVideoJustBecauseTheServerKnowsTooLittleAboutIt() throws {
         let sent = try Sent(DeviceProfile(screen: DeviceScreen(showsAV1: true, showsDolbyVision: false)))
@@ -69,6 +80,7 @@ struct DeviceProfileTests {
 private struct Sent: Decodable {
     struct Playable: Decodable {
         let videoCodec: String?
+        let audioCodec: String?
         let container: String
     }
 

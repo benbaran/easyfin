@@ -20,7 +20,7 @@ final class PlaybackOpener {
         var startTimeTicks: Int64?
         var mediaSourceID: String?
         var maxBitrate: Int
-        var convertsVideo = false
+        var conversion = PlaybackConversion.asNeeded
         var usesOriginalTracks = true
         var usesServerSubtitlePlaylists = false
     }
@@ -78,7 +78,7 @@ final class PlaybackOpener {
             maxBitrate: request.maxBitrate,
             usesServerSubtitlePlaylists: request.usesServerSubtitlePlaylists,
             choosesOriginalTracks: request.usesOriginalTracks && !item.isSong && !request.usesServerSubtitlePlaylists,
-            convertsVideo: request.convertsVideo
+            conversion: request.conversion
         )
     }
 

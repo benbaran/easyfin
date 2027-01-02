@@ -1,3 +1,5 @@
+import CinewispCore
+
 /// What was already tried to get a video going, and what to try next. It knows no player, only the rules.
 struct PlaybackRecovery {
     /// What matters about the video that broke off.
@@ -16,13 +18,15 @@ struct PlaybackRecovery {
     /// How often the video opened again by itself without getting much further.
     private(set) var attempts = 0
     private(set) var brokeOffSeconds = 0.0
-    /// Whether the library makes a new picture and sound, because the original didn't play.
-    private(set) var convertsVideo = false
+    /// What the library makes new, because the original didn't play.
+    private(set) var conversion = PlaybackConversion.asNeeded
     private var searchesForServer = false
     /// Whether the player finds the languages and words of an original by itself. Otherwise the library makes a stream.
     var usesOriginalTracks = true
     /// Whether the video must play without `SubtitlePlaylist`, because of AirPlay or an earlier problem.
     var usesServerSubtitlePlaylists = false
+
+    var convertsVideo: Bool { conversion == .everything }
 
     mutating func next(after problem: PlaybackProblem?, in situation: Situation) -> Step {
         // Converting the same thing again rarely helps, but a lost connection may take more than one try.
@@ -31,7 +35,7 @@ struct PlaybackRecovery {
         attempts += 1
         if !situation.isMusic, problem != nil || attempts == limit {
             // The file itself may be the problem, or how the app corrects its subtitles.
-            convertsVideo = true
+            conversion = .everything
             usesServerSubtitlePlaylists = usesServerSubtitlePlaylists || situation.correctsSubtitles
         }
         searchesForServer = problem == nil
@@ -44,9 +48,17 @@ struct PlaybackRecovery {
         guard attempts < 2 else { return false }
         attempts += 1
         if !isMusic, attempts == 2, isLibraryAnswering {
-            convertsVideo = true
+            conversion = .everything
         }
         searchesForServer = true
+        return true
+    }
+
+    /// The picture is fine, but the player finds no sound in the file.
+    /// - Returns: Whether new sound may help.
+    mutating func nextWhenSilent() -> Bool {
+        guard conversion == .asNeeded else { return false }
+        conversion = .sound
         return true
     }
 
@@ -74,7 +86,7 @@ struct PlaybackRecovery {
     /// Starts with the original again.
     mutating func startOver() {
         attempts = 0
-        convertsVideo = false
+        conversion = .asNeeded
         usesOriginalTracks = true
     }
 
