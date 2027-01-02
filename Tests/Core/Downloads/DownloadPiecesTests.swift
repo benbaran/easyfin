@@ -19,9 +19,9 @@ struct DownloadPiecesTests {
     """
 
     /// Otherwise the system would ask for a hundred pieces at once, far ahead of what the library has converted.
-    @Test(arguments: [("http/1.1", true), ("h2", false), ("h3", false), (nil, true)])
-    func onlyComeOverConnectionsThatCarryOneAtATime(connection: String?, isInOrder: Bool) {
-        #expect(DownloadPieces.arriveInOrder(over: connection) == isInOrder)
+    @Test(arguments: [("http/1.1", false), ("h2", true), ("h3", true), (nil, false)])
+    func needPaceOverConnectionsThatCarryMany(connection: String?, needsPace: Bool) {
+        #expect(DownloadPieces.needPace(over: connection) == needsPace)
     }
 
     @Test

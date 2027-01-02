@@ -82,7 +82,7 @@ final class AppState {
             account: account,
             choices: choices,
             store: downloadStore,
-            transfers: simulation?.transfers(for: downloadStore) ?? SystemTransfers(store: downloadStore)
+            transfers: simulation?.transfers(for: downloadStore) ?? SystemTransfers.following(store: downloadStore)
         )
 #endif
 #if os(tvOS)

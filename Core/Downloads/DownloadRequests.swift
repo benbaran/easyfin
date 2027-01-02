@@ -88,8 +88,9 @@ public extension JellyfinClient {
         }
         do {
             guard let stream = DownloadPieces.streamAddress(in: try await list(url), at: url) else { return nil }
-            let pieces = DownloadPieces(list: try await list(stream), at: stream, recipe: DownloadPieces.recipe(of: url))
-            return DownloadPieces.arriveInOrder(over: connection.kind) ? pieces : nil
+            var pieces = DownloadPieces(list: try await list(stream), at: stream, recipe: DownloadPieces.recipe(of: url))
+            pieces?.needsPace = DownloadPieces.needPace(over: connection.kind)
+            return pieces
         } catch JellyfinClientError.requestFailed {
             return nil
         }

@@ -79,7 +79,7 @@ struct PausedDownloadsTests {
         let downloads = try downloadsModel(server)
         await downloads.add([Self.film])
         // This piece stays on its way, so the pause comes at the same place on a busy computer too.
-        #expect(await eventually { server.requestedPaths.contains("/part4.m4s") })
+        #expect(await eventually { server.requestedPaths.contains("/part4.m4s") }, situation(downloads, server))
         let record = try #require(downloads.record(for: "one"))
         #expect(await eventually { store.receivedPieces(for: record.id) >= 3 })
         downloads.pause(record)
@@ -192,7 +192,8 @@ struct PausedDownloadsTests {
         return DownloadsModel(
             account: account, choices: SavedChoices(defaults: defaults), store: store,
             // One at a time, as when the system does it.
-            transfers: SystemTransfers(store: store, configuration: Self.oneAtATime), freeBytes: { nil }, videoLength: { _ in nil }
+            transfers: SystemTransfers(store: store, configuration: Self.oneAtATime),
+            retryDelay: .milliseconds(200), freeBytes: { nil }, videoLength: { _ in nil }
         )
     }
 

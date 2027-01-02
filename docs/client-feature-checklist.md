@@ -273,7 +273,8 @@ Apple TV's remote-friendly controls rather than copying iPhone toolbar layouts.
 - [x] Continue an original file where it was paused, also when someone resumes right away. Its place was still being saved then, and it started over.
 - [x] Continue a video that the server converts where it was paused. It arrives in pieces of a few seconds, so a pause or a lost connection only costs the piece that was on its way.
   - [x] Ask for nothing more after a pause. On a busy device, the next pieces could still start for a moment.
-- [ ] Do the same over a secure web address that uses HTTP/2. iOS asks for a hundred pieces at once there, and the server starts converting again for many of them, so these videos still come as one file and start over after a pause.
+- [x] Do the same over a secure web address that uses HTTP/2. iOS asks for a hundred pieces at once there, and the server starts converting again for many of them. So the app asks for three at a time while it's open, and leaves the system a time for each of the others when it closes, a little slower than they arrived.
+- [x] Start a waiting download again by itself after a moment without the library. It waited until someone opened the app again or the device found another network.
 - [x] Save data: a smaller picture when someone chooses it, downloads that wait for Wi-Fi, and nothing loaded ahead on mobile data.
 - [x] Show a list from the last time when the library takes longer than half a second, and bring it up to date when the answer comes.
 - [x] Keep very long lists quick, with a test of 20,000 titles. Each page used to look through all the titles before it, which took a second in total and now takes 20 milliseconds.

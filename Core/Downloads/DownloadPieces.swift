@@ -10,6 +10,8 @@ public struct DownloadPieces: Equatable, Sendable {
     public let seconds: [Double]
     /// What the library was asked for. Only pieces of the same recipe fit together, even if they come from another day.
     public let recipe: String
+    /// Whether the connection carries a hundred requests at once, whatever the limit is. `PiecePacer` has the rest.
+    public var needsPace = false
 
     /// - Returns: `nil` if the list isn't complete, or its pieces can't simply be joined.
     init?(list: String, at address: URL, recipe: String) {
@@ -27,10 +29,8 @@ public struct DownloadPieces: Equatable, Sendable {
         self.recipe = recipe
     }
 
-    /// Newer kinds of connections carry a hundred requests at once, whatever the limit is. The library would jump around in
-    /// the film and start converting again each time, so there a single file is better.
-    static func arriveInOrder(over connection: String?) -> Bool {
-        connection.map { $0.lowercased().hasPrefix("http/1") } ?? true
+    static func needPace(over connection: String?) -> Bool {
+        connection.map { !$0.lowercased().hasPrefix("http/1") } ?? false
     }
 
     /// The list of pieces that a list of streams leads to.
