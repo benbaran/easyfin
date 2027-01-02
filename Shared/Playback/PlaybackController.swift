@@ -210,6 +210,8 @@ final class PlaybackController {
     ) async {
         let generation = preparationGeneration.begin()
         stopPlayer()
+        // Where the last video stood means nothing for the next one. The library may still know a better place.
+        currentPlaybackSeconds = Ticks.seconds(startTimeTicks ?? 0)
         isOpening = true
         isPreparing = true
         defer {

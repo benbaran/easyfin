@@ -249,6 +249,31 @@ struct PlaybackControllerTests {
     }
 
     @Test
+    func tryAgainNeverStartsTheNextVideoAtThePlaceOfTheLastOne() async {
+        let answer = Gate()
+        let media = mediaServer()
+        let server = StubServer { request in
+            try media.reply(request).held(by: request.url?.path.hasSuffix("episode-2/PlaybackInfo") == true ? answer : nil)
+        }
+        let next = Self.episode(2).copy(userData: UserData(playbackPositionTicks: 100_000_000, played: false))
+        let controller = makeController(server: server, queue: [Self.episode(1), next])
+        await controller.prepare()
+        controller.currentPlaybackSeconds = 40
+        let change = Task { await controller.playNext() }
+        #expect(await eventually { answer.isReached })
+        #expect(controller.currentPlaybackSeconds == 0)
+
+        controller.showFailure(PlaybackProblem.tooSlow)
+        answer.open()
+        await change.value
+        #expect(controller.player == nil)
+        await controller.prepare()
+        #expect(controller.item.id == "episode-2")
+        #expect(controller.currentPlaybackSeconds == 10)
+        controller.stop()
+    }
+
+    @Test
     func tryAgainLooksForTheServerFirst() async {
         let moved = mediaServer()
         let controller = makeController(
