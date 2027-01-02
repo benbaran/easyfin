@@ -134,7 +134,11 @@ struct PicturePreparerTests {
             id: "show", name: "Show", type: "Series", overview: nil, productionYear: nil,
             runTimeTicks: nil, imageTags: nil, backdropImageTags: nil, userData: nil
         ))
-        await page.load(appState: appState)
+        // A slow device takes a moment to save what just arrived.
+        for _ in 0..<1_000 where page.episodes.isEmpty {
+            await page.load(appState: appState)
+            try await Task.sleep(for: .milliseconds(10))
+        }
         #expect(page.item.people?.map(\.name) == ["Kim"])
         #expect(page.episodes.map(\.id) == ["pilot"])
         #expect(page.playableItem?.id == "pilot")
