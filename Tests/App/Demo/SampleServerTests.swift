@@ -31,6 +31,25 @@ struct SampleServerTests {
     }
 
     @Test
+    func aSongHasWordsAndOthersThatFit() async throws {
+        let song = SampleLibrary.tracks[0]
+        await appState.nowPlaying.playSimilarSongs(to: SampleLibrary.album).value
+        let playback = try #require(appState.nowPlaying.playback)
+        #expect(playback.playlist.map(\.id) == SampleLibrary.tracks.map(\.id))
+        await playback.prepare()
+        #expect(await eventually { playback.lyrics != nil })
+        #expect(playback.currentLyric?.text == SampleLibrary.lyrics.first)
+        playback.seek(to: 5)
+        #expect(playback.currentLyric?.text == SampleLibrary.lyrics[1])
+
+        // The next song has none, so the words of this one must not stay.
+        await playback.playNext()
+        #expect(playback.item.id != song.id)
+        #expect(playback.lyrics == nil)
+        appState.nowPlaying.stopPlayback()
+    }
+
+    @Test
     func theSecondEpisodeIsInTwoFiles() async throws {
         let client = try #require(appState.client)
         let episode = try await client.item(id: "demo-episode-2")

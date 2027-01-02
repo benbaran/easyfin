@@ -3,6 +3,8 @@ import SwiftUI
 
 /// Now playing for music: artwork, controls, and the queue.
 struct MusicPlayerView: View {
+    private static let smallCoverSize: CGFloat = 100
+
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 #if os(tvOS)
     @FocusState private var isPlayFocused: Bool
@@ -11,7 +13,11 @@ struct MusicPlayerView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
 #endif
+    @State private var wantsLyrics = false
     let controller: PlaybackController
+
+    /// Not every song has any, and then the queue takes their place.
+    private var shownLyrics: Lyrics? { wantsLyrics ? controller.lyrics : nil }
 
     var body: some View {
         GeometryReader { screen in
@@ -30,20 +36,32 @@ struct MusicPlayerView: View {
     private func content(isUpright: Bool) -> some View {
         if isWide, !isUpright {
             HStack(spacing: Style.sectionSpacing * 2) {
-                nowPlaying
+                nowPlaying(isCompact: isShort)
                     .frame(maxWidth: .infinity)
-                ScrollView {
-                    queue
-                        .padding(.vertical)
+                if let shownLyrics {
+                    LyricsView(controller: controller, lyrics: shownLyrics)
+                } else {
+                    ScrollView {
+                        queue
+                            .padding(.vertical)
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .frame(maxWidth: .infinity)
                 }
-                .scrollBounceBehavior(.basedOnSize)
-                .frame(maxWidth: .infinity)
             }
             .padding(.horizontal, Style.sectionSpacing)
+        } else if let shownLyrics {
+            VStack(spacing: Style.sectionSpacing) {
+                // The words need the room.
+                nowPlaying(isCompact: true)
+                    .padding(.horizontal)
+                LyricsView(controller: controller, lyrics: shownLyrics)
+            }
+            .padding(.top)
         } else {
             ScrollView {
                 VStack(spacing: Style.sectionSpacing) {
-                    nowPlaying
+                    nowPlaying(isCompact: isShort)
                     queue
                 }
                 .padding()
@@ -61,9 +79,10 @@ struct MusicPlayerView: View {
 #endif
     }
 
-    private var nowPlaying: some View {
+    /// - Parameter isCompact: Whether the cover is small and beside the song's name.
+    private func nowPlaying(isCompact: Bool) -> some View {
         VStack(spacing: Style.sectionSpacing) {
-            song
+            song(isCompact: isCompact)
             HStack(spacing: Style.sectionSpacing) {
                 Button {
                     Task { await controller.playPrevious() }
@@ -106,16 +125,20 @@ struct MusicPlayerView: View {
         .multilineTextAlignment(.center)
     }
 
-    private var song: some View {
-        let layout = isShort
+    private func song(isCompact: Bool) -> some View {
+        let size = isCompact ? Self.smallCoverSize : artworkSize
+        let layout = isCompact
             ? AnyLayout(HStackLayout(spacing: Style.sectionSpacing)) : AnyLayout(VStackLayout(spacing: Style.sectionSpacing))
         return layout {
-            AuthenticatedArtworkImage(client: controller.client, item: controller.item, maxWidth: 800)
-                .frame(width: artworkSize, height: artworkSize)
-                .background(Style.artworkBackground)
-                .clipShape(RoundedRectangle(cornerRadius: Style.cornerRadius * 1.6))
-                .accessibilityHidden(true)
-            VStack(spacing: Style.tightSpacing) {
+            // With very large text, the words need that room too.
+            if isWide || !isCompact {
+                AuthenticatedArtworkImage(client: controller.client, item: controller.item, maxWidth: 800)
+                    .frame(width: size, height: size)
+                    .background(Style.artworkBackground)
+                    .clipShape(RoundedRectangle(cornerRadius: Style.cornerRadius * 1.6))
+                    .accessibilityHidden(true)
+            }
+            VStack(alignment: isCompact ? .leading : .center, spacing: Style.tightSpacing) {
                 Text(controller.item.name)
                     .font(.title2.bold())
                     .accessibilityIdentifier("music-now-playing")
@@ -178,6 +201,16 @@ struct MusicPlayerView: View {
 
     private var options: some View {
         HStack(spacing: Style.spacing) {
+            if controller.lyrics != nil {
+                Button {
+                    wantsLyrics.toggle()
+                } label: {
+                    optionLabel("Lyrics", systemImage: "quote.bubble", choice: wantsLyrics ? "On" : nil)
+                }
+                .modifier(OptionStyle(isOn: wantsLyrics))
+                .accessibilityValue(wantsLyrics ? "On" : "Off")
+                .accessibilityIdentifier("music-lyrics")
+            }
             Button {
                 controller.setShuffled(!controller.isShuffled)
             } label: {
@@ -228,7 +261,7 @@ struct MusicPlayerView: View {
 #endif
         return Label(title, systemImage: systemImage)
             .lineLimit(1)
-            .frame(minHeight: Style.buttonHeight)
+            .frame(minWidth: Style.iconButtonSize, minHeight: Style.buttonHeight)
     }
 
     /// Very large text needs the whole width for the song's name.
@@ -242,7 +275,6 @@ struct MusicPlayerView: View {
     private var artworkSize: CGFloat {
 #if os(iOS)
         if dynamicTypeSize.isAccessibilitySize { return 160 }
-        if isShort { return 100 }
         return horizontalSizeClass == .regular ? 360 : 240
 #else
         dynamicTypeSize.isAccessibilitySize ? 160 : 360

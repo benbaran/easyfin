@@ -87,6 +87,7 @@ for track in 1 2 3; do
         -metadata artist="The Testers" -metadata album_artist="The Testers" -metadata album="First Album" \
         "$media/Music/The Testers/First Album/0$track - Song $track.flac"
 done
+printf '[00:01.00]First words\n[00:03.50]Second words\n' >"$media/Music/The Testers/First Album/01 - Song 1.lrc"
 
 echo "==> Starting the server"
 mkdir -p "$work_dir/config"

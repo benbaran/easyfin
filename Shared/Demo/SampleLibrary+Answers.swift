@@ -15,6 +15,7 @@ extension SampleLibrary {
         guard !isGone(for: request) else { throw URLError(.cannotConnectToHost) }
         return try accountAnswer(request)
             ?? listAnswer(request)
+            ?? musicAnswer(request)
             ?? titleAnswer(request)
             ?? markingAnswer(request)
             ?? playlistAnswer(request)
@@ -200,6 +201,17 @@ extension SampleLibrary {
             year: request.number("years"),
             collectionsOnly: request.list("includeItemTypes") == ["BoxSet"]
         )
+    }
+
+    private func musicAnswer(_ request: Request) -> Answer? {
+        switch request.path.last {
+        case "InstantMix":
+            return .encoded(everything(songs(onAlbum: nil)))
+        case "Lyrics" where request.path.contains(Self.tracks[0].id):
+            return .json(["Lyrics": Self.lyrics.enumerated().map { ["Text": $1, "Start": $0 * 50_000_000] as [String: Any] }])
+        default:
+            return nil
+        }
     }
 
     // MARK: One title

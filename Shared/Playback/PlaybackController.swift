@@ -77,6 +77,8 @@ final class PlaybackController {
     var retryMediaSourceID: String?
     var hasSimulatedFailure = false
     let previews = PlaybackPreviews()
+    var lyrics: Lyrics?
+    var lyricsItemID: String?
     private var contextItemID: String?
     /// While the player moves, it still reports where it was.
     var pendingSeeks = 0
@@ -313,10 +315,7 @@ final class PlaybackController {
         if plan.startTimeTicks > 0, abs(nextPlayer.currentTime().seconds - currentPlaybackSeconds) > 1 {
             move(nextPlayer, to: currentPlaybackSeconds)
         }
-        if !isMusic {
-            loadPlaybackContext(for: item.id)
-            checkSubtitlePermission()
-        }
+        loadExtras()
         startRemoteControls(for: nextPlayer)
         loadNextEpisode(for: plan.itemID)
         watchProgress(of: nextPlayer)
@@ -352,10 +351,7 @@ final class PlaybackController {
         currentPlaybackSeconds = Ticks.seconds(plan.startTimeTicks)
         // Sample videos have no media, so they wait for the viewer instead of pretending to play.
         isPlaying = isMusic
-        if !isMusic {
-            loadPlaybackContext(for: item.id)
-            checkSubtitlePermission()
-        }
+        loadExtras()
         startRemoteControls(for: nextPlayer)
         loadNextEpisode(for: plan.itemID)
     }
@@ -385,6 +381,16 @@ final class PlaybackController {
     }
 
     var isConverted: Bool { recovery.convertsVideo || playbackPlan?.isConverted == true }
+
+    /// What someone can do besides watching or listening.
+    private func loadExtras() {
+        if isMusic {
+            loadLyrics(for: item)
+        } else {
+            loadPlaybackContext(for: item.id)
+            checkSubtitlePermission()
+        }
+    }
 
     private func loadPlaybackContext(for itemID: String) {
         if contextItemID != itemID {

@@ -99,6 +99,12 @@ extension SampleLibrary {
         userData: nil
     )
 
+    /// The words of the first song. Each line takes five seconds.
+    static let lyrics = [
+        "First light on the morning road", "Every window turns to gold", "", "We don't need to know the way",
+        "We have got the whole long day", "", "First light, and the road goes on", "Sing until the night is gone"
+    ]
+
     static let tracks = [
         JellyfinItem(
             id: "demo-song-1", name: "First Light", type: "Audio", overview: nil,

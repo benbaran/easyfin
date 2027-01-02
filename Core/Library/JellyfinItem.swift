@@ -160,6 +160,11 @@ public struct JellyfinItem: Codable, Equatable, Hashable, Identifiable, Sendable
 
     public var isSong: Bool { type == "Audio" }
 
+    /// Whether the library can put together songs that go well with this.
+    public var hasSimilarSongs: Bool {
+        ["Audio", "MusicAlbum", "MusicArtist"].contains(type ?? "")
+    }
+
     public var isPlayable: Bool {
         switch type {
         case "Movie", "Episode", "Video", "MusicVideo", "Trailer", "Audio":

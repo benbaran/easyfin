@@ -118,6 +118,13 @@ private struct ItemMenu: ViewModifier {
                 }
             }
         }
+        if item.hasSimilarSongs {
+            Button {
+                appState.nowPlaying.playSimilarSongs(to: item)
+            } label: {
+                Label("Play Similar Songs", systemImage: "music.note.list")
+            }
+        }
         if let showDetails {
             Button(action: showDetails) {
                 Label("Show Details", systemImage: "info.circle")

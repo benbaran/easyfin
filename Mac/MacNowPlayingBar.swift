@@ -6,6 +6,7 @@ struct MacNowPlayingBar: View {
     @Environment(AppState.self) private var appState
     @State private var scrubSeconds: Double?
     @State private var isShowingQueue = false
+    @State private var isShowingLyrics = false
     let controller: PlaybackController
 
     var body: some View {
@@ -148,6 +149,14 @@ struct MacNowPlayingBar: View {
                 button("Shuffle", systemImage: "shuffle") { controller.setShuffled(!controller.isShuffled) }
                     .opacity(controller.isShuffled ? 1 : 0.5)
                     .accessibilityAddTraits(controller.isShuffled ? .isSelected : [])
+                if let lyrics = controller.lyrics {
+                    button("Lyrics", systemImage: "quote.bubble") { isShowingLyrics.toggle() }
+                        .accessibilityIdentifier("music-lyrics")
+                        .popover(isPresented: $isShowingLyrics, arrowEdge: .top) {
+                            LyricsView(controller: controller, lyrics: lyrics)
+                                .frame(width: Style.popupWidth * 0.8, height: Style.popupHeight)
+                        }
+                }
                 button("Playing Next", systemImage: "list.bullet") { isShowingQueue.toggle() }
                     .popover(isPresented: $isShowingQueue, arrowEdge: .top) { MacQueueView(controller: controller) }
             }

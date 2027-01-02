@@ -228,6 +228,11 @@ struct RealServerTests {
         let songs = try await client.musicSongPage(albumID: album.id).items
         #expect(songs.map(\.name) == ["Song 1", "Song 2", "Song 3"])
         #expect(try await client.musicSongPage(limit: 1, isRandom: true).items.count == 1)
+        #expect(try await client.lyrics(of: try #require(songs.first).id)?.lines.map(\.start) == [1, 3.5])
+        #expect(try await client.lyrics(of: try #require(songs.last).id) == nil)
+        for item in [album, try #require(songs.first)] {
+            #expect(try await client.similarSongs(to: item).count == 3)
+        }
         let plan = try await client.playbackPlan(for: try #require(songs.first))
         #expect(try await server.canPlay(plan, client))
     }

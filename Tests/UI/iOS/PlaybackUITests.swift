@@ -165,7 +165,24 @@ final class PlaybackUITests: UITestCase {
         for _ in 0..<5 where !shuffle.isHittable {
             app.swipeUp()
         }
-        assertControlsFit([shuffle, app.buttons["music-repeat"], app.buttons["music-sleep"]], in: app)
+        let lyrics = app.buttons["music-lyrics"]
+        XCTAssertTrue(lyrics.appears(within: 5))
+        assertControlsFit([lyrics, shuffle, app.buttons["music-repeat"], app.buttons["music-sleep"]], in: app)
+        lyrics.tap()
+        let line = app.buttons["lyric-1"]
+        XCTAssertTrue(line.appears(within: 5))
+        XCTAssertFalse(app.buttons["music-queue-1"].exists)
+        line.tap()
+        XCTAssertTrue(line.isSelected)
+        let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        screenshot.name = "music-lyrics"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+        lyrics.tap()
+        XCTAssertTrue(line.waitForNonExistence(timeout: 5))
+        for _ in 0..<5 where !shuffle.isHittable {
+            app.swipeUp()
+        }
         XCTAssertEqual(shuffle.value as? String, "Off")
         shuffle.tap()
         XCTAssertEqual(shuffle.value as? String, "On")
