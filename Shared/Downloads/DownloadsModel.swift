@@ -18,6 +18,8 @@ final class DownloadsModel {
     /// Whether `records` holds what was saved. Until the device is first unlocked, the list can't be read.
     private var hasLoadedRecords = false
     var errorMessage: String?
+    /// A title that waits until someone says which language it should have.
+    var languageQuestion: LanguageQuestion?
     private(set) var usesCellular: Bool
 
     let account: AccountModel
@@ -114,7 +116,7 @@ final class DownloadsModel {
     // MARK: Choosing
 
     /// Adds videos that aren't here yet, in this order.
-    func add(_ items: [JellyfinItem]) async {
+    func add(_ items: [JellyfinItem], language: DownloadLanguage? = nil) async {
         guard let userID = account.session?.userID else { return }
         loadRecords()
         var files: [JellyfinItem] = []
@@ -131,7 +133,7 @@ final class DownloadsModel {
             return
         }
         for item in files where record(for: item.id) == nil {
-            records.append(DownloadRecord(item: item, userID: userID))
+            records.append(DownloadRecord(item: item, userID: userID, audioLanguage: language?.code))
         }
         save()
         await startWaiting()
@@ -238,16 +240,9 @@ final class DownloadsModel {
                 save()
                 return true
             }
-            let preferences = preferencesStore.load()
             let plan = try await client.downloadPlan(
                 for: record.item,
-                preferredCopyID: copyStore.copyID(for: record.item.id, userID: record.userID),
-                languages: preferences.languages,
-                expectedLanguages: preferences.languages.audio == nil ? ExpectedLanguages(
-                    device: Locale.preferredLanguages,
-                    account: (try? await client.accountLanguages()) ?? AccountLanguages()
-                ) : nil,
-                maxBitrate: preferences.videoQuality.downloadBitrate
+                wishes: await wishes(for: record.item, language: record.audioLanguage, client: client)
             )
             guard hasRoom(for: plan.expectedBytes ?? 0) else {
                 throw DownloadProblem.full
@@ -287,6 +282,20 @@ final class DownloadsModel {
             errorMessage = (error as? DownloadProblem)?.errorDescription ?? account.handleFailure(error)
         }
         return true
+    }
+
+    func wishes(for item: JellyfinItem, language: String?, client: JellyfinClient) async -> DownloadWishes {
+        let preferences = preferencesStore.load()
+        let languages = language.map { PlaybackLanguages(audio: $0) } ?? preferences.languages
+        return DownloadWishes(
+            copyID: copyStore.copyID(for: item.id, userID: client.session.userID),
+            languages: languages,
+            expectedLanguages: languages.audio == nil ? ExpectedLanguages(
+                device: Locale.preferredLanguages,
+                account: (try? await client.accountLanguages()) ?? AccountLanguages()
+            ) : nil,
+            maxBitrate: preferences.videoQuality.downloadBitrate
+        )
     }
 
     private func tryAgainLater() {

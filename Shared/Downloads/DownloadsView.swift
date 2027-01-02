@@ -266,7 +266,7 @@ struct DownloadMenuItem: View {
             DownloadChoices(download: download) { appState.downloads.remove(download.records) }
         } else if item.isDownloadable {
             Button("Download", systemImage: "arrow.down.circle") {
-                Task { await appState.downloads.add([item]) }
+                Task { await appState.downloads.choose(item) }
             }
         } else if item.type == "Season" {
             Button("Download Season", systemImage: "arrow.down.circle") {

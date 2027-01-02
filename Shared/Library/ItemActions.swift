@@ -198,6 +198,9 @@ private struct ItemActionPrompts: ViewModifier {
             } message: { message in
                 Text(message)
             }
+#if !os(tvOS)
+            .downloadPrompts(for: appState.downloads)
+#endif
     }
 }
 

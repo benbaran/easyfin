@@ -401,12 +401,34 @@ struct RealServerTests {
         let client = try await server.signIn()
         #expect(try await client.canDownload())
         let movie = try await client.item(id: try await server.movie("Quiet Harbor", client).id)
-        let plan = try await client.downloadPlan(for: movie, maxBitrate: VideoQuality.unlimitedBitrate)
+        let plan = try await client.downloadPlan(for: movie, wishes: DownloadWishes(maxBitrate: VideoQuality.unlimitedBitrate))
         let (file, response) = try await URLSession.shared.download(for: plan.request)
         defer { try? FileManager.default.removeItem(at: file) }
         #expect((response as? HTTPURLResponse)?.statusCode == 200)
         let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize.map(Int64.init)
         #expect(size == plan.expectedBytes)
+    }
+
+    @Test
+    func aConvertedDownloadHasTheChosenLanguage() async throws {
+        let client = try await server.signIn()
+        let movie = try await client.item(id: try await server.movie("Open Skies", client).id)
+        var wishes = DownloadWishes(maxBitrate: 400_000)
+        #expect(try await client.downloadLanguages(for: movie, wishes: wishes).map(\.code) == ["eng", "fra"])
+        wishes.languages = PlaybackLanguages(audio: "fra")
+        #expect(try await client.downloadLanguages(for: movie, wishes: wishes).map(\.code) == ["fra", "eng"])
+        let plan = try await client.downloadPlan(for: movie, wishes: wishes)
+        let pieces = try #require(plan.pieces)
+        let store = DownloadStore(root: .temporaryDirectory.appending(path: UUID().uuidString))
+        defer { try? FileManager.default.removeItem(at: store.root) }
+        for index in try store.begin(pieces, attempt: "first", for: "film") {
+            var request = plan.request
+            request.url = pieces.addresses[index]
+            _ = try store.keepPiece(try await URLSession.shared.download(for: request).0, index: index, attempt: "first", for: "film")
+        }
+        // The server doesn't label the sound, but each language of this film is a tone of its own.
+        let pitch = try await server.pitch(of: store.videoURL(for: "film"))
+        #expect((650...670).contains(pitch))
     }
 
     /// The server starts converting again after each pause, and Apple's player must not notice where.
@@ -418,7 +440,7 @@ struct RealServerTests {
         defer { try? FileManager.default.removeItem(at: store.root) }
         var received: DownloadStore.PiecesReceived?
         for attempt in ["first", "second", "third"] {
-            let plan = try await client.downloadPlan(for: movie, maxBitrate: bitrate)
+            let plan = try await client.downloadPlan(for: movie, wishes: DownloadWishes(maxBitrate: bitrate))
             let pieces = try #require(plan.pieces)
             let missing = try store.begin(pieces, attempt: attempt, for: "film")
             #expect(attempt == "first" || missing.count < pieces.addresses.count)
@@ -464,6 +486,25 @@ private struct RealServer {
         // The player adds an option for only the foreign parts of each language in a file.
         let options = (group?.options ?? []).filter { !$0.hasMediaCharacteristic(.containsOnlyForcedSubtitles) }
         return options.map { $0.locale?.language.languageCode?.identifier(.alpha2) }
+    }
+
+    /// How high the sound of a video is, in waves per second.
+    func pitch(of file: URL) async throws -> Double {
+        let asset = AVURLAsset(url: file)
+        let track = try #require(try await asset.loadTracks(withMediaType: .audio).first)
+        let reader = try AVAssetReader(asset: asset)
+        let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
+            AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false,
+            AVNumberOfChannelsKey: 1, AVSampleRateKey: 48_000
+        ])
+        reader.add(output)
+        reader.startReading()
+        var samples: [Int16] = []
+        while let data = try output.copyNextSampleBuffer()?.dataBuffer?.dataBytes() {
+            samples += data.withUnsafeBytes { Array($0.bindMemory(to: Int16.self)) }
+        }
+        let waves = zip(samples, samples.dropFirst()).count { $0 < 0 && $1 >= 0 }
+        return Double(waves) / (Double(samples.count) / 48_000)
     }
 
     /// How many pictures Apple's own player finds in a file, in the order they follow each other.

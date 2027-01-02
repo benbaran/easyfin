@@ -106,7 +106,7 @@ private struct TitleCommands: View {
         Button("Add to Playlist…") { appState.actions.playlistItem = title }
             .disabled(title?.canBeInPlaylist != true)
         Button("Download") {
-            if let title { Task { await appState.downloads.add([title]) } }
+            if let title { Task { await appState.downloads.choose(title) } }
         }
         .disabled(title.map { !$0.isDownloadable || appState.downloads.record(for: $0.id) != nil } ?? true)
     }

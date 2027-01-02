@@ -150,7 +150,6 @@ struct InvitationsModelTests {
         #expect(invitations.joined.isEmpty)
     }
 
-#if os(iOS)
     @Test
     func openingAnInvitationAsksFirst() async throws {
         let appState = try makeAppState()
@@ -171,7 +170,6 @@ struct InvitationsModelTests {
         #expect(appState.account.errorMessage?.contains("invitation") == true)
     }
 
-#endif
     @Test
     func joiningAtHomeKeepsTheAddressForLater() async throws {
         let appState = try makeAppState()

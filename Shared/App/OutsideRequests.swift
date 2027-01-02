@@ -28,6 +28,8 @@ final class OutsideRequests {
 
     /// The code someone scanned on another device. A question asks before signing it in.
     var deviceToApprove: ScannedCode?
+#endif
+#if !os(tvOS)
     /// The invitation someone opened. A screen asks before joining.
     var invitationToAccept: Invitation?
 #endif
@@ -40,6 +42,8 @@ final class OutsideRequests {
             deviceToApprove = ScannedCode(id: code)
             return
         }
+#endif
+#if !os(tvOS)
         if Invitation.isInvitation(url) {
             nowPlaying.closePlayer()
             invitationToAccept = Invitation(opening: url)

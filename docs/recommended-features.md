@@ -112,7 +112,7 @@ use standard controls and symbols, one prominent primary action, consistent acti
 - [x] Fixture-tested artist, album, and song browsing with a simple music player and queue
 - [x] Verify Jellyfin 10.11.6 music playback, transcoding, and automatic queue advancement on iOS and tvOS simulators
 - [x] Restore sign-in compatibility with Jellyfin 12.4.0
-- [ ] Music lyrics and Instant Mix
+- [x] Music lyrics that follow the song, and Play Similar Songs
 - [ ] Live TV, guide, DVR, and recordings
 - [ ] SyncPlay
 - [x] Play the best copy of a title that has several, and let people pick a smaller one or another cut
@@ -132,7 +132,8 @@ use standard controls and symbols, one prominent primary action, consistent acti
 - [x] Wait for Wi-Fi before downloading, unless someone chooses otherwise
 - [x] Browse the library itself without a connection
 - [x] Search without a connection, and open titles that nobody opened before
-- [ ] Choose among several spoken languages in a download
+- [x] Ask which spoken language a download should have, when the file can only hold one of several
+- [x] Say why a download can't start, such as a full device or a library that doesn't allow it
 
 ## Recommended next milestone
 

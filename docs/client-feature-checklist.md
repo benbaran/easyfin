@@ -249,7 +249,7 @@ Apple TV's remote-friendly controls rather than copying iPhone toolbar layouts.
 - [x] Add fixture-tested artist, album, and song navigation and a simple music player and queue.
 - [x] Verify music playback, transcoding, and automatic queue advancement against Jellyfin 10.11.6 on iOS and tvOS simulators.
 - [x] Restore sign-in and authenticated-request compatibility with Jellyfin 12.4.0 by sending the standard `Authorization` header instead of the legacy `X-Emby-Authorization` and `X-MediaBrowser-Token` headers that newer servers reject.
-- [ ] Add lyrics and Instant Mix where practical.
+- [x] Show a song's lyrics in the music player, with the current line highlighted when the library knows the times, and play songs that go well with one from its menu. Checked against Jellyfin 12.4.0.
 - [ ] Add SyncPlay group playback.
 - [ ] Add Live TV channel browsing and guide data.
 - [ ] Add Live TV playback and recordings.
@@ -565,7 +565,8 @@ The owner's verdict on the Mac Catalyst copy was that the interface didn't match
 - [x] Profiles with a real library.
 - [ ] Music with a real library.
 - [x] Invite people from a Mac, from the File menu or Settings.
-- [ ] Open an invitation on a Mac. Its page only explains iPhone and iPad so far.
+- [x] Open an invitation on a Mac, where the guest chooses a password. The app used to open and then do nothing.
+- [ ] Say on the invitation page that a Mac works too, once a version that opens invitations is in the Mac App Store.
 - [x] Keep downloads going when the app quits. A sandboxed copy quit during the first of three files. macOS fetched the rest, and the app had all three after it opened again.
 - [x] Downloads from a real library, also after quitting and without a connection.
 - [x] Leave the widget out of the first version. The sidebar and the Dock icon already open the app in one click.

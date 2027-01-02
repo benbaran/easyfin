@@ -172,6 +172,18 @@ final class MacUITests: MacTestCase {
         XCTAssertTrue(name.waitForNonExistence(timeout: 10))
     }
 
+    func testOpeningAnInvitationAsksForAPassword() throws {
+        let app = launchApp()
+        let details = #"{"a":["https://watch.example"],"i":"server","l":"Home Library","p":"temporary","u":"Sam"}"#
+        let code = Data(details.utf8).base64EncodedString().replacingOccurrences(of: "=", with: "")
+        app.open(try XCTUnwrap(URL(string: "easyfin://invite?code=\(code)")))
+        let password = app.secureTextFields["newPasswordField"]
+        XCTAssertTrue(password.waitForExistence(timeout: 20))
+        photographForReview("accept-invitation", in: app)
+        app.sheets.buttons["Cancel"].click()
+        XCTAssertTrue(password.waitForNonExistence(timeout: 10))
+    }
+
     /// Kept with the results, to see how a sheet looks on a real Mac.
     private func photographForReview(_ name: String, in app: XCUIApplication) {
         let picture = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())

@@ -119,7 +119,7 @@ struct SampleServerTests {
         let client = try #require(appState.client)
         let movie = try #require(try await appState.outsideRequests.item(id: "demo-movie"))
         let plan = try await client.playbackPlan(for: movie, expectedLanguages: ExpectedLanguages(device: ["de-DE"]))
-        #expect(plan.audioTracks.map(\.name) == ["English", "Director's commentary"])
+        #expect(plan.audioTracks.map(\.name) == ["English", "Director's commentary", "Spanish"])
         #expect(plan.subtitleTracks.map(\.name) == ["English", "Spanish"])
         #expect(plan.selectedAudioIndex == 1)
         #expect(plan.selectedSubtitleIndex == 3)

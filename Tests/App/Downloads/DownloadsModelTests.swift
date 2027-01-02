@@ -227,6 +227,45 @@ struct DownloadsModelTests {
     }
 
     @Test
+    func aTitleInSeveralLanguagesWaitsForAChoice() async throws {
+        let working = library()
+        let server = StubServer { request in
+            guard request.url?.lastPathComponent == "PlaybackInfo" else { return try working.reply(request) }
+            let sound = request.jsonBody?["AudioStreamIndex"] as? Int ?? 1
+            return .init(json: """
+            {"MediaSources":[{"Id":"source","Container":"avi","Size":5,"SupportsDirectPlay":false,"DefaultAudioStreamIndex":\(sound),
+              "TranscodingUrl":"/videos/one/stream.mp4?AudioStreamIndex=\(sound)","MediaStreams":[
+              {"Type":"Audio","Index":1,"Language":"eng"},{"Type":"Audio","Index":2,"Language":"spa"}]}]}
+            """)
+        }
+        let downloads = try makeDownloads(server)
+        await downloads.choose(Self.episode("one", 1))
+        #expect(downloads.visible.isEmpty)
+        let question = try #require(downloads.languageQuestion)
+        #expect(Set(question.languages.map(\.code)) == ["eng", "spa"])
+
+        await downloads.add([question.title], language: question.languages.first { $0.code == "spa" })
+        #expect(await eventually { downloads.finished.count == 1 })
+        #expect(downloads.record(for: "one")?.audioLanguage == "spa")
+        let plan = try await downloads.account.ask {
+            try await $0.downloadPlan(for: question.title, wishes: await downloads.wishes(for: question.title, language: "spa", client: $0))
+        }
+        #expect(plan.request.url?.query() == "AudioStreamIndex=2")
+    }
+
+    /// Nobody is asked when there's nothing to choose, or when the library can't say.
+    @Test(arguments: [200, 500])
+    func aTitleWithoutAChoiceIsAddedRightAway(status: Int) async throws {
+        let working = library()
+        let downloads = try makeDownloads(StubServer { request in
+            status != 200 && request.url?.lastPathComponent == "PlaybackInfo" ? .init(status: status) : try working.reply(request)
+        })
+        await downloads.choose(Self.episode("one", 1))
+        #expect(downloads.languageQuestion == nil)
+        #expect(downloads.record(for: "one") != nil)
+    }
+
+    @Test
     func aLibraryThatForbidsDownloadsSaysSo() async throws {
         let downloads = try makeDownloads(StubServer { _ in
             .init(json: #"{"Policy":{"EnableContentDownloading":false}}"#)

@@ -35,6 +35,9 @@ struct MacRootView: View {
                 .environment(appState)
                 .popupSize()
         }
+        .popup(item: Bindable(appState.outsideRequests).invitationToAccept) {
+            AcceptInvitationView(invitation: $0).environment(appState)
+        }
         .onOpenURL { url in Task { await appState.outsideRequests.open(url) } }
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }

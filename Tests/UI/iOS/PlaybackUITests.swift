@@ -54,7 +54,9 @@ final class PlaybackUITests: UITestCase {
         for _ in 0..<5 where !shuffle.isHittable {
             app.swipeUp()
         }
-        assertControlsFit([shuffle, app.buttons["music-repeat"], app.buttons["music-sleep"]], in: app)
+        assertControlsFit([
+            app.buttons["music-lyrics"], shuffle, app.buttons["music-repeat"], app.buttons["music-sleep"]
+        ], in: app)
     }
 
     @MainActor

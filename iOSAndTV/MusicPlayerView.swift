@@ -115,9 +115,13 @@ struct MusicPlayerView: View {
             .labelStyle(.iconOnly)
             .font(.title3)
             ViewThatFits(in: .horizontal) {
-                options
-                options.labelStyle(.iconOnly)
+                HStack(spacing: Style.spacing) { options }
+                HStack(spacing: Style.spacing) { options }.labelStyle(.iconOnly)
+                // With very large text, they need a second line.
+                WrappingRow(spacing: Style.spacing) { options }.labelStyle(.iconOnly)
             }
+            .menuOrder(.fixed)
+            .font(.subheadline)
         }
 #if os(tvOS)
         .focusSection()
@@ -199,59 +203,56 @@ struct MusicPlayerView: View {
 #endif
     }
 
+    @ViewBuilder
     private var options: some View {
-        HStack(spacing: Style.spacing) {
-            if controller.lyrics != nil {
-                Button {
-                    wantsLyrics.toggle()
-                } label: {
-                    optionLabel("Lyrics", systemImage: "quote.bubble", choice: wantsLyrics ? "On" : nil)
-                }
-                .modifier(OptionStyle(isOn: wantsLyrics))
-                .accessibilityValue(wantsLyrics ? "On" : "Off")
-                .accessibilityIdentifier("music-lyrics")
-            }
+        if controller.lyrics != nil {
             Button {
-                controller.setShuffled(!controller.isShuffled)
+                wantsLyrics.toggle()
             } label: {
-                optionLabel("Shuffle", systemImage: "shuffle", choice: controller.isShuffled ? "On" : nil)
+                optionLabel("Lyrics", systemImage: "quote.bubble", choice: wantsLyrics ? "On" : nil)
             }
-            .modifier(OptionStyle(isOn: controller.isShuffled))
-            .accessibilityValue(controller.isShuffled ? "On" : "Off")
-            .accessibilityIdentifier("music-shuffle")
-            Menu {
-                ForEach(RepeatMode.allCases) { mode in
-                    ChoiceButton(title: mode.title, isSelected: controller.repeatMode == mode) {
-                        controller.setRepeatMode(mode)
-                    }
-                    .accessibilityIdentifier("repeat-\(mode.rawValue)")
-                }
-            } label: {
-                optionLabel(
-                    "Repeat",
-                    systemImage: controller.repeatMode == .one ? "repeat.1" : "repeat",
-                    choice: controller.repeatMode == .off ? nil : controller.repeatMode.title
-                )
-            }
-            .modifier(OptionStyle(isOn: controller.repeatMode != .off))
-            .accessibilityValue(controller.repeatMode.title)
-            .accessibilityIdentifier("music-repeat")
-            Menu {
-                SleepTimerChoices(controller: controller)
-            } label: {
-                optionLabel(
-                    "Sleep",
-                    systemImage: "moon.zzz",
-                    choice: controller.sleepTimer == .off ? nil : controller.sleepTimer.title(for: controller.item)
-                )
-            }
-            .modifier(OptionStyle(isOn: controller.sleepTimer != .off))
-            .accessibilityLabel("Sleep Timer")
-            .accessibilityValue(controller.sleepTimer.title(for: controller.item))
-            .accessibilityIdentifier("music-sleep")
+            .modifier(OptionStyle(isOn: wantsLyrics))
+            .accessibilityValue(wantsLyrics ? "On" : "Off")
+            .accessibilityIdentifier("music-lyrics")
         }
-        .menuOrder(.fixed)
-        .font(.subheadline)
+        Button {
+            controller.setShuffled(!controller.isShuffled)
+        } label: {
+            optionLabel("Shuffle", systemImage: "shuffle", choice: controller.isShuffled ? "On" : nil)
+        }
+        .modifier(OptionStyle(isOn: controller.isShuffled))
+        .accessibilityValue(controller.isShuffled ? "On" : "Off")
+        .accessibilityIdentifier("music-shuffle")
+        Menu {
+            ForEach(RepeatMode.allCases) { mode in
+                ChoiceButton(title: mode.title, isSelected: controller.repeatMode == mode) {
+                    controller.setRepeatMode(mode)
+                }
+                .accessibilityIdentifier("repeat-\(mode.rawValue)")
+            }
+        } label: {
+            optionLabel(
+                "Repeat",
+                systemImage: controller.repeatMode == .one ? "repeat.1" : "repeat",
+                choice: controller.repeatMode == .off ? nil : controller.repeatMode.title
+            )
+        }
+        .modifier(OptionStyle(isOn: controller.repeatMode != .off))
+        .accessibilityValue(controller.repeatMode.title)
+        .accessibilityIdentifier("music-repeat")
+        Menu {
+            SleepTimerChoices(controller: controller)
+        } label: {
+            optionLabel(
+                "Sleep",
+                systemImage: "moon.zzz",
+                choice: controller.sleepTimer == .off ? nil : controller.sleepTimer.title(for: controller.item)
+            )
+        }
+        .modifier(OptionStyle(isOn: controller.sleepTimer != .off))
+        .accessibilityLabel("Sleep Timer")
+        .accessibilityValue(controller.sleepTimer.title(for: controller.item))
+        .accessibilityIdentifier("music-sleep")
     }
 
     /// - Parameter choice: What's turned on. Apple TV spells it out instead of using color.

@@ -159,7 +159,7 @@ struct TitleActions: View {
             .accessibilityIdentifier("downloadButton")
         } else {
             Button {
-                Task { await appState.downloads.add([model.item]) }
+                Task { await appState.downloads.choose(model.item) }
             } label: {
                 TitleActionLabel("Download", details: "Download", systemImage: "arrow.down.circle")
             }
