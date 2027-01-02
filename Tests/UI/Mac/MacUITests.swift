@@ -173,14 +173,16 @@ final class MacUITests: MacTestCase {
     }
 
     func testOpeningAnInvitationAsksForAPassword() throws {
-        // Opening a link in an app that runs already would start another copy of it, so this starts with the link.
-        let app = XCUIApplication()
-        app.launchArguments = Self.arguments(signedIn: true)
+        // Here, a link starts another copy of an app that's still open, and the next test would find both.
+        let app = launchApp()
+        app.terminate()
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
         let details = #"{"a":["https://watch.example"],"i":"server","l":"Home Library","p":"temporary","u":"Sam"}"#
         let code = Data(details.utf8).base64EncodedString().replacingOccurrences(of: "=", with: "")
         app.open(try XCTUnwrap(URL(string: "easyfin://invite?code=\(code)")))
         let password = app.secureTextFields["newPasswordField"]
         XCTAssertTrue(password.waitForExistence(timeout: 20))
+        XCTAssertEqual(NSRunningApplication.runningApplications(withBundleIdentifier: "io.github.benbaran.easyfin").count, 1)
         photographForReview("accept-invitation", in: app)
         app.sheets.buttons["Cancel"].click()
         XCTAssertTrue(password.waitForNonExistence(timeout: 10))
