@@ -109,7 +109,10 @@ extension PlaybackController {
         player?.pause()
         isPlaying = false
         isBuffering = false
-        retryPositionTicks = Ticks.count(in: currentPlaybackSeconds)
+        // A video that never opened still starts where it was going to.
+        if playbackPlan != nil {
+            retryPositionTicks = Ticks.count(in: currentPlaybackSeconds)
+        }
         retryMediaSourceID = playbackPlan?.mediaSourceID ?? retryMediaSourceID
         // Trying the same thing again may fail again.
         recovery.usesServerSubtitlePlaylists = recovery.usesServerSubtitlePlaylists || subtitlePlaylistLoader != nil
